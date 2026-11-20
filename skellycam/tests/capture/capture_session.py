@@ -741,10 +741,17 @@ class StateWatcher:
         self._thread.join(5)
 
 
-def wait_exit(worker, timeout=WAIT_TIMEOUT_S):
-    """Wait until a camera worker ends. Returns the `perf_counter_ns` time when it was seen ended."""
+def wait_exit(worker, timeout=WAIT_TIMEOUT_S, timing=None):
+    """Wait until a camera worker ends. Returns the `perf_counter_ns` time when it was seen ended.
+    `timing` (a dict) gets `largest_poll_gap_s`: a large gap means that the test saw the end late (ADR-FTC3)."""
     deadline = time.monotonic() + timeout
+    last, largest = time.perf_counter_ns(), 0
     while worker.is_alive():
         assert time.monotonic() < deadline, f"the worker {worker.camera_id} did not end"
         time.sleep(0.002)
-    return time.perf_counter_ns()
+        now = time.perf_counter_ns()
+        last, largest = now, max(largest, now - last)
+    exited = time.perf_counter_ns()
+    if timing is not None:
+        timing["largest_poll_gap_s"] = max(largest, exited - last) / 1e9
+    return exited

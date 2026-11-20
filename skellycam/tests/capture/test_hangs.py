@@ -165,13 +165,16 @@ def test_t_cap_85_hang_during_a_recording(monkeypatch, tmp_path, close_s):
             armed_ns = time.perf_counter_ns()
             app.factory.logs[hung].arm_hang()
             app.wait(lambda: watcher.failure is not None, "the failure is reported")
-            exited = wait_exit(worker)
+            timing = {}
+            exited = wait_exit(worker, timing=timing)
             after_report = (exited - watcher.failure_ns) / 1e9
             assert worker.worker.exitcode not in (0, None), "the process did not end hard"
+            # The camera process logs its own hard end time; the poll gap shows a late look of the test (ADR-FTC3).
+            seen = f"hard end {after_report:.2f} s after the report; largest poll gap {timing['largest_poll_gap_s']:.3f} s"
             if close_s == 1.0:
-                assert after_report <= 1.5, f"hard end {after_report:.2f} s after the report"
+                assert after_report <= 1.5, seen
             else:
-                assert 5.0 <= after_report <= 5.5, f"hard end {after_report:.2f} s after the report"
+                assert 5.0 <= after_report <= 5.5, seen
             app.wait(lambda: any(f[1] > exited + 2 * 10**9 for f in ring.frames), "the other camera records on")
             replaced = app.status(other)["replaced_count"]
             assert app.record_stop().status_code == 200

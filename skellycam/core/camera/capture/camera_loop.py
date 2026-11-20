@@ -521,6 +521,7 @@ class CameraLoop:
         """6.6: after a hang, end the camera process with no clean-up. THREAD workers only end the thread."""
         if parent_process() is None:
             return
+        called = time.monotonic()
         # One thread only: a second `join_thread` returns at once, and its os._exit would cut the first one short.
         self._hard_end_lock.acquire()
         deadline = time.monotonic() + HANG_FINISH_S  # interim (U12): removed in phase 5
@@ -531,6 +532,9 @@ class CameraLoop:
             flush = threading.Thread(target=queue_.join_thread, daemon=True)
             flush.start()
             flush.join(max(deadline - time.monotonic(), 0))
+        # the time of the exit call, to compare with the end that the main process sees (ADR-FTC3)
+        logger.info(f"Camera {self.camera_id} ends hard {time.monotonic() - called:.2f} s after the start of its "
+                    f"hard end; files finished: {self.files_done.is_set()}")
         os._exit(1)
 
     def _end(self, hung: bool) -> None:
