@@ -62,10 +62,10 @@ const recordPick = (h: Harness, folder: string, options?: {recent: boolean}) =>
     h.app.evaluate((_e, [f, o]) => (globalThis as never as {__harness: {recordPick(f: string, o?: {recent: boolean}): Promise<void>}}).__harness.recordPick(f, o),
         [folder, options] as const);
 
-type RecentBridge = {recent(): Promise<string[]>; played(f: string): Promise<boolean>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
-/** The page reports that a take opened from a folder (5.10, Q988). */
-const played = (page: Page, folder: string): Promise<boolean> =>
-    page.evaluate(f => (window as never as {skellycamTake: RecentBridge}).skellycamTake.played(f), folder);
+type RecentBridge = {recent(): Promise<string[]>; played(f: string, opened?: boolean): Promise<boolean>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
+/** The page reports that a take opened from a dialog pick, or with `opened` false that its open failed (5.10, Q988). */
+const played = (page: Page, folder: string, opened = true): Promise<boolean> =>
+    page.evaluate(([f, o]) => (window as never as {skellycamTake: RecentBridge}).skellycamTake.played(f as string, o as boolean), [folder, opened] as const);
 const recentOf = (page: Page): Promise<string[]> =>
     page.evaluate(() => (window as never as {skellycamTake: RecentBridge}).skellycamTake.recent());
 const openRecent = (page: Page, folder: string): Promise<string> =>
@@ -434,6 +434,14 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     patternFile(path.join(c, 'synchronized_videos', 'c.mkv'), 4 * KiB, 26);
     await recordPick(h, c, {recent: true});
     expect((await bridgeOpen(h.page, c)).token, 'a pick that does not play is readable for the run').toMatch(token);
+    // D: a pick of another folder dialog (no `recent`, Q983) is never saved; E: a pick whose open failed is dropped
+    const [d, e] = ['recent_d', 'recent_e'].map(n => path.join(h.root, n));
+    for (const f of [d, e]) mkdirSync(f);
+    await recordPick(h, d);
+    expect(await played(h.page, d), 'a pick of another dialog').toBe(false);
+    await recordPick(h, e, {recent: true});
+    expect(await played(h.page, e, false), 'its open failed').toBe(false);
+    expect(await played(h.page, e), 'the failed pick is no longer pending').toBe(false);
     expect(await recentOf(h.page)).toEqual([rb, ra]);
     expect(onDisk()).toEqual({version: 1, folders: [rb, ra]});
     expect(await dialogFolderOf(h), 'the dialog opens at the top entry').toBe(rb);

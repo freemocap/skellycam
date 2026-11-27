@@ -15,9 +15,10 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
    clears the dialog folder.
 3. **When a take opens** (Q988 replaced the old item, ADR-MA1J item 6). At the success point of the open of the
    recording browser: on the canvas route a token and `isTakeFolder` true, on the video route the list of videos
-   from the backend. Then the page calls `played(folder)`; the main process saves only a pending pick of the
-   player dialog of this run whose dialog path or real path is the same. After a pick that does not play, the
-   dialog folder does not change: it stays the top entry.
+   from the backend. Only for an open of a dialog pick, the page calls `played(folder)`, or `played(folder, false)`
+   when the open failed, which ends the pending pick; "Clear list" also ends the pending picks. The main process
+   saves only a pending pick of the player dialog of this run whose dialog path or real path is the same. After a
+   pick that does not play, the dialog folder does not change: it stays the top entry.
 4. **The file.** `{"version": 1, "folders": [...]}`, a 2-space indent, a final LF, at most 1 MiB, a regular file
    (a FIFO would block). A wrong file gives an empty list. An item that is not a string, is empty, is longer than
    32,767 UTF-16 code units, holds a NUL, is not absolute or starts with two slashes or backslashes is left out,
@@ -34,12 +35,9 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
    check, and can save only a pending pick of this run. A path key, not an index: a list that changes between the
    show and the click cannot open another folder.
 8. Accepted by Q986 and moved to ADR-MA1J item 4.
-9. **The UI.** The folder name with the full path as the tooltip and in the accessible name; a group labelled
-   "Recently Opened"; the message line is a live region; the focus goes to the folder button when the clicked entry
-   or the section goes, and stays on the entry when its drive is not connected; names and paths are bidi-isolated
-   for `ar`; a root stays a root (`D:\`). "folder not allowed" from a stale list shows no message. The texts in
-   `en`, `es`, `zh-CN` and `ar` (Q948), not checked by a native speaker: also "The drive of this folder is not
-   connected. Connect it and try again."
+9. **The UI.** As `player.md` 5.10 says: the path in the tooltip and the accessible name, a labelled group, a live
+   region, the focus moves, bidi isolation, roots kept, no message for a stale list; texts in `en`, `es`, `zh-CN`
+   and `ar` (Q948), not checked by a native speaker.
 10. **The module.** `main/recent-folders.ts` holds the rules and the store (Node only); `take-scheme.ts` the
     channels. `TakeHandler` gets `recent()`, `dialogFolder()` and `recordPick(folder, {recent: true})`.
 11. **Tests.** T-PLAY-87, 88 and 90 to 94 (unit), T-PLAY-89 and T-PLAY-62 (electron). The native dialog, the wiring
@@ -47,12 +45,13 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
     checked by hand by the user (open work).
 12. **A drive that is not connected** (Q987 replaced the old item, ADR-MA1J item 5). The first folder of the path,
     from the root down, that `stat` cannot read is the drive root on Windows, or on Linux and macOS a folder
-    directly below `/Volumes`, `/mnt`, `/media`, `/media/<name>` or `/run/media/<name>`.
+    directly below `/Volumes`, `/mnt`, `/media`, `/media/<name>` or `/run/media/<name>` [NV]. A permanent mount point
+    whose folder stays when unmounted (`fstab` `/mnt/usb`, an NTFS folder mount point) is seen as "folder gone".
 13. **Earlier entries.** ADR-8J08 decides the question of
     [ADR-K907](K907-the-open-part-of-adr-wp77-picks-across-runs.md) (now rejected). The picks of the run stay as
     [ADR-WP77](WP77-choices-of-the-player-label-and-picked-folders-lane.md) says: not saved, ended by a restart.
-    It also answers the sentence of [ADR-4D94](4D94-step-6a-choices-of-the-canvas-player.md) that the list file
-    waits for step 6c; the rule of ADR-4D94 that the picks of the run are not saved stays, so no entry supersedes it.
+    It answers the step 6c sentence of [ADR-4D94](4D94-step-6a-choices-of-the-canvas-player.md); its rule that the
+    picks of the run are not saved stays, so no entry supersedes it.
 
 ## Reason
 
@@ -71,6 +70,7 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
 ## Alternatives rejected
 
 - A check of each entry at the start: the message of Q967 would never show, and the start would touch each folder.
+- Only ENOENT and ENOTDIR as "gone": an entry with no access would stay and fail at each click with no message.
 - A volume ID stored with each entry on Linux and macOS: a change of the file format for a case a path rule covers.
 
 ## Open work

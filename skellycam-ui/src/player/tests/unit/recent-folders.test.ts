@@ -221,13 +221,16 @@ test('T-PLAY-93 an entry on a drive that is not connected stays, with its own er
     const dir = tempDir(t);
     const gone = path.join(dir, 'take_gone');
     const file = path.join(dir, RECENT_FILE);
-    writeFileSync(file, recentText([entry, gone]));
+    // compact JSON: the store writes a 2-space indent, so any write of the file, even of the same list, changes it
+    const before = JSON.stringify({version: 1, folders: [entry, gone]});
+    writeFileSync(file, before);
     const store = await recentStore(file);
-    const before = readFileSync(file, 'utf8');
     const opened: string[] = [];
     await assert.rejects(store.open(entry, f => opened.push(f)), /drive not connected/);
     assert.deepEqual(store.list(), [entry, gone], 'the entry stays');
+    await new Promise(resolve => setTimeout(resolve, 100));   // a queued write would end by now
     assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+    assert.equal(existsSync(`${file}.tmp`), false, 'no temporary file');
     await assert.rejects(store.open(gone, f => opened.push(f)), /folder gone/, 'a missing folder on a connected drive');
     assert.deepEqual(store.list(), [entry], 'it leaves the list');
     assert.deepEqual(opened, []);
@@ -255,11 +258,40 @@ test('T-PLAY-94 a pick is saved only after a take opens from it', async t => {
     assert.equal(await store.played(a), false, 'a second played of the same pick');
     store.pend(b, b);
     assert.equal(await store.played(path.join(dir, 'other')), false, 'a path that is no pending pick');
-    assert.deepEqual(store.list(), [a], 'B, a pick that did not play, is not saved');
-    const raw = win ? a.toUpperCase() : `${a}/`;
-    store.pend(raw, a);
-    assert.equal(await store.played(b), true);
+    assert.deepEqual(store.list(), [a], 'B is not saved while no take opens from it');
+    assert.equal(await store.played(b), true, 'then a take opens from B');
     assert.deepEqual(store.list(), [b, a]);
-    assert.equal(await store.played(raw), true, 'by the path of the dialog');
+    store.pend(a, a);
+    assert.equal(await store.played(a), true);
     assert.deepEqual(store.list(), [a, b], 'the repeat pick moves to the top');
+});
+
+test('T-PLAY-94 played finds a pick by the path of the dialog and by its real path', async t => {
+    const dir = tempDir(t);
+    const linkKind = win ? 'junction' : 'dir';
+    const [r1, r2] = ['real_1', 'real_2'].map(n => path.join(dir, n));
+    const [l1, l2] = ['link_1', 'link_2'].map(n => path.join(dir, n));
+    for (const [r, l] of [[r1, l1], [r2, l2]]) {
+        mkdirSync(r);
+        symlinkSync(r, l, linkKind);   // the dialog gave the link, the pick stores the real path
+    }
+    const store = await recentStore(path.join(dir, RECENT_FILE));
+    store.pend(l1, r1);
+    assert.equal(await store.played(l1), true, 'by the path of the dialog');
+    store.pend(l2, r2);
+    assert.equal(await store.played(r2), true, 'by the real path');
+    assert.deepEqual(store.list(), [r2, r1], 'the real paths are saved');
+});
+
+test('T-PLAY-94 a pick whose open fails, and a clear, end the pending picks', async t => {
+    const dir = tempDir(t);
+    const [a, b] = ['take_a', 'take_b'].map(n => path.join(dir, n));
+    const store = await recentStore(path.join(dir, RECENT_FILE));
+    store.pend(a, a);
+    assert.equal(await store.played(a, false), false, 'an open that failed');
+    assert.equal(await store.played(a), false, 'the failed pick is no longer pending');
+    store.pend(b, b);
+    await store.clear();
+    assert.equal(await store.played(b), false, 'Clear list ends the pending picks');
+    assert.deepEqual(store.list(), []);
 });
