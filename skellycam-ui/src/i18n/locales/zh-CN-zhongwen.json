@@ -263,5 +263,6 @@
   "portInUseDetail": "另一个程序或另一个 SkellyCam 副本正在使用此端口。请将其关闭，然后在连接菜单中点击“Launch server”，或重新启动 SkellyCam。",
   "recentlyOpened": "最近打开",
   "clearList": "清除列表",
-  "recentFolderGone": "此文件夹已不存在或已被移动。已将其从“最近打开”中移除。"
+  "recentFolderGone": "此文件夹已不存在或已被移动。已将其从“最近打开”中移除。",
+  "recentDriveNotConnected": "此文件夹所在的驱动器未连接。请连接后重试。"
 }

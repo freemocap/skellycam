@@ -36,7 +36,8 @@ export interface TakeHandlerOptions {
 }
 
 export interface TakeHandler {
-    /** Call it after each folder pick of the system dialog, in the main process; `recent` for the dialog of the player (5.10). */
+    /** Call it after each folder pick of the system dialog, in the main process; `recent` for the dialog of the player,
+     * saved when a take opens from it (5.10). */
     recordPick(folder: string, options?: {recent?: boolean}): Promise<void>;
     /** The recently opened folders, most recent first (5.10). */
     recent(): readonly string[];
@@ -150,6 +151,7 @@ export async function installTakeHandler(options: TakeHandlerOptions): Promise<T
     ipcMain.handle(TAKE_CHANNELS[2], () => [...recent.list()]);
     ipcMain.handle(TAKE_CHANNELS[3], (_event, folder: unknown) => recent.open(folder, pick));
     ipcMain.handle(TAKE_CHANNELS[4], () => recent.clear());
+    ipcMain.handle(TAKE_CHANNELS[5], (_event, folder: unknown) => recent.played(folder));
 
     /** Open a file and check that it is the file of the snapshot. */
     const openChecked = async (t: Token, rel: string, entry: Entry) => {
@@ -237,7 +239,8 @@ export async function installTakeHandler(options: TakeHandlerOptions): Promise<T
         async recordPick(folder: string, options: {recent?: boolean} = {}) {
             const real = await realpath(folder);
             pick(real);
-            if (options.recent) await recent.add(real);
+            // a pick of the player dialog is saved only when a take opens from it (5.10, Q988)
+            if (options.recent) recent.pend(folder, real);
         },
         recent: () => recent.list(),
         dialogFolder: () => dialogFolder(recent.list(), options.recordingsFolder, app.getPath('home')),

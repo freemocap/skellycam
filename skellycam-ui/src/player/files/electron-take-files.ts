@@ -7,6 +7,7 @@ interface TakeBridge {
     recent(): Promise<string[]>;
     openRecent(folder: string): Promise<string>;
     clearRecent(): Promise<void>;
+    played(folder: string): Promise<boolean>;
 }
 
 const takeBridge = () => {
@@ -20,6 +21,8 @@ export const recentTakeFolders = () => takeBridge().recent();
 /** Open an entry of the list with no dialog; fails with "folder gone" when the check of 5.10 fails. */
 export const openRecentTakeFolder = (folder: string) => takeBridge().openRecent(folder);
 export const clearRecentTakeFolders = () => takeBridge().clearRecent();
+/** A take opened from `folder`: a pick of the player dialog of this run is saved (5.10, Q988). */
+export const takeFolderPlayed = (folder: string) => takeBridge().played(folder);
 
 export async function electronTakeFiles(folderPath: string): Promise<TakeFiles> {
     const bridge = takeBridge();

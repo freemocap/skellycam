@@ -10,7 +10,7 @@ import { serverUrls } from "@/services/server/server-helpers/server-urls";
 import { backendFetch } from "@/services/electron-ipc/backend-fetch";
 import { useElectronIPC } from "@/services";
 import { folderNameOf, routeTake, trimFolder } from "./take-route";
-import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders } from "../../player/index.ts";
+import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "../../player/index.ts";
 import { useTranslation } from "react-i18next";
 import ButtonSm from "../ui-components/ButtonSm";
 import SubactionHeader from "../ui-components/SubactionHeader";
@@ -257,6 +257,11 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   // -----------------------------------------------------------------------
   // Load a specific recording
   // -----------------------------------------------------------------------
+  // A take opened from a folder: the main process saves it when it is a pick of the player dialog (5.10, Q988)
+  const reportPlayed = useCallback((folder: string) => {
+    if (isElectron && folder) takeFolderPlayed(folder).then((saved) => { if (saved) void readRecent(); }, () => undefined);
+  }, [isElectron, readRecent]);
+
   const loadRecording = useCallback(
     async (recording: RecordingEntry) => {
       setIsLoadingRecording(true);
@@ -269,6 +274,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         const route = recording.path ? await routeTake(recording.path) : "video";
         if (route === "canvas") {
           onRecordingLoaded([], recording.name, recording.path, recording.fps ?? undefined);
+          reportPlayed(recording.path);
           return;
         }
         // L7: the player opens only a folder that the user picked in the dialog; today's player cannot play a new take
@@ -328,6 +334,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         const recFps = recording.fps ?? undefined;
 
         onRecordingLoaded(videos, recording.name, recording.path, recFps);
+        reportPlayed(recording.path);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Load failed");
       } finally {
@@ -335,7 +342,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         setLoadingPath(null);
       }
     },
-    [onRecordingLoaded, api, t],
+    [onRecordingLoaded, api, t, reportPlayed],
   );
 
   // Auto-load a recording if initialLoadPath is provided
@@ -365,9 +372,8 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     if (!isElectron || !api) return;
     const result: string | null = await api.fileSystem.selectDirectory.mutate({ player: true });
     if (!result) return;
-    void readRecent();
     openPicked(result);
-  }, [api, isElectron, openPicked, readRecent]);
+  }, [api, isElectron, openPicked]);
 
   // A click on a recently opened folder opens it with no dialog, after the check of the main process (5.10)
   const handleOpenRecent = useCallback(async (folder: string) => {
@@ -375,6 +381,11 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
       openPicked(await openRecentTakeFolder(folder));
       void readRecent();
     } catch (e) {
+      // "drive not connected" (Q987): a message, the entry stays and keeps the focus
+      if (String(e).includes("drive not connected")) {
+        setError(t("recentDriveNotConnected", "The drive of this folder is not connected. Connect it and try again."));
+        return;
+      }
       // "folder gone": a message; "folder not allowed" (a list that another window changed): no message
       if (String(e).includes("folder gone")) {
         setError(t("recentFolderGone", "This folder no longer exists or was moved. It was removed from Recently Opened."));

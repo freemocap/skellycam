@@ -64,7 +64,6 @@ These entries are `accepted`.
 | [318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) | Q942 to Q955: SKZ8, W3VD, FP47, CM9S, C47T and WP77 (in part) accepted; three locales; Q950 marks; later lanes; Q946 open | accepted |
 | [D6YZ](entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md) | Q961, Q973 to Q975: `dom/server-spawn` merges; stdout stays dropped; YR3G accepted once safe; the packaged app tried after the merge | accepted |
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
-| [MA1J](entries/MA1J-decisions-of-the-user-on-q983-to-q988.md) | Q983 to Q988: the player dialog only, a click to the top, a link swap is missing, clear keeps the run; an offline drive stays; saved only after a take opens | accepted |
 
 ### Proposed
 

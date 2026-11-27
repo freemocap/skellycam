@@ -324,5 +324,6 @@
   "portInUseDetail": "Another program, or another copy of SkellyCam, uses this port. Close it, then click “Launch server” in the connection menu, or restart SkellyCam.",
   "recentlyOpened": "Recently Opened",
   "clearList": "Clear list",
-  "recentFolderGone": "This folder no longer exists or was moved. It was removed from Recently Opened."
+  "recentFolderGone": "This folder no longer exists or was moved. It was removed from Recently Opened.",
+  "recentDriveNotConnected": "The drive of this folder is not connected. Connect it and try again."
 }

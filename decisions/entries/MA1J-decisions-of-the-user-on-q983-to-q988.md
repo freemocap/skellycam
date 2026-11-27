@@ -1,8 +1,9 @@
 # MA1J — Decisions of the user on Q983 to Q988 (the recently opened folders)
 
-**Status:** accepted, 2026-11-27 (user, Q983 to Q988; the coordinator asked the questions of
-[ADR-FHP6](FHP6-choices-of-the-recently-opened-take-folders-lane.md) and relayed the answers; commit to
-dom/player-recent-ci).
+**Status:** absorbed into [`specs/player.md#510-recently-opened-folders-agent-41`](../../specs/player.md#510-recently-opened-folders-agent-41),
+2026-11-27 (commit to dom/player-recent-ci; was accepted, 2026-11-27 (user, Q983 to Q988; the coordinator asked the
+questions of [ADR-FHP6](FHP6-choices-of-the-recently-opened-take-folders-lane.md) and relayed the answers; commit to
+dom/player-recent-ci)).
 
 ## Decision
 

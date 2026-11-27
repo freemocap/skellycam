@@ -50,17 +50,33 @@ export async function readRecent(file: string): Promise<string[]> {
     }
 }
 
+/** A folder where Linux and macOS mount a removable drive: directly below /Volumes, /mnt or /media, or directly below
+ * /media/<name> or /run/media/<name> (5.10, ADR-FHP6). */
+export const isMountFolder = (p: string) => /^\/(Volumes|mnt|media)\/[^/]+$|^\/(run\/)?media\/[^/]+\/[^/]+$/.test(p);
+
+/** The drive of an entry is not connected (Q987): the first folder of its path, from the root down, that stat
+ * cannot read is the drive root on Windows, or a mount folder on Linux and macOS. */
+async function driveNotConnected(entry: string): Promise<boolean> {
+    const root = path.parse(entry).root;
+    let p = root;
+    for (const part of ['', ...entry.slice(root.length).split(/[\\/]/).filter(Boolean)]) {
+        p = part ? path.join(p, part) : p;
+        if (await stat(p).then(() => false, () => true)) return process.platform === 'win32' ? p === root : isMountFolder(p);
+    }
+    return false;
+}
+
 /** The check at a click (Q965): `asked` must be an entry, and the stored path must still be the real path of a folder. */
-export async function checkRecent(list: readonly string[], asked: unknown): Promise<{ok: true; folder: string} | {ok: false; reason: 'not listed' | 'gone'}> {
+export async function checkRecent(list: readonly string[], asked: unknown): Promise<{ok: true; folder: string} | {ok: false; reason: 'not listed' | 'gone' | 'offline'}> {
     const entry = typeof asked === 'string' ? list.find(p => same(p, asked)) : undefined;
     if (entry === undefined) return {ok: false, reason: 'not listed'};
     try {
         const real = await realpath(entry);
         if (same(real, entry) && (await stat(real)).isDirectory()) return {ok: true, folder: entry};
     } catch {
-        // each realpath or stat error (missing, no access, busy) is gone (5.10)
+        // each realpath or stat error (missing, no access, busy) fails the check (5.10)
     }
-    return {ok: false, reason: 'gone'};
+    return {ok: false, reason: (await driveNotConnected(entry)) ? 'offline' : 'gone'};
 }
 
 /** The folder that the player dialog opens at: the top entry; with an empty list, the recordings folder when it
@@ -74,6 +90,8 @@ export async function dialogFolder(list: readonly string[], recordingsFolder: st
  * the list in memory. */
 export async function recentStore(file: string) {
     let recent = await readRecent(file);
+    // the picks of the player dialog of this run, saved only when a take opens from them (Q988)
+    let pending: {raw: string; real: string}[] = [];
     let saving = Promise.resolve();
     const set = (list: string[]) => {
         recent = list;
@@ -87,12 +105,25 @@ export async function recentStore(file: string) {
     };
     return {
         list: (): readonly string[] => recent,
-        add: (real: string) => set(addRecent(recent, real)),
+        /** A pick of the player dialog: `raw` as the dialog gave it, `real` its real path. */
+        pend: (raw: string, real: string) => {
+            pending = [{raw, real}, ...pending.filter(p => !same(p.real, real))];
+        },
+        /** A take opened from `asked` (Q988): a pending pick with that dialog or real path is saved, and true. */
+        async played(asked: unknown): Promise<boolean> {
+            const pick = typeof asked === 'string' ? pending.find(p => same(p.raw, asked) || same(p.real, asked)) : undefined;
+            if (!pick) return false;
+            pending = pending.filter(p => p !== pick);
+            await set(addRecent(recent, pick.real));
+            return true;
+        },
         clear: () => set([]),
         /** A click: `onOpen` gets the stored path, the entry moves to the top. Fails with "folder not allowed" for a
-         * path that is no entry, also one that a clear removed during the check, and with "folder gone". */
+         * path that is no entry, also one that a clear removed during the check, with "drive not connected" (the
+         * entry stays, Q987) and with "folder gone". */
         async open(asked: unknown, onOpen: (folder: string) => void): Promise<string> {
             const check = await checkRecent(recent, asked);
+            if (!check.ok && check.reason === 'offline') throw new Error('drive not connected');
             if (!check.ok && check.reason === 'gone') {
                 await set(recent.filter(p => !same(p, asked as string)));
                 throw new Error('folder gone');
