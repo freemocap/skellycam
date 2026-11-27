@@ -339,7 +339,7 @@ test('T-PLAY-62 which folders open: recordings folder, dialog picks, links', asy
     expect((await bridgeOpen(h.page, outside)).token).toMatch(/^[0-9a-f]{32}$/);
     await h.relaunch();
     await expect(bridgeOpen(h.page, outside), 'a pick ends with the run of the app').rejects.toThrow(/folder not allowed/);
-    expect(await recentOf(h.page), 'the entry stays in the list').toEqual([realpathSync(outside)]);
+    expect(await recentOf(h.page), 'the entry stays in the list').toEqual([realpathSync.native(outside)]);
     expect(filesBelow(h), 'no file is added or changed outside userData').toEqual(filesBefore);
     expect(filesHolding(h, 'outside_take'), 'only the recently opened list holds the path of the pick')
         .toEqual([path.relative(h.root, path.join(h.userData, 'recent-take-folders.json'))]);
@@ -414,10 +414,12 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     const linkKind = process.platform === 'win32' ? 'junction' : 'dir';
     const [a, b, s] = ['recent_a', 'recent_b', 'recent_target'].map(n => path.join(h.root, n));
     [a, b, s].forEach((f, i) => patternFile(path.join(f, 'synchronized_videos', 'c.mkv'), 4 * KiB, 20 + i));
-    const [ra, rb, rs] = [a, b, s].map(f => realpathSync(f));
+    // the real paths, as the product's fs.promises.realpath gives them: the JS realpathSync keeps an 8.3 short name
+    const [ra, rb, rs] = [a, b, s].map(f => realpathSync.native(f));
     const file = path.join(h.userData, 'recent-take-folders.json');
     const onDisk = () => JSON.parse(readFileSync(file, 'utf8'));
-    await recordPick(h, a, {recent: true});
+    // the pick stores the real path whatever the spelling of the dialog result: another case on Windows
+    await recordPick(h, process.platform === 'win32' ? a.toUpperCase() : a, {recent: true});
     await recordPick(h, b, {recent: true});
     expect(await recentOf(h.page)).toEqual([rb, ra]);
     expect(onDisk()).toEqual({version: 1, folders: [rb, ra]});
@@ -458,7 +460,7 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     const old = path.join(h.root, 'old_pick');
     patternFile(path.join(old, 'synchronized_videos', 'o.mkv'), 4 * KiB, 25);
     const oldFile = path.join(h.userData, 'picked-take-folders.json');
-    writeFileSync(oldFile, JSON.stringify([realpathSync(old)]));
+    writeFileSync(oldFile, JSON.stringify([realpathSync.native(old)]));
     const oldBytes = readFileSync(oldFile);
     const hand = (n: number) => path.join(h.root, `hand_${n}`);
     writeFileSync(file, JSON.stringify({version: 1, folders: [3, 'relative/x', '\\\\host\\share\\x', hand(1), hand(2), hand(1), hand(3), hand(4), hand(5), hand(6)]}));

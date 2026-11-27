@@ -1,7 +1,7 @@
 // Unit tests of the recently opened folders (specs/player.md 5.10; ADR-8J08, ADR-FHP6): T-PLAY-87, T-PLAY-88,
 // T-PLAY-90 and T-PLAY-91.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,8 +12,10 @@ const win = process.platform === 'win32';
 const abs = (name: string) => path.resolve(os.tmpdir(), 'recent-test', name);
 const fileOf = (folders: unknown, version: unknown = 1) => JSON.stringify({version, folders});
 
+/** A temporary folder by its real path, as a pick stores it. `realpathSync.native`, as the product's
+ * `fs.promises.realpath`: the JS `realpathSync` keeps an 8.3 short name (`RUNNER~1` on a CI runner) and the case. */
 function tempDir(t: {after(fn: () => void): void}): string {
-    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'skellycam-recent-')));
+    const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'skellycam-recent-')));
     t.after(() => rmSync(dir, {recursive: true, force: true}));
     return dir;
 }
@@ -102,6 +104,20 @@ test('T-PLAY-88 the check at the click: a listed real folder passes with its sto
     assert.deepEqual(await checkRecent([], a), {ok: false, reason: 'not listed'});
     assert.deepEqual(await checkRecent([a], a.toUpperCase()), win ? {ok: true, folder: a} : {ok: false, reason: 'not listed'},
         'another case finds the stored entry on Windows only');
+});
+
+/** The 8.3 short form of a path (Windows), or the path itself when the volume makes no short names. */
+const shortOf = (p: string) =>
+    spawnSync('cmd', ['/d', '/s', '/c', `"for %I in ("${p}") do @echo %~sI"`], {encoding: 'utf8', windowsVerbatimArguments: true}).stdout.trim();
+
+test('T-PLAY-88 an entry in the 8.3 short form is not a real path: gone (Windows)', {skip: win ? false : 'no 8.3 names'}, async t => {
+    const a = path.join(tempDir(t), 'long_folder_name_a');
+    mkdirSync(a);
+    const short = shortOf(a);
+    if (short.toLowerCase() === a.toLowerCase()) return t.skip('this volume makes no 8.3 names');
+    assert.equal(realpathSync.native(short), a, 'the real path is the long form');
+    assert.deepEqual(await checkRecent([a], a), {ok: true, folder: a});
+    assert.deepEqual(await checkRecent([short], short), {ok: false, reason: 'gone'});
 });
 
 test('T-PLAY-88 the check at the click: deleted, replaced by a link, a file, a link path are gone', async t => {
