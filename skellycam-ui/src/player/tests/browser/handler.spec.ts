@@ -62,7 +62,10 @@ const recordPick = (h: Harness, folder: string, options?: {recent: boolean}) =>
     h.app.evaluate((_e, [f, o]) => (globalThis as never as {__harness: {recordPick(f: string, o?: {recent: boolean}): Promise<void>}}).__harness.recordPick(f, o),
         [folder, options] as const);
 
-type RecentBridge = {recent(): Promise<string[]>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
+type RecentBridge = {recent(): Promise<string[]>; played(f: string): Promise<boolean>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
+/** The page reports that a take opened from a folder (5.10, Q988). */
+const played = (page: Page, folder: string): Promise<boolean> =>
+    page.evaluate(f => (window as never as {skellycamTake: RecentBridge}).skellycamTake.played(f), folder);
 const recentOf = (page: Page): Promise<string[]> =>
     page.evaluate(() => (window as never as {skellycamTake: RecentBridge}).skellycamTake.recent());
 const openRecent = (page: Page, folder: string): Promise<string> =>
@@ -336,6 +339,7 @@ test('T-PLAY-62 which folders open: recordings folder, dialog picks, links', asy
     expect(await recentOf(h.page), 'the page calls add no entry to the recently opened list').toEqual([]);
     // a pick of the player dialog allows it for the run of the app; after a restart only a click opens it (5.10)
     await recordPick(h, outside, {recent: true});
+    expect(await played(h.page, outside), 'a take opens from the pick (Q988)').toBe(true);
     expect((await bridgeOpen(h.page, outside)).token).toMatch(/^[0-9a-f]{32}$/);
     await h.relaunch();
     await expect(bridgeOpen(h.page, outside), 'a pick ends with the run of the app').rejects.toThrow(/folder not allowed/);
@@ -419,13 +423,24 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     const file = path.join(h.userData, 'recent-take-folders.json');
     const onDisk = () => JSON.parse(readFileSync(file, 'utf8'));
     // the pick stores the real path whatever the spelling of the dialog result: another case on Windows
-    await recordPick(h, process.platform === 'win32' ? a.toUpperCase() : a, {recent: true});
+    const aPicked = process.platform === 'win32' ? a.toUpperCase() : a;
+    await recordPick(h, aPicked, {recent: true});
     await recordPick(h, b, {recent: true});
+    expect(await recentOf(h.page), 'a pick is saved only after a take opens from it (Q988)').toEqual([]);
+    expect(await played(h.page, aPicked)).toBe(true);
+    expect(await played(h.page, b)).toBe(true);
+    // C is picked but no take opens from it: readable for the run, never saved
+    const c = path.join(h.root, 'recent_c');
+    patternFile(path.join(c, 'synchronized_videos', 'c.mkv'), 4 * KiB, 26);
+    await recordPick(h, c, {recent: true});
+    expect((await bridgeOpen(h.page, c)).token, 'a pick that does not play is readable for the run').toMatch(token);
     expect(await recentOf(h.page)).toEqual([rb, ra]);
     expect(onDisk()).toEqual({version: 1, folders: [rb, ra]});
     expect(await dialogFolderOf(h), 'the dialog opens at the top entry').toBe(rb);
     await h.relaunch();
     await expect(bridgeOpen(h.page, a), 'an entry is no pick after a restart').rejects.toThrow(/folder not allowed/);
+    await expect(bridgeOpen(h.page, c), 'C was not saved').rejects.toThrow(/folder not allowed/);
+    expect(await played(h.page, c), 'a pick of an earlier run cannot be saved').toBe(false);
     const before = readFileSync(file);
     await expect(openRecent(h.page, path.join(h.root, 'not_listed')), 'a path that is no entry').rejects.toThrow(/folder not allowed/);
     await expect(openRecent(h.page, s), 'a real folder that is no entry').rejects.toThrow(/folder not allowed/);
@@ -449,6 +464,7 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     expect(await recentOf(h.page)).toEqual([]);
     // clear
     await recordPick(h, s, {recent: true});
+    await played(h.page, s);
     expect(await recentOf(h.page)).toEqual([rs]);
     await clearRecent(h.page);
     expect(await recentOf(h.page)).toEqual([]);

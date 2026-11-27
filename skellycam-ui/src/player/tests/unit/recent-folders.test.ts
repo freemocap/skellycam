@@ -1,12 +1,12 @@
-// Unit tests of the recently opened folders (specs/player.md 5.10; ADR-8J08, ADR-FHP6): T-PLAY-87, T-PLAY-88,
-// T-PLAY-90 and T-PLAY-91.
+// Unit tests of the recently opened folders (specs/player.md 5.10; ADR-8J08, ADR-MA1J, ADR-FHP6): T-PLAY-87, T-PLAY-88,
+// T-PLAY-90, T-PLAY-91, T-PLAY-93 and T-PLAY-94.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {RECENT_FILE, addRecent, checkRecent, dialogFolder, parseRecent, readRecent, recentStore, recentText} from '../../main/recent-folders.ts';
+import {RECENT_FILE, addRecent, checkRecent, dialogFolder, isMountFolder, parseRecent, readRecent, recentStore, recentText} from '../../main/recent-folders.ts';
 
 const win = process.platform === 'win32';
 const abs = (name: string) => path.resolve(os.tmpdir(), 'recent-test', name);
@@ -150,8 +150,10 @@ test('T-PLAY-90 the store: a click opens a listed folder, moves it to the top an
     const file = path.join(dir, 'data', RECENT_FILE);
     const store = await recentStore(file);
     assert.deepEqual(store.list(), [], 'no file');
-    await store.add(a);
-    await store.add(b);
+    for (const p of [a, b]) {
+        store.pend(p, p);
+        assert.equal(await store.played(p), true);
+    }
     assert.deepEqual(store.list(), [b, a]);
     const opened: string[] = [];
     assert.equal(await store.open(a, f => opened.push(f)), a);
@@ -174,7 +176,8 @@ test('T-PLAY-90 the store: a clear during the check of a click opens nothing and
     mkdirSync(a);
     const file = path.join(dir, RECENT_FILE);
     const store = await recentStore(file);
-    await store.add(a);
+    store.pend(a, a);
+    await store.played(a);
     const opened: string[] = [];
     const click = store.open(a, f => opened.push(f));
     const cleared = store.clear();   // runs while the click waits for its realpath
@@ -196,4 +199,67 @@ test('T-PLAY-91 the dialog folder: the top entry; with an empty list the recordi
     rmSync(recordings);
     mkdirSync(recordings);
     assert.equal(await dialogFolder([], recordings, home), recordings);
+});
+
+/** A drive letter with no drive (Windows), or null. */
+function freeDrive(): string | null {
+    for (const l of 'ZYXWVUTSRQPONMLKJIHGFED') if (!existsSync(`${l}:\\`)) return `${l}:\\`;
+    return null;
+}
+
+test('T-PLAY-93 the mount folders of Linux and macOS', () => {
+    for (const p of ['/Volumes/USB', '/mnt/usb', '/media/usb', '/media/dom/USB DISK', '/run/media/dom/USB']) assert.equal(isMountFolder(p), true, p);
+    for (const p of ['/', '/Volumes', '/mnt', '/media', '/run/media', '/run/media/dom', '/mnt/usb/takes', '/srv/takes', '/media/dom/USB/takes', 'C:\\takes'])
+        assert.equal(isMountFolder(p), false, p);
+});
+
+test('T-PLAY-93 an entry on a drive that is not connected stays, with its own error (Windows)', {skip: win ? false : 'Windows drive letters'}, async t => {
+    const drive = freeDrive();
+    if (!drive) return t.skip('no free drive letter');
+    const entry = path.join(drive, 'takes', 't1');
+    assert.deepEqual(await checkRecent([entry], entry), {ok: false, reason: 'offline'});
+    const dir = tempDir(t);
+    const gone = path.join(dir, 'take_gone');
+    const file = path.join(dir, RECENT_FILE);
+    writeFileSync(file, recentText([entry, gone]));
+    const store = await recentStore(file);
+    const before = readFileSync(file, 'utf8');
+    const opened: string[] = [];
+    await assert.rejects(store.open(entry, f => opened.push(f)), /drive not connected/);
+    assert.deepEqual(store.list(), [entry, gone], 'the entry stays');
+    assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+    await assert.rejects(store.open(gone, f => opened.push(f)), /folder gone/, 'a missing folder on a connected drive');
+    assert.deepEqual(store.list(), [entry], 'it leaves the list');
+    assert.deepEqual(opened, []);
+});
+
+test('T-PLAY-93 an entry below a mount folder that is not there is not connected (Linux and macOS)', {skip: win ? 'POSIX paths' : false}, async t => {
+    const parent = ['/mnt', '/Volumes', '/media'].find(p => existsSync(p));
+    if (!parent) return t.skip('no /mnt, /Volumes or /media');
+    const entry = path.join(parent, `skellycam-absent-${process.pid}`, 'takes', 't1');
+    assert.deepEqual(await checkRecent([entry], entry), {ok: false, reason: 'offline'});
+    const missing = path.join(tempDir(t), 'take_gone');
+    assert.deepEqual(await checkRecent([missing], missing), {ok: false, reason: 'gone'});
+});
+
+test('T-PLAY-94 a pick is saved only after a take opens from it', async t => {
+    const dir = tempDir(t);
+    const [a, b] = ['take_a', 'take_b'].map(n => path.join(dir, n));
+    const file = path.join(dir, RECENT_FILE);
+    const store = await recentStore(file);
+    store.pend(a, a);
+    assert.deepEqual(store.list(), [], 'a pick alone is not saved');
+    assert.equal(await store.played(a), true);
+    assert.deepEqual(store.list(), [a]);
+    assert.deepEqual(parseRecent(readFileSync(file, 'utf8')), [a]);
+    assert.equal(await store.played(a), false, 'a second played of the same pick');
+    store.pend(b, b);
+    assert.equal(await store.played(path.join(dir, 'other')), false, 'a path that is no pending pick');
+    assert.deepEqual(store.list(), [a], 'B, a pick that did not play, is not saved');
+    const raw = win ? a.toUpperCase() : `${a}/`;
+    store.pend(raw, a);
+    assert.equal(await store.played(b), true);
+    assert.deepEqual(store.list(), [b, a]);
+    assert.equal(await store.played(raw), true, 'by the path of the dialog');
+    assert.deepEqual(store.list(), [a, b], 'the repeat pick moves to the top');
 });
