@@ -201,7 +201,12 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Recently opened folders** (`player.md` 5.10): not done yet, the user checks by hand the dialog start folder, the
   `api.ts` wiring and the section; the user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
 - **Test layout moves** ([ADR-AT2R](entries/AT2R-decision-of-the-user-on-the-test-layout-q994.md)), a later lane at a
-  quiet moment, moves only: the 39 loose test files of `skellycam/tests/` into subject folders; the UI tests outside
-  `tests/unit/` and `tests/browser/` (`components/playback/tests`, `store/slices`, `electron/main/services/tests`,
-  `e2e/`, `tests/`); the test tables of the specs and the workflow path filters in the same change. First put
-  item 6 of [ADR-PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) to the user.
+  quiet moment with no open lanes, moves only, no test content changed:
+  - The 39 loose test files of `skellycam/tests/` into subject folders, for example `server/`, `camera_group/`,
+    `playback/` and `config/`. It first checks the odd files (`test_hardware_regressions.py`, `test_usb_connection.py`).
+    No spec names 26 of them: the lane puts their subject folder to the user.
+  - The UI tests outside `tests/unit/` and `tests/browser/`: `skellycam-ui/src/components/playback/tests/`,
+    `skellycam-ui/src/store/slices/`, `skellycam-ui/electron/main/services/tests/`, `skellycam-ui/e2e/example.spec.ts`,
+    `skellycam-ui/tests/graceful-python-shutdown.test.mjs`.
+  - The test tables of the specs and the workflow path filters change in the same change. First put item 6 of
+    [ADR-PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) to the user.

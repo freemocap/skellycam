@@ -82,8 +82,9 @@ The top folder tells what a test needs installed:
 | `skellycam-ui/` | Node and the npm packages of `skellycam-ui/package.json` |
 | `tools/tests/` | Only pytest, from the dev group of `pyproject.toml`. No file in `tools/` imports the product. `tools/tests/test_tools_import_no_product.py` checks this. |
 
-Below `skellycam/tests/`, each folder holds the tests of one subject. The subject is the subject of
-the spec that owns the tests. One subject can have more than one spec. For example,
+Below a top folder, each folder holds the tests of one subject. The subject is the subject of the
+spec that owns the tests. One subject can have more than one spec
+([ADR-PJH3](decisions/entries/PJH3-choices-of-the-test-layout-rule-lane.md)). For example,
 `skellycam/tests/capture/` holds the tests of `specs/windows-capture.md`, `specs/unix-capture.md`
 and `specs/camera-requests.md`.
 

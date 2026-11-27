@@ -20,13 +20,13 @@ The user answered "yes" to Q994. The answer accepts the recommendation of the qu
    - It moves the loose test files of `skellycam/tests/` into subject folders, for example `server/`,
      `camera_group/`, `playback/` and `config/`. It first checks the odd files, for example
      `test_hardware_regressions.py` and `test_usb_connection.py`.
-   - It renames each UI test folder that is not `tests/unit/` or `tests/browser/`. The user named
+   - It renames each UI test folder that is not `tests/unit/` or `tests/browser/`. The question named
      `components/playback/tests`, `store/slices` and `electron/main/services/tests`.
    - The same change updates the test tables of the specs and the path filters of the workflows.
 
 ## Reason
 
-The words of the user, above.
+The user accepted the recommendation of Q994.
 
 ## Open work
 
