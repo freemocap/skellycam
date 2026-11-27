@@ -200,3 +200,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   feature text of `content.config` (`preview-4b.md` 5.9).
 - **Recently opened folders** (`player.md` 5.10): not done yet, the user checks by hand the dialog start folder, the
   `api.ts` wiring and the section; the user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
+- **Test layout moves** ([ADR-AT2R](entries/AT2R-decision-of-the-user-on-the-test-layout-q994.md)), a later lane at a
+  quiet moment, moves only: the 39 loose test files of `skellycam/tests/` into subject folders; the UI tests outside
+  `tests/unit/` and `tests/browser/` (`components/playback/tests`, `store/slices`, `electron/main/services/tests`,
+  `e2e/`, `tests/`); the test tables of the specs and the workflow path filters in the same change. First put
+  item 6 of [ADR-PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) to the user.

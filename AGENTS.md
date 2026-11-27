@@ -68,6 +68,34 @@ rule, the line ends, the other-systems rule and the kit text.
 Report each new test failure to the user.
 Fix the failures of one root cause in one PR.
 
+### Test layout
+
+A folder tells what a test needs installed and what the test is about. A marker tells under what
+condition a test runs. Do not make a folder for a condition
+([ADR-AT2R](decisions/entries/AT2R-decision-of-the-user-on-the-test-layout-q994.md)).
+
+The top folder tells what a test needs installed:
+
+| Folder | What the test needs |
+|---|---|
+| `skellycam/tests/` | The product, installed with `uv sync` |
+| `skellycam-ui/` | Node and the npm packages of `skellycam-ui/package.json` |
+| `tools/tests/` | Only pytest, from the dev group of `pyproject.toml`. No file in `tools/` imports the product. `tools/tests/test_tools_import_no_product.py` checks this. |
+
+Below `skellycam/tests/`, each folder holds the tests of one subject. The subject is the subject of
+the spec that owns the tests. One subject can have more than one spec. For example,
+`skellycam/tests/capture/` holds the tests of `specs/windows-capture.md`, `specs/unix-capture.md`
+and `specs/camera-requests.md`.
+
+In `skellycam-ui/`, a test file is in a folder `tests/unit/` (the Node test runner) or
+`tests/browser/` (Playwright).
+
+A marker gives the condition under which a test runs, for example `pace`, `capture_timing`,
+`capture_local`, `camera_hardware`, `ring_slow` or `recorder_slow`. The list `markers` in
+`[tool.pytest.ini_options]` of `pyproject.toml` gives each marker and its condition.
+
+Some tests are not in this layout yet. Their moves are in [open-work.md](decisions/open-work.md).
+
 ## 4. Project Rules
 
 Pin each Python package, npm package, git revision, CI action and toolchain to one exact version.
