@@ -526,9 +526,9 @@ of option B with threads and process splits is open work, not 6a (14.4) [Y2].
 ### 5.10 Recently opened folders [agent 41]
 
 The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
-[ADR-8J08](../decisions/entries/8J08-decisions-of-the-user-on-the-recently-opened-take-folders.md). The details that
-the user did not decide are in [ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md)
-(proposed), marked [agent 41].
+[ADR-8J08](../decisions/entries/8J08-decisions-of-the-user-on-the-recently-opened-take-folders.md), and Q983 to Q988 of
+[ADR-MA1J](../decisions/entries/MA1J-decisions-of-the-user-on-q983-to-q988.md). The details that the user did not decide are in
+[ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) (proposed), marked [agent 41].
 
 **The list.**
 
@@ -538,12 +538,18 @@ the user did not decide are in [ADR-FHP6](../decisions/entries/FHP6-choices-of-t
   recording folder" and "Open the folder dialog" of the recording browser (10). The main process stores the real
   path of the pick (`fs.promises.realpath`, the native call), as the pick of 5.3 (Q965). On Windows it expands an 8.3
   short name and gives the case on disk, so the entry is the same whatever the spelling of the dialog result. An 8.3
-  short form in the file is not a real path and fails the check at the click [agent 41]. The entry goes into the list at the pick, before
-  the player reads the folder; a folder that does not play is also an entry [agent 41]. The other folder dialogs
-  of the app (the base recording folder, the video folder of the menu) add no entry [agent 41].
-- A pick of a folder that is in the list (the same path: case ignored on Windows, as in 5.3) moves that entry to
-  the top. The pick of a sixth folder drops the last entry (Q966).
-- A click on an entry that passes the check below moves the entry to the top [agent 41].
+  short form in the file is not a real path and fails the check at the click [agent 41]. The other folder dialogs
+  of the app (the base recording folder, the video folder of the menu) add no entry and stay as they are (Q983).
+- A pick goes into the list only when a take opens from it (Q988). Until then it is a pending pick of the run:
+  it is readable for the run (5.3), and it is not saved. A pick that does not play is never saved. "A take opens"
+  is the success point of the open of the recording browser (10) [agent 41]: on the canvas route the handler gave
+  a token and `isTakeFolder` is true; on the video route the backend answered with the list of videos. Then the
+  page calls `played(folder)` with the path of the pick. After a pick that does not play, the dialog start folder
+  does not change: it stays the top entry [agent 41].
+- A take that opens from a pick of a folder that is in the list (the same path: case ignored on Windows, as in 5.3)
+  moves that entry to the top. A sixth folder drops the last entry (Q966).
+- A click on an entry that passes the check below moves the entry to the top, so the dialog next opens at the
+  folder last opened by either route (Q984).
 - A pick whose real path fails the item rules of the file below (for example a UNC path) is a pick for the run
   (5.3), and it adds no entry [agent 41].
 
@@ -574,9 +580,13 @@ the user did not decide are in [ADR-FHP6](../decisions/entries/FHP6-choices-of-t
   a real path (a path through a link, a path with `..`, or another case on Linux and macOS) fails that check.
 - An old `picked-take-folders.json` is not read and not deleted (Q968).
 
-**The calls.** The bridge of 4.3 step 2 gets three calls, on three new channels of `TAKE_CHANNELS`:
+**The calls.** The bridge of 4.3 step 2 gets four calls, on four new channels of `TAKE_CHANNELS`:
 
 - `recent(): Promise<string[]>` (`skellycam-take:recent`) gives the list, most recent first.
+- `played(folder: string): Promise<boolean>` (`skellycam-take:played`): a take opened from `folder` (Q988). The
+  main process saves the pending pick whose path, as the dialog gave it or as its real path, is the same as
+  `folder`, and the call returns true. For any other `folder` it returns false and nothing changes. Thus a page can
+  save only a folder that the user picked in the dialog of the player in this run [agent 41].
 - `openRecent(folder: string): Promise<string>` (`skellycam-take:open-recent`). The main process takes the entry
   whose path is the same as `folder`. A `folder` that is no entry fails with the error "folder not allowed", and
   nothing changes. Then the main process checks the entry again (Q965): `fs.realpath` of the stored path succeeds,
@@ -584,19 +594,27 @@ the user did not decide are in [ADR-FHP6](../decisions/entries/FHP6-choices-of-t
   (missing, no access, busy) fails the check [agent 41]. When the check passes and the entry is still in the list
   (a "Clear list" during the check removes it: then the call fails with "folder not allowed" and opens nothing),
   the stored path becomes a pick of the run (5.3), the entry moves to the top, and the call returns the stored
-  path. The page then opens the folder as after a dialog pick. When the check fails, the entry leaves the list,
-  the file is written, and the call fails with the error "folder gone" (Q967). A folder that was replaced by a
-  link fails the check in the same way [agent 41].
+  path. The page then opens the folder as after a dialog pick. When the check fails and the drive of the entry is
+  not connected (below), the entry stays in the list, nothing is written, and the call fails with the error "drive
+  not connected" (Q987). When the check fails on a connected drive, the entry leaves the list, the file is written,
+  and the call fails with the error "folder gone" (Q967). A folder that was replaced by a link fails the check in
+  the same way (Q985).
+- The drive of an entry is not connected when the first folder of its path, from the root down, that `stat` cannot
+  read is: on Windows the drive root (`D:\`); on Linux and macOS a mount folder, that is a folder directly below
+  `/Volumes`, `/mnt` or `/media`, or directly below `/media/<name>` or `/run/media/<name>` (Q987; the rule for
+  Linux and macOS is [agent 41] and [NV]).
 - `clearRecent(): Promise<void>` (`skellycam-take:clear-recent`) empties the list and writes the file with an empty
-  `folders` (Q967). It ends no pick of the run [agent 41].
+  `folders` (Q967). It ends no pick of the run: a folder already opened in this run stays openable until the app
+  quits (Q986).
 - No call adds a path to the list (Q965). The page asks by the path of an entry that `recent()` gave, and the main
   process uses only the stored entry [agent 41]. The page sees the paths of the list; `selectDirectory` gives the
   page the path of a pick today too.
 - `TakeHandler` gets `recent()`, `dialogFolder()` (below), and a second argument of `recordPick`:
-  `recordPick(folder, {recent: true})` is a pick of the player dialog [agent 41]. `installTakeHandler` keeps its one
+  `recordPick(folder, {recent: true})` is a pick of the player dialog, pending until `played` [agent 41]. `installTakeHandler` keeps its one
   option `recordingsFolder` (4.3).
-- The page client `files/electron-take-files.ts` exports the three calls as `recentTakeFolders()`,
-  `openRecentTakeFolder(folder)` and `clearRecentTakeFolders()`, and `index.ts` exports them [agent 41].
+- The page client `files/electron-take-files.ts` exports the four calls as `recentTakeFolders()`,
+  `takeFolderPlayed(folder)`, `openRecentTakeFolder(folder)` and `clearRecentTakeFolders()`, and `index.ts` exports
+  them [agent 41].
 
 **The dialog.** The folder dialog of the player opens at the top entry of the list (Q957). With an empty list it
 opens at the recordings folder when that is a folder, else at the home folder (`app.getPath('home')`): an explicit
@@ -612,8 +630,10 @@ host asks for this dialog with `fileSystem.selectDirectory({player: true})`, whi
 when the list is not empty. It has one button for each entry, with the folder name; the tooltip of the button is
 the full path. A button "Clear list" ends the section. A click on an entry calls `openRecent`, and then opens the
 folder as a dialog pick does, with no dialog. On "folder gone" the browser shows "This folder no longer exists or
-was moved. It was removed from Recently Opened." and reads the list again. On "folder not allowed" (a list that
-another window changed) it shows no message and reads the list again. The texts are in `en`, `es`, `zh-CN` and
+was moved. It was removed from Recently Opened." and reads the list again. On "drive not connected" it shows "The
+drive of this folder is not connected. Connect it and try again."; the entry stays, and the focus stays on it
+(Q987). On "folder not allowed" (a list that another window changed) it shows no message and reads the list again.
+After an open that succeeds, the browser calls `played` with the path of the open and reads the list again. The texts are in `en`, `es`, `zh-CN` and
 `ar`; the other locales fall back to English (Q948) [agent 41]. Also [agent 41]:
 
 - The message line is a live region (`role="status"`).
@@ -624,10 +644,11 @@ another window changed) it shows no message and reads the list again. The texts 
   U+2069 in the tooltip and the accessible name), for `ar`.
 - A picked path keeps a root as a root: `D:\` stays `D:\` and `/` stays `/`; a root shows as itself as the name. White space stays: it is part of a folder name.
 
-**Tests.** T-PLAY-87, T-PLAY-88, T-PLAY-90, T-PLAY-91 and T-PLAY-92 (unit), T-PLAY-89 and T-PLAY-62 (electron) test
-these rules. Not tested by a test, to be checked by hand by the user [agent 41]: the native dialog and its start folder; the wiring
+**Tests.** T-PLAY-87, T-PLAY-88, T-PLAY-90 to T-PLAY-94 (unit), T-PLAY-89 and T-PLAY-62 (electron) test these
+rules. Not tested by a test, to be checked by hand by the user [agent 41]: the native dialog and its start folder; the wiring
 in `electron/main/api.ts` (the `player` flag, `defaultPath` from `dialogFolder()`, `recordPick` with `recent`);
-the UI section of the recording browser (the host harness does not show the recording browser).
+the UI section of the recording browser and its call of `played` (the host harness does not show the recording
+browser); a drive that is not connected on Linux and macOS.
 
 ## 6. The take reader
 
@@ -1473,7 +1494,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-59 | electron | A test variant of the handler answers 200 with the exact length, 200 with the whole file, and 206 with a wrong `Content-Range` start. | The page client accepts only the first; the two others are read errors. |
 | T-PLAY-60 | electron | A sparse file of 5 GiB; read 3 ranges past 4 GiB. | The bytes equal the bytes that the test wrote at those offsets. |
 | T-PLAY-61 | electron | Open `normal`, play it to the end, seek 50 times, close. | Each file of the folder has the same bytes and modification time as before [SFF-799]. |
-| T-PLAY-62 | electron | Open a folder outside the test `recordingsFolder` and not picked; the page calls each bridge and IPC channel of the module with that folder; the same folder after the test hook records a pick of the player dialog (`{recent: true}`); a folder inside the `recordingsFolder`; a link inside the `recordingsFolder` to an outside folder. | Refused with "folder not allowed" and no token, also after the page calls; the page calls add no entry (`recent()` is empty); allowed after the pick; refused again after a restart of the harness, while `recent()` still lists it (it opens again only by a click, T-PLAY-89); from before the page calls to after the restart, no file below the temporary folder of the test is added or changed outside the user data folder of the harness, and the only file below the temporary folder that holds the path of the pick is `recent-take-folders.json` of the user data folder; no `picked-take-folders.json` exists (5.3, 5.10, ADR-4D94, ADR-70J6, ADR-8J08); allowed inside; the link is refused [L7, U1]. |
+| T-PLAY-62 | electron | Open a folder outside the test `recordingsFolder` and not picked; the page calls each bridge and IPC channel of the module with that folder; the same folder after the test hook records a pick of the player dialog (`{recent: true}`) and the page calls `played`; a folder inside the `recordingsFolder`; a link inside the `recordingsFolder` to an outside folder. | Refused with "folder not allowed" and no token, also after the page calls; the page calls add no entry (`recent()` is empty); allowed after the pick; refused again after a restart of the harness, while `recent()` still lists it (it opens again only by a click, T-PLAY-89); from before the page calls to after the restart, no file below the temporary folder of the test is added or changed outside the user data folder of the harness, and the only file below the temporary folder that holds the path of the pick is `recent-take-folders.json` of the user data folder; no `picked-take-folders.json` exists (5.3, 5.10, ADR-4D94, ADR-70J6, ADR-8J08); allowed inside; the link is refused [L7, U1]. |
 | T-PLAY-63 | electron | Open a take in window A; navigate A; open a take in window B, then open a second take in B; close B. | A's token gets 404 after the navigation; B's first token gets 404 after the second open; B's second token gets 404 after the close. |
 | T-PLAY-64 | electron | The shared `TakeFiles` check suite of T-PLAY-39 on the Electron implementation. | The same results as T-PLAY-39 [L8]. |
 | T-PLAY-65 | benchmark | 16 readers × 60 fps × 150 kB for 60 s through the handler; CPU of the main, renderer and GPU processes. | Target 11.3; results recorded [M `RT` §8 item 3]. |
@@ -1500,10 +1521,12 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-86 | electron | Record a dialog pick of a folder P outside the test `recordingsFolder` and open it; replace P by a link to a folder S outside every allowed folder; open P, S and a folder below S; make a real folder P again with a link inside it to S, and open that link. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | The first open gives a token; after the swap P, S and the folder below S are refused with "folder not allowed"; the link inside P to S is refused (5.3). |
 | T-PLAY-87 | unit | The list and the file of 5.10 in `main/recent-folders.ts`: picks of A, B, A again; 6 picks; a pick with another case; a relative and a UNC pick; the text of a list and of an empty list; the read of: no file, a folder in place of the file, a FIFO in its place (not on Windows), a file larger than 1 MiB, not JSON, an array, `version` 2 and "1", `folders` not an array, items that are not strings, empty, too long, with a NUL, relative, UNC, device, repeated, and 7 valid items. | [A], [B, A], [A, B]; 5 entries, the first pick dropped; another case is the same entry on Windows only; the relative and the UNC pick add no entry; the text is `{"version": 1, "folders": [...]}` with a 2-space indent and a final LF, and it reads back the same list; each wrong file gives an empty list; each wrong item is left out; the first 5 of the 7 stay. |
 | T-PLAY-88 | unit | The check at the click (5.10) with real folders: a listed folder; a path that is no entry; the listed path in another case; the folder deleted; the folder replaced by a link (a junction on Windows) to another folder; a file in its place; an entry that is the path of a link to a real folder; on Windows, an entry in the 8.3 short form of a real folder (with a temporary folder by its native real path). | The listed folder passes with the stored path; the path that is no entry is "not listed"; another case passes on Windows only; each other case is "gone". |
-| T-PLAY-89 | electron | Record picks of the player dialog of A (on Windows by its path in upper case) and B; restart; open A; `openRecent` of a folder that is no entry, of A, of B after B is replaced by a link to a folder S, and of A after its delete; `clearRecent`; `dialogFolder()` of the handler after the picks and after the clear (with the recordings folder made); a hand-edited `recent-take-folders.json` and a `picked-take-folders.json` before a restart. | After the restart A is refused until `openRecent(A)`, which returns A and moves it to the top; the list and the file hold the native real paths (`fs.realpathSync.native`), in that order; the folder that is no entry fails with "folder not allowed" and changes nothing; B and A fail with "folder gone" and leave the list and the file; B and S stay refused; `clearRecent` leaves `folders` empty; `dialogFolder()` is B after the picks and the recordings folder after the clear; the hand-edited file gives its first 5 valid items; the path of `picked-take-folders.json` is refused and not listed, and that file keeps its bytes (5.10, ADR-8J08). |
+| T-PLAY-89 | electron | Record picks of the player dialog of A (on Windows by its path in upper case) and B, and `played` for each; a pick of C with no `played`, then a restart; restart; open A; `openRecent` of a folder that is no entry, of A, of B after B is replaced by a link to a folder S, and of A after its delete; `clearRecent`; `dialogFolder()` of the handler after the picks and after the clear (with the recordings folder made); a hand-edited `recent-take-folders.json` and a `picked-take-folders.json` before a restart. | C is readable before the restart, never listed, and refused after it; after the restart A is refused until `openRecent(A)`, which returns A and moves it to the top; the list and the file hold the native real paths (`fs.realpathSync.native`), in that order; the folder that is no entry fails with "folder not allowed" and changes nothing; B and A fail with "folder gone" and leave the list and the file; B and S stay refused; `clearRecent` leaves `folders` empty; `dialogFolder()` is B after the picks and the recordings folder after the clear; the hand-edited file gives its first 5 valid items; the path of `picked-take-folders.json` is refused and not listed, and that file keeps its bytes (5.10, ADR-8J08). |
 | T-PLAY-90 | unit | The store of 5.10 on a temporary file: picks of A and B; a click on A; a click on a path that is no entry; a click on B after its delete; a clear. Then a click on A with a clear while its check runs. | The click returns A, gives A to the pick once and moves it to the top, and the file follows; the path that is no entry fails with "folder not allowed"; B fails with "folder gone" and leaves the list and the file; the clear leaves `folders` empty. The click during the clear fails with "folder not allowed", makes no pick, and the list and the file stay empty. |
 | T-PLAY-91 | unit | `dialogFolder` with a list; with an empty list and no recordings folder, a file in its place, and a recordings folder. | The top entry; the home folder twice; the recordings folder. |
 | T-PLAY-92 | unit | `trimFolder` and `folderNameOf` of `take-route.ts` on `D:\`, `/`, a Windows path and a POSIX path with trailing separators. | A root stays a root and is its own name; the trailing separators go; the name is the last part. |
+| T-PLAY-93 | unit | The check at the click with a drive that is not connected: on Windows an entry on a drive letter with no drive; the mount-folder rule of Linux and macOS on paths below `/Volumes`, `/mnt`, `/media`, `/media/<name>` and `/run/media/<name>` and on other paths; the store with such an entry, and with a missing folder on a connected drive. | The entry on the drive with no drive is "drive not connected"; the rule names each mount folder and no other path; the store keeps that entry and does not write the file, and fails with "drive not connected"; the missing folder on a connected drive is "folder gone" and leaves the list. |
+| T-PLAY-94 | unit | The store with pending picks: a pick of A, `played(A)`; a pick of B with no `played`; `played` of a path that is no pending pick; a pick of the listed A again and `played` by its real path. | A is listed only after `played`, which returns true; B is never listed; the other `played` returns false and changes nothing; the second `played(A)` moves A to the top. |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1536,7 +1559,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | E5, SFF-751 | T-PLAY-08, T-PLAY-41 |
 | E6 | T-PLAY-37, T-PLAY-44 |
 | The label of 8.4 (Q11 of ADR-VYS7, Q919), SFF-803 | T-PLAY-83, T-PLAY-84 |
-| The recently opened folders of 5.10 (ADR-8J08) | T-PLAY-62, T-PLAY-87 to T-PLAY-92 |
+| The recently opened folders of 5.10 (ADR-8J08, ADR-MA1J) | T-PLAY-62, T-PLAY-87 to T-PLAY-94 |
 | E7, SFF-706 | T-PLAY-10 |
 | E8, SFF-781 | T-PLAY-14, T-PLAY-15, T-PLAY-20 |
 | E9 | Replaced by M1 to M5; tests as M1 to M5 |
