@@ -146,12 +146,13 @@ export async function installTakeHandler(options: TakeHandlerOptions): Promise<T
         if (typeof token === 'string' && tokens.get(token)?.sender === event.sender.id) closeToken(token);
     });
 
-    // 5.10: the page reads the list, asks to open an entry, or clears it; no call adds a path. The stored path
+    // 5.10: the page reads the list, asks to open an entry, or clears it; no call adds a path other than a pending
+    // pick of the player dialog of this run (played). The stored path
     // becomes the pick, not a new realpath: a link put in its place after the check is not followed.
     ipcMain.handle(TAKE_CHANNELS[2], () => [...recent.list()]);
     ipcMain.handle(TAKE_CHANNELS[3], (_event, folder: unknown) => recent.open(folder, pick));
     ipcMain.handle(TAKE_CHANNELS[4], () => recent.clear());
-    ipcMain.handle(TAKE_CHANNELS[5], (_event, folder: unknown) => recent.played(folder));
+    ipcMain.handle(TAKE_CHANNELS[5], (_event, folder: unknown, opened: unknown) => recent.played(folder, opened));
 
     /** Open a file and check that it is the file of the snapshot. */
     const openChecked = async (t: Token, rel: string, entry: Entry) => {

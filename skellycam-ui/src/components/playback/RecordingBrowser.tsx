@@ -257,13 +257,16 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   // -----------------------------------------------------------------------
   // Load a specific recording
   // -----------------------------------------------------------------------
-  // A take opened from a folder: the main process saves it when it is a pick of the player dialog (5.10, Q988)
-  const reportPlayed = useCallback((folder: string) => {
-    if (isElectron && folder) takeFolderPlayed(folder).then((saved) => { if (saved) void readRecent(); }, () => undefined);
+  // The open of a pick of the player dialog ended: the main process saves the pick when a take opened, and ends it
+  // when the open failed (5.10, Q988)
+  const reportPlayed = useCallback((folder: string, opened: boolean) => {
+    if (isElectron && folder) takeFolderPlayed(folder, opened).then((saved) => { if (saved) void readRecent(); }, () => undefined);
   }, [isElectron, readRecent]);
 
   const loadRecording = useCallback(
-    async (recording: RecordingEntry) => {
+    // fromPick: the folder comes from the player dialog; only such an open is reported to the main process (5.10)
+    async (recording: RecordingEntry, fromPick = false) => {
+      let opened = false;
       setIsLoadingRecording(true);
       setLoadingPath(recording.path);
       setError(null);
@@ -274,7 +277,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         const route = recording.path ? await routeTake(recording.path) : "video";
         if (route === "canvas") {
           onRecordingLoaded([], recording.name, recording.path, recording.fps ?? undefined);
-          reportPlayed(recording.path);
+          opened = true;
           return;
         }
         // L7: the player opens only a folder that the user picked in the dialog; today's player cannot play a new take
@@ -334,10 +337,11 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         const recFps = recording.fps ?? undefined;
 
         onRecordingLoaded(videos, recording.name, recording.path, recFps);
-        reportPlayed(recording.path);
+        opened = true;
       } catch (e) {
         setError(e instanceof Error ? e.message : "Load failed");
       } finally {
+        if (fromPick) reportPlayed(recording.path, opened);
         setIsLoadingRecording(false);
         setLoadingPath(null);
       }
@@ -362,17 +366,17 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     }
   }, [initialLoadPath, didAutoLoad, loadRecording]);
 
-  const openPicked = useCallback((result: string) => {
+  const openPicked = useCallback((result: string, fromPick = false) => {
     const trimmed = trimFolder(result);
     setManualPath(trimmed);
-    loadRecording({ name: folderNameOf(trimmed), path: trimmed, video_count: 0 });
+    loadRecording({ name: folderNameOf(trimmed), path: trimmed, video_count: 0 }, fromPick);
   }, [loadRecording]);
 
   const handleBrowseDirectory = useCallback(async () => {
     if (!isElectron || !api) return;
     const result: string | null = await api.fileSystem.selectDirectory.mutate({ player: true });
     if (!result) return;
-    openPicked(result);
+    openPicked(result, true);
   }, [api, isElectron, openPicked]);
 
   // A click on a recently opened folder opens it with no dialog, after the check of the main process (5.10)

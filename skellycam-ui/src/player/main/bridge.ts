@@ -1,5 +1,5 @@
 // The preload bridge of the take handler (specs/player.md sections 4.3, step 2, and 5.10). The page gets `open`,
-// `close` and the calls of the recently opened list. No call adds a path: `played` saves only a pick of the player dialog
+// `close` and the calls of the recently opened list. No call adds a path other than a pending pick of the player dialog
 // of this run, and `openRecent` opens only a stored entry [U1].
 import type {ContextBridge, IpcRenderer} from 'electron';
 
@@ -13,6 +13,6 @@ export function exposeTakeBridge(contextBridge: ContextBridge, ipcRenderer: IpcR
         recent: () => ipcRenderer.invoke(TAKE_CHANNELS[2]),
         openRecent: (folder: string) => ipcRenderer.invoke(TAKE_CHANNELS[3], folder),
         clearRecent: () => ipcRenderer.invoke(TAKE_CHANNELS[4]),
-        played: (folder: string) => ipcRenderer.invoke(TAKE_CHANNELS[5], folder),
+        played: (folder: string, opened = true) => ipcRenderer.invoke(TAKE_CHANNELS[5], folder, opened),
     });
 }

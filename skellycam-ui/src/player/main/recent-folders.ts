@@ -109,15 +109,21 @@ export async function recentStore(file: string) {
         pend: (raw: string, real: string) => {
             pending = [{raw, real}, ...pending.filter(p => !same(p.real, real))];
         },
-        /** A take opened from `asked` (Q988): a pending pick with that dialog or real path is saved, and true. */
-        async played(asked: unknown): Promise<boolean> {
+        /** The open of the dialog pick `asked` ended (Q988): the pending pick with that dialog or real path ends, and
+         * when a take opened (`opened`) it is saved and the call gives true. */
+        async played(asked: unknown, opened: unknown = true): Promise<boolean> {
             const pick = typeof asked === 'string' ? pending.find(p => same(p.raw, asked) || same(p.real, asked)) : undefined;
             if (!pick) return false;
             pending = pending.filter(p => p !== pick);
+            if (opened !== true) return false;
             await set(addRecent(recent, pick.real));
             return true;
         },
-        clear: () => set([]),
+        /** "Clear list": the list, the file and the pending picks. */
+        clear: () => {
+            pending = [];
+            return set([]);
+        },
         /** A click: `onOpen` gets the stored path, the entry moves to the top. Fails with "folder not allowed" for a
          * path that is no entry, also one that a clear removed during the check, with "drive not connected" (the
          * entry stays, Q987) and with "folder gone". */
