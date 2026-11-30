@@ -265,7 +265,8 @@ error = writer.abandon() -> str | None
   the last row that is not `missing`, or `None`; a damaged frame's row is `missing`),
   `queue_high_water` (items), `give_wait_count`,
   `give_wait_ms_max`, `files_closed` (true when the writer thread ended and both files are closed),
-  and `error` (`None`, `"disk stall"` or the text of a write error).
+  `error` (`None`, `"disk stall"` or the text of a write error), and `end_ms` (the time of `end`: the put
+  of the frame count and the drain of the queue; the log line of `end` holds it too; Q1002).
 - The writer is not reusable. A call of `give` or `give_missing` before `start` or after `end`, or a
   second `end`, raises `RuntimeError`.
 
@@ -866,7 +867,12 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
    [C6DE D1, changed on 2026-11-20]:
    - a result with no error and `files_closed`: the camera is done;
    - a result with a write error and `files_closed`: the camera is done, and its files wait for 7.4;
-   - a process that has already ended (hang, crash): the main process joins it;
+   - a process that has already ended (hang, crash): the main process waits about 1 s
+     (`GIVE_UP_AFTER_EXIT_S`, checked each 0.1 s: 1.0 s to 1.1 s) from its first check that finds the
+     process ended, for a result that can still be in the queue, then joins it (at most 10 s, `BOUNDED_JOIN_S`; the process has ended,
+     so the join returns at once). The main process checks each camera in the same loop, each 0.1 s:
+     the 1 s of a dead camera runs while it waits for a live camera, and does not come after it
+     (T-UNX-110, Q1002 [ADR-QM1F](../decisions/entries/QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md));
    - no result in time, or a result with `error="disk stall"`: the main process ends the process
      (`terminate`, then `kill` when it still runs), joins it, and gives the camera the state `failed`
      of 5.3 [C6].
