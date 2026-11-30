@@ -1,6 +1,7 @@
 # 6MMJ — Choices of the move of T-PRV-25 and of the kit proposal
 
-**Status:** proposed, 2026-11-27 (agent; waits for the user).
+**Status:** accepted, 2026-11-30 (user: [ADR-JT9R](JT9R-decisions-of-the-user-on-q979-to-q982.md), Q981; commit to
+dom/kit-rule-answers; was proposed, 2026-11-27 (agent; waits for the user)).
 
 ## Decision
 
