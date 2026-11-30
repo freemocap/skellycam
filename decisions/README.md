@@ -94,6 +94,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
 | [JY8E](entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) | Choices of the Q1002 bound: three bounds of the dead camera with a margin of 1.5 s, `end_ms` in the take result, a slow-writer case, the grace in rec 8.1 | `recorder` | proposed |
+| [EZT1](entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) | The gate test waits for 30 ring frames of camera A after its gap, not for source frame 330; corrects the reason of B7YV item 5 | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

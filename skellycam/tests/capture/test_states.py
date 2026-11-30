@@ -854,10 +854,16 @@ def _gate_test_run(tmp_path):
         ring = RingWatcher(app.ring_name(a))
         try:
             assert app.record_start(tmp_path).status_code == 200
-            # Q671: frame 300 of A comes after the gap; 30 frames more give rows after it. A loose limit: 10 times the
-            # 10 s of the gap after the open, not a fixed sleep [ADR-F4N7, ADR-B7YV]
-            app.wait(lambda: any(sfn >= 330 for _, _, sfn, _ in list(ring.frames)), "frame 330 of camera A",
-                     timeout=100.0)
+            # Q671: frame 300 of A comes after the gap. Count ring frames of A after it, not source frames: in a take a
+            # ring frame is one row, and a loop that waits lets the source replace frames (recorder.md 5.2), so source
+            # frame 330 can come one row after the gap. A loose limit: 10 times the 10 s of the gap after the open, not
+            # a fixed sleep [ADR-F4N7, ADR-B7YV, ADR-EZT1]
+            def frames_after_the_gap():
+                frames = list(ring.frames)
+                first = next((number for number, _, sfn, _ in frames if sfn >= 300), None)
+                return -1 if first is None else frames[-1][0] - first
+
+            app.wait(lambda: frames_after_the_gap() >= 30, "30 ring frames of camera A after its gap", timeout=100.0)
         finally:
             ring.stop()
         stopped = app.record_stop()

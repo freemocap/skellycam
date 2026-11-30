@@ -1358,7 +1358,10 @@ test list of the encode at capture (2026-11-25).
   Whether these two checks may move too is a question of
   [ADR-9GHT](../decisions/entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) (proposed). T-CAP-110 (16.2) and the gate test
   have no fixed count of rows (Q671): conditions replace the counts. The gate test waits for frame 300 of camera A
-  with a loose time limit, not for 12 s, and the take must hold the gap of A.
+  with a loose time limit, not for 12 s, and the take must hold the gap of A. After frame 300 it waits for 30 ring
+  frames of A, not for a source frame number: a ring frame of a take is one row, and a loop that waits lets the
+  source replace frames ([`recorder.md`](recorder.md) 5.2)
+  [ADR-EZT1](../decisions/entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) (proposed).
   The nominal value of a gap between two frames of one camera is one frame period (1/30 s), so the tolerance of
   the limit of 100 ms is 67 ms. The nominal value of the time between the arrivals of one row of two cameras is 0.
   A blocking half has a loose bound of 1 s on a gap of 100 ms
