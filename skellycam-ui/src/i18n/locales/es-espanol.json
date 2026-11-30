@@ -263,5 +263,6 @@
   "portInUseDetail": "Otro programa, u otra copia de SkellyCam, usa este puerto. Ciérrelo y luego haga clic en “Launch server” en el menú de conexión, o reinicie SkellyCam.",
   "recentlyOpened": "Abiertas recientemente",
   "clearList": "Borrar la lista",
-  "recentFolderGone": "Esta carpeta ya no existe o se movió. Se quitó de Abiertas recientemente."
+  "recentFolderGone": "Esta carpeta ya no existe o se movió. Se quitó de Abiertas recientemente.",
+  "recentDriveNotConnected": "La unidad de esta carpeta no está conectada. Conéctela y vuelva a intentarlo."
 }

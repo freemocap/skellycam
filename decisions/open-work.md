@@ -198,8 +198,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   Q990 (ADR-XJA8), a later lane, test first: a second close of the same camera group does nothing (today `ValueError`).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10), a later docs lane: the front matter `description` of the streaming page and the
   feature text of `content.config` (`preview-4b.md` 5.9).
-- **Recently opened folders** (`player.md` 5.10): not done yet, the user checks by hand the dialog start folder, the
-  `api.ts` wiring and the section; the user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
+- **Recently opened folders** (`player.md` 5.10): by hand, not done: the dialog start folder, the `api.ts` wiring, the
+  section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
 - **Test layout moves** ([ADR-AT2R](entries/AT2R-decision-of-the-user-on-the-test-layout-q994.md)), a later lane at a
   quiet moment with no open lanes, moves only, no test content changed:
   - The 39 loose test files of `skellycam/tests/` into subject folders, for example `server/`, `camera_group/`,

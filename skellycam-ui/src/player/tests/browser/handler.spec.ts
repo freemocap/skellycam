@@ -62,7 +62,10 @@ const recordPick = (h: Harness, folder: string, options?: {recent: boolean}) =>
     h.app.evaluate((_e, [f, o]) => (globalThis as never as {__harness: {recordPick(f: string, o?: {recent: boolean}): Promise<void>}}).__harness.recordPick(f, o),
         [folder, options] as const);
 
-type RecentBridge = {recent(): Promise<string[]>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
+type RecentBridge = {recent(): Promise<string[]>; played(f: string, opened?: boolean): Promise<boolean>; openRecent(f: string): Promise<string>; clearRecent(): Promise<void>};
+/** The page reports that a take opened from a dialog pick, or with `opened` false that its open failed (5.10, Q988). */
+const played = (page: Page, folder: string, opened = true): Promise<boolean> =>
+    page.evaluate(([f, o]) => (window as never as {skellycamTake: RecentBridge}).skellycamTake.played(f as string, o as boolean), [folder, opened] as const);
 const recentOf = (page: Page): Promise<string[]> =>
     page.evaluate(() => (window as never as {skellycamTake: RecentBridge}).skellycamTake.recent());
 const openRecent = (page: Page, folder: string): Promise<string> =>
@@ -336,10 +339,11 @@ test('T-PLAY-62 which folders open: recordings folder, dialog picks, links', asy
     expect(await recentOf(h.page), 'the page calls add no entry to the recently opened list').toEqual([]);
     // a pick of the player dialog allows it for the run of the app; after a restart only a click opens it (5.10)
     await recordPick(h, outside, {recent: true});
+    expect(await played(h.page, outside), 'a take opens from the pick (Q988)').toBe(true);
     expect((await bridgeOpen(h.page, outside)).token).toMatch(/^[0-9a-f]{32}$/);
     await h.relaunch();
     await expect(bridgeOpen(h.page, outside), 'a pick ends with the run of the app').rejects.toThrow(/folder not allowed/);
-    expect(await recentOf(h.page), 'the entry stays in the list').toEqual([realpathSync(outside)]);
+    expect(await recentOf(h.page), 'the entry stays in the list').toEqual([realpathSync.native(outside)]);
     expect(filesBelow(h), 'no file is added or changed outside userData').toEqual(filesBefore);
     expect(filesHolding(h, 'outside_take'), 'only the recently opened list holds the path of the pick')
         .toEqual([path.relative(h.root, path.join(h.userData, 'recent-take-folders.json'))]);
@@ -414,16 +418,37 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     const linkKind = process.platform === 'win32' ? 'junction' : 'dir';
     const [a, b, s] = ['recent_a', 'recent_b', 'recent_target'].map(n => path.join(h.root, n));
     [a, b, s].forEach((f, i) => patternFile(path.join(f, 'synchronized_videos', 'c.mkv'), 4 * KiB, 20 + i));
-    const [ra, rb, rs] = [a, b, s].map(f => realpathSync(f));
+    // the real paths, as the product's fs.promises.realpath gives them: the JS realpathSync keeps an 8.3 short name
+    const [ra, rb, rs] = [a, b, s].map(f => realpathSync.native(f));
     const file = path.join(h.userData, 'recent-take-folders.json');
     const onDisk = () => JSON.parse(readFileSync(file, 'utf8'));
-    await recordPick(h, a, {recent: true});
+    // the pick stores the real path whatever the spelling of the dialog result: another case on Windows
+    const aPicked = process.platform === 'win32' ? a.toUpperCase() : a;
+    await recordPick(h, aPicked, {recent: true});
     await recordPick(h, b, {recent: true});
+    expect(await recentOf(h.page), 'a pick is saved only after a take opens from it (Q988)').toEqual([]);
+    expect(await played(h.page, aPicked)).toBe(true);
+    expect(await played(h.page, b)).toBe(true);
+    // C is picked but no take opens from it: readable for the run, never saved
+    const c = path.join(h.root, 'recent_c');
+    patternFile(path.join(c, 'synchronized_videos', 'c.mkv'), 4 * KiB, 26);
+    await recordPick(h, c, {recent: true});
+    expect((await bridgeOpen(h.page, c)).token, 'a pick that does not play is readable for the run').toMatch(token);
+    // D: a pick of another folder dialog (no `recent`, Q983) is never saved; E: a pick whose open failed is dropped
+    const [d, e] = ['recent_d', 'recent_e'].map(n => path.join(h.root, n));
+    for (const f of [d, e]) mkdirSync(f);
+    await recordPick(h, d);
+    expect(await played(h.page, d), 'a pick of another dialog').toBe(false);
+    await recordPick(h, e, {recent: true});
+    expect(await played(h.page, e, false), 'its open failed').toBe(false);
+    expect(await played(h.page, e), 'the failed pick is no longer pending').toBe(false);
     expect(await recentOf(h.page)).toEqual([rb, ra]);
     expect(onDisk()).toEqual({version: 1, folders: [rb, ra]});
     expect(await dialogFolderOf(h), 'the dialog opens at the top entry').toBe(rb);
     await h.relaunch();
     await expect(bridgeOpen(h.page, a), 'an entry is no pick after a restart').rejects.toThrow(/folder not allowed/);
+    await expect(bridgeOpen(h.page, c), 'C was not saved').rejects.toThrow(/folder not allowed/);
+    expect(await played(h.page, c), 'a pick of an earlier run cannot be saved').toBe(false);
     const before = readFileSync(file);
     await expect(openRecent(h.page, path.join(h.root, 'not_listed')), 'a path that is no entry').rejects.toThrow(/folder not allowed/);
     await expect(openRecent(h.page, s), 'a real folder that is no entry').rejects.toThrow(/folder not allowed/);
@@ -447,6 +472,7 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     expect(await recentOf(h.page)).toEqual([]);
     // clear
     await recordPick(h, s, {recent: true});
+    await played(h.page, s);
     expect(await recentOf(h.page)).toEqual([rs]);
     await clearRecent(h.page);
     expect(await recentOf(h.page)).toEqual([]);
@@ -458,7 +484,7 @@ test('T-PLAY-89 recently opened folders across a restart: the click, its check, 
     const old = path.join(h.root, 'old_pick');
     patternFile(path.join(old, 'synchronized_videos', 'o.mkv'), 4 * KiB, 25);
     const oldFile = path.join(h.userData, 'picked-take-folders.json');
-    writeFileSync(oldFile, JSON.stringify([realpathSync(old)]));
+    writeFileSync(oldFile, JSON.stringify([realpathSync.native(old)]));
     const oldBytes = readFileSync(oldFile);
     const hand = (n: number) => path.join(h.root, `hand_${n}`);
     writeFileSync(file, JSON.stringify({version: 1, folders: [3, 'relative/x', '\\\\host\\share\\x', hand(1), hand(2), hand(1), hand(3), hand(4), hand(5), hand(6)]}));
