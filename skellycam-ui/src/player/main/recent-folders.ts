@@ -66,8 +66,9 @@ type Failure = 'gone' | 'offline' | 'blocked';
 
 /** Why realpath of an entry failed (5.10): stat reads each folder of the path from the root down. An error on the
  * Windows drive root, or ENOENT/ENOTDIR on a mount folder of Linux and macOS, is a drive that is not connected
- * (Q987, Q1000); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). */
-async function whyFailed(entry: string, error: unknown, fs: FsCalls): Promise<Failure> {
+ * (Q987, Q1000); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). When each
+ * folder reads, the folder itself included, it exists: "cannot open", whatever the realpath error (5.10). */
+async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
     const root = path.parse(entry).root;
     let p = root;
     for (const part of ['', ...entry.slice(root.length).split(/[\\/]/).filter(Boolean)]) {
@@ -78,7 +79,7 @@ async function whyFailed(entry: string, error: unknown, fs: FsCalls): Promise<Fa
         if (!missing(err)) return 'blocked';
         return process.platform !== 'win32' && isMountFolder(p) ? 'offline' : 'gone';
     }
-    return missing(error) ? 'gone' : 'blocked';
+    return 'blocked';
 }
 
 /** The check at a click (Q965): `asked` must be an entry, and the stored path must still be the real path of a
@@ -90,8 +91,8 @@ export async function checkRecent(list: readonly string[], asked: unknown, fs: F
     let real: string;
     try {
         real = await fs.realpath(entry);
-    } catch (e) {
-        return {ok: false, reason: await whyFailed(entry, e, fs)};
+    } catch {
+        return {ok: false, reason: await whyFailed(entry, fs)};
     }
     // a link put in its place, or a file: no longer the folder that the user picked (Q985)
     if (!same(real, entry)) return {ok: false, reason: 'gone'};
