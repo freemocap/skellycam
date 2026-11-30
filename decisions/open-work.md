@@ -194,14 +194,19 @@ task. Delete an item when its work is done. The PR that closes an item records t
   and tries the two boxes by hand. Q926 (skellylogs) is the work of another lane.
   The start with no output limit (`recorder.md` 9.3, ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows app
   after the merge (Q975).
-  Q935 ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 7), one later lane, test first: tests of the requests that the 5 s limit cuts (an apply, a
-  search); a record start during the background close of `/shutdown` gets 409, not 500 (no `_closing` check in
-  `_start_recording`).
-- **A second Ctrl-C** (Q934, [ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 6), the shutdown lane: a second manual Ctrl-C is
-  "abort now, something has gone wrong": the goal is that all processes stop and release any holds and locks;
-  cleaning up the recording would be nice, but is not expected. A test proves it
-  ([evidence](evidence/cancelled-take-stop-at-a-shutdown-limit-20261127.md)).
+  Q935 and Q934 (ADR-6PJ2 items 6 and 7) are built on `dom/shutdown-followups` (`recorder.md` 9.1 items 7 to 9).
+  Q990 (ADR-XJA8), a later lane, test first: a second close of the same camera group does nothing (today `ValueError`).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10), a later docs lane: the front matter `description` of the streaming page and the
   feature text of `content.config` (`preview-4b.md` 5.9).
-- **Recently opened folders** (`player.md` 5.10): not done yet, the user checks by hand the dialog start folder, the
-  `api.ts` wiring, the section and a drive that is not connected on Linux and macOS; the user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
+- **Recently opened folders** (`player.md` 5.10): by hand, not done: the dialog start folder, the `api.ts` wiring, the
+  section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
+- **Test layout moves** ([ADR-AT2R](entries/AT2R-decision-of-the-user-on-the-test-layout-q994.md)), a later lane at a
+  quiet moment with no open lanes, moves only, no test content changed:
+  - The 39 loose test files of `skellycam/tests/` into subject folders, for example `server/`, `camera_group/`,
+    `playback/` and `config/`. It first checks the odd files (`test_hardware_regressions.py`, `test_usb_connection.py`).
+    No spec names 26 of them: the lane puts their subject folder to the user.
+  - The UI tests outside `tests/unit/` and `tests/browser/`: `skellycam-ui/src/components/playback/tests/`,
+    `skellycam-ui/src/store/slices/`, `skellycam-ui/electron/main/services/tests/`, `skellycam-ui/e2e/example.spec.ts`,
+    `skellycam-ui/tests/graceful-python-shutdown.test.mjs`.
+  - The test tables of the specs and the workflow path filters change in the same change. First put item 6 of
+    [ADR-PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) to the user.
