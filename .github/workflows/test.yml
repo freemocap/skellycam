@@ -21,13 +21,10 @@ jobs:
         os: [ubuntu-latest]
         python-version: ["3.11"]
         include:
-          # Full matrix only on PRs to main
           - os: windows-latest
             python-version: "3.11"
           - os: macos-latest
             python-version: "3.11"
-          - os: ubuntu-latest
-            python-version: "3.10"
           - os: ubuntu-latest
             python-version: "3.12"
 
@@ -43,14 +40,20 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
+      - name: Install PortAudio on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libportaudio2
+
       - name: Install dependencies
-        run: uv sync --group dev
+        run: uv sync --group dev --python ${{ matrix.python-version }}
 
       - name: Run linter (ruff)
-        run: uv run ruff check skellycam/
+        run: uv run --no-sync ruff check skellycam/
 
       - name: Run tests
-        run: uv run pytest skellycam/tests/ -v --tb=short
+        run: uv run --no-sync pytest skellycam/tests/ -v --tb=short
 
   frontend-typecheck:
     name: Frontend Typecheck
@@ -66,7 +69,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: skellycam-ui/package-lock.json
 

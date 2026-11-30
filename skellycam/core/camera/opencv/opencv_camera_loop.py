@@ -17,7 +17,7 @@ from skellycam.core.camera_group.camera_status import CameraStatus
 from skellycam.core.ipc.shared_memory.camera_shared_memory_ring_buffer import CameraSharedMemoryRingBuffer
 from skellycam.core.types.type_overloads import TopicSubscriptionQueue
 from skellycam.utilities.wait_functions import wait_1ms, wait_10us
-from skellycam.core.recorders.videos.video_recorder import VideoRecorder
+from skellycam.core.recorders.videos.video_recorder import VideoRecorder  # noqa: TC001 - beartype resolves annotations at runtime
 
 logger = logging.getLogger(__name__) 
 
@@ -41,6 +41,7 @@ def run_opencv_camera_loop(camera_shm: CameraSharedMemoryRingBuffer,
     framerate: float | None = None #median framerate of the past 1000
     try:
         while ipc.should_continue:
+            previous_framerate = config.framerate
             (config,
              frame_rec_array,
              video_recorder,
@@ -56,6 +57,10 @@ def run_opencv_camera_loop(camera_shm: CameraSharedMemoryRingBuffer,
                                            video_recorder=video_recorder,
                                            framerate=framerate
                                            )
+            if config.framerate != previous_framerate:
+                # Recordings declare the measured rate; the previous stream's intervals no longer apply.
+                frame_durations_seconds.clear()
+                framerate = None
 
             if self_status.should_close.value:
                 logger.info(f"Camera {config.camera_id} received shutdown signal.")
@@ -78,11 +83,19 @@ def run_opencv_camera_loop(camera_shm: CameraSharedMemoryRingBuffer,
                     if not cv2_video_capture.isOpened():
                         raise RuntimeError(f"Camera {config.camera_id} shutdown unexpectedly - exiting camera loop.")
                 current_tik = time.perf_counter_ns()
+                # Whole frame interval, read to read; recordings carry its median rate.
                 frame_durations_seconds.append((current_tik - previous_tik) / 1e9)
                 previous_tik = current_tik
                 if len(frame_durations_seconds) >= 30:
                     framerate = 1.0 / np.median(np.array(frame_durations_seconds))
 
+            if not ipc.should_continue:
+                break
+            if not frame_success:
+                raise RuntimeError(
+                    f"Camera {config.camera_id} failed to capture a frame "
+                    f"after {MAX_FAIL_COUNT} attempts."
+                )
             fail_count = 0
             # NOTE - Get `should_record` flags BEFORE unsetting 'grabbing_frame' to avoid
             # potential race-condition-generating flag setting gaps between cameras
@@ -114,19 +127,22 @@ def run_opencv_camera_loop(camera_shm: CameraSharedMemoryRingBuffer,
 
             # Last camera to increment their frame count status triggers the next frame_grab
             self_status.frame_count.value = frame_rec_array.frame_metadata.frame_number[0]
-            previous_tik = time.perf_counter_ns()
 
     except Exception as e:
+        ipc.report_camera_failure(config.camera_id, config.camera_index, "capture/configuration update", e)
         self_status.signal_error()
         logger.exception(f"Exception occurred in camera loop for Camera: {config.camera_id} - {e}")
-        ipc.kill_everything()
+        ipc.should_continue = False
         raise
     finally:
-        if video_recorder:
-            finish_recording(ipc=ipc, video_recorder=video_recorder)
-            logger.warning(f"Camera {config.camera_id} closed mid-recording!"   )
-        self_status.connected.value = False
-        self_status.closed.value = True
+        self_status.grabbing_frame.value = False
+        try:
+            if video_recorder:
+                finish_recording(ipc=ipc, video_recorder=video_recorder)
+                logger.warning(f"Camera {config.camera_id} closed mid-recording!"   )
+        finally:
+            self_status.connected.value = False
+            self_status.closed.value = True
         logger.debug(f"Camera {config.camera_id} loop ended.")
 
 

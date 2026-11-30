@@ -65,7 +65,7 @@ dependencies = [
     "httpx>=0.27.2",
     "websockets>=13.1",
     "sounddevice>=0.4.6",
-    "av>=12.0.0",
+    "av>=18.1.0",
     "tabulate>=0.9.0",
     "numpydantic>=1.6.9",
     "cv2-enumerate-cameras>=1.2.2",
@@ -73,10 +73,13 @@ dependencies = [
     "skellypings",
     "beartype>=0.19",
     "msgspec>=0.19",
+    "skellycam-rust", # Required native backend, bundled with the application.
+    "imageio-ffmpeg>=0.6,<0.8", # Ships the encoder used by native recording.
 ]
 [tool.uv.sources]
-skellylogs = { git = "https://github.com/freemocap/skellylogs" }
-skellypings = { git = "https://github.com/freemocap/skellypings" }
+skellylogs = { git = "https://github.com/freemocap/skellylogs", rev = "33a3611932ce3d43e54cefb2051171d565137445" }
+skellypings = { git = "https://github.com/freemocap/skellypings", rev = "2fedf21356758569ccab069967f127a804f5241d" }
+skellycam-rust = { path = "skellycam-rust" }
 
 [tool.uv]
 package = true
@@ -94,6 +97,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
+exclude = ["skellycam-rust*", "skellycam-rust-old*", "skellycam-ui*"]
 
 # ---- Version Bumping (bumpver) ----
 # Run with: uv run bumpver update <flag>
@@ -114,7 +118,7 @@ where = ["."]
 #   add --dry to any command to preview changes without writing them
 
 [tool.bumpver]
-current_version = "v2.0.0-alpha.5"
+current_version = "v2.0.0-alpha.6"
 version_pattern = "vMAJOR.MINOR.PATCH[-TAG.NUM]"
 commit_message = "Bump version {old_version} -> {new_version}"
 commit = true
@@ -136,6 +140,7 @@ push = true
 
 [dependency-groups]
 dev = [
+    "maturin>=1.9,<2",
     "bumpver",
     "pip-tools",
     "pytest>=8.4.0",
@@ -188,12 +193,13 @@ dev = [
 # =============================================================================
 
 [tool.poe.tasks]
+rebuild  = { cmd = "uv sync -v --reinstall-package skellycam-rust --reinstall-package skellycam", help = "Rebuild Rust engine with full cargo output" }
 tc-check = { cmd = "ruff check --select TC skellycam/", help = "Preview type-only imports that can move behind TYPE_CHECKING" }
-tc-fix = { cmd = "ruff check --select TC --fix skellycam/", help = "Move type-only imports behind TYPE_CHECKING" }
-tc = { sequence = ["tc-fix", "test"], help = "Move type-only imports + run tests to verify" }
-lint = { cmd = "ruff check skellycam/", help = "Run all ruff lint rules" }
+tc-fix   = { cmd = "ruff check --select TC --fix skellycam/", help = "Move type-only imports behind TYPE_CHECKING" }
+tc       = { sequence = ["tc-fix", "test"], help = "Move type-only imports + run tests to verify" }
+lint     = { cmd = "ruff check skellycam/", help = "Run all ruff lint rules" }
 lint-fix = { cmd = "ruff check --fix skellycam/", help = "Auto-fix all ruff lint violations" }
-test = { cmd = "pytest", help = "Run test suite" }
+test     = { cmd = "pytest", help = "Run test suite" }
 
 
 # =============================================================================
@@ -202,6 +208,9 @@ test = { cmd = "pytest", help = "Run test suite" }
 [tool.pytest.ini_options]
 testpaths = ["skellycam/tests"]
 asyncio_mode = "auto"
+markers = [
+    "hardware: tests that require physical USB cameras (skipped in CI)",
+]
 
 # =============================================================================
 # Ruff linter config
@@ -223,7 +232,7 @@ asyncio_mode = "auto"
 
 [tool.ruff.lint]
 select = [
-    "TC", # flake8-type-checking: move type-only imports behind TYPE_CHECKING
+    "TC",    # flake8-type-checking: move type-only imports behind TYPE_CHECKING
 ]
 
 [tool.ruff.lint.flake8-type-checking]

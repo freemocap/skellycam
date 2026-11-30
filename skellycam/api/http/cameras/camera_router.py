@@ -2,11 +2,13 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import StrictBool, BaseModel, Field
 import numpy as np
 
-from skellycam.core.camera.config.camera_config import CameraConfig, DEFAULT_CAMERA_ID, CameraConfigs
+from skellycam.core.camera.config.camera_config import CameraConfig, DEFAULT_CAMERA_ID, CameraConfigs, MixedCameraFrameRates
 from skellycam.core.camera_group.camera_group_manager import get_or_create_camera_group_manager
+from skellycam.core.camera_group.camera_backend_manager import CameraBackend, CameraBackendInUseError
+from skellycam.core.camera_group.camera_errors import CameraStateConflict
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.device_detection.detect_microphone_devices import get_available_microphones
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
@@ -20,6 +22,7 @@ camera_router = APIRouter(prefix="/camera", tags=["Cameras"])
 
 class CameraGroupCreateRequest(BaseModel):
     camera_configs: dict[CameraIdString, CameraConfig]
+    backend: CameraBackend = "python"
 
     @classmethod
     def example(cls) -> "CameraGroupCreateRequest":
@@ -121,12 +124,16 @@ async def camera_group_apply_post_endpoint(
 
         configs = request_body.camera_configs
         camera_group = await get_or_create_camera_group_manager(app=request.app).create_or_update_camera_group(
-            camera_configs=configs)
+            camera_configs=configs, backend=request_body.backend)
 
         return CreateCameraGroupResponse(
             group_id=camera_group.id,
             camera_configs=camera_group.configs
         )
+    except MixedCameraFrameRates as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except (CameraBackendInUseError, CameraStateConflict) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -148,12 +155,14 @@ async def start_recording(
             RecordingInfo(**request_body.model_dump()))
 
         return True
+    except CameraStateConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@camera_router.get("/group/all/record/stop", summary="Stop recording")
+@camera_router.post("/group/all/record/stop", summary="Stop recording")
 async def stop_recording(request: Request) -> list[StopRecordingResponse]:
     try:
         results = await get_or_create_camera_group_manager(app=request.app).stop_recording_all_groups()
@@ -183,6 +192,8 @@ async def stop_recording(request: Request) -> list[StopRecordingResponse]:
             ))
 
         return responses
+    except CameraStateConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -198,11 +209,15 @@ async def close_all_camera_groups(request: Request) -> bool:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@camera_router.get("/group/all/pause_unpause", summary="Pause/unpause cameras")
-async def pause_camera_groups(request: Request) -> bool:
+class CameraPauseState(BaseModel):
+    paused: StrictBool
+
+
+@camera_router.put("/group/all/pause", summary="Set camera pause state")
+async def pause_camera_groups(request: Request, desired: CameraPauseState) -> CameraPauseState:
     try:
-        await get_or_create_camera_group_manager(app=request.app).pause_unpause_all_groups()
-        return True
+        await get_or_create_camera_group_manager(app=request.app).set_paused_all_groups(paused=desired.paused)
+        return desired
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

@@ -3,6 +3,7 @@ import logging
 import multiprocessing
 import os
 import signal
+import sys
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +15,6 @@ async def main() -> None:
     from skellycam.app import create_fastapi_app
     from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
     from skellycam.core.ipc.process_management.managed_worker import WorkerMode
-    from skellycam.utilities.kill_process_on_port import kill_process_on_port
     from skellycam.utilities.wait_functions import await_1s
 
     # Suppress benign ConnectionResetError from Windows ProactorEventLoop.
@@ -56,8 +56,6 @@ async def main() -> None:
     signal.signal(signal.SIGINT, handle_signal)
 
     try:
-        kill_process_on_port(port=PORT)
-
         app = create_fastapi_app(
             global_kill_flag=global_kill_flag,
             worker_registry=worker_registry,
@@ -92,7 +90,16 @@ async def main() -> None:
 
 def entry_point() -> None:
     """Sync entry point for the `skellycam` console script."""
+    if getattr(sys, "frozen", False):
+        # Electron consumes UTF-8 pipes; frozen Python ignores PYTHONIOENCODING.
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     multiprocessing.freeze_support()
+    from skellycam import LOG_LEVEL
+    from skellylogs import configure_logging
+
+    configure_logging(level=LOG_LEVEL)
     try:
         asyncio.run(main())
     except Exception as e:

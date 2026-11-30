@@ -3,10 +3,9 @@ import sys
 
 import cv2
 
-from skellycam.core.camera.config.camera_config import CameraConfig
+from skellycam.core.camera.config.camera_config import CameraConfig, frame_rates_equal
 from skellycam.core.camera.opencv.opencv_helpers.opencv_extract_config import extract_config_from_cv2_capture
-from skellycam.core.camera.opencv.opencv_helpers.recommend_camera_exposure_setting import get_recommended_cv2_cap_exposure, \
-    ExposureModes
+from skellycam.core.camera.config.exposure_modes import ExposureModes
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +15,18 @@ MANUAL_EXPOSURE_SETTING = 1
 
 class FailedToApplyCameraConfigurationError(Exception):
     pass
+
+
+def frame_rate_changed(current: float, requested: float) -> bool:
+    """Whether a request names a frame rate other than the one the camera reports.
+
+    Reported rates are quantized: DirectShow reports 1e7 divided by its integer frame interval in
+    100 ns units (30 fps reads back as 30.00003), and 0 when no rate was requested
+    [@opencv412DirectShowFrameRate]. Clients send the reported value back, so a relative difference
+    below 1e-4 (that quantization, up to 1000 fps) is the same rate. A non-positive request names no
+    rate, as when a camera opens.
+    """
+    return requested > 0 and not frame_rates_equal(requested, current)
 
 
 def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> None:
@@ -34,16 +45,18 @@ def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> 
         cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, AUTO_EXPOSURE_SETTING)
         return
 
+    # DirectShow uses a boolean here, not V4L2's exposure-mode enum.
+    # OpenCV 4.12.0 enables auto only when cvRound(value) == 1.
+    # [@opencv412DirectShowControls]
+    directshow = int(cv2_vid_capture.get(cv2.CAP_PROP_BACKEND)) == cv2.CAP_DSHOW
+    auto_setting = 1.0 if directshow else AUTO_EXPOSURE_SETTING
+    manual_setting = 0.0 if directshow else MANUAL_EXPOSURE_SETTING
     if config.exposure_mode == ExposureModes.RECOMMEND.name:
-        optimized = get_recommended_cv2_cap_exposure(cv2_vid_capture)
-        cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, MANUAL_EXPOSURE_SETTING)
-        cv2_vid_capture.set(cv2.CAP_PROP_EXPOSURE, float(optimized))
-        config.exposure = optimized
-        config.exposure_mode = ExposureModes.MANUAL.name
+        raise ValueError("Resolve RECOMMEND through CameraBackendManager before applying device settings")
     elif config.exposure_mode == ExposureModes.AUTO.name:
-        cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, AUTO_EXPOSURE_SETTING)
+        cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, auto_setting)
     elif config.exposure_mode == ExposureModes.MANUAL.name:
-        cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, MANUAL_EXPOSURE_SETTING)
+        cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual_setting)
         cv2_vid_capture.set(cv2.CAP_PROP_EXPOSURE, float(config.exposure))
 
 
@@ -59,8 +72,17 @@ def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
 
     should_apply_exposure = initial_config or prior_config.exposure_mode != config.exposure_mode or prior_config.exposure != config.exposure
     should_apply_resolution = initial_config or prior_config.resolution != config.resolution
-    should_apply_framerate = False  # framerate application is disabled
+    # create_cv2_video_capture sets the initial frame rate.
+    should_apply_framerate = not initial_config and frame_rate_changed(prior_config.framerate, config.framerate)
     should_apply_capture_fourcc = initial_config or prior_config.capture_fourcc != config.capture_fourcc
+    if int(cv2_vid_capture.get(cv2.CAP_PROP_BACKEND)) == cv2.CAP_DSHOW:
+        # create_cv2_video_capture already set the initial format in DirectShow's order; setting size and
+        # FourCC again would restart the stream twice more, once in YUY2. A size or frame-rate change
+        # restarts the stream in the first supported subtype, so FourCC must follow it.
+        # [@opencv412DirectShowSetup]
+        should_apply_resolution = should_apply_resolution and not initial_config
+        should_apply_capture_fourcc = (should_apply_capture_fourcc or should_apply_resolution
+                                       or should_apply_framerate) and not initial_config
 
     try:
         if not cv2_vid_capture.isOpened():
@@ -68,21 +90,23 @@ def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
                 f"Failed to apply configuration to Camera {config.camera_index} - Camera is not open"
             )
 
-        if should_apply_exposure:
-            _apply_exposure(cv2_vid_capture, config)
-
         if should_apply_resolution:
             cv2_vid_capture.set(cv2.CAP_PROP_FRAME_WIDTH, config.resolution.width)
             cv2_vid_capture.set(cv2.CAP_PROP_FRAME_HEIGHT, config.resolution.height)
 
         if should_apply_framerate:
-            if config.framerate > 0:
-                cv2_vid_capture.set(cv2.CAP_PROP_FPS, config.framerate)
+            cv2_vid_capture.set(cv2.CAP_PROP_FPS, config.framerate)
 
         if should_apply_capture_fourcc:
             cv2_vid_capture.set(
                 cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*config.capture_fourcc)
             )
+
+        # Resolution, frame-rate and FourCC changes can reopen the DirectShow stream. Apply
+        # exposure to the resulting stream, including an otherwise unchanged
+        # exposure value after a format change. [@opencv412DirectShowControls]
+        if should_apply_exposure or should_apply_resolution or should_apply_framerate or should_apply_capture_fourcc:
+            _apply_exposure(cv2_vid_capture, config)
 
         extracted_config = extract_config_from_cv2_capture(cv2_capture=cv2_vid_capture,
                                                            camera_index=config.camera_index,
@@ -100,4 +124,4 @@ def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
         logger.exception(f"Problem applying configuration for camera: {config},\n\nReceived error:    {e}")
         raise FailedToApplyCameraConfigurationError(
             f"Failed to apply configuration to Camera {config.camera_index} - {type(e).__name__} - {e}"
-        )
+        ) from e

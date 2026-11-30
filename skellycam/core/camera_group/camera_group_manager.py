@@ -1,4 +1,5 @@
 import logging
+import asyncio
 import multiprocessing
 from multiprocessing.sharedctypes import Synchronized
 from dataclasses import dataclass, field
@@ -7,8 +8,10 @@ import numpy as np
 from fastapi import FastAPI
 
 from skellycam.api.websocket.performance_data import extract_performance_data_from_frames
-from skellycam.core.camera.config.camera_config import CameraConfigs
-from skellycam.core.camera_group.camera_group import CameraGroup
+from skellycam.core.camera.config.camera_config import CameraConfigs, MixedCameraFrameRates, validate_group_frame_rate
+from skellycam.core.camera.opencv.opencv_helpers.opencv_apply_config import frame_rate_changed
+from skellycam.core.camera_group.camera_group import CameraGroup, await_owned_camera_task
+from skellycam.core.camera_group.camera_errors import CameraStateConflict
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
 from skellycam.core.ipc.pubsub.pubsub_topics import FramerateMessage
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
@@ -21,7 +24,7 @@ from skellycam.core.types.type_overloads import (
     MultiframeTimestampFloat,
     TopicSubscriptionQueue,
 )
-from skellycam.core.timestamps.recording_timestamp_stats import RecordingTimestampsStats
+from skellycam.core.timestamps.recording_timestamp_stats import RecordingTimestampsStats  # noqa: TC001 - beartype resolves the recording return annotation
 
 logger = logging.getLogger(__name__)
 
@@ -38,30 +41,44 @@ class CameraGroupManager:
 
     async def create_and_start_camera_group(self, camera_configs: CameraConfigs) -> CameraGroup:
         """Create a camera group with the provided configuration settings."""
-        camera_group = CameraGroup.create(
+        validate_group_frame_rate(camera_configs)
+        creation = asyncio.create_task(asyncio.to_thread(
+            CameraGroup.create,
             camera_configs=camera_configs,
             heartbeat_timestamp=self.worker_registry.heartbeat_timestamp,
             global_kill_flag=self.global_kill_flag,
             worker_registry=self.worker_registry,
-        )
-        self.camera_group_framerate_subscriptions[camera_group.id] = (
-            camera_group.ipc.pubsub.get_subscription(TopicTypes.FRAMERATE)
-        )
+        ))
+        try:
+            camera_group = await asyncio.shield(creation)
+        except asyncio.CancelledError:
+            # Creation can allocate owned IPC even before child processes start.
+            # Retrieve its actual result, register ownership, then clean it up.
+            camera_group = await await_owned_camera_task(creation)
+            self.camera_groups[camera_group.id] = camera_group
+            await await_owned_camera_task(asyncio.create_task(camera_group.close()))
+            self.camera_groups.pop(camera_group.id, None)
+            raise
         self.camera_groups[camera_group.id] = camera_group
         try:
+            self.camera_group_framerate_subscriptions[camera_group.id] = (
+                camera_group.ipc.pubsub.get_subscription(TopicTypes.FRAMERATE)
+            )
             await self.camera_groups[camera_group.id].start()
-        except Exception:
+        except BaseException as error:
             # Startup failed (e.g. a camera couldn't open) — tear the
             # half-started group down so a retry creates a fresh group instead
             # of finding this one and trying to "update" a group whose workers
             # already exited.
-            logger.error(f"Camera group {camera_group.id} failed to start, tearing it down")
-            try:
-                await camera_group.close()
-            except Exception as close_err:
-                logger.error(f"Error closing failed camera group {camera_group.id}: {close_err}")
-            del self.camera_groups[camera_group.id]
-            del self.camera_group_framerate_subscriptions[camera_group.id]
+            if isinstance(error, asyncio.CancelledError):
+                logger.info(f"Camera group {camera_group.id} startup cancelled, completing cleanup")
+            else:
+                logger.error(f"Camera group {camera_group.id} failed to start, tearing it down")
+            # CameraGroup.close coalesces successful cleanup. Keep a failed
+            # cleanup registered for a subsequent close/retry.
+            await await_owned_camera_task(asyncio.create_task(camera_group.close()))
+            self.camera_groups.pop(camera_group.id, None)
+            self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
             raise
 
         logger.info(
@@ -72,14 +89,44 @@ class CameraGroupManager:
 
     async def create_or_update_camera_group(self, camera_configs: CameraConfigs) -> CameraGroup:
         """Create a camera group with the provided configuration settings."""
+        validate_group_frame_rate(camera_configs)
+        selected_configs = {key: config for key, config in camera_configs.items() if config.use_this_camera}
+        if not selected_configs:
+            raise ValueError('Select at least one camera; use close_all_camera_groups to disconnect all cameras')
         camera_groups = self._get_configs_by_group(camera_configs)
         if not camera_groups:
-            return await self.create_and_start_camera_group(camera_configs)
+            return await self.create_and_start_camera_group(selected_configs)
         if len(camera_groups) > 1:
             raise NotImplementedError("Cannot update multiple camera groups at once (yet).")
-        camera_group_id, configs = next(iter(camera_groups.items()))
+        camera_group_id = next(iter(camera_groups))
         camera_group = self.get_camera_group(camera_group_id)
-        await camera_group.update_camera_settings(requested_configs=configs)
+        # Shared-memory shapes and worker membership are fixed at group creation.
+        rebuild = set(selected_configs) != set(camera_group.configs) or any(
+            config.resolution != camera_group.configs[key].resolution
+            or config.color_channels != camera_group.configs[key].color_channels
+            or config.pixel_format != camera_group.configs[key].pixel_format
+            for key, config in selected_configs.items() if key in camera_group.configs
+        )
+        if rebuild:
+            if camera_group.recording_in_progress:
+                raise CameraStateConflict('Stop recording before changing camera membership or image dimensions')
+            await camera_group.close()
+            self.camera_groups.pop(camera_group_id)
+            self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
+            return await self.create_and_start_camera_group(selected_configs)
+        # Cameras change frame rate in place; a recording's videos declare one frame rate.
+        if camera_group.recording_in_progress and any(
+            frame_rate_changed(camera_group.configs[key].framerate, config.framerate)
+            for key, config in selected_configs.items()
+        ):
+            raise CameraStateConflict('Stop recording before changing the frame rate')
+        try:
+            await camera_group.update_camera_settings(requested_configs=selected_configs)
+        except MixedCameraFrameRates:
+            # A device negotiated a different rate. The group closed its workers.
+            self.camera_groups.pop(camera_group_id)
+            self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
+            raise
         return camera_group
 
     def get_camera_group(self, camera_group_id: CameraGroupIdString) -> CameraGroup:
@@ -102,17 +149,13 @@ class CameraGroupManager:
     async def close_all_camera_groups(self) -> None:
         """Close all camera groups."""
         self.closing = True
-        if not self.camera_groups:
-            logger.warning("No camera groups to close.")
-            return
-
-        for camera_group_id in list(self.camera_groups.keys()):
-            await self.camera_groups[camera_group_id].close()
-        logger.success(
-            f"Successfully closed all camera groups ids - {list(self.camera_groups.keys())}"
-        )
-        self.camera_groups.clear()
-        self.closing = False
+        try:
+            for camera_group_id in list(self.camera_groups):
+                await self.camera_groups[camera_group_id].close()
+                self.camera_groups.pop(camera_group_id)
+                self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
+        finally:
+            self.closing = False
 
     async def start_recording_all_groups(self, recording_info: RecordingInfo) -> None:
         """Start recording for all camera groups."""
@@ -130,17 +173,17 @@ class CameraGroupManager:
 
     def get_latest_frontend_payloads(
         self,
-        if_newer_than: int,
+        if_newer_than: dict[CameraGroupIdString, int],
         display_image_sizes: dict[CameraIdString, dict[str, float]] | None = None,
-    ) -> dict[CameraGroupIdString, tuple[FrameNumberInt, MultiframeTimestampFloat, bytearray]]:
+    ) -> dict[CameraGroupIdString, tuple[FrameNumberInt, MultiframeTimestampFloat, memoryview]]:
         if self.closing:
             return {}
         fe_payloads: dict[
-            CameraGroupIdString, tuple[FrameNumberInt, MultiframeTimestampFloat, bytearray]
+            CameraGroupIdString, tuple[FrameNumberInt, MultiframeTimestampFloat, memoryview]
         ] = {}
         for camera_group in self.camera_groups.values():
             fe_return = camera_group.get_latest_frontend_payload(
-                if_newer_than=if_newer_than,
+                if_newer_than=if_newer_than.get(camera_group.id, -1),
                 display_image_sizes=display_image_sizes,
             )
             if fe_return is None:
@@ -198,6 +241,10 @@ class CameraGroupManager:
             camera_group.pause(await_paused=await_paused)
             logger.info(f"Paused camera group ID: {camera_group.id}")
 
+    async def set_paused_all_groups(self, *, paused: bool, await_state_change: bool = True) -> None:
+        for camera_group in self.camera_groups.values():
+            await camera_group.set_paused(paused=paused, await_state_change=await_state_change)
+
     async def pause_unpause_all_groups(self, await_state_change: bool = True) -> None:
         """Pause/Unpause all camera groups."""
         for camera_group in self.camera_groups.values():
@@ -228,17 +275,25 @@ class CameraGroupManager:
         }
 
 
-_CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
+from skellycam.core.camera_group.camera_backend_manager import CameraBackendManager
+
+_CAMERA_GROUP_MANAGER: CameraBackendManager | None = None
 
 
-def get_or_create_camera_group_manager(app: FastAPI) -> CameraGroupManager:
+async def close_camera_groups() -> None:
+    """Close every camera group, finishing recordings, before the worker monitor exits."""
+    if _CAMERA_GROUP_MANAGER is not None:
+        await _CAMERA_GROUP_MANAGER.close_all_camera_groups()
+
+
+def get_or_create_camera_group_manager(app: FastAPI) -> CameraBackendManager:
     """Create the singleton CameraGroupManager instance."""
     global _CAMERA_GROUP_MANAGER
 
     if _CAMERA_GROUP_MANAGER is not None:
         return _CAMERA_GROUP_MANAGER
 
-    _CAMERA_GROUP_MANAGER = CameraGroupManager(
+    _CAMERA_GROUP_MANAGER = CameraBackendManager(
         global_kill_flag=app.state.global_kill_flag,
         worker_registry=app.state.worker_registry,
     )
