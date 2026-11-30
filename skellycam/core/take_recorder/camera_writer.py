@@ -39,6 +39,7 @@ class CameraTakeResult:
     give_wait_ms_max: float
     files_closed: bool
     error: str | None
+    end_ms: float = 0.0  # the time of `end`: the put of the frame count and the drain of the queue (4.3)
 
 
 _ABANDON = object()  # the queue marker of `abandon`
@@ -189,10 +190,11 @@ class CameraTakeWriter:
             camera_id=self.spec.camera_id, rows=self._rows, blocks=self._blocks, missing_rows=self._missing,
             last_real_row=self._last_real, queue_high_water=self._high_water, give_wait_count=self._wait_count,
             give_wait_ms_max=self._wait_ms_max, files_closed=self._closed and not stuck,
-            error="disk stall" if stuck else self._error)
+            error="disk stall" if stuck else self._error, end_ms=(time.monotonic() - started) * 1000)
         logger.info("camera %s: %d rows, %d missing; queue high-water %d of %d items; %d give waits, longest "
-                    "%.1f ms; error %s", result.camera_id, result.rows, result.missing_rows, result.queue_high_water,
-                    self.spec.queue_size, result.give_wait_count, result.give_wait_ms_max, result.error)
+                    "%.1f ms; end %.1f ms; error %s", result.camera_id, result.rows, result.missing_rows,
+                    result.queue_high_water, self.spec.queue_size, result.give_wait_count, result.give_wait_ms_max,
+                    result.end_ms, result.error)
         return result
 
     def abandon(self) -> str | None:

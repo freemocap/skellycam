@@ -16,6 +16,7 @@ Each test has the marker `capture_timing`. Most run in real time; T-UNX-109 runs
 """
 
 import asyncio
+import functools
 import importlib
 import threading
 import time
@@ -304,16 +305,45 @@ def test_f1_a_tripped_camera_with_a_take_ends_within_1_s():
     assert worker.intentionally_terminated and not status.recording_in_progress.value
 
 
-def test_f1_a_trip_during_a_take(monkeypatch, tmp_path):
-    """F1, F5: the process of one camera is suspended during a take. It ends within about 1 s of the trip; the
-    stop answers in normal time; the take finishes with that camera's rows marked missing to the stop (the take
-    level completes the files of an ended process, recorder.md 7.4), and its
-    `camera_dead` warning gives the reason of the watch, not an exit code."""
+DEAD_CAMERA_GRACE_S = 1.0  # recorder.md 8.1 step 4: `GIVE_UP_AFTER_EXIT_S`, written here so that a change of it fails
+STOP_MARGIN_S = 1.5  # Q1002: the margin of the two bounds of T-UNX-110 [ADR-JY8E]
+
+
+def slow_writer(delay_s, source, now_ns):
+    """`on_read` in each camera process (T-UNX-110): from the first read, the writer thread waits `delay_s` before each
+    item of its queue, as a slow disk. The camera loop does not wait."""
+    from skellycam.core.take_recorder.camera_writer import CameraTakeWriter
+
+    take = CameraTakeWriter._take
+    if getattr(take, "slow", False):
+        return
+
+    def slow_take(writer, item):
+        time.sleep(delay_s)
+        return take(writer, item)
+
+    slow_take.slow = True
+    CameraTakeWriter._take = slow_take
+
+
+@pytest.mark.parametrize("writer_delay_s", [0.0, 0.1], ids=["normal writer", "slow writer"])
+def test_f1_a_trip_during_a_take(monkeypatch, tmp_path, writer_delay_s):
+    """F1, F5, T-UNX-110: the process of one camera is suspended during a take. It ends within about 1 s of the trip;
+    the dead camera does not hold up the stop; the take finishes with that camera's rows marked missing to the stop
+    (the take level completes the files of an ended process, recorder.md 7.4), and its `camera_dead` warning gives
+    the reason of the watch, not an exit code.
+
+    Q1002: the bounds measure the part of the dead camera only, not the drain of the healthy camera's writer (CI run
+    46036443247: a writer with a backlog of 76 items took about 8.6 s of a stop of 10.09 s). The join of the dead
+    process returns within the grace plus the margin of the stop start, and the stop returns within the grace plus
+    the margin of the healthy camera's result. The second case slows the writer thread of each camera to 10 rows a
+    second: its drain takes seconds, and the bounds still hold."""
     from skellycam.core.camera_group.camera_group import STALL_REASON
 
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process") as app:
+    on_read = functools.partial(slow_writer, writer_delay_s) if writer_delay_s else None
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process", on_read=on_read) as app:
         ready_app_steps(app)
-        stalled = app.factory.camera_ids[0]
+        stalled, healthy = app.factory.camera_ids
         worker = app.worker(stalled)
         assert app.record_start(tmp_path).status_code == 200
         time.sleep(1.5)
@@ -328,10 +358,36 @@ def test_f1_a_trip_during_a_take(monkeypatch, tmp_path):
                 process.resume()
         assert (ended - tripped) / 1e9 < 1.5, f"the process ended {(ended - tripped) / 1e9:.1f} s after the trip"
         time.sleep(1.5)  # the other camera records on: rows of the dead camera to the stop
+        results, joins = [], []  # (time of arrival, result) of the healthy camera; the returns of the dead join
+        join = worker.join
+
+        class Arrivals(list):  # `finished` of the group: the watch thread or the wait of the stop appends a message
+            def append(self, message):
+                if not results and message.camera_id == healthy and message.result is not None:
+                    results.append((time.monotonic(), message.result))
+                super().append(message)
+
+        def spy_join(timeout=None):
+            join(timeout=timeout)
+            joins.append(time.monotonic())
+
+        monkeypatch.setattr(app.group, "finished", Arrivals(app.group.finished))
+        monkeypatch.setattr(worker, "join", spy_join)
         t0 = time.monotonic()
         stopped = app.record_stop()
+        returned = time.monotonic()
         assert stopped.status_code == 200, stopped.text
-        assert time.monotonic() - t0 < 10.0
+    limit = DEAD_CAMERA_GRACE_S + STOP_MARGIN_S
+    arrived, result = results[0] if results else (None, None)
+    parts = (f"stop {returned - t0:.2f} s; dead camera: "
+             + (f"its join returned {joins[-1] - t0:.2f} s after the stop start" if joins else "no join")
+             + "; healthy camera: " + (f"its result came {arrived - t0:.2f} s after the stop start, "
+                                       f"the stop returned {returned - arrived:.2f} s after it; end() "
+                                       f"{result.end_ms:.0f} ms, queue high-water {result.queue_high_water}"
+                                       if results else "no result") + f"; limit {limit:g} s")
+    print(parts)  # the parts of each run, also of a pass (pytest -rA)
+    assert joins and joins[-1] - t0 < limit, parts
+    assert results and returned - arrived < limit, parts
     from skellycam.core.take_recorder.sidecar import MISSING
     from skellycam.tests.capture.capture_session import camera_key_of, take_rows, take_warnings
 
@@ -343,6 +399,8 @@ def test_f1_a_trip_during_a_take(monkeypatch, tmp_path):
     assert len(dead) == 1, dead
     dead = dead[0]
     assert dead["detail"].endswith(f"reason={STALL_REASON}"), dead
+    if writer_delay_s:  # the case shows a slow drain: else it would prove nothing
+        assert arrived - t0 > 2.0, parts
 
 
 @pytest.mark.parametrize("trial", range(2))
