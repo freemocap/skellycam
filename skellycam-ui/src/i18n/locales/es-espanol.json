@@ -265,5 +265,6 @@
   "clearList": "Borrar la lista",
   "recentFolderGone": "Esta carpeta ya no existe o se movió. Se quitó de Abiertas recientemente.",
   "recentDriveNotConnected": "La unidad de esta carpeta no está conectada. Conéctela y vuelva a intentarlo.",
-  "recentFolderCannotOpen": "Ahora no se puede abrir esta carpeta: no hay acceso a ella o está en uso. Sigue en Abiertas recientemente."
+  "recentFolderCannotOpen": "Ahora no se puede abrir esta carpeta: no hay acceso a ella o está en uso. Sigue en Abiertas recientemente.",
+  "recentDriveUnreadable": "Ahora no se puede leer la unidad de esta carpeta: puede que no tenga medio, que esté bloqueada o que deniegue el acceso. Sigue en Abiertas recientemente."
 }

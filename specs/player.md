@@ -530,7 +530,8 @@ The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
 [ADR-8J08](../decisions/entries/8J08-decisions-of-the-user-on-the-recently-opened-take-folders.md), and Q983 to Q988 of
 [ADR-MA1J](../decisions/entries/MA1J-decisions-of-the-user-on-q983-to-q988.md), and Q1000, Q1001 and Q1003 of
 [ADR-Y6HZ](../decisions/entries/Y6HZ-decisions-of-the-user-on-q1000-q1001-q1003.md), and Q1004 of
-[ADR-G16H](../decisions/entries/G16H-decision-of-the-user-on-q1004.md). The details that the user did not decide are in
+[ADR-G16H](../decisions/entries/G16H-decision-of-the-user-on-q1004.md), and Q1007 of
+[ADR-Z9JN](../decisions/entries/Z9JN-decision-of-the-user-on-q1007.md). The details that the user did not decide are in
 [ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) (proposed), marked [agent 41], and in
 [ADR-4DP0](../decisions/entries/4DP0-choices-of-the-recently-opened-errors-lane.md) (proposed), marked [agent 42].
 
@@ -613,19 +614,23 @@ The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
   - **The folder cannot be opened**: any other error of `fs.realpath` or `stat`, for example `EACCES`, `EPERM`
     (no access) or `EBUSY` (in use). The entry stays in the list, nothing is written, and the call fails with the
     error "folder cannot be opened" (Q1001).
+  - **The drive cannot be read** (Windows): the drive root exists but `stat` cannot read it (the walk below). The
+    entry stays in the list, nothing is written, and the call fails with the error "drive cannot be read" (Q1007).
 - The walk. When `fs.realpath` fails, the main process reads each folder of the path with `stat`, from the root
   down, and stops at the first one that it cannot read [agent 42]:
-  - On Windows, the drive root (`D:\`) is "drive not connected" only when it is not there; each other error on the root
-    (no permission on the root, a drive that BitLocker locked) is "cannot open" (Q987, Q1004). The entry stays and
-    nothing is written in both cases. "Not there" is `ENOENT` or `ENOTDIR` [agent 42]. Measured with Node 26.13.1 on
-    Windows 11 (2026-11-30): a free drive letter and a `subst` drive whose target is gone give `ENOENT` for `stat`
-    and the native `realpath`. Not measured: a card reader with no media, a locked drive, a root with no permission
-    [NV]; a code of these that is not `ENOENT` or `ENOTDIR` reads as "cannot open".
+  - On Windows, the drive root (`D:\`) is "drive not connected" only when it is not there (Q987, Q1004). Each other
+    error on the root is "drive cannot be read" (Q1007): Node cannot tell an empty card reader or an optical drive
+    with no disc and a drive that BitLocker locked apart (libuv gives `UNKNOWN` for both; an open tray gives `EIO`),
+    and no permission on the root gives `EPERM` or `EACCES`. The entry stays and nothing is written in each case.
+    "Not there" is `ENOENT` or `ENOTDIR` [agent 42]. Measured with Node 26.13.1 on Windows 11 (2026-11-30): a free
+    drive letter and a `subst` drive whose target is gone give `ENOENT` for `stat` and the native `realpath`. Not
+    measured: a card reader with no media, a locked drive, a root with no permission [NV].
   - On Linux and macOS, `ENOENT` or `ENOTDIR` on a mount folder means that the drive is not connected: a mount folder
     is a folder directly below `/Volumes`, `/mnt` or `/media`, or directly below `/media/<name>` or
     `/run/media/<name>` (Q987, Q1000) [NV: not tested on Linux and macOS]. A permanent mount point whose folder stays
     when the drive is not mounted (an `/mnt/usb` of `fstab`; also an NTFS folder mount point [agent 42]) is seen as "folder gone",
-    not as "drive not connected" (the limit of Q1000).
+    not as "drive not connected" (the limit of Q1000). Any other error on a mount folder is "cannot open", as on any
+    folder: Q1007 names a Windows drive root only [agent 42] [NV].
   - `ENOENT` or `ENOTDIR` on any other folder means that the folder is missing.
   - Any other error on a folder of the walk, for example `EACCES` on a parent folder, means that the folder cannot
     be opened: never "folder gone" and never "drive not connected" [agent 42].
@@ -664,7 +669,9 @@ folder as a dialog pick does, with no dialog. On "folder gone" the browser shows
 was moved. It was removed from Recently Opened." and reads the list again. On "drive not connected" it shows "The
 drive of this folder is not connected. Connect it and try again."; the entry stays, and the focus stays on it
 (Q987). On "folder cannot be opened" it shows "This folder cannot be opened now: there is no access to it, or it is
-in use. It stays in Recently Opened."; the entry stays, and the focus stays on it (Q1001). The pure function
+in use. It stays in Recently Opened."; the entry stays, and the focus stays on it (Q1001). On "drive cannot be read"
+it shows "The drive of this folder cannot be read now: it may have no media, be locked, or deny access. It stays in
+Recently Opened."; the entry stays, and the focus stays on it (Q1007). The pure function
 `recentOpenMessage(error)` of `take-route.ts` gives the message key and its English text for each error [agent 42]. On "folder not allowed" (a list that another window changed) it shows no message and reads the list again.
 After the open of a pick of the player dialog, the browser calls `played` with the path of the pick (`opened` false
 when the open failed), and it reads the list again when the call returns true. The texts are in `en`, `es`, `zh-CN` and
@@ -1561,9 +1568,9 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-92 | unit | `trimFolder` and `folderNameOf` of `take-route.ts` on `D:\`, `/`, a Windows path and a POSIX path with trailing separators. | A root stays a root and is its own name; the trailing separators go; the name is the last part. |
 | T-PLAY-93 | unit | The check at the click with a drive that is not connected: on Windows an entry on a drive letter with no drive; the mount-folder rule of Linux and macOS on paths below `/Volumes`, `/mnt`, `/media`, `/media/<name>` and `/run/media/<name>` and on other paths; the store with such an entry, and with a missing folder on a connected drive. | The entry on the drive with no drive is "drive not connected"; the rule names each mount folder and no other path; the store keeps that entry and does not write the file (a compact file text stays as it is, and no `.tmp` file shows), and fails with "drive not connected"; the missing folder on a connected drive is "folder gone" and leaves the list. |
 | T-PLAY-94 | unit | The store with pending picks: a pick of A, `played(A)` twice; a pick of B, `played` of a path that is no pending pick, then `played(B)`; a pick of A again and `played(A)`. Picks by a link (a junction on Windows) to a real folder: `played` by the link path, and for a second pick by the real path. A pick and `played(folder, false)`, then `played`; a pick, "Clear list", then `played`. | A is listed only after the first `played`, which returns true; the second returns false; B is not listed until `played(B)`; the other `played` returns false and changes nothing; the repeat pick of A moves it to the top. Both link picks are saved by their real paths. After `played(folder, false)` and after the clear, `played` returns false and nothing is saved. |
-| T-PLAY-95 | unit | The check with injected errors (a test double of `realpath` and `stat`): `realpath` fails with `ENOENT` and with `ENOTDIR` and `stat` fails with the same code on the folder; `realpath` fails with `EACCES`, `EPERM`, `EBUSY` and an unknown code while each `stat` reads; `realpath` fails with `ENOENT` while each `stat` reads, the folder included; `stat` fails with `EACCES` on the parent folder during the walk; `realpath` passes and `stat` of the folder fails with `EBUSY`, and with `ENOENT`; on Windows `stat` of the drive root fails with `ENOENT`, `ENOTDIR`, `EPERM`, `EACCES`, `EBUSY` and `UNKNOWN`; the store with an entry whose check fails with `EACCES`, and with `ENOENT` while each `stat` reads. | The two missing cases give "gone"; `EACCES`, `EPERM`, `EBUSY`, the unknown code and the `ENOENT` with each `stat` reading give "cannot open"; the parent `EACCES` gives "cannot open", not "gone" or "offline"; the `stat` `EBUSY` gives "cannot open" and the `stat` `ENOENT` (deleted during the check) "gone"; the root `ENOENT` and `ENOTDIR` give "offline", each other root code "cannot open"; the store keeps the entry, writes nothing and fails with "folder cannot be opened" in both cases. |
+| T-PLAY-95 | unit | The check with injected errors (a test double of `realpath` and `stat`): `realpath` fails with `ENOENT` and with `ENOTDIR` and `stat` fails with the same code on the folder; `realpath` fails with `EACCES`, `EPERM`, `EBUSY` and an unknown code while each `stat` reads; `realpath` fails with `ENOENT` while each `stat` reads, the folder included; `stat` fails with `EACCES` on the parent folder during the walk; `realpath` passes and `stat` of the folder fails with `EBUSY`, and with `ENOENT`; on Windows `stat` of the drive root fails with `ENOENT`, `ENOTDIR`, `UNKNOWN`, `EIO`, `EPERM`, `EACCES` and `EBUSY`; the store with an entry whose check fails with `EACCES`, and with `ENOENT` while each `stat` reads. | The two missing cases give "gone"; `EACCES`, `EPERM`, `EBUSY`, the unknown code and the `ENOENT` with each `stat` reading give "cannot open"; the parent `EACCES` gives "cannot open", not "gone" or "offline"; the `stat` `EBUSY` gives "cannot open" and the `stat` `ENOENT` (deleted during the check) "gone"; the root `ENOENT` and `ENOTDIR` give "offline", each other root code "drive cannot be read" (not "cannot open"); the store keeps the entry, writes nothing and fails with "folder cannot be opened" in both cases; on Windows the store with an entry whose drive root fails with `UNKNOWN` keeps it, writes nothing and fails with "drive cannot be read". |
 | T-PLAY-96 | unit | Windows: a listed folder with an `icacls` deny of full access for the user, removed in a `finally`; the store opens it, then again after the deny is removed. | The check gives "cannot open"; the store keeps the entry, writes nothing and fails with "folder cannot be opened"; after the removal the open passes. Skipped, with the reason, when `icacls` cannot set the deny. |
-| T-PLAY-97 | unit | `recentOpenMessage` of `take-route.ts` with the errors "folder gone", "drive not connected", "folder cannot be opened", "folder not allowed" and another error, each as the text of an IPC error. | The keys `recentFolderGone`, `recentDriveNotConnected` and `recentFolderCannotOpen` with their English texts, the entry kept for the second and the third; no message for the last two. |
+| T-PLAY-97 | unit | `recentOpenMessage` of `take-route.ts` with the errors "folder gone", "drive not connected", "folder cannot be opened", "drive cannot be read", "folder not allowed" and another error, each as the text of an IPC error. | The keys `recentFolderGone`, `recentDriveNotConnected`, `recentFolderCannotOpen` and `recentDriveUnreadable` with their English texts, the entry kept for the second to the fourth; no message for the last two. |
 
 ### 12.4 Decisions and reader rules to tests
 

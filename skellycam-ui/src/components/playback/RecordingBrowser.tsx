@@ -385,8 +385,9 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
       openPicked(await openRecentTakeFolder(folder));
       void readRecent();
     } catch (e) {
-      // "drive not connected" (Q987) and "folder cannot be opened" (Q1001): a message, the entry stays and keeps the
-      // focus; "folder gone": a message, the entry goes; "folder not allowed" (a stale list): no message
+      // "drive not connected" (Q987), "drive cannot be read" (Q1007) and "folder cannot be opened" (Q1001): a message,
+      // the entry stays and keeps the focus; "folder gone": a message, the entry goes; "folder not allowed" (a stale
+      // list): no message
       const message = recentOpenMessage(e);
       if (message) setError(t(message.key, message.text));
       if (message?.keep) return;

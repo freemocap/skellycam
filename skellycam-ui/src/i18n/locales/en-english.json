@@ -326,5 +326,6 @@
   "clearList": "Clear list",
   "recentFolderGone": "This folder no longer exists or was moved. It was removed from Recently Opened.",
   "recentDriveNotConnected": "The drive of this folder is not connected. Connect it and try again.",
-  "recentFolderCannotOpen": "This folder cannot be opened now: there is no access to it, or it is in use. It stays in Recently Opened."
+  "recentFolderCannotOpen": "This folder cannot be opened now: there is no access to it, or it is in use. It stays in Recently Opened.",
+  "recentDriveUnreadable": "The drive of this folder cannot be read now: it may have no media, be locked, or deny access. It stays in Recently Opened."
 }
