@@ -1,9 +1,13 @@
 # HN92 — Answers of the owner to Q701 to Q706, with the default token of Q746 for the bump PR
 
-**Status:** accepted, 2026-11-25 (user; restates the answers of 2026-11-24 in
+**Status:** absorbed into [`specs/player-legacy.md#13-out-of-scope`](../../specs/player-legacy.md#13-out-of-scope),
+[`specs/player-legacy.md#44-network-exposure-q701-yes-q702-yes`](../../specs/player-legacy.md#44-network-exposure-q701-yes-q702-yes),
+[`specs/player-legacy.md#10-dependabot-and-upstream-monitoring`](../../specs/player-legacy.md#10-dependabot-and-upstream-monitoring),
+[`specs/player-legacy.md#103-what-dependabot-cannot-see-and-how-the-gap-is-covered-later-agent-29-q703-yes-q704-yes-q725-yes`](../../specs/player-legacy.md#103-what-dependabot-cannot-see-and-how-the-gap-is-covered-later-agent-29-q703-yes-q704-yes-q725-yes),
+[`specs/player-legacy.md#104-the-pipeline-of-a-bump-pr-agent-30-q710-yes`](../../specs/player-legacy.md#104-the-pipeline-of-a-bump-pr-agent-30-q710-yes),
+2026-11-30 (commit to dom/kit-rule-answers; was accepted, 2026-11-25 (user; restates the answers of 2026-11-24 in
 [ADR-0C4Y](0C4Y-answers-of-the-owner-q701-to-q706.md), with the change of Q746 of 2026-11-25 in
-[ADR-EM6A](EM6A-answers-of-the-owner-to-the-v1-playback-questions-of-revision-5.md)). Supersedes
-0C4Y.
+[ADR-EM6A](EM6A-answers-of-the-owner-to-the-v1-playback-questions-of-revision-5.md))). Supersedes 0C4Y.
 
 ## Decision
 

@@ -111,4 +111,4 @@ values = "8e1f6dffd5d44355f707ca267aeb32cafa06fdbde8b3bdb1cdcb64b47e3d0dcb"
 "tools/tests/test_private_data.py" = "af2398df3c637943ba957c07f09ab5c98b322d1f87743b5dd03e9b3bff9f5af7"
 
 [kit.pending]
-"AGENTS.md#decision-log" = "d6477c9cb7488b0ea181809b5a6fd12c55a45efb495757e661cb9e154168fccf"
+"AGENTS.md#decision-log" = "a4647e4f444d4c3fb524b3368b914094763d6d3869cdef16bd5903267570c099"
