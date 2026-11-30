@@ -14,8 +14,11 @@ The user decided that only a truly missing folder leaves the list (Q1001). [`pla
    "folder gone".
 2. **Cannot open.** Each other error of `fs.realpath` or `stat`, also an unknown code: the entry stays, nothing is
    written, and the call fails with "folder cannot be opened".
-3. **The walk.** After a failed `fs.realpath`, `stat` reads each folder of the path from the root down. On Windows
-   an error of any kind on the drive root is "drive not connected". `ENOENT` or `ENOTDIR` on a mount folder (Linux,
+3. **The walk.** After a failed `fs.realpath`, `stat` reads each folder of the path from the root down. The Windows
+   drive root: replaced by Q1004 ([ADR-G16H](G16H-decision-of-the-user-on-q1004.md)); "not there" is `ENOENT` or
+   `ENOTDIR`, the codes measured for a free drive letter and a `subst` drive whose target is gone; the codes of a
+   card reader with no media, a locked drive and a root with no permission are not measured [NV], and each code
+   other than these two reads as "cannot open". `ENOENT` or `ENOTDIR` on a mount folder (Linux,
    macOS) is "drive not connected", on another folder "missing". Each other error on a folder of the walk, for
    example `EACCES` on a parent folder, is "cannot open". When each folder reads, the folder itself included, the
    folder exists: "cannot open", whatever the `fs.realpath` code. An NTFS folder mount point whose folder stays is
