@@ -332,9 +332,12 @@ test('T-PLAY-95 only a missing folder is gone; each other error is "cannot open"
         'the folder is deleted between realpath and stat');
     assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry)), {ok: true, folder: entry});
     if (win) {
+        // Q1004: the drive root is "not connected" only when it is not there; each other root error is "cannot open"
         const root = path.parse(entry).root;
-        assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('EBUSY'), {[root]: 'UNKNOWN'})), {ok: false, reason: 'offline'},
-            'an error of any kind on the Windows drive root');
+        for (const code of ['ENOENT', 'ENOTDIR'])
+            assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'), {[root]: code})), {ok: false, reason: 'offline'}, `root ${code}`);
+        for (const code of ['EPERM', 'EACCES', 'EBUSY', 'UNKNOWN'])
+            assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'), {[root]: code})), {ok: false, reason: 'blocked'}, `root ${code}`);
     }
 });
 
