@@ -1,12 +1,12 @@
 # JT9R — Decisions of the user on Q979 to Q982: the kit rule that no file in `tools/` imports the product
 
-**Status:** accepted, 2026-11-30 (user, Q979 to Q982, relayed by the supervisor; commit to dom/kit-rule-answers).
+**Status:** accepted, 2026-11-30 (user, Q979 to Q982 and Q1005, relayed by the supervisor; commit to dom/kit-rule-answers).
 
 ## Decision
 
 The user wrote on 2026-11-30: "Agree to Q979-Q982". A "yes" accepts the question as the supervisor put it.
 Later the same day he changed Q982: "Q982 - this should be a rule change and skellytracker should update to
-match it." His second answer replaces his first "yes" to Q982.
+match it." His second answer replaces his first "yes" to Q982. Then he answered Q1005 (item 5).
 
 1. **Q979.** "the tools-rule lane committed the kit proposal itself (kit rule ADR-0AMX says the kit session
    commits a proposal): let that commit stand? YES." The kit commit of the lane stands, as an exception to
@@ -17,7 +17,12 @@ match it." His second answer replaces his first "yes" to Q982.
    [ADR-6MMJ](6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) is accepted.
 4. **Q982.** His words above. The rule "no file in `tools/` or `tools/tests` imports the product" is a normal kit
    rule that each repo takes. It is not an optional kit unit. skellytracker changes to match it. This answers
-   item 10 of ADR-6MMJ. Who changes skellytracker, and when, is not decided (Q1005).
+   item 10 of ADR-6MMJ.
+5. **Q1005.** He wrote: "Q1005 yes". The question: "Should the skellytracker change be done by your skellytracker
+   session, working from the list this lane produces, rather than by a lane of mine? Recommend yes. ... the kit PR
+   can be opened first because skellytracker only breaks when it pulls the new kit version." So the own session of
+   skellytracker makes the change, from the list of its 18 files in `tools/` that import `skellytracker`. The kit
+   PR may open before that change.
 
 The push of the kit commit and the PR to freemocap/project are not agreed. The supervisor asks again.
 

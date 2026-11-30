@@ -65,7 +65,7 @@ These entries are `accepted`.
 | [D6YZ](entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md) | Q961, Q973 to Q975: `dom/server-spawn` merges; stdout stays dropped; YR3G accepted once safe; the packaged app tried after the merge | accepted |
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
-| [JT9R](entries/JT9R-decisions-of-the-user-on-q979-to-q982.md) | Q979 to Q982: the lane's kit commit stands; the product test as built; 6MMJ accepted; a normal kit rule, skellytracker changes to match | accepted |
+| [JT9R](entries/JT9R-decisions-of-the-user-on-q979-to-q982.md) | Q979 to Q982, Q1005: the lane's kit commit stands; the product test as built; 6MMJ accepted; a normal kit rule; skellytracker's own session changes to match | accepted |
 
 ### Proposed
 

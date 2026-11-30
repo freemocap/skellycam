@@ -173,8 +173,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **The kit change of Q964** ([ADR-93K1](entries/93K1-decision-of-the-user-on-the-place-of-t-prv-25.md),
   [ADR-JT9R](entries/JT9R-decisions-of-the-user-on-q979-to-q982.md)). The block `AGENTS.md#decision-log` waits for
   the kit (`[kit.pending]` of `kit.toml`). The kit commit is on the local branch `dom/tools-import-no-product` of the
-  kit checkout. Next: a yes of the user to push it, a PR to freemocap/project, then a `pull` here. skellytracker (18
-  files in `tools/` import it) changes to match the rule (Q982); who and when: Q1005.
+  kit checkout. Next: a yes of the user to push it, a PR to freemocap/project, then a `pull` here. skellytracker's own
+  session changes that repo to match the rule (Q982, Q1005), from the list of 18 files; the kit PR may open first.
 - **ZEX9** ([ADR-ZEX9](entries/ZEX9-decisions-of-the-user-on-the-housekeeping-of-2026-11-25.md)) becomes `done`
   after the CI result of its item 4.
 - **Exclusive access** (accepted, [ADR-5PAR](entries/5PAR-decisions-of-the-user-on-the-control-read-the-holder-and-the-exclusive-access-drafts.md)).
