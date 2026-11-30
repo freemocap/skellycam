@@ -46,6 +46,8 @@ test('T-PLAY-97 the message of each error of a click on a recently opened folder
         text: 'The drive of this folder is not connected. Connect it and try again.'});
     assert.deepEqual(recentOpenMessage(ipc('folder cannot be opened')), {key: 'recentFolderCannotOpen', keep: true,
         text: 'This folder cannot be opened now: there is no access to it, or it is in use. It stays in Recently Opened.'});
+    assert.deepEqual(recentOpenMessage(ipc('drive cannot be read')), {key: 'recentDriveUnreadable', keep: true,
+        text: 'The drive of this folder cannot be read now: it may have no media, be locked, or deny access. It stays in Recently Opened.'});
     assert.equal(recentOpenMessage(ipc('folder not allowed')), null, 'a stale list: no message');
     assert.equal(recentOpenMessage(new Error('something else')), null);
 });

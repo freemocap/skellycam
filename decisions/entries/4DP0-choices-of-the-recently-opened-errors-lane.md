@@ -17,10 +17,13 @@ The user decided that only a truly missing folder leaves the list (Q1001). [`pla
 3. **The walk.** After a failed `fs.realpath`, `stat` reads each folder of the path from the root down. The Windows
    drive root: replaced by Q1004 ([ADR-G16H](G16H-decision-of-the-user-on-q1004.md)); "not there" is `ENOENT` or
    `ENOTDIR`, the codes measured for a free drive letter and a `subst` drive whose target is gone; the codes of a
-   card reader with no media, a locked drive and a root with no permission are not measured [NV], and each code
-   other than these two reads as "cannot open". `ENOENT` or `ENOTDIR` on a mount folder (Linux,
-   macOS) is "drive not connected", on another folder "missing". Each other error on a folder of the walk, for
-   example `EACCES` on a parent folder, is "cannot open". When each folder reads, the folder itself included, the
+   card reader with no media, a locked drive and a root with no permission are not measured [NV]; each other root
+   code is "drive cannot be read" (Q1007, [ADR-Z9JN](Z9JN-decision-of-the-user-on-q1007.md)), with the key
+   `recentDriveUnreadable` and the English text of the user. `ENOENT` or `ENOTDIR` on a mount folder (Linux,
+   macOS) is "drive not connected", on another folder "missing"; each other error on a mount folder stays "cannot
+   open" [NV]: Q1007 names a Windows drive root, and on Linux and macOS a drive that is not there leaves its mount
+   folder missing. Each other error on a folder of the walk, for example `EACCES` on a parent folder, is "cannot
+   open". When each folder reads, the folder itself included, the
    folder exists: "cannot open", whatever the `fs.realpath` code. An NTFS folder mount point whose folder stays is
    "folder gone", as the `fstab` case of Q1000.
 4. **The message.** "This folder cannot be opened now: there is no access to it, or it is in use. It stays in
