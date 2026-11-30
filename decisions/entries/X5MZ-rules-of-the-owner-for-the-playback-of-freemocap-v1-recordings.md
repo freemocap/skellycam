@@ -1,6 +1,8 @@
 # X5MZ — Rules of the owner for the playback of FreeMoCap v1 recordings (v1 only, Q693 custom libav.js with Dependabot)
 
-**Status:** accepted, 2026-11-24 (user; the coordinator relayed the words).
+**Status:** absorbed into
+[`specs/player-legacy.md#18-the-rules-and-answers-of-the-owner-2026-11-24-and-2026-11-25`](../../specs/player-legacy.md#18-the-rules-and-answers-of-the-owner-2026-11-24-and-2026-11-25),
+2026-11-30 (commit to dom/kit-rule-answers; was accepted, 2026-11-24 (user; the coordinator relayed the words)).
 
 ## Decision
 

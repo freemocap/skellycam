@@ -1,7 +1,11 @@
 """No file in `tools/` imports a package of the product.
 
-The doc checks in CI install only the dev group, so the product is not importable there. A script or a
+The doc checks in CI install only the dev group, so the product is not importable there. A tool or a
 test that imports the product is in the product package, with its tests.
+
+Known gaps: the test does not find `importlib.import_module`, `__import__` or `pytest.importorskip`. It
+does not find a namespace package with no `__init__.py`, a package in `src/<org>/<pkg>` or a product that
+is one module file.
 """
 
 from __future__ import annotations

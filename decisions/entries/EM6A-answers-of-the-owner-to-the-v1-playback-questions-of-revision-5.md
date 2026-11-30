@@ -1,7 +1,9 @@
 # EM6A — Answers of the owner to Q733 to Q749 and Q764 to Q767: the v1 playback questions of revision 5 (Q699, Q707 to Q716, Q723 to Q728)
 
-**Status:** accepted, 2026-11-25 (user; the supervisor asked the questions in a grilling session and
-relayed the answers).
+**Status:** absorbed into
+[`specs/player-legacy.md#phase-6-player-specification-step-6c-part-1-playback-of-freemocap-v1-recordings`](../../specs/player-legacy.md#phase-6-player-specification-step-6c-part-1-playback-of-freemocap-v1-recordings),
+2026-11-30 (commit to dom/kit-rule-answers; was accepted, 2026-11-25 (user; the supervisor asked the questions in a
+grilling session and relayed the answers)).
 
 ## Decision
 

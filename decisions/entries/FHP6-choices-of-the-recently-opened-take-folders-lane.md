@@ -27,8 +27,9 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
    that fails the item rules (UNC) adds no entry.
 5. **The write.** A `.tmp` file, then a rename; one write after the other; a failed write keeps the list in memory
    and logs one line with no path, with no message.
-6. **The check.** The link part is accepted by Q985 (ADR-MA1J item 3). Each error of `realpath` or `stat` (missing,
-   no access, busy) fails the check. A clear during the check wins: the click fails with "folder not allowed".
+6. **The check.** The link part is accepted by Q985 (ADR-MA1J item 3). Which errors remove the entry is replaced by
+   Q1001 ([ADR-Y6HZ](Y6HZ-decisions-of-the-user-on-q1000-q1001-q1003.md) item 2). A clear during the check wins: the
+   click fails with "folder not allowed".
 7. **What a page can reach.** The calls `recent()`, `played(folder)`, `openRecent(folder)` and `clearRecent()`.
    The page asks by the path of an entry; the main process opens only the stored entry. It cannot tell a click
    from a script, so a page can reach the dialog picks of this run plus the at most 5 entries, each after its
@@ -43,10 +44,7 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
 11. **Tests.** T-PLAY-87, 88 and 90 to 94 (unit), T-PLAY-89 and T-PLAY-62 (electron). The native dialog, the wiring
     of `electron/main/api.ts`, the UI section and a drive that is not connected on Linux and macOS are to be
     checked by hand by the user (open work).
-12. **A drive that is not connected** (Q987 replaced the old item, ADR-MA1J item 5). The first folder of the path,
-    from the root down, that `stat` cannot read is the drive root on Windows, or on Linux and macOS a folder
-    directly below `/Volumes`, `/mnt`, `/media`, `/media/<name>` or `/run/media/<name>` [NV]. A permanent mount point
-    whose folder stays when unmounted (`fstab` `/mnt/usb`, an NTFS folder mount point) is seen as "folder gone".
+12. Accepted by Q1000 and moved to ADR-Y6HZ item 1 (the rule of Linux and macOS, with its limit; [NV]).
 13. **Earlier entries.** ADR-8J08 decides the question of
     [ADR-K907](K907-the-open-part-of-adr-wp77-picks-across-runs.md) (now rejected). The picks of the run stay as
     [ADR-WP77](WP77-choices-of-the-player-label-and-picked-folders-lane.md) says: not saved, ended by a restart.
@@ -60,7 +58,7 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
 4. The file is untrusted input. An absolute, non-UNC path is safe as a `defaultPath` and as a key; the check
    refuses each other wrong item. 1 MiB holds 5 items of the largest length.
 5. A rename keeps the old file whole if the app ends during a write.
-6. Each error means that the folder cannot be opened now. A clear is the later act.
+6. A clear is the later act.
 7. Q965: the page asks by entry and cannot add a path.
 9. to 13. Q967 asks for a short message; a name alone does not tell two folders apart; the unit tests run with no
    Electron; the harness cannot drive the native dialog; these folders are where macOS and Linux desktops mount
@@ -70,7 +68,6 @@ The user decided the feature (ADR-8J08). [`player.md`](../../specs/player.md) 5.
 ## Alternatives rejected
 
 - A check of each entry at the start: the message of Q967 would never show, and the start would touch each folder.
-- Only ENOENT and ENOTDIR as "gone": an entry with no access would stay and fail at each click with no message.
 - A volume ID stored with each entry on Linux and macOS: a change of the file format for a case a path rule covers.
 
 ## Open work

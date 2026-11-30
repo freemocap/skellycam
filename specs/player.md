@@ -528,8 +528,11 @@ of option B with threads and process splits is open work, not 6a (14.4) [Y2].
 
 The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
 [ADR-8J08](../decisions/entries/8J08-decisions-of-the-user-on-the-recently-opened-take-folders.md), and Q983 to Q988 of
-[ADR-MA1J](../decisions/entries/MA1J-decisions-of-the-user-on-q983-to-q988.md). The details that the user did not decide are in
-[ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) (proposed), marked [agent 41].
+[ADR-MA1J](../decisions/entries/MA1J-decisions-of-the-user-on-q983-to-q988.md), and Q1000, Q1001 and Q1003 of
+[ADR-Y6HZ](../decisions/entries/Y6HZ-decisions-of-the-user-on-q1000-q1001-q1003.md), and Q1004 of
+[ADR-G16H](../decisions/entries/G16H-decision-of-the-user-on-q1004.md). The details that the user did not decide are in
+[ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) (proposed), marked [agent 41], and in
+[ADR-4DP0](../decisions/entries/4DP0-choices-of-the-recently-opened-errors-lane.md) (proposed), marked [agent 42].
 
 **The list.**
 
@@ -549,7 +552,10 @@ The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
   pick of the player dialog, and it calls `played(folder, false)` when that open fails: the pending pick then ends.
   "Clear list" also ends each pending pick. So a pick whose open failed is not saved by a later open of the same
   folder from another route, such as the list of recordings of the backend [agent 41]. After a pick that does not
-  play, the dialog start folder does not change: it stays the top entry [agent 41].
+  play, the dialog start folder does not change: it stays the top entry [agent 41]. Two rare cases stay as built
+  (Q1003): a "Clear list" while a picked take loads ends its pending pick, so that folder is not added; and when the
+  same folder is picked twice while its first open runs and the first open fails, the pending pick ends, so the
+  second open does not add it.
 - A take that opens from a pick of a folder that is in the list (the same path: case ignored on Windows, as in 5.3)
   moves that entry to the top. A sixth folder drops the last entry (Q966).
 - A click on an entry that passes the check below moves the entry to the top, so the dialog next opens at the
@@ -595,20 +601,39 @@ The decisions of the user are Q946, Q957, Q959 and Q965 to Q968 of
 - `openRecent(folder: string): Promise<string>` (`skellycam-take:open-recent`). The main process takes the entry
   whose path is the same as `folder`. A `folder` that is no entry fails with the error "folder not allowed", and
   nothing changes. Then the main process checks the entry again (Q965): `fs.realpath` of the stored path succeeds,
-  its result is the same path as the stored path, and it is a directory. Each error of `fs.realpath` or `stat`
-  (missing, no access, busy) fails the check [agent 41]. When the check passes and the entry is still in the list
+  its result is the same path as the stored path, and it is a directory. When the check passes and the entry is still in the list
   (a "Clear list" during the check removes it: then the call fails with "folder not allowed" and opens nothing),
   the stored path becomes a pick of the run (5.3), the entry moves to the top, and the call returns the stored
-  path. The page then opens the folder as after a dialog pick. When the check fails and the drive of the entry is
-  not connected (below), the entry stays in the list, nothing is written, and the call fails with the error "drive
-  not connected" (Q987). When the check fails on a connected drive, the entry leaves the list, the file is written,
-  and the call fails with the error "folder gone" (Q967). A folder that was replaced by a link fails the check in
-  the same way (Q985).
-- The drive of an entry is not connected when the first folder of its path, from the root down, that `stat` cannot
-  read is: on Windows the drive root (`D:\`); on Linux and macOS a mount folder, that is a folder directly below
-  `/Volumes`, `/mnt` or `/media`, or directly below `/media/<name>` or `/run/media/<name>` (Q987; the rule for
-  Linux and macOS is [agent 41] and [NV]). A permanent mount point whose folder stays when the drive is not mounted
-  (an `/mnt/usb` of `fstab`, an NTFS folder mount point) is seen as "folder gone", not as "drive not connected".
+  path. The page then opens the folder as after a dialog pick. A failed check has one of three outcomes (Q1001):
+  - **The folder is missing**: `fs.realpath` fails with `ENOENT` or `ENOTDIR`, or its result is not the same path
+    as the stored path (a folder replaced by a link, Q985), or its result is not a directory. When the drive of the
+    entry is not connected (below), the entry stays in the list, nothing is written, and the call fails with the
+    error "drive not connected" (Q987). Else the entry leaves the list, the file is written, and the call fails
+    with the error "folder gone" (Q967).
+  - **The folder cannot be opened**: any other error of `fs.realpath` or `stat`, for example `EACCES`, `EPERM`
+    (no access) or `EBUSY` (in use). The entry stays in the list, nothing is written, and the call fails with the
+    error "folder cannot be opened" (Q1001).
+- The walk. When `fs.realpath` fails, the main process reads each folder of the path with `stat`, from the root
+  down, and stops at the first one that it cannot read [agent 42]:
+  - On Windows, the drive root (`D:\`) is "drive not connected" only when it is not there; each other error on the root
+    (no permission on the root, a drive that BitLocker locked) is "cannot open" (Q987, Q1004). The entry stays and
+    nothing is written in both cases. "Not there" is `ENOENT` or `ENOTDIR` [agent 42]. Measured with Node 26.13.1 on
+    Windows 11 (2026-11-30): a free drive letter and a `subst` drive whose target is gone give `ENOENT` for `stat`
+    and the native `realpath`. Not measured: a card reader with no media, a locked drive, a root with no permission
+    [NV]; a code of these that is not `ENOENT` or `ENOTDIR` reads as "cannot open".
+  - On Linux and macOS, `ENOENT` or `ENOTDIR` on a mount folder means that the drive is not connected: a mount folder
+    is a folder directly below `/Volumes`, `/mnt` or `/media`, or directly below `/media/<name>` or
+    `/run/media/<name>` (Q987, Q1000) [NV: not tested on Linux and macOS]. A permanent mount point whose folder stays
+    when the drive is not mounted (an `/mnt/usb` of `fstab`; also an NTFS folder mount point [agent 42]) is seen as "folder gone",
+    not as "drive not connected" (the limit of Q1000).
+  - `ENOENT` or `ENOTDIR` on any other folder means that the folder is missing.
+  - Any other error on a folder of the walk, for example `EACCES` on a parent folder, means that the folder cannot
+    be opened: never "folder gone" and never "drive not connected" [agent 42].
+  - When each folder of the walk reads, the folder itself included, the folder exists: the outcome is "cannot open",
+    whatever the code of the `fs.realpath` error (Q1001) [agent 42].
+  - A Windows deny of access on the folder itself makes `fs.realpath` fail with `EPERM` while `stat` still reads
+    it (seen with `icacls` on Windows 11, 2026-11-30); a deny on a parent folder that is not inherited changes nothing for its children,
+    because Windows bypasses the check of each folder on the way [agent 42].
 - `clearRecent(): Promise<void>` (`skellycam-take:clear-recent`) empties the list and writes the file with an empty
   `folders` (Q967). It ends no pick of the run: a folder already opened in this run stays openable until the app
   quits (Q986). It ends each pending pick, so that none is saved later [agent 41].
@@ -638,7 +663,9 @@ the full path. A button "Clear list" ends the section. A click on an entry calls
 folder as a dialog pick does, with no dialog. On "folder gone" the browser shows "This folder no longer exists or
 was moved. It was removed from Recently Opened." and reads the list again. On "drive not connected" it shows "The
 drive of this folder is not connected. Connect it and try again."; the entry stays, and the focus stays on it
-(Q987). On "folder not allowed" (a list that another window changed) it shows no message and reads the list again.
+(Q987). On "folder cannot be opened" it shows "This folder cannot be opened now: there is no access to it, or it is
+in use. It stays in Recently Opened."; the entry stays, and the focus stays on it (Q1001). The pure function
+`recentOpenMessage(error)` of `take-route.ts` gives the message key and its English text for each error [agent 42]. On "folder not allowed" (a list that another window changed) it shows no message and reads the list again.
 After the open of a pick of the player dialog, the browser calls `played` with the path of the pick (`opened` false
 when the open failed), and it reads the list again when the call returns true. The texts are in `en`, `es`, `zh-CN` and
 `ar`; the other locales fall back to English (Q948) [agent 41]. Also [agent 41]:
@@ -651,7 +678,7 @@ when the open failed), and it reads the list again when the call returns true. T
   U+2069 in the tooltip and the accessible name), for `ar`.
 - A picked path keeps a root as a root: `D:\` stays `D:\` and `/` stays `/`; a root shows as itself as the name. White space stays: it is part of a folder name.
 
-**Tests.** T-PLAY-87, T-PLAY-88, T-PLAY-90 to T-PLAY-94 (unit), T-PLAY-89 and T-PLAY-62 (electron) test these
+**Tests.** T-PLAY-87, T-PLAY-88, T-PLAY-90 to T-PLAY-97 (unit), T-PLAY-89 and T-PLAY-62 (electron) test these
 rules. Not tested by a test, to be checked by hand by the user [agent 41]: the native dialog and its start folder; the wiring
 in `electron/main/api.ts` (the `player` flag, `defaultPath` from `dialogFolder()`, `recordPick` with `recent`);
 the UI section of the recording browser and its call of `played` (the host harness does not show the recording
@@ -1534,6 +1561,9 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-92 | unit | `trimFolder` and `folderNameOf` of `take-route.ts` on `D:\`, `/`, a Windows path and a POSIX path with trailing separators. | A root stays a root and is its own name; the trailing separators go; the name is the last part. |
 | T-PLAY-93 | unit | The check at the click with a drive that is not connected: on Windows an entry on a drive letter with no drive; the mount-folder rule of Linux and macOS on paths below `/Volumes`, `/mnt`, `/media`, `/media/<name>` and `/run/media/<name>` and on other paths; the store with such an entry, and with a missing folder on a connected drive. | The entry on the drive with no drive is "drive not connected"; the rule names each mount folder and no other path; the store keeps that entry and does not write the file (a compact file text stays as it is, and no `.tmp` file shows), and fails with "drive not connected"; the missing folder on a connected drive is "folder gone" and leaves the list. |
 | T-PLAY-94 | unit | The store with pending picks: a pick of A, `played(A)` twice; a pick of B, `played` of a path that is no pending pick, then `played(B)`; a pick of A again and `played(A)`. Picks by a link (a junction on Windows) to a real folder: `played` by the link path, and for a second pick by the real path. A pick and `played(folder, false)`, then `played`; a pick, "Clear list", then `played`. | A is listed only after the first `played`, which returns true; the second returns false; B is not listed until `played(B)`; the other `played` returns false and changes nothing; the repeat pick of A moves it to the top. Both link picks are saved by their real paths. After `played(folder, false)` and after the clear, `played` returns false and nothing is saved. |
+| T-PLAY-95 | unit | The check with injected errors (a test double of `realpath` and `stat`): `realpath` fails with `ENOENT` and with `ENOTDIR` and `stat` fails with the same code on the folder; `realpath` fails with `EACCES`, `EPERM`, `EBUSY` and an unknown code while each `stat` reads; `realpath` fails with `ENOENT` while each `stat` reads, the folder included; `stat` fails with `EACCES` on the parent folder during the walk; `realpath` passes and `stat` of the folder fails with `EBUSY`, and with `ENOENT`; on Windows `stat` of the drive root fails with `ENOENT`, `ENOTDIR`, `EPERM`, `EACCES`, `EBUSY` and `UNKNOWN`; the store with an entry whose check fails with `EACCES`, and with `ENOENT` while each `stat` reads. | The two missing cases give "gone"; `EACCES`, `EPERM`, `EBUSY`, the unknown code and the `ENOENT` with each `stat` reading give "cannot open"; the parent `EACCES` gives "cannot open", not "gone" or "offline"; the `stat` `EBUSY` gives "cannot open" and the `stat` `ENOENT` (deleted during the check) "gone"; the root `ENOENT` and `ENOTDIR` give "offline", each other root code "cannot open"; the store keeps the entry, writes nothing and fails with "folder cannot be opened" in both cases. |
+| T-PLAY-96 | unit | Windows: a listed folder with an `icacls` deny of full access for the user, removed in a `finally`; the store opens it, then again after the deny is removed. | The check gives "cannot open"; the store keeps the entry, writes nothing and fails with "folder cannot be opened"; after the removal the open passes. Skipped, with the reason, when `icacls` cannot set the deny. |
+| T-PLAY-97 | unit | `recentOpenMessage` of `take-route.ts` with the errors "folder gone", "drive not connected", "folder cannot be opened", "folder not allowed" and another error, each as the text of an IPC error. | The keys `recentFolderGone`, `recentDriveNotConnected` and `recentFolderCannotOpen` with their English texts, the entry kept for the second and the third; no message for the last two. |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1566,7 +1596,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | E5, SFF-751 | T-PLAY-08, T-PLAY-41 |
 | E6 | T-PLAY-37, T-PLAY-44 |
 | The label of 8.4 (Q11 of ADR-VYS7, Q919), SFF-803 | T-PLAY-83, T-PLAY-84 |
-| The recently opened folders of 5.10 (ADR-8J08, ADR-MA1J) | T-PLAY-62, T-PLAY-87 to T-PLAY-94 |
+| The recently opened folders of 5.10 (ADR-8J08, ADR-MA1J, ADR-Y6HZ) | T-PLAY-62, T-PLAY-87 to T-PLAY-97 |
 | E7, SFF-706 | T-PLAY-10 |
 | E8, SFF-781 | T-PLAY-14, T-PLAY-15, T-PLAY-20 |
 | E9 | Replaced by M1 to M5; tests as M1 to M5 |
@@ -1866,6 +1896,8 @@ each one [agent n].
     the entry, the file form and its read and write, a folder replaced by a link, "Clear list" and the picks of the
     run, the calls, the texts, the module and the tests. They are in
     [ADR-FHP6](../decisions/entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) (proposed).
+42. The details of Q1001 in 5.10: the error codes of each outcome, the walk with a parent folder that cannot be read,
+    the Windows root, the message and `recentOpenMessage`, the tests. They are in [ADR-4DP0](../decisions/entries/4DP0-choices-of-the-recently-opened-errors-lane.md) (proposed).
 
 ## 17. Questions for the user
 
