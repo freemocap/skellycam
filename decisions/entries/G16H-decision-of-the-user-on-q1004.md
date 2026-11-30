@@ -1,7 +1,8 @@
 # G16H — Decision of the user on Q1004 (a Windows drive root that cannot be read)
 
-**Status:** accepted, 2026-11-30 (user, Q1004; the supervisor asked the question and relayed the answer; commit to
-dom/player-recent-root).
+**Status:** absorbed into [`specs/player.md#510-recently-opened-folders-agent-41`](../../specs/player.md#510-recently-opened-folders-agent-41),
+2026-11-30 (commit to dom/player-recent-root; was accepted, 2026-11-30 (user, Q1004; the supervisor asked the
+question and relayed the answer; commit to dom/player-recent-root)).
 
 ## Decision
 
