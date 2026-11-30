@@ -3,6 +3,7 @@ import enum
 import logging
 import math
 import struct
+import sys
 from multiprocessing import shared_memory
 
 import numpy as np
@@ -10,6 +11,10 @@ import numpy as np
 from skellycam.core.camera.config.image_rotation_types import RotationTypes
 
 logger = logging.getLogger(__name__)
+
+# 3.2: each field is little-endian. The typed views of `field_view` use the native order (item 69).
+if sys.byteorder != "little":
+    raise ImportError("The frame ring needs a little-endian CPU (specs/frame-ring.md 3.2)")
 
 MAGIC = b"SKR2"
 LAYOUT_VERSION = 1
@@ -78,6 +83,17 @@ SLOT_HEADER_DTYPE, SLOT_HEADER_FORMAT = _layout(_SLOT_HEADER_FIELDS, SLOT_HEADER
 CLOSED_OFFSET = RING_HEADER_DTYPE.fields["closed"][1]
 HEAD_OFFSET = RING_HEADER_DTYPE.fields["head"][1]
 COUNTERS_OFFSET = RING_HEADER_DTYPE.fields["frames_committed"][1]  # 8 u64, to largest_payload_len
+COUNTER_COUNT = 8
+NUMBER_STRIDE = SLOT_HEADER_SIZE // 8  # `q` items from the `frame_number` of one slot to the next
+
+
+def field_view(buf: memoryview, offset: int, code: str, count: int = 1) -> memoryview:
+    """`count` items of the native struct code `code` ("q", "Q" or "I") at `offset`, as a typed view of the block.
+
+    An item assignment is one copy of the value. `struct.pack_into` first writes zeros over the field, and a
+    reader in another process can load them (5.4, item 69). The caller releases the view before `shm.close()`.
+    """
+    return buf[offset:offset + count * struct.calcsize(code)].cast(code)
 
 
 def slot_capacity(pixel_format: PixelFormat, width: int, height: int) -> int:

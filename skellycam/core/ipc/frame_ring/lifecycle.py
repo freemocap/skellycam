@@ -13,12 +13,14 @@ from skellycam.core.ipc.frame_ring.layout import (
     CLOSED_OFFSET,
     LAYOUT_VERSION,
     MAGIC,
+    NUMBER_STRIDE,
     RING_HEADER_DTYPE,
     RING_HEADER_FORMAT,
     RING_HEADER_SIZE,
     SLOT_HEADER_SIZE,
     TABLE_OFFSET,
     PixelFormat,
+    field_view,
     format_size,
     payload_offset,
     ring_total_size,
@@ -109,18 +111,22 @@ class FrameRingCreator:
         name = f"{NAME_PREFIX}{os.getpid():x}_{camera_index}_{letter}{generation}"
         shm = shared_memory.SharedMemory(name=name, create=True, size=total)
         utc_ns, perf_ns = time.time_ns(), time.perf_counter_ns()
-        struct.pack_into(RING_HEADER_FORMAT, shm.buf, 0, MAGIC, LAYOUT_VERSION, RING_HEADER_SIZE,
+        header = bytearray(struct.calcsize(RING_HEADER_FORMAT))  # packed here, copied in one slice (item 69)
+        struct.pack_into(RING_HEADER_FORMAT, header, 0, MAGIC, LAYOUT_VERSION, RING_HEADER_SIZE,
                          pixel_format, count, capacity, TABLE_OFFSET, payload_offset(count), total,
                          width, height, fps_num, fps_den, camera_id.encode("ascii", "replace")[:16],
                          camera_index, os.getpid(), utc_ns, perf_ns, time.localtime().tm_gmtoff, 0,
                          round(history_s * 1000), -1, *[0] * 8)
-        for slot in range(count):
-            struct.pack_into("<q", shm.buf, TABLE_OFFSET + SLOT_HEADER_SIZE * slot, -1)
+        shm.buf[:len(header)] = header
+        with field_view(shm.buf, TABLE_OFFSET, "q", NUMBER_STRIDE * count) as numbers:
+            for slot in range(count):
+                numbers[slot * NUMBER_STRIDE] = -1
         return cls(shm, total)
 
     def set_closed(self) -> None:
         """The single `closed` store of the creator (7.4)."""
-        struct.pack_into("<I", self._shm.buf, CLOSED_OFFSET, 1)
+        with field_view(self._shm.buf, CLOSED_OFFSET, "I") as closed:
+            closed[0] = 1
         if self.bgr:
             self.bgr.set_closed()
 
