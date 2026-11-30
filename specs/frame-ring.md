@@ -400,12 +400,18 @@ would start. In 2a (OpenCV, synchronous) this never occurs. The counter stays 0.
 | Step | Action |
 |---|---|
 | W1 | `crc = zlib.crc32(payload)`, over the object received [A25, from N:228-230]. Skipped for a flagged or oversize frame (`crc = 0`). |
-| W2 | `table[s].frame_number = -1` (one 8-byte store). This also breaks the header CRC of the slot. |
+| W2 | `table[s].frame_number = -1` (one 8-byte store, item 69). This also breaks the header CRC of the slot. |
 | W3 | If not flagged and `len(payload) <= slot_capacity`: `payload_area[s][0:len] = payload` (one slice assignment). |
 | W4 | `published_ns = perf_counter_ns()`. Pack bytes 0 to 59 with `struct.pack_into`, then `header_crc32` over them. |
 | W5 | `table[s][0:64] = header_buffer` (one 64-byte slice assignment). |
-| W6 | `head = k` (one 8-byte store). |
-| W7 | Update the counters and `largest_payload_len`. |
+| W6 | `head = k` (one 8-byte store, item 69). |
+| W7 | Update the counters and `largest_payload_len`: one 8-byte store for each counter that changes (item 69). |
+
+A store into the block is one copy of the value (item 69). `struct.pack_into` into the block is
+not one store: CPython first writes zeros over the field, then writes the value. A reader in another
+process can load the zeros. The writer stores a single field through a typed `memoryview` of the
+block (`cast("q")`, `cast("Q")` or `cast("I")`). A slot header is packed in the private buffer (W4)
+and copied with one slice assignment (W5).
 
 ### 5.5 Writer steps, BGR frame k (2b)
 
@@ -487,9 +493,11 @@ The wording of the rule comes from the details of the 2026-10-28 study (N:228-23
 A skipped frame number that a reader asks for before the ring has wrapped one time reads as
 `LAPPED`, not `MISSING`, because its slot still holds -1 (R5). This behaviour is accepted [A53].
 
-`head` is only a hint. A stale, early or torn `head` can only cause `NOT_YET_WRITTEN`, `LAPPED`,
+`head` is only a hint. A stale or early `head` can only cause `NOT_YET_WRITTEN`, `LAPPED`,
 `MISSING` or a retry. It can never make the reader accept wrong bytes, because R5, R6/R7 and R12
-check the private copy.
+check the private copy. `head` never goes back: the one writer stores it with one 8-byte store
+(W6, item 69), and the reader loads it with one copy (`struct.unpack_from`). Thus `read(head)` of
+the newest lookup never gives `NOT_YET_WRITTEN`.
 
 ### 6.3 Read results [A26]
 
@@ -811,8 +819,11 @@ holds only the opened mode, with the FOURCC of the config as its format [A47].
   copied payload agrees with the `payload_crc32` of the header [D N:24-25]. Each mix of old and new
   bytes fails one check, except by a CRC-32 collision (probability 2^-32 per torn copy that gets to
   R12). The bytes that the reader uses are the bytes that it checked (N:150-151).
-- `head` is only a hint (6.2). It does not matter for correctness if numpy emits single 8-byte loads
-  and stores [NV N:317].
+- The bytes that a reader accepts do not depend on the size of the stores (6.2). The lookups do: a
+  load that sees a value that the writer never stored, for example the zeros of `struct.pack_into`,
+  gives a wrong `NOT_YET_WRITTEN` or an older frame. Each store of a field of the block is therefore
+  one copy, and each load of a field is one copy (item 69). An aligned 8-byte copy is one access on
+  x86-64 and arm64.
 - Not verified on ARM: the full argument has never run on Apple Silicon or arm64 Linux
   [NV N:151, P:111-112]. T-RING-34 and T-RING-35 test it.
 - Not verified: first-touch paging and commit behaviour of `multiprocessing.shared_memory` on each
@@ -924,6 +935,8 @@ are written.
 | T-RING-46 | 2b | Log flooding | Decode 1,000 JPEGs with extra bytes before EOI. | At most one log line per distinct message per minute, with a count. |
 | T-RING-47 | 2b | Uncompressed path | Synthetic YUY2 and NV12 frames; BGR ring requested; both hand-over cases of 8.7. | BGR matches a reference conversion; ring array never shares memory with the recorder buffer; BGR skips leave the encoder path untouched. |
 | T-RING-48 | 2b | BGR on ARM | T-RING-36 on Apple Silicon and on arm64 CI. | All pass. The arm64 CI job runs it with the marker `ring_portable` [A68]. It has not run yet. |
+| T-RING-50 | 2a | One store for each field (item 69) | Unthrottled writer process with 2 kB frames on a ring of 2 slots; the reader loads one field in a loop for 2 s: `head`, the `frame_number` of slot 0, `frames_committed`. | `head` and `frames_committed` never go back; the `frame_number` of slot 0 is never 0 after the writer passed frame 2. |
+| T-RING-51 | 2a | No zero-fill store, views released (item 69) | Parse the ring package; open, write, close and unlink a ring. | No `struct.pack_into` into the block (only into a private buffer); `close()` of the writer and of the creator raise nothing. |
 | T-RING-49 | 2a | Four-camera smoke (optional; needs cameras and the user) | Four cameras at 720p30, 10 min, UI open. | Oversize 0; cut-off count logged; UI shows all four; no traceback. |
 
 ## 13. Open questions and unverified items
@@ -1177,3 +1190,15 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     `SKELLYCAM_RING_FULL=1`, and the tests with the marker `pace` in a step that does not block
     (Q619). The time limit is 20 minutes, and the permission is `contents: read`. The job has not
     run yet. This item applies items 51 and 67 to T-RING-35 and T-RING-48.
+69. A store into the block is one copy of the value
+    ([ADR-804D](../decisions/entries/804D-decision-of-the-user-on-q1008-one-copy-stores-in-the-frame-ring.md),
+    Q1008). The writer stores `head` (W6), the `frame_number` of a slot (W2) and each counter (W7)
+    through a typed `memoryview` of the block. The creator stores `closed` and the -1 of each slot
+    the same way, and it packs the ring header in a private buffer and copies it with one slice
+    assignment. `struct.pack_into` into the block is not one store: CPython 3.13 `s_pack_internal`
+    (`Modules/_struct.c`) first writes zeros over the field with `memset`, then writes the value. A
+    reader in another process can load the zeros. A load of `head == 0` made T-RING-14 fail on CI
+    run 46458920023 with `NOT_YET_WRITTEN`. An item assignment of a `memoryview` is one `memcpy`
+    (`PACK_SINGLE`, `Objects/memoryobject.c`). The writer and the creator release each view before
+    `shm.close()`. The typed views use the native byte order, so the ring package refuses to load
+    on a big-endian CPU (3.2). The layout does not change. T-RING-50 and T-RING-51 test this rule.
