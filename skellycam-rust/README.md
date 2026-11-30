@@ -157,9 +157,9 @@ The dispatcher thread encodes JPEG payloads without holding the Python GIL — P
 
 ## Building from Source: openpnp-capture
 
-The `build.rs` script automatically downloads pre-built `openpnp-capture` and `turbojpeg` static libraries from the [jonmatthis/openpnp-capture](https://github.com/jonmatthis/openpnp-capture) fork's GitHub Releases. Every build queries the GitHub API for the latest release tag. If a newer tag is found, the new artifact is downloaded. If the same tag is already cached in `target/build-artifacts/`, the download is skipped.
+The `build.rs` script downloads the target's static libraries from the pinned [OpenPnP Capture release](https://github.com/jonmatthis/openpnp-capture/releases/tag/build.23). It verifies the archive's SHA-256 digest before extracting it and reuses verified archives from the Cargo profile's `build-artifacts/build.23/` directory.
 
-If the GitHub API is rate-limited, set the skip flag to use cached artifacts:
+For an offline build with a cached archive, run:
 
 ```bash
 SKIP_OPENPNP_DOWNLOAD=1 cargo build --release
@@ -265,7 +265,7 @@ The Rust server matches the Python server's API surface — the existing SkellyC
 ```bash
 SKIP_OPENPNP_DOWNLOAD=1 cargo build --release
 ```
-This uses cached artifacts in `target/build-artifacts/`. If no cache exists, you will need GitHub API access or a local build of `openpnp-capture`.
+This requires the verified archive for the target in the Cargo profile's cache. To populate the cache, run the build once with network access and the skip flag unset.
 
 **Camera detection returns zero devices:**
 - On Windows: ensure cameras are connected and not in use by another application (DirectShow is exclusive).

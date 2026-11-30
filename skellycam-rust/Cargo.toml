@@ -87,8 +87,8 @@ ffmpeg-sidecar = "2"
 
 [build-dependencies]
 ureq = { version = "3" }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+sha2 = "0.10"
+tempfile = "3"
 
 # The python-bindings feature gates `pyo3/extension-module` so rust-analyzer can
 # analyze without linking against Python (avoids spurious E0425 / "cannot find

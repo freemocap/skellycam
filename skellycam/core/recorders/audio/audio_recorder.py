@@ -5,9 +5,9 @@ import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event
+from typing import Protocol, runtime_checkable
 
 import numpy as np
-import sounddevice as sd
 
 from skellycam.core.timestamps.timebase_mapping import TimebaseMapping
 
@@ -26,6 +26,13 @@ class AudioChunkTimestamp:
     num_samples: int
 
 
+@runtime_checkable
+class _RecordingStream(Protocol):
+    def start(self) -> object: ...
+    def stop(self) -> object: ...
+    def close(self) -> object: ...
+
+
 @dataclass
 class AudioRecorder:
     """Records audio from a microphone using sounddevice (PortAudio).
@@ -40,7 +47,7 @@ class AudioRecorder:
     channels: int = AUDIO_CHANNELS
     chunk_size: int = AUDIO_CHUNK_SIZE
 
-    _stream: sd.InputStream | None = field(default=None, repr=False)
+    _stream: _RecordingStream | None = field(default=None, repr=False)
     _frames: list[np.ndarray] = field(default_factory=list, repr=False)
     _chunk_timestamps: list[AudioChunkTimestamp] = field(default_factory=list, repr=False)
     _stop_event: Event = field(default_factory=Event, repr=False)
@@ -53,6 +60,8 @@ class AudioRecorder:
 
     def start(self) -> None:
         """Start recording audio in a callback-driven InputStream."""
+        import sounddevice as sd
+
         device_info = sd.query_devices(self.mic_device_index)
         max_channels = int(device_info["max_input_channels"])
         if max_channels < 1:
@@ -102,7 +111,7 @@ class AudioRecorder:
         indata: np.ndarray,
         frames: int,
         time_info: object,  # CFFI CData from PortAudio — no public Python type
-        status: sd.CallbackFlags,
+        status: object,
     ) -> None:
         """Called by PortAudio's audio thread for each buffer of samples."""
         if status:

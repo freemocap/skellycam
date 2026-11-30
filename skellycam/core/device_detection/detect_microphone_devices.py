@@ -1,8 +1,6 @@
 import logging
 import re
 
-import sounddevice as sd
-
 logger = logging.getLogger(__name__)
 
 # Names that are virtual/system devices, not real microphones
@@ -40,6 +38,8 @@ def get_available_microphones() -> dict[int, str]:
     WASAPI), we keep only the first occurrence of each device name.
     Virtual/system devices like "Stereo Mix" or "Microsoft Sound Mapper" are excluded.
     """
+    import sounddevice as sd
+
     devices = sd.query_devices()
     seen_names: set[str] = set()
     microphones: dict[int, str] = {}

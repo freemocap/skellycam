@@ -1,10 +1,25 @@
 """Tests for the camera router endpoints."""
+import subprocess
+import sys
 from unittest.mock import patch, MagicMock, AsyncMock
 
 import pytest
 
 from skellycam.core.camera.config.camera_config import CameraConfig, DEFAULT_CAMERA_ID
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo
+
+
+def test_camera_router_imports_without_an_audio_backend():
+    subprocess.run(
+        [sys.executable, "-c", (
+            "import sys\n"
+            "sys.modules['sounddevice'] = None\n"
+            "from skellycam.api.http.cameras import camera_router\n"
+            "from skellycam.core.recorders.audio.audio_recorder import AudioRecorder\n"
+            "AudioRecorder()\n"
+        )],
+        check=True,
+    )
 
 
 class TestDetectCameras:
