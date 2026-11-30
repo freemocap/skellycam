@@ -1,7 +1,8 @@
 # Y6HZ — Decisions of the user on Q1000, Q1001 and Q1003 (the recently opened folders)
 
-**Status:** accepted, 2026-11-30 (user, Q1000, Q1001, Q1003; the supervisor asked the questions and relayed the
-answer; commit to dom/player-recent-errors).
+**Status:** absorbed into [`specs/player.md#510-recently-opened-folders-agent-41`](../../specs/player.md#510-recently-opened-folders-agent-41),
+2026-11-30 (commit to dom/player-recent-errors; was accepted, 2026-11-30 (user, Q1000, Q1001, Q1003; the supervisor
+asked the questions and relayed the answer; commit to dom/player-recent-errors)).
 
 ## Decision
 
