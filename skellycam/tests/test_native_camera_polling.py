@@ -50,3 +50,32 @@ def test_polling_during_native_group_creation_and_closure():
             # Wait for outstanding work before final cleanup on a test failure.
             executor.shutdown(wait=True)
             manager.close_all_groups()
+
+
+@pytest.mark.skipif(
+    "SKELLYCAM_TEST_MJPEG_720P_CAMERA_INDEX" not in os.environ,
+    reason="Requires a selected camera with a 1280x720 MJPEG mode at 30 fps",
+)
+def test_native_preview_continues_across_720p_mjpeg_frames():
+    import _skellycam_rust
+
+    manager = _skellycam_rust.CameraGroupManager()
+    config = {"camera_index": int(os.environ["SKELLYCAM_TEST_MJPEG_720P_CAMERA_INDEX"]),
+              "width": 1280, "height": 720, "framerate": 30.0, "exposure": -6}
+    try:
+        group = manager.create_or_update_group({"preview-test": config})
+        deadline = time.monotonic() + 15
+        previous = -1
+        for _ in range(90):
+            while True:
+                assert time.monotonic() < deadline, "Timed out waiting for native preview frames"
+                frames = manager.get_latest_frame_payloads(if_newer_than=previous)
+                if group in frames:
+                    break
+                time.sleep(0.005)
+            number, _, payload = frames[group]
+            assert number > previous
+            assert memoryview(payload).nbytes > 0
+            previous = number
+    finally:
+        manager.close_all_groups()

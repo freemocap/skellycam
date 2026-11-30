@@ -11,6 +11,7 @@ type TjHandle = *mut c_void;
 const TJPF_RGB: i32 = 0;
 const TJPF_BGR: i32 = 1;
 const TJSAMP_420: i32 = 2;
+const TJERR_WARNING: i32 = 0;
 /// libjpeg-turbo decode option: nearest-neighbour chroma upsampling (faster; chroma edges differ).
 pub const FAST_UPSAMPLE: i32 = 256;
 /// libjpeg-turbo decode option: fast integer inverse DCT (faster; pixels differ slightly).
@@ -29,6 +30,7 @@ unsafe extern "C" {
     fn tjDestroy(handle: TjHandle) -> i32;
     fn tjFree(buffer: *mut u8);
     fn tjGetErrorStr2(handle: TjHandle) -> *const c_char;
+    fn tjGetErrorCode(handle: TjHandle) -> i32;
 }
 
 /// A libjpeg-turbo handle; one per thread, destroyed on drop.
@@ -66,8 +68,11 @@ pub(crate) fn decode_scaled(jpeg: &[u8], denominator: u32) -> Result<RgbImage, S
     let (width, height) = (width.div_ceil(denominator), height.div_ceil(denominator));
     let mut pixels = vec![0u8; width as usize * height as usize * 3];
     // Asked for 1/denominator of the JPEG size, libjpeg-turbo decodes at exactly that DCT scale.
-    if unsafe { tjDecompress2(turbo.0, jpeg.as_ptr(), jpeg.len() as c_ulong, pixels.as_mut_ptr(), width as i32,
-                              (width * 3) as i32, height as i32, TJPF_RGB, 0) } != 0 {
+    let status = unsafe { tjDecompress2(turbo.0, jpeg.as_ptr(), jpeg.len() as c_ulong, pixels.as_mut_ptr(), width as i32,
+                                        (width * 3) as i32, height as i32, TJPF_RGB, 0) };
+    // A C310 can emit padding before restart markers. With stop-on-warning disabled,
+    // TurboJPEG finishes the preview but reports a warning. [@turbojpegErrorSeverity]
+    if status != 0 && unsafe { tjGetErrorCode(turbo.0) } != TJERR_WARNING {
         return Err(format!("JPEG decode: {}", turbo.error()));
     }
     RgbImage::from_raw(width, height, pixels).ok_or_else(|| "decoded image size mismatch".to_string())

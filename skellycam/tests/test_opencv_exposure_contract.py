@@ -20,12 +20,17 @@ def test_directshow_exposure_uses_boolean_control(mode, expected, monkeypatch):
         assert capture.set.call_args_list[-1] == call(cv2.CAP_PROP_EXPOSURE, -6.0)
 
 
-def test_exposure_is_applied_after_stream_format_changes(monkeypatch):
+@pytest.mark.parametrize(('platform', 'backend', 'last_setting'), [
+    ('win32', cv2.CAP_DSHOW, call(cv2.CAP_PROP_EXPOSURE, -6.0)),
+    ('linux', cv2.CAP_V4L2, call(cv2.CAP_PROP_AUTO_EXPOSURE, 3)),
+])
+def test_exposure_is_applied_after_stream_format_changes(platform, backend, last_setting, monkeypatch):
+    monkeypatch.setattr(application.sys, 'platform', platform)
     monkeypatch.setattr(application, 'logger', Mock())
     capture = Mock(spec=cv2.VideoCapture)
     capture.isOpened.return_value = True
-    capture.get.return_value = float(cv2.CAP_DSHOW)
+    capture.get.return_value = float(backend)
     config = CameraConfig(camera_id='camera-A', camera_index=0, exposure_mode='MANUAL', exposure=-6)
     monkeypatch.setattr(application, 'extract_config_from_cv2_capture', lambda **kwargs: config)
     application.apply_camera_configuration(capture, None, config)
-    assert capture.set.call_args_list[-1] == call(cv2.CAP_PROP_EXPOSURE, -6.0)
+    assert capture.set.call_args_list[-1] == last_setting

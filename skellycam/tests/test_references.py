@@ -10,7 +10,7 @@ def test_native_audio_references_have_required_metadata():
     sources = ["skellycam-rust/src/recording/audio.rs", "skellycam-rust/src/recording/recorder.rs",
                "skellycam/core/camera_group/rust_camera_group.py", "skellycam-rust/pyproject.toml",
                "skellycam-rust/rust-toolchain.toml",
-               "RUST-BACKEND-DEVELOPMENT.md",
+               "RUST-BACKEND-DEVELOPMENT.md", "skellycam-rust/src/camera_group/jpeg.rs",
                "skellycam/core/camera/opencv/opencv_helpers/opencv_apply_config.py",
                "skellycam/core/camera/opencv/opencv_helpers/create_cv2_video_capture.py",
                "skellycam/core/device_detection/usb_connection.py",

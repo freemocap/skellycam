@@ -161,11 +161,13 @@ def test_first_failure_is_not_overwritten_by_sibling_cleanup(ipc):
     assert "8752" not in ipc.failure_message
 
 
-def report_failure_from_child(ipc):
-    ipc.report_camera_failure("ef51", 0, "configuration", ValueError("width=0, height=0"))
+def report_failure_from_child(ipc, suffix):
+    ipc.report_camera_failure("ef51", 0, "configuration", ValueError("width=0, height=0" + suffix))
+    ipc.report_camera_failure("8752", 4, "shared memory", RuntimeError("group stopped"))
 
 
-async def test_spawned_worker_failure_is_available_when_shutdown_flag_changes():
+@pytest.mark.parametrize("suffix", ["", "💀" * 100_000], ids=["short", "oversized-unicode"])
+async def test_spawned_worker_failure_is_available_when_shutdown_flag_changes(suffix):
     context = multiprocessing.get_context("spawn")
     queue = context.Queue()
     ipc = CameraGroupIPC(
@@ -173,16 +175,22 @@ async def test_spawned_worker_failure_is_available_when_shutdown_flag_changes():
         extracted_config_subscription=queue, recording_finished_subscription=queue,
         global_kill_flag=context.Value("b", False),
         heartbeat_timestamp=context.Value("d", time.perf_counter()),
+        should_pause=context.Value("b", False),
+        shutdown_camera_group_flag=context.Value("b", False),
+        _failure_message=context.Array("c", 8192),
     )
-    process = context.Process(target=report_failure_from_child, args=(ipc,))
+    process = context.Process(target=report_failure_from_child, args=(ipc, suffix))
     try:
         process.start()
         process.join(timeout=10)
         assert process.exitcode == 0
         assert ipc.shutdown_camera_group_flag.value
         config = CameraConfig(camera_id="ef51", camera_index=0)
-        with pytest.raises(CameraConfigurationError, match="ef51.*width=0, height=0"):
+        prefix = "Camera ef51 (index 0) failed during configuration: ValueError: width=0, height=0"
+        assert ipc.failure_message == (prefix + suffix).encode("utf-8")[:8191].decode("utf-8", errors="ignore")
+        with pytest.raises(CameraConfigurationError, match="ef51.*configuration: ValueError: width=0, height=0") as caught:
             await await_extracted_configs(ipc, {config.camera_id: config})
+        assert ipc.failure_message in str(caught.value)
         assert not ipc.global_kill_flag.value
     finally:
         if process.is_alive():

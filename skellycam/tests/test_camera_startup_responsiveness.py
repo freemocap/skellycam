@@ -17,20 +17,23 @@ from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.ipc.shared_memory.camera_group_shared_memory import CameraGroupSharedMemory
 
 
-@pytest.fixture
-def group(monkeypatch):
+def make_group(group_id):
     ipc = Mock(spec=CameraGroupIPC)
-    ipc.group_id = "camera-startup"
+    ipc.group_id = group_id
     ipc.should_continue = True
     ipc.timebase_mapping = Mock()
     ipc.pubsub = Mock()
     cameras = Mock(spec=CameraManager)
     cameras.orchestrator = SimpleNamespace(camera_statuses={})
     config = CameraConfig(camera_id="camera", camera_index=0)
-    group = CameraGroup(ipc=ipc, cameras=cameras, configs={config.camera_id: config})
+    return CameraGroup(ipc=ipc, cameras=cameras, configs={config.camera_id: config})
+
+
+@pytest.fixture
+def group(monkeypatch):
     monkeypatch.setattr("skellycam.core.camera_group.camera_group.logger", Mock())
     monkeypatch.setattr("skellycam.core.camera_group.camera_group_manager.logger", Mock())
-    return group
+    return make_group("camera-startup")
 
 
 @pytest.mark.parametrize("stage", ["spawn", "shm", "publish"])
@@ -165,13 +168,24 @@ async def test_start_failure_keeps_failed_cleanup_registered_for_retry(group):
     assert owner.camera_groups == {}
 
 
-async def test_configuration_failure_cleans_started_workers(group):
+async def test_configuration_failure_cleans_started_workers_and_allows_retry(group):
     owner = manager()
-    with patch.object(CameraGroup, "create", return_value=group), patch(
+    retry = make_group("retry")
+    failure = RuntimeError("camera configuration timed out")
+    group.ipc.global_kill_flag = retry.ipc.global_kill_flag = owner.global_kill_flag
+    with patch.object(CameraGroup, "create", side_effect=[group, retry]), patch(
         "skellycam.core.camera_group.camera_group.await_extracted_configs",
-        new=AsyncMock(side_effect=RuntimeError("camera configuration timed out")),
-    ):
-        with pytest.raises(RuntimeError, match="configuration timed out"):
-            await owner.create_and_start_camera_group(group.configs)
-    group.cameras.close.assert_called_once()
-    assert owner.camera_groups == {} and owner.camera_group_framerate_subscriptions == {}
+        new=AsyncMock(side_effect=[failure, retry.configs]),
+    ), patch.object(CameraGroupSharedMemory, "create", return_value=Mock(spec=CameraGroupSharedMemory)):
+        with pytest.raises(RuntimeError) as caught:
+            await owner.create_or_update_camera_group(group.configs)
+        assert caught.value is failure
+        group.cameras.close.assert_called_once()
+        assert owner.camera_groups == {} and owner.camera_group_framerate_subscriptions == {}
+        assert not owner.global_kill_flag.value
+        assert await owner.create_or_update_camera_group(group.configs) is retry
+        assert retry.started
+        assert owner.camera_groups == {retry.id: retry}
+        assert owner.camera_group_framerate_subscriptions == {retry.id: retry.ipc.pubsub.get_subscription.return_value}
+        assert not owner.global_kill_flag.value
+        await owner.close_all_camera_groups()

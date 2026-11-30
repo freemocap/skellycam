@@ -31,7 +31,8 @@ class CameraGroupIPC:
 
     @property
     def failure_message(self) -> str:
-        return self._failure_message.value.decode("utf-8", errors="replace")
+        # The byte limit can split the last UTF-8 character.
+        return self._failure_message.value.decode("utf-8", errors="ignore")
 
     def report_camera_failure(self, camera_id: str, camera_index: int, stage: str, error: Exception) -> None:
         message = f"Camera {camera_id} (index {camera_index}) failed during {stage}: {type(error).__name__}: {error}"

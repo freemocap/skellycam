@@ -15,10 +15,10 @@ from skellylogs.handlers.websocket_log_queue_handler import get_websocket_log_qu
 
 from skellycam.api.websocket.websocket_message_types import WebsocketMessageType
 from skellycam.core.camera_group.camera_group_manager import get_or_create_camera_group_manager
-from skellycam.core.camera_group.camera_backend_manager import CameraBackendManager
+from skellycam.core.camera_group.camera_backend_manager import CameraBackendManager  # noqa: TC001 - beartype resolves annotations at runtime
 from skellycam.core.recorders.framerate_tracker import FramerateTracker, CurrentFramerate
 from skellycam.utilities.wait_functions import await_10ms
-from skellycam.core.types.type_overloads import CameraGroupIdString, FrameNumberInt, MultiframeTimestampFloat
+from skellycam.core.types.type_overloads import CameraGroupIdString, FrameNumberInt, MultiframeTimestampFloat  # noqa: TC001 - beartype resolves annotations at runtime
 
 logger = logging.getLogger(__name__)
 
