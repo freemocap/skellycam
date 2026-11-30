@@ -64,9 +64,9 @@ const realFs: FsCalls = {realpath, stat};
 const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as {code?: unknown} | null)?.code as string);
 type Failure = 'gone' | 'offline' | 'blocked';
 
-/** Why realpath of an entry failed (5.10): stat reads each folder of the path from the root down. An error on the
- * Windows drive root, or ENOENT/ENOTDIR on a mount folder of Linux and macOS, is a drive that is not connected
- * (Q987, Q1000); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). When each
+/** Why realpath of an entry failed (5.10): stat reads each folder of the path from the root down. ENOENT/ENOTDIR on the
+ * Windows drive root or on a mount folder of Linux and macOS is a drive that is not connected (Q987, Q1000,
+ * Q1004); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). When each
  * folder reads, the folder itself included, it exists: "cannot open", whatever the realpath error (5.10). */
 async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
     const root = path.parse(entry).root;
@@ -75,9 +75,9 @@ async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
         p = part ? path.join(p, part) : p;
         const err = await fs.stat(p).then(() => null, (e: unknown) => e ?? new Error('stat failed'));
         if (!err) continue;
-        if (process.platform === 'win32' && p === root) return 'offline';
         if (!missing(err)) return 'blocked';
-        return process.platform !== 'win32' && isMountFolder(p) ? 'offline' : 'gone';
+        // a Windows drive root that is not there (Q1004), or a mount folder of Linux and macOS (Q1000)
+        return (process.platform === 'win32' ? p === root : isMountFolder(p)) ? 'offline' : 'gone';
     }
     return 'blocked';
 }
