@@ -35,6 +35,8 @@ export function recentOpenMessage(error: unknown): {key: string; text: string; k
         text: 'This folder no longer exists or was moved. It was removed from Recently Opened.'};
     if (e.includes('drive not connected')) return {key: 'recentDriveNotConnected', keep: true,
         text: 'The drive of this folder is not connected. Connect it and try again.'};
+    if (e.includes('drive cannot be read')) return {key: 'recentDriveUnreadable', keep: true,
+        text: 'The drive of this folder cannot be read now: it may have no media, be locked, or deny access. It stays in Recently Opened.'};
     if (e.includes('folder cannot be opened')) return {key: 'recentFolderCannotOpen', keep: true,
         text: 'This folder cannot be opened now: there is no access to it, or it is in use. It stays in Recently Opened.'};
     return null;

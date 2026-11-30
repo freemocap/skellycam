@@ -1,7 +1,8 @@
 # Z9JN — Decision of the user on Q1007 (a drive root that exists but cannot be read)
 
-**Status:** accepted, 2026-11-30 (user, Q1007; the supervisor asked the question and relayed the answer; commit to
-dom/player-recent-drive-message).
+**Status:** absorbed into [`specs/player.md#510-recently-opened-folders-agent-41`](../../specs/player.md#510-recently-opened-folders-agent-41),
+2026-11-30 (commit to dom/player-recent-drive-message; was accepted, 2026-11-30 (user, Q1007; the supervisor asked
+the question and relayed the answer; commit to dom/player-recent-drive-message)).
 
 ## Decision
 

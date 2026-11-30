@@ -265,5 +265,6 @@
   "clearList": "清除列表",
   "recentFolderGone": "此文件夹已不存在或已被移动。已将其从“最近打开”中移除。",
   "recentDriveNotConnected": "此文件夹所在的驱动器未连接。请连接后重试。",
-  "recentFolderCannotOpen": "目前无法打开此文件夹：没有访问权限，或它正在使用中。它仍保留在“最近打开”中。"
+  "recentFolderCannotOpen": "目前无法打开此文件夹：没有访问权限，或它正在使用中。它仍保留在“最近打开”中。",
+  "recentDriveUnreadable": "目前无法读取此文件夹所在的驱动器：它可能没有介质、已被锁定或拒绝访问。它仍保留在“最近打开”中。"
 }

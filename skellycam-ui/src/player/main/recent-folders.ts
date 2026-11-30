@@ -62,11 +62,12 @@ export interface FsCalls {
 const realFs: FsCalls = {realpath, stat};
 // only these codes mean that a folder does not exist; each other error keeps the entry (Q1001)
 const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as {code?: unknown} | null)?.code as string);
-type Failure = 'gone' | 'offline' | 'blocked';
+type Failure = 'gone' | 'offline' | 'blocked' | 'unreadable';
 
 /** Why realpath of an entry failed (5.10): stat reads each folder of the path from the root down. ENOENT/ENOTDIR on the
  * Windows drive root or on a mount folder of Linux and macOS is a drive that is not connected (Q987, Q1000,
- * Q1004); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). When each
+ * Q1004); each other error on the Windows drive root is "drive cannot be read" (Q1007); ENOENT/ENOTDIR on another
+ * folder is missing; each other error is "cannot open" (Q1001). When each
  * folder reads, the folder itself included, it exists: "cannot open", whatever the realpath error (5.10). */
 async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
     const root = path.parse(entry).root;
@@ -75,7 +76,8 @@ async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
         p = part ? path.join(p, part) : p;
         const err = await fs.stat(p).then(() => null, (e: unknown) => e ?? new Error('stat failed'));
         if (!err) continue;
-        if (!missing(err)) return 'blocked';
+        // a Windows drive root that exists but cannot be read: an empty reader, a locked drive, no access (Q1007)
+        if (!missing(err)) return process.platform === 'win32' && p === root ? 'unreadable' : 'blocked';
         // a Windows drive root that is not there (Q1004), or a mount folder of Linux and macOS (Q1000)
         return (process.platform === 'win32' ? p === root : isMountFolder(p)) ? 'offline' : 'gone';
     }
@@ -150,12 +152,14 @@ export async function recentStore(file: string, fs: FsCalls = realFs) {
             return set([]);
         },
         /** A click: `onOpen` gets the stored path, the entry moves to the top. Fails with "folder not allowed" for a
-         * path that is no entry, also one that a clear removed during the check, with "drive not connected" and
-         * "folder cannot be opened" (the entry stays and nothing is written, Q987, Q1001) and with "folder gone". */
+         * path that is no entry, also one that a clear removed during the check, with "drive not connected",
+         * "drive cannot be read" and "folder cannot be opened" (the entry stays and nothing is written, Q987, Q1007,
+         * Q1001) and with "folder gone". */
         async open(asked: unknown, onOpen: (folder: string) => void): Promise<string> {
             const check = await checkRecent(recent, asked, fs);
             if (!check.ok && check.reason === 'offline') throw new Error('drive not connected');
             if (!check.ok && check.reason === 'blocked') throw new Error('folder cannot be opened');
+            if (!check.ok && check.reason === 'unreadable') throw new Error('drive cannot be read');
             if (!check.ok && check.reason === 'gone') {
                 await set(recent.filter(p => !same(p, asked as string)));
                 throw new Error('folder gone');
