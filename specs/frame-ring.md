@@ -496,8 +496,8 @@ A skipped frame number that a reader asks for before the ring has wrapped one ti
 `head` is only a hint. A stale or early `head` can only cause `NOT_YET_WRITTEN`, `LAPPED`,
 `MISSING` or a retry. It can never make the reader accept wrong bytes, because R5, R6/R7 and R12
 check the private copy. `head` never goes back: the one writer stores it with one 8-byte store
-(W6, item 69), and the reader loads it with one copy (`struct.unpack_from`). Thus `read(head)` of
-the newest lookup never gives `NOT_YET_WRITTEN`.
+(W6, item 69), and the reader loads it with one copy (`struct.unpack_from`). Thus, after the first
+commit, `read(head)` of the newest lookup never gives `NOT_YET_WRITTEN`.
 
 ### 6.3 Read results [A26]
 
@@ -1202,3 +1202,5 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     (`PACK_SINGLE`, `Objects/memoryobject.c`). The writer and the creator release each view before
     `shm.close()`. The typed views use the native byte order, so the ring package refuses to load
     on a big-endian CPU (3.2). The layout does not change. T-RING-50 and T-RING-51 test this rule.
+    The stores of the creator, its private header copy and the refusal on a big-endian CPU are
+    choices of the lane (proposed, [ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).
