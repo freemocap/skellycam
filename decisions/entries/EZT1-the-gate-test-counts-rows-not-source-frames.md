@@ -10,8 +10,9 @@
    frame 330. The time limit stays 100 s.
 2. Each assertion of the test stays as it is: the row counts, the gap of A, at least 5 rows after the gap, and the
    median under half the gap.
-3. The reason of item 5 of ADR-B7YV, "30 more give rows after it", is wrong. Item 5 stays as it is in that entry.
-   This entry gives the correct reason.
+3. The reason of item 5 of ADR-B7YV, "30 more give rows after it", is wrong, and its wait for source frame 330 of
+   A is replaced by item 1. The text of item 5 stays as it is in that entry (it is pushed). This entry gives the
+   correct wait and reason.
 4. A stall of the take writer is not a permanent test. The throwaway repro of this lane showed the cause (see
    Evidence).
 
@@ -23,7 +24,7 @@
   gap. The stop then follows at once, and the take has fewer than 5 rows after the gap.
 - In a take, each frame of the loop goes to the recorder, then to the ring
   (`skellycam/core/camera/capture/camera_loop.py`, `_process`). Thus a ring frame of A is one row of A. The stop
-  sets the last frame after the gate count (recorder.md 7.6), so each ring frame that the test sees is in the take.
+  sets the last frame after the gate count (recorder.md 8.1, item 1), so each ring frame that the test sees is in the take.
 - The new wait loosens no check. It gives the median check about 30 rows after the gap in place of 1 to 30.
 
 ## Evidence
