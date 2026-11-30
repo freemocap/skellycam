@@ -54,29 +54,54 @@ export async function readRecent(file: string): Promise<string[]> {
  * /media/<name> or /run/media/<name> (5.10, ADR-FHP6). */
 export const isMountFolder = (p: string) => /^\/(Volumes|mnt|media)\/[^/]+$|^\/(run\/)?media\/[^/]+\/[^/]+$/.test(p);
 
-/** The drive of an entry is not connected (Q987): the first folder of its path, from the root down, that stat
- * cannot read is the drive root on Windows, or a mount folder on Linux and macOS. */
-async function driveNotConnected(entry: string): Promise<boolean> {
+/** The file system calls of the check; the tests give a double to inject errors (5.10, ADR-4DP0). */
+export interface FsCalls {
+    realpath(p: string): Promise<string>;
+    stat(p: string): Promise<{isDirectory(): boolean}>;
+}
+const realFs: FsCalls = {realpath, stat};
+// only these codes mean that a folder does not exist; each other error keeps the entry (Q1001)
+const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as {code?: unknown} | null)?.code as string);
+type Failure = 'gone' | 'offline' | 'blocked';
+
+/** Why realpath of an entry failed (5.10): stat reads each folder of the path from the root down. An error on the
+ * Windows drive root, or ENOENT/ENOTDIR on a mount folder of Linux and macOS, is a drive that is not connected
+ * (Q987, Q1000); ENOENT/ENOTDIR on another folder is missing; each other error is "cannot open" (Q1001). When each
+ * folder reads, the folder itself included, it exists: "cannot open", whatever the realpath error (5.10). */
+async function whyFailed(entry: string, fs: FsCalls): Promise<Failure> {
     const root = path.parse(entry).root;
     let p = root;
     for (const part of ['', ...entry.slice(root.length).split(/[\\/]/).filter(Boolean)]) {
         p = part ? path.join(p, part) : p;
-        if (await stat(p).then(() => false, () => true)) return process.platform === 'win32' ? p === root : isMountFolder(p);
+        const err = await fs.stat(p).then(() => null, (e: unknown) => e ?? new Error('stat failed'));
+        if (!err) continue;
+        if (process.platform === 'win32' && p === root) return 'offline';
+        if (!missing(err)) return 'blocked';
+        return process.platform !== 'win32' && isMountFolder(p) ? 'offline' : 'gone';
     }
-    return false;
+    return 'blocked';
 }
 
-/** The check at a click (Q965): `asked` must be an entry, and the stored path must still be the real path of a folder. */
-export async function checkRecent(list: readonly string[], asked: unknown): Promise<{ok: true; folder: string} | {ok: false; reason: 'not listed' | 'gone' | 'offline'}> {
+/** The check at a click (Q965): `asked` must be an entry, and the stored path must still be the real path of a
+ * folder. A failure is "gone" (missing), "offline" (drive not connected) or "blocked" (cannot open, Q1001). */
+export async function checkRecent(list: readonly string[], asked: unknown, fs: FsCalls = realFs):
+    Promise<{ok: true; folder: string} | {ok: false; reason: 'not listed' | Failure}> {
     const entry = typeof asked === 'string' ? list.find(p => same(p, asked)) : undefined;
     if (entry === undefined) return {ok: false, reason: 'not listed'};
+    let real: string;
     try {
-        const real = await realpath(entry);
-        if (same(real, entry) && (await stat(real)).isDirectory()) return {ok: true, folder: entry};
+        real = await fs.realpath(entry);
     } catch {
-        // each realpath or stat error (missing, no access, busy) fails the check (5.10)
+        return {ok: false, reason: await whyFailed(entry, fs)};
     }
-    return {ok: false, reason: (await driveNotConnected(entry)) ? 'offline' : 'gone'};
+    // a link put in its place, or a file: no longer the folder that the user picked (Q985)
+    if (!same(real, entry)) return {ok: false, reason: 'gone'};
+    try {
+        if ((await fs.stat(real)).isDirectory()) return {ok: true, folder: entry};
+        return {ok: false, reason: 'gone'};
+    } catch (e) {
+        return {ok: false, reason: missing(e) ? 'gone' : 'blocked'};
+    }
 }
 
 /** The folder that the player dialog opens at: the top entry; with an empty list, the recordings folder when it
@@ -88,7 +113,7 @@ export async function dialogFolder(list: readonly string[], recordingsFolder: st
 
 /** The list of the main process and its file (5.10). The writes run one after the other; a failed write keeps
  * the list in memory. */
-export async function recentStore(file: string) {
+export async function recentStore(file: string, fs: FsCalls = realFs) {
     let recent = await readRecent(file);
     // the picks of the player dialog of this run, saved only when a take opens from them (Q988)
     let pending: {raw: string; real: string}[] = [];
@@ -125,11 +150,12 @@ export async function recentStore(file: string) {
             return set([]);
         },
         /** A click: `onOpen` gets the stored path, the entry moves to the top. Fails with "folder not allowed" for a
-         * path that is no entry, also one that a clear removed during the check, with "drive not connected" (the
-         * entry stays, Q987) and with "folder gone". */
+         * path that is no entry, also one that a clear removed during the check, with "drive not connected" and
+         * "folder cannot be opened" (the entry stays and nothing is written, Q987, Q1001) and with "folder gone". */
         async open(asked: unknown, onOpen: (folder: string) => void): Promise<string> {
-            const check = await checkRecent(recent, asked);
+            const check = await checkRecent(recent, asked, fs);
             if (!check.ok && check.reason === 'offline') throw new Error('drive not connected');
+            if (!check.ok && check.reason === 'blocked') throw new Error('folder cannot be opened');
             if (!check.ok && check.reason === 'gone') {
                 await set(recent.filter(p => !same(p, asked as string)));
                 throw new Error('folder gone');

@@ -1,5 +1,6 @@
 // T-PLAY-81: the route of a folder that the take handler refuses (ADR-5FBS). Node, with a bridge double.
 // T-PLAY-92: the picked folder path of the recording browser (specs/player.md 5.10).
+// T-PLAY-97: the message of each error of a click on a recently opened folder (5.10, Q1001).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -34,4 +35,17 @@ test('T-PLAY-92 a picked folder path: trailing separators go, a root stays a roo
     assert.equal(folderNameOf('/srv/takes/t1'), 't1');
     assert.equal(folderNameOf('D:\\'), 'D:\\', 'a root shows as itself');
     assert.equal(folderNameOf('/'), '/');
+});
+
+test('T-PLAY-97 the message of each error of a click on a recently opened folder', async () => {
+    const {recentOpenMessage} = await import('../take-route.ts');
+    const ipc = (text: string) => new Error(`Error invoking remote method 'skellycam-take:open-recent': Error: ${text}`);
+    assert.deepEqual(recentOpenMessage(ipc('folder gone')), {key: 'recentFolderGone', keep: false,
+        text: 'This folder no longer exists or was moved. It was removed from Recently Opened.'});
+    assert.deepEqual(recentOpenMessage(ipc('drive not connected')), {key: 'recentDriveNotConnected', keep: true,
+        text: 'The drive of this folder is not connected. Connect it and try again.'});
+    assert.deepEqual(recentOpenMessage(ipc('folder cannot be opened')), {key: 'recentFolderCannotOpen', keep: true,
+        text: 'This folder cannot be opened now: there is no access to it, or it is in use. It stays in Recently Opened.'});
+    assert.equal(recentOpenMessage(ipc('folder not allowed')), null, 'a stale list: no message');
+    assert.equal(recentOpenMessage(new Error('something else')), null);
 });

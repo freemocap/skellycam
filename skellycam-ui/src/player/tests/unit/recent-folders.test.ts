@@ -1,5 +1,5 @@
 // Unit tests of the recently opened folders (specs/player.md 5.10; ADR-8J08, ADR-MA1J, ADR-FHP6): T-PLAY-87, T-PLAY-88,
-// T-PLAY-90, T-PLAY-91, T-PLAY-93 and T-PLAY-94.
+// T-PLAY-90, T-PLAY-91 and T-PLAY-93 to T-PLAY-96.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
@@ -294,4 +294,108 @@ test('T-PLAY-94 a pick whose open fails, and a clear, end the pending picks', as
     await store.clear();
     assert.equal(await store.played(b), false, 'Clear list ends the pending picks');
     assert.deepEqual(store.list(), []);
+});
+
+/** An error with a Node `code`, as `fs` gives it. */
+const fsError = (code: string) => Object.assign(new Error(code), {code});
+const isDir = {isDirectory: () => true};
+
+/** A double of realpath and stat: `real` is the realpath result or error; `statFails` maps a path to an error code. */
+function fsDouble(real: string | Error, statFails: Record<string, string> = {}) {
+    return {
+        realpath: async (_p: string) => {
+            if (real instanceof Error) throw real;
+            return real;
+        },
+        stat: async (p: string) => {
+            const code = Object.entries(statFails).find(([q]) => q.toLowerCase() === p.toLowerCase())?.[1];
+            if (code) throw fsError(code);
+            return isDir;
+        },
+    };
+}
+
+test('T-PLAY-95 only a missing folder is gone; each other error is "cannot open" (injected errors)', async () => {
+    const parent = path.resolve(os.tmpdir(), 'skellycam-injected', 'parent');
+    const entry = path.join(parent, 'take');
+    for (const code of ['ENOENT', 'ENOTDIR'])
+        assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError(code), {[entry]: code})), {ok: false, reason: 'gone'}, code);
+    for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EWEIRD'])
+        assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError(code))), {ok: false, reason: 'blocked'}, code);
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'), {[parent]: 'EACCES'})), {ok: false, reason: 'blocked'},
+        'a parent with no access: not gone and not offline');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'))), {ok: false, reason: 'blocked'},
+        'realpath fails with ENOENT, yet stat reads each folder of the path and the folder: it exists, so it stays');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry, {[entry]: 'EBUSY'})), {ok: false, reason: 'blocked'},
+        'stat of the folder fails after realpath passed');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry, {[entry]: 'ENOENT'})), {ok: false, reason: 'gone'},
+        'the folder is deleted between realpath and stat');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry)), {ok: true, folder: entry});
+    if (win) {
+        const root = path.parse(entry).root;
+        assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('EBUSY'), {[root]: 'UNKNOWN'})), {ok: false, reason: 'offline'},
+            'an error of any kind on the Windows drive root');
+    }
+});
+
+test('T-PLAY-95 the store keeps an entry that cannot be opened and writes nothing', async t => {
+    const dir = tempDir(t);
+    const entry = path.join(dir, 'take_a');
+    const file = path.join(dir, RECENT_FILE);
+    const before = JSON.stringify({version: 1, folders: [entry]});   // compact: any write of the store changes it
+    writeFileSync(file, before);
+    const store = await recentStore(file, fsDouble(fsError('EACCES')));
+    const opened: string[] = [];
+    await assert.rejects(store.open(entry, f => opened.push(f)), /folder cannot be opened/);
+    assert.deepEqual(store.list(), [entry], 'the entry stays');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+    assert.deepEqual(opened, []);
+});
+
+test('T-PLAY-95 realpath ENOENT while each stat reads: the store keeps the entry and writes nothing', async t => {
+    const dir = tempDir(t);
+    const entry = path.join(dir, 'take_a');
+    const file = path.join(dir, RECENT_FILE);
+    const before = JSON.stringify({version: 1, folders: [entry]});
+    writeFileSync(file, before);
+    const store = await recentStore(file, fsDouble(fsError('ENOENT')));
+    await assert.rejects(store.open(entry, () => undefined), /folder cannot be opened/);
+    assert.deepEqual(store.list(), [entry]);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+});
+
+test('T-PLAY-96 a folder with no access stays in the list (Windows, icacls)', {skip: win ? false : 'icacls is Windows only'}, async t => {
+    const dir = tempDir(t);
+    const a = path.join(dir, 'take_denied');
+    mkdirSync(a);
+    const file = path.join(dir, RECENT_FILE);
+    const before = JSON.stringify({version: 1, folders: [a]});
+    writeFileSync(file, before);
+    const user = os.userInfo().username;
+    try {
+        execFileSync('icacls', [a, '/deny', `${user}:(F)`], {stdio: 'pipe'});
+    } catch (e) {
+        return t.skip(`icacls cannot set the deny: ${String(e).slice(0, 80)}`);
+    }
+    let testError: unknown = null;
+    try {
+        assert.deepEqual(await checkRecent([a], a), {ok: false, reason: 'blocked'});
+        const store = await recentStore(file);
+        await assert.rejects(store.open(a, () => undefined), /folder cannot be opened/);
+        assert.deepEqual(store.list(), [a]);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+    } catch (e) {
+        testError = e;
+    }
+    // the deny is always removed; a failed removal does not hide the error of the test, and the report gives both
+    try {
+        execFileSync('icacls', [a, '/remove:d', user], {stdio: 'pipe'});
+    } catch (e) {
+        throw testError ? new AggregateError([testError, e], 'the test failed, and icacls /remove:d failed too') : e;
+    }
+    if (testError) throw testError;
+    assert.deepEqual(await checkRecent([a], a), {ok: true, folder: a}, 'after the deny is removed');
 });

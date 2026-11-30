@@ -9,7 +9,7 @@ import clsx from "clsx";
 import { serverUrls } from "@/services/server/server-helpers/server-urls";
 import { backendFetch } from "@/services/electron-ipc/backend-fetch";
 import { useElectronIPC } from "@/services";
-import { folderNameOf, routeTake, trimFolder } from "./take-route";
+import { folderNameOf, recentOpenMessage, routeTake, trimFolder } from "./take-route";
 import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "../../player/index.ts";
 import { useTranslation } from "react-i18next";
 import ButtonSm from "../ui-components/ButtonSm";
@@ -385,15 +385,11 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
       openPicked(await openRecentTakeFolder(folder));
       void readRecent();
     } catch (e) {
-      // "drive not connected" (Q987): a message, the entry stays and keeps the focus
-      if (String(e).includes("drive not connected")) {
-        setError(t("recentDriveNotConnected", "The drive of this folder is not connected. Connect it and try again."));
-        return;
-      }
-      // "folder gone": a message; "folder not allowed" (a list that another window changed): no message
-      if (String(e).includes("folder gone")) {
-        setError(t("recentFolderGone", "This folder no longer exists or was moved. It was removed from Recently Opened."));
-      }
+      // "drive not connected" (Q987) and "folder cannot be opened" (Q1001): a message, the entry stays and keeps the
+      // focus; "folder gone": a message, the entry goes; "folder not allowed" (a stale list): no message
+      const message = recentOpenMessage(e);
+      if (message) setError(t(message.key, message.text));
+      if (message?.keep) return;
       await readRecent();
       focusFolderButton();
     }

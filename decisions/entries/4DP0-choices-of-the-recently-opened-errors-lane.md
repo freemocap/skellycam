@@ -1,0 +1,48 @@
+# 4DP0 — Choices of the recently opened errors lane (Q1001)
+
+**Status:** proposed, 2026-11-30 (agent, the lane of Q1001 of
+[ADR-Y6HZ](Y6HZ-decisions-of-the-user-on-q1000-q1001-q1003.md); commit to dom/player-recent-errors; waits for the
+user).
+
+## Decision
+
+The user decided that only a truly missing folder leaves the list (Q1001). [`player.md`](../../specs/player.md)
+5.10 states these details, marked [agent 42].
+
+1. **Missing.** `fs.realpath` fails with `ENOENT` or `ENOTDIR`; or its result is not the stored path (a link put
+   in its place); or its result is not a directory. Then the drive rule decides between "drive not connected" and
+   "folder gone".
+2. **Cannot open.** Each other error of `fs.realpath` or `stat`, also an unknown code: the entry stays, nothing is
+   written, and the call fails with "folder cannot be opened".
+3. **The walk.** After a failed `fs.realpath`, `stat` reads each folder of the path from the root down. On Windows
+   an error of any kind on the drive root is "drive not connected". `ENOENT` or `ENOTDIR` on a mount folder (Linux,
+   macOS) is "drive not connected", on another folder "missing". Each other error on a folder of the walk, for
+   example `EACCES` on a parent folder, is "cannot open". When each folder reads, the folder itself included, the
+   folder exists: "cannot open", whatever the `fs.realpath` code. An NTFS folder mount point whose folder stays is
+   "folder gone", as the `fstab` case of Q1000.
+4. **The message.** "This folder cannot be opened now: there is no access to it, or it is in use. It stays in
+   Recently Opened." in `en`, `es`, `zh-CN` and `ar` (Q948), not checked by a native speaker; the key
+   `recentFolderCannotOpen`. The focus stays on the entry.
+5. **Seams.** `checkRecent` and `recentStore` take an optional double of `realpath` and `stat`, for the tests of
+   injected errors. The pure function `recentOpenMessage(error)` of `take-route.ts` maps each error to its message
+   key, its English text and whether the entry stays.
+6. **Tests.** T-PLAY-95 (injected errors), T-PLAY-96 (a real `icacls` deny on Windows, removed in a `finally`
+   whose own error does not hide the error of the test), T-PLAY-97 (the messages).
+7. **A known case, as built.** A looping link in place of the folder (`ELOOP`) is kept as "cannot open", not
+   removed: `ELOOP` is not a code of a missing path.
+
+## Reason
+
+1. These are the codes of a path that does not exist. A link swap or a file in its place is no longer the folder
+   that the user picked.
+2. Q1001: "any other error ... keeps the entry". An unknown code is not proof that the folder is gone.
+3. A parent with no access hides whether the folder exists. On Windows a drive letter that is missing, or a reader
+   with no card, fails on the root with different codes, and both are a drive that is not connected.
+4. Q1001 asks for a "cannot open" message; it names the two causes of Q1001.
+5. The error codes of a real file system cannot all be made on one machine. The message mapping had no test.
+6. On Windows 11 a deny of full access on the folder makes the native `realpath` fail with `EPERM`; a deny on the
+   parent changes nothing, because Windows bypasses the check of each folder on the way.
+
+## Open work
+
+[open-work.md](../open-work.md)
