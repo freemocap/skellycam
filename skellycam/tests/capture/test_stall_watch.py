@@ -305,7 +305,7 @@ def test_f1_a_tripped_camera_with_a_take_ends_within_1_s():
     assert worker.intentionally_terminated and not status.recording_in_progress.value
 
 
-DEAD_CAMERA_GRACE_S = 1.0  # recorder.md 8.1 step 4: `GIVE_UP_AFTER_EXIT_S`, written here so that a change of it fails
+DEAD_CAMERA_GRACE_S = 1.0  # recorder.md 8.1 step 4: `GIVE_UP_AFTER_EXIT_S`; a grace longer than this plus the margin fails
 STOP_MARGIN_S = 1.5  # Q1002: the margin of the two bounds of T-UNX-110 [ADR-JY8E]
 
 
@@ -334,9 +334,10 @@ def test_f1_a_trip_during_a_take(monkeypatch, tmp_path, writer_delay_s):
     the reason of the watch, not an exit code.
 
     Q1002: the bounds measure the part of the dead camera only, not the drain of the healthy camera's writer (CI run
-    46036443247: a writer with a backlog of 76 items took about 8.6 s of a stop of 10.09 s). The join of the dead
-    process returns within the grace plus the margin of the stop start, and the stop returns within the grace plus
-    the margin of the healthy camera's result. The second case slows the writer thread of each camera to 10 rows a
+    46036443247: a writer with a backlog of 76 items took about 8.6 s of a stop of 10.09 s). Each of three parts is
+    less than the grace plus the margin: the stop start to the return of the dead join; the stop start to the
+    healthy camera's result, minus the time of its `end()` (`end_ms`, the drain); the later of that result and the
+    dead join to the return of the stop. The second case slows the writer thread of each camera to 10 rows a
     second: its drain takes seconds, and the bounds still hold."""
     from skellycam.core.camera_group.camera_group import STALL_REASON
 
@@ -380,14 +381,16 @@ def test_f1_a_trip_during_a_take(monkeypatch, tmp_path, writer_delay_s):
     limit = DEAD_CAMERA_GRACE_S + STOP_MARGIN_S
     arrived, result = results[0] if results else (None, None)
     parts = (f"stop {returned - t0:.2f} s; dead camera: "
-             + (f"its join returned {joins[-1] - t0:.2f} s after the stop start" if joins else "no join")
-             + "; healthy camera: " + (f"its result came {arrived - t0:.2f} s after the stop start, "
-                                       f"the stop returned {returned - arrived:.2f} s after it; end() "
+             + (f"its join returned {joins[0] - t0:.2f} s after the stop start" if joins else "no join")
+             + "; healthy camera: " + (f"its result came {arrived - t0:.2f} s after the stop start, end() "
                                        f"{result.end_ms:.0f} ms, queue high-water {result.queue_high_water}"
-                                       if results else "no result") + f"; limit {limit:g} s")
+                                       if results else "no result")
+             + (f"; the stop returned {returned - max(arrived, joins[0]):.2f} s after the later of the two"
+                if results and joins else "") + f"; limit {limit:g} s")
     print(parts)  # the parts of each run, also of a pass (pytest -rA)
-    assert joins and joins[-1] - t0 < limit, parts
-    assert results and returned - arrived < limit, parts
+    assert joins and joins[0] - t0 < limit, parts
+    assert results and (arrived - t0) - result.end_ms / 1000 < limit, parts  # Q1002 removes only the drain
+    assert returned - max(arrived, joins[0]) < limit, parts
     from skellycam.core.take_recorder.sidecar import MISSING
     from skellycam.tests.capture.capture_session import camera_key_of, take_rows, take_warnings
 

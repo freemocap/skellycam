@@ -867,9 +867,9 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
    [C6DE D1, changed on 2026-11-20]:
    - a result with no error and `files_closed`: the camera is done;
    - a result with a write error and `files_closed`: the camera is done, and its files wait for 7.4;
-   - a process that has already ended (hang, crash): the main process waits at most 1 s
-     (`GIVE_UP_AFTER_EXIT_S`) from its first check that finds the process ended, for a result that
-     can still be in the queue, then joins it (at most 10 s, `BOUNDED_JOIN_S`; the process has ended,
+   - a process that has already ended (hang, crash): the main process waits about 1 s
+     (`GIVE_UP_AFTER_EXIT_S`, checked each 0.1 s: 1.0 s to 1.1 s) from its first check that finds the
+     process ended, for a result that can still be in the queue, then joins it (at most 10 s, `BOUNDED_JOIN_S`; the process has ended,
      so the join returns at once). The main process checks each camera in the same loop, each 0.1 s:
      the 1 s of a dead camera runs while it waits for a live camera, and does not come after it
      (T-UNX-110, Q1002 [ADR-QM1F](../decisions/entries/QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md));

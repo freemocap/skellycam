@@ -96,7 +96,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | none | proposed |
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls, the offline-drive rule | none | proposed |
 | [PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) | Choices of the test layout rule lane (Q994): place in `AGENTS.md` 3, a subject with more specs, markers, two more UI files, cases left to the moves lane | none | proposed |
-| [JY8E](entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) | Choices of the Q1002 bound: two bounds of the dead camera with a margin of 1.5 s, `end_ms` in the take result, a slow-writer case, the grace in rec 8.1 | `recorder` | proposed |
+| [JY8E](entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) | Choices of the Q1002 bound: three bounds of the dead camera with a margin of 1.5 s, `end_ms` in the take result, a slow-writer case, the grace in rec 8.1 | `recorder` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
