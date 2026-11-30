@@ -324,8 +324,12 @@ test('T-PLAY-95 only a missing folder is gone; each other error is "cannot open"
         assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError(code))), {ok: false, reason: 'blocked'}, code);
     assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'), {[parent]: 'EACCES'})), {ok: false, reason: 'blocked'},
         'a parent with no access: not gone and not offline');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(fsError('ENOENT'))), {ok: false, reason: 'blocked'},
+        'realpath fails with ENOENT, yet stat reads each folder of the path and the folder: it exists, so it stays');
     assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry, {[entry]: 'EBUSY'})), {ok: false, reason: 'blocked'},
         'stat of the folder fails after realpath passed');
+    assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry, {[entry]: 'ENOENT'})), {ok: false, reason: 'gone'},
+        'the folder is deleted between realpath and stat');
     assert.deepEqual(await checkRecent([entry], entry, fsDouble(entry)), {ok: true, folder: entry});
     if (win) {
         const root = path.parse(entry).root;
@@ -349,6 +353,19 @@ test('T-PLAY-95 the store keeps an entry that cannot be opened and writes nothin
     assert.deepEqual(opened, []);
 });
 
+test('T-PLAY-95 realpath ENOENT while each stat reads: the store keeps the entry and writes nothing', async t => {
+    const dir = tempDir(t);
+    const entry = path.join(dir, 'take_a');
+    const file = path.join(dir, RECENT_FILE);
+    const before = JSON.stringify({version: 1, folders: [entry]});
+    writeFileSync(file, before);
+    const store = await recentStore(file, fsDouble(fsError('ENOENT')));
+    await assert.rejects(store.open(entry, () => undefined), /folder cannot be opened/);
+    assert.deepEqual(store.list(), [entry]);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
+});
+
 test('T-PLAY-96 a folder with no access stays in the list (Windows, icacls)', {skip: win ? false : 'icacls is Windows only'}, async t => {
     const dir = tempDir(t);
     const a = path.join(dir, 'take_denied');
@@ -362,6 +379,7 @@ test('T-PLAY-96 a folder with no access stays in the list (Windows, icacls)', {s
     } catch (e) {
         return t.skip(`icacls cannot set the deny: ${String(e).slice(0, 80)}`);
     }
+    let testError: unknown = null;
     try {
         assert.deepEqual(await checkRecent([a], a), {ok: false, reason: 'blocked'});
         const store = await recentStore(file);
@@ -369,8 +387,15 @@ test('T-PLAY-96 a folder with no access stays in the list (Windows, icacls)', {s
         assert.deepEqual(store.list(), [a]);
         await new Promise(resolve => setTimeout(resolve, 100));
         assert.equal(readFileSync(file, 'utf8'), before, 'nothing is written');
-    } finally {
-        execFileSync('icacls', [a, '/remove:d', user], {stdio: 'pipe'});
+    } catch (e) {
+        testError = e;
     }
+    // the deny is always removed; a failed removal does not hide the error of the test, and the report gives both
+    try {
+        execFileSync('icacls', [a, '/remove:d', user], {stdio: 'pipe'});
+    } catch (e) {
+        throw testError ? new AggregateError([testError, e], 'the test failed, and icacls /remove:d failed too') : e;
+    }
+    if (testError) throw testError;
     assert.deepEqual(await checkRecent([a], a), {ok: true, folder: a}, 'after the deny is removed');
 });

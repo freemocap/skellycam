@@ -17,15 +17,19 @@ The user decided that only a truly missing folder leaves the list (Q1001). [`pla
 3. **The walk.** After a failed `fs.realpath`, `stat` reads each folder of the path from the root down. On Windows
    an error of any kind on the drive root is "drive not connected". `ENOENT` or `ENOTDIR` on a mount folder (Linux,
    macOS) is "drive not connected", on another folder "missing". Each other error on a folder of the walk, for
-   example `EACCES` on a parent folder, is "cannot open". When each folder reads, the `fs.realpath` code decides.
+   example `EACCES` on a parent folder, is "cannot open". When each folder reads, the folder itself included, the
+   folder exists: "cannot open", whatever the `fs.realpath` code. An NTFS folder mount point whose folder stays is
+   "folder gone", as the `fstab` case of Q1000.
 4. **The message.** "This folder cannot be opened now: there is no access to it, or it is in use. It stays in
    Recently Opened." in `en`, `es`, `zh-CN` and `ar` (Q948), not checked by a native speaker; the key
    `recentFolderCannotOpen`. The focus stays on the entry.
 5. **Seams.** `checkRecent` and `recentStore` take an optional double of `realpath` and `stat`, for the tests of
    injected errors. The pure function `recentOpenMessage(error)` of `take-route.ts` maps each error to its message
    key, its English text and whether the entry stays.
-6. **Tests.** T-PLAY-95 (injected errors), T-PLAY-96 (a real `icacls` deny on Windows, removed in a `finally`),
-   T-PLAY-97 (the messages).
+6. **Tests.** T-PLAY-95 (injected errors), T-PLAY-96 (a real `icacls` deny on Windows, removed in a `finally`
+   whose own error does not hide the error of the test), T-PLAY-97 (the messages).
+7. **A known case, as built.** A looping link in place of the folder (`ELOOP`) is kept as "cannot open", not
+   removed: `ELOOP` is not a code of a missing path.
 
 ## Reason
 
