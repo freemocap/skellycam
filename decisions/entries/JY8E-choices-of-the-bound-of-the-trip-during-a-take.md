@@ -46,20 +46,27 @@
 
 ## Evidence
 
-Mutations of `CameraGroup._collect_results` (camera_group.py), each with both cases of the test, on the Windows
-development machine (2026-11-30). Each mutation was undone after its run.
+Mutations of the stop path (camera_group.py, camera_writer.py), each with both cases of the test, on the Windows
+development machine (2026-11-30), after the review fixes and the merge of `dom/integration` 4d2a741d5. Each
+mutation was undone after its run. The three parts are: the dead join after the stop start; the live result after
+the stop start (with `end_ms`); the return after the later of the two.
 
 | Mutation | Normal writer | Slow writer |
 |---|---|---|
-| `GIVE_UP_AFTER_EXIT_S` 12 s | fails: dead join 12.05 s | fails: dead join 12.05 s |
-| the dead join waits its full `BOUNDED_JOIN_S` (10 s) | fails: return 10.94 s after the live result | fails: 7.23 s |
-| the ended process waited for as a live writer (no exit-code case) | fails: dead join 15.09 s, `disk stall` | fails: 15.08 s |
-| the grace starts only when no other camera waits | passes (the live result comes at 0.10 s) | fails: dead join 4.93 s |
+| 1.5 s more before `Take.finish` | passes: return 1.55 s after the later | passes: 1.57 s |
+| a wait of 10 s at the start of `end`, adding to `alive_count` each 0.5 s | fails: result 10.14 s, `end_ms` 18 | fails: result 10.07 s, `end_ms` 9 |
+| a wait of 10 s at the start of `end` with no count | fails: the watch ends the live camera too, no result | fails: the same |
+| `end_ms` not set (0) | passes: result 0.08 s | fails: result 3.91 s, `end_ms` 0 |
+| `GIVE_UP_AFTER_EXIT_S` 12 s | fails: dead join 12.06 s | fails: dead join 12.08 s |
+| the dead join waits its full `BOUNDED_JOIN_S` (10 s) | fails: return 10.03 s after the later | fails: 7.24 s |
+| the ended process waited for as a live writer (no exit-code case) | fails: dead join 15.02 s, `disk stall` | fails: 15.02 s |
+| the grace starts only when no other camera waits | passes: dead join 1.11 s (the live result at 0.10 s) | fails: dead join 4.83 s |
 
-With no mutation: both cases pass (normal writer, `end` 7 ms, high-water 1; slow writer, `end` 3.67 s to 3.86 s,
-high-water 36 to 38), and the whole file `test_stall_watch.py` passed 20 of 20 runs (23 tests each, `pace` left out).
-The first spy of the result read `finished` after `_take_finished` and lost the result once in 6 runs (the wait
-of the stop took it out first); the test now records each append to `finished`.
+With no mutation: both cases pass (normal writer, `end` 7 ms to 11 ms, high-water 1; slow writer, `end` 3.67 s to
+3.91 s, high-water 36 to 39), and the whole file `test_stall_watch.py` passed 10 of 10 runs after the fixes and 20 of
+20 before them (23 tests each, `pace` and `capture_local` left out). The first spy of the result read `finished`
+after `_take_finished` and lost the result once in 6 runs (the wait of the stop took it out first); the test now
+records each append to `finished`.
 
 ## Consequences
 
