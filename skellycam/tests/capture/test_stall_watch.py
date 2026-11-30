@@ -306,7 +306,7 @@ def test_f1_a_tripped_camera_with_a_take_ends_within_1_s():
 
 
 DEAD_CAMERA_GRACE_S = 1.0  # recorder.md 8.1 step 4: `GIVE_UP_AFTER_EXIT_S`; a grace longer than this plus the margin fails
-STOP_MARGIN_S = 1.5  # Q1002: the margin of the two bounds of T-UNX-110 [ADR-JY8E]
+STOP_MARGIN_S = 1.5  # Q1002: the margin of the three bounds of T-UNX-110 [ADR-JY8E]
 
 
 def slow_writer(delay_s, source, now_ns):
