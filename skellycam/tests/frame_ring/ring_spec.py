@@ -216,7 +216,9 @@ class RawRing:
         self.shm.buf[start:start + SLOT_HEADER_SIZE] = header
 
     def mark_writing(self, k):
-        struct.pack_into("<q", self.shm.buf, TABLE_OFFSET + SLOT_HEADER_SIZE * (k % self.slot_count), -1)
+        start = TABLE_OFFSET + SLOT_HEADER_SIZE * (k % self.slot_count)
+        with self.shm.buf[start:start + 8].cast("q") as number:  # one store, as W2 (item 69)
+            number[0] = -1
 
     def write_payload(self, k, payload, start=0, stop=None):
         stop = len(payload) if stop is None else stop
@@ -224,7 +226,8 @@ class RawRing:
         self.shm.buf[base + start:base + stop] = payload[start:stop]
 
     def set_head(self, k):
-        struct.pack_into("<q", self.shm.buf, 128, k)
+        with self.shm.buf[128:136].cast("q") as head:  # one store, as W6 (item 69)
+            head[0] = k
 
     def commit(self, k, payload):
         """A correct commit, in the order W2 to W6 of section 5.4."""

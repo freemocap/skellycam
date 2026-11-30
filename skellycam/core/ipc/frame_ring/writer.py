@@ -8,14 +8,17 @@ import numpy as np
 
 from skellycam.core.ipc.frame_ring.layout import (
     CLOSED_OFFSET,
+    COUNTER_COUNT,
     COUNTERS_OFFSET,
     ERROR_FLAGS,
     HEAD_OFFSET,
+    NUMBER_STRIDE,
     SLOT_HEADER_FORMAT,
     SLOT_HEADER_SIZE,
     FrameFlag,
     PixelFormat,
     attach_ring,
+    field_view,
     format_size,
 )
 
@@ -26,8 +29,7 @@ WARN_FRACTION = 0.5
 
 _SLOT_BODY = struct.Struct(SLOT_HEADER_FORMAT[:-1])  # bytes 0 to 59, without header_crc32
 _U32 = struct.Struct("<I")
-_I64 = struct.Struct("<q")
-_COUNTERS = struct.Struct("<8Q")
+_COUNTERS = struct.Struct(f"<{COUNTER_COUNT}Q")
 # Index in the counters (table 3.3, offsets 192 to 255) of the counter of each flag.
 _FRAMES_COMMITTED, _SKIPPED, _LARGEST = 0, 5, 7
 _FLAG_COUNTERS = ((1, FrameFlag.OVERSIZE), (2, FrameFlag.CAPTURE_ERROR), (3, FrameFlag.NO_SOI_EOI),
@@ -46,6 +48,10 @@ class FrameRingWriter:
         self._bgr = header["pixel_format"] == PixelFormat.BGR24
         self.shape = (header["height"], header["width"], 3)  # the shape of a BGR frame (5.1)
         self._counters = list(_COUNTERS.unpack_from(self._buf, COUNTERS_OFFSET))
+        # Typed views of the block: each item assignment is one store (5.4, item 69). close() releases them.
+        self._head = field_view(self._buf, HEAD_OFFSET, "q")
+        self._numbers = field_view(self._buf, self._table_offset, "q", NUMBER_STRIDE * self._slot_count)
+        self._counter_view = field_view(self._buf, COUNTERS_OFFSET, "Q", COUNTER_COUNT)
         self._header = bytearray(SLOT_HEADER_SIZE)
         self._header_body = memoryview(self._header)[:_SLOT_BODY.size]
         self._last_rotation: int | None = None
@@ -70,7 +76,7 @@ class FrameRingWriter:
         counters = self._counters
         if newer_frame_waiting:
             counters[_SKIPPED] += 1
-            _COUNTERS.pack_into(buf, COUNTERS_OFFSET, *counters)
+            self._counter_view[_SKIPPED] = counters[_SKIPPED]
             return
         if self._bgr:
             length = self._slot_capacity  # 5.5: always width x height x 3; no oversize guard (3.6)
@@ -86,7 +92,7 @@ class FrameRingWriter:
         header_at = self._table_offset + SLOT_HEADER_SIZE * slot
         # W2 before W3: the slot header no longer passes its CRC or holds the old number, so a
         # reader that copies a half-written payload rejects it.
-        _I64.pack_into(buf, header_at, -1)
+        self._numbers[slot * NUMBER_STRIDE] = -1
         if copy:
             payload_at = self._payload_offset + slot * self._slot_capacity
             # W3, the one copy (5.7). A flat view of a BGR array: the memoryview takes no 3-D source.
@@ -96,14 +102,17 @@ class FrameRingWriter:
                              source_frame_number, length, flags, crc, rotation_cw_deg)
         _U32.pack_into(self._header, _SLOT_BODY.size, zlib.crc32(self._header_body))  # W4
         buf[header_at:header_at + SLOT_HEADER_SIZE] = self._header  # W5
-        _I64.pack_into(buf, HEAD_OFFSET, frame_number)  # W6
-        counters[_FRAMES_COMMITTED] += 1  # W7
+        self._head[0] = frame_number  # W6
+        view = self._counter_view  # W7: one store for each counter that changes
+        counters[_FRAMES_COMMITTED] += 1
+        view[_FRAMES_COMMITTED] = counters[_FRAMES_COMMITTED]
         for index, flag in _FLAG_COUNTERS:
             if flags & flag:
                 counters[index] += 1
+                view[index] = counters[index]
         if not self._bgr and length > counters[_LARGEST]:  # table 3.3: the largest JPEG
             counters[_LARGEST] = length
-        _COUNTERS.pack_into(buf, COUNTERS_OFFSET, *counters)
+            view[_LARGEST] = length
         self._last_rotation = rotation_cw_deg
         if self._bgr:  # a BGR payload has one size: no 50 % warning and no largest-frame log (ADR-467Z)
             return
@@ -120,7 +129,7 @@ class FrameRingWriter:
         if _U32.unpack_from(self._buf, CLOSED_OFFSET)[0]:
             return
         self._counters[_SKIPPED] = count
-        _COUNTERS.pack_into(self._buf, COUNTERS_OFFSET, *self._counters)
+        self._counter_view[_SKIPPED] = count
 
     def log_largest_payload(self) -> None:
         """Log the largest frame as a fraction of the slot (5.8)."""
@@ -135,6 +144,7 @@ class FrameRingWriter:
             return
         if self._counters[_FRAMES_COMMITTED] and not self._bgr:
             self.log_largest_payload()
-        self._header_body.release()
+        for view in (self._header_body, self._head, self._numbers, self._counter_view):
+            view.release()  # an open view makes `shm.close()` raise `BufferError`
         self._buf = None
         self._shm.close()
