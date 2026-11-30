@@ -1,6 +1,9 @@
 # VHD3 — Answers of the owner to Q694, Q717 and Q718: WebCodecs for H.264, the WASM fallback, 8-bit 4:2:0 H.264 later
 
-**Status:** accepted, 2026-11-24 (user; the coordinator asked the questions and relayed the answers).
+**Status:** absorbed into
+[`specs/player-legacy.md#19-constraints-on-later-phases`](../../specs/player-legacy.md#19-constraints-on-later-phases),
+[`specs/player-legacy.md#31-the-rule`](../../specs/player-legacy.md#31-the-rule), 2026-11-30 (commit to
+dom/kit-rule-answers; was accepted, 2026-11-24 (user; the coordinator asked the questions and relayed the answers)).
 
 ## Decision
 
