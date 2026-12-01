@@ -93,7 +93,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Not verified: real cameras, Linux, macOS and the installer build.
 - **The certify run of skellycam.** The spec [`specs/certify.md`](../specs/certify.md) is draft 3. The code is in `skellycam/core/certify/` (section 19 of the
   spec). Open: the checks that are `not-run`
-  `not-built` (the status line of the spec). Not decided: FC1C items 4 and 13, HQE5 items 2 and 3
+  `not-built` (the status line of the spec); [NV] of 10.8. Not decided: FC1C items 4 and 13, HQE5 items 2 and 3
   ([ADR-6YGH](entries/6YGH-acceptance-of-the-as-built-choices-of-fix-lanes-4-and-5-and-of-certify.md)). Q941
   ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 13), low priority: a lane measures the wait of quick for the hash set (3.6.1), then removes it.
 - **Certify report fields, decided 2026-11-23, not built**
