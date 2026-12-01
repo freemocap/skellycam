@@ -486,6 +486,9 @@ The functions of `server-messages.ts` [Q824]: `appStateValues(message, cameraLis
 The grid, the settings modal and the layout code stay: `CameraViewsGrid.tsx`,
 `CameraGridCell.tsx`, `CameraGridSettingsModal.tsx`, the tiling, the drag swap and the resize.
 `ResizableCameraView.tsx` stays (nothing imports it today).
+The overlay of a tile has no select checkbox. A camera is selected only in the camera list. The settings
+button of the overlay follows `camera-requests.md` 1.8: it keeps its icon, it has the pressed shade
+while its box is open, and one settings box is open at a time [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). T-PRV-55 tests it.
 
 One rule forces one change. Today, `connectedCameraIds` holds the cameras of the last group message.
 A camera in `starting` or `failed` sends no frame, so it would get no tile, and the tile could not
@@ -1196,6 +1199,17 @@ test falls back to a pixel read-back.
   of the viewer, not a tile.
 - Must not: check the exact Displayed value (it depends on the runner).
 
+**T-PRV-55** (component). The overlay of a tile (5.6) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md).
+
+- File: `skellycam-ui/src/components/camera-views/tests/browser/tile-overlay.spec.ts`.
+- Set-up: the page `preview` with fake rings; cameras A and B stream.
+- Steps: hover the tile of A and click its settings button; hover the tile of B and click its settings
+  button; click it again.
+- Pass: the overlay of each tile has no checkbox (`input[type=checkbox]`); the settings button of a tile
+  keeps the icon `settings-icon` while its box is open, with `aria-expanded="true"`; after the click on B
+  one camera settings box is open, and the button of A has `aria-expanded="false"`; the last click closes
+  the box and sets `aria-expanded="false"`.
+
 #### Benchmarks
 
 Each benchmark runs by hand on the Windows test machine with
@@ -1234,7 +1248,7 @@ the rotation of the tile, and T-PRV-36 tests that the rotation reaches the tile.
 |---|---|---|---|
 | T-PRV-25 to T-PRV-31 | runs | runs | runs |
 | T-PRV-32 to T-PRV-42, T-PRV-53 | runs | runs | runs |
-| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50 | runs | runs, under `xvfb-run` | runs |
+| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55 | runs | runs, under `xvfb-run` | runs |
 | T-PRV-49 | runs | not run: no one has verified that a hidden window under `xvfb-run` stops `requestAnimationFrame` [NV] [Q885] | not run: the same for the macOS runner [NV] |
 | T-PRV-51, T-PRV-52 | runs (test machine, by hand) | owed | owed |
 
@@ -1288,9 +1302,9 @@ The test writer checks each name and path on `dom/integration` first [S].
 
 - Python: T-PRV-25 (tool), T-PRV-26 to T-PRV-28 (ws), T-PRV-29 (capture-fake), T-PRV-30 (search),
   T-PRV-31 (doc): 7.
-- UI: T-PRV-32 to T-PRV-42 and T-PRV-53 (unit): 12. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50
-  (component): 6.
-- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 27. T-PRV-45 and T-PRV-46 are cut.
+- UI: T-PRV-32 to T-PRV-42 and T-PRV-53 (unit): 12. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50 and
+  T-PRV-55 (component): 7.
+- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 28. T-PRV-45 and T-PRV-46 are cut.
 - Changed tests of the player: T-PLAY-35, T-PLAY-37, T-PLAY-44 (7.6). Changed test of the demo
   commits: `camera-labels.test.ts` (7.6).
 - The npm script `test:player:unit` adds the globs
