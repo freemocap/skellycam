@@ -103,6 +103,12 @@ export interface CamerasState {
     rateNote: string | null;        // the text under the rate selector: a fall back to 30 fps, or why 60 fps went (2.4, 2.5)
     rateFallbackSeen: string | null;  // the rate_fallback text of the last live state: only a new one changes the rate
     rateChecking: boolean;          // "Checking 60 fps…" (rate-choice.ts nextRateChecking)
+    // camera-requests.md 1.8 [ADR-6YX0]: the ticks while cameras are open that wait to be sent, the cameras of the
+    // selection request that runs, a 409 that waits for the next live state, and the line of a group with no spare place
+    selectionPending: string[];
+    selectionSending: string[];
+    selectionWaitsForState: boolean;
+    noSpareNote: boolean;
 }
 
 // ==================== API Types ====================

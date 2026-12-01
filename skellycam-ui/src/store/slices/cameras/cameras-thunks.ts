@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, selectedAfterDetect } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -59,6 +59,7 @@ export const detectCameras = createAsyncThunk<
         // The live state of each camera comes from the last app state: a detection does not reset it (the server sends
         // the app state only when it changes).
         const live = cameraStatesFromAppState(getState().connection.cameraGroups);
+        const groupOpen = Object.keys(live).length > 0;
 
         // Prune persisted entries for cameras that are no longer detected
         const prunedPersisted: PersistedCameraSettingsMap = {};
@@ -84,8 +85,12 @@ export const detectCameras = createAsyncThunk<
             const desiredConfig: CameraConfig = existing?.desiredConfig
                 ?? (saved ? { ...defaultConfig, ...normalizeFramerate(normalizeExposureMode(saved.desiredConfig)) } : { ...defaultConfig });
 
-            // A virtual camera (e.g. NDI) is never ticked, also over a stored selection: the server refuses it
-            const selected: boolean = !serverCamera.virtual && (existing?.selected ?? saved?.selected ?? true);
+            // A virtual camera (e.g. NDI) is never ticked, also over a stored selection: the server refuses it.
+            // While cameras are open, a new camera is listed unticked: a tick would open it (camera-requests.md 1.8, Q1061)
+            const selected = selectedAfterDetect({
+                virtual: Boolean(serverCamera.virtual), existingSelected: existing?.selected, savedSelected: saved?.selected,
+                inGroup: Boolean(live[cameraId]?.inGroup),
+            }, groupOpen);
 
             return {
                 id: cameraId,
@@ -118,13 +123,16 @@ async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Came
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error(errorDetail(await response.json().catch(() => null), response.statusText));
+        // `code`: the HTTP status, which the rejected action keeps; a 409 of a tick goes again (camera-requests.md 1.8)
+        throw Object.assign(new Error(errorDetail(await response.json().catch(() => null), response.statusText)),
+                            { code: String(response.status) });
     }
     return response.json() as Promise<ConnectCamerasResponse>;
 }
 
-/** The response, and the ids of the cameras that the last request sent: only their status and desired config change. */
-export type ConnectResult = ConnectCamerasResponse & { sentIds: string[] };
+/** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
+ * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
+export type ConnectResult = ConnectCamerasResponse & { sentIds: string[]; reopenedAll?: boolean };
 
 export const camerasConnectOrUpdate = createAsyncThunk<
     ConnectResult,
@@ -143,12 +151,11 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         if (!closeAllAndConnect(kind, configs, response.camera_configs)) {
             return { ...response, sentIds: Object.keys(configs) };
         }
-        // The server left out a camera to open (a new camera in a running or empty group): close all, connect the selected.
-        // shortcut: today's server cannot add a new camera to a running group, so this reopens every camera; drop it when
-        // the server can add one.
+        // The server left out a camera to open (a running group with no spare place left, windows-capture.md 11.3, or an
+        // empty group): close all, connect the selected (Q1055).
         await dispatch(closeCameras()).unwrap();
         const all = selectSelectedCameraConfigs(getState());
-        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all) };
+        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true };
     }
 );
 

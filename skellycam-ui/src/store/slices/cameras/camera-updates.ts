@@ -53,20 +53,125 @@ export function updateRequestConfigs<C extends { use_this_camera: boolean }>(
 }
 
 /**
- * The cameras sent to open that the response leaves out. The server adds to a running group only a camera that was in
- * it before (camera_group.py apply); then the only way is the full sequence: close all, connect the selected.
+ * The cameras sent to open that the response leaves out: a running group with no spare place left (camera_group.py
+ * apply); then the only way is the full sequence: close all, connect the selected.
  */
 export function missingFromGroup(sent: Record<string, { use_this_camera: boolean }>, responseConfigs: Record<string, unknown>): string[] {
     return Object.entries(sent).filter(([id, config]) => config.use_this_camera && !(id in responseConfigs)).map(([id]) => id);
 }
 
 /**
- * The kind of an apply call: "Update Cameras", Connect with no group, or any other apply (settings, menu, grid,
- * welcome), which must stay a live change.
+ * The kind of an apply call: "Update Cameras", Connect with no group, a tick while cameras are open, or any other apply
+ * (settings, menu, grid, welcome), which must stay a live change.
  */
-export type ApplyKind = 'update-cameras' | 'connect' | 'settings' | 'rate';  // 'rate': a pick of the rate selector
+export type ApplyKind = 'update-cameras' | 'connect' | 'settings' | 'rate' | 'select';  // 'rate': a pick of the rate selector; 'select': a tick (1.8)
 
-/** Whether the thunk closes all cameras and connects the selected ones: only for a call meant to add cameras. */
+/** Whether the thunk closes all cameras and connects the selected ones: only for a call meant to add cameras, when the
+ * server left one out (a group with no spare place, windows-capture.md 11.3, Q1055). */
 export function closeAllAndConnect(kind: ApplyKind, sent: Record<string, { use_this_camera: boolean }>, responseConfigs: Record<string, unknown>): boolean {
-    return (kind === 'update-cameras' || kind === 'connect') && missingFromGroup(sent, responseConfigs).length > 0;
+    return (kind === 'update-cameras' || kind === 'connect' || kind === 'select') && missingFromGroup(sent, responseConfigs).length > 0;
+}
+
+// ---------- Selection while cameras are open (camera-requests.md 1.8; must 1, Q1052 to Q1055, Q1061 of ADR-H6MG) ----------
+
+interface CameraForSelection<C> {
+    id: string;
+    selected: boolean;
+    inGroup?: boolean;
+    connectionStatus: string;
+    deviceInfo: { virtual?: boolean };
+    index?: number;
+    name?: string;
+    actualConfig?: { camera_index: number; camera_name: string };
+    desiredConfig: C;
+}
+
+const renamed = (cam: { index?: number; name?: string; actualConfig?: { camera_index: number; camera_name: string } }) =>
+    Boolean(cam.actualConfig && (cam.actualConfig.camera_index !== cam.index || cam.actualConfig.camera_name !== cam.name));
+
+/**
+ * The configs of the apply request for the pending ticks, or null. A tick is an event [ADR-6YX0]: only the cameras of
+ * `pending` go, so a stale live state sends nothing. An open sends the desired config, a close the group config; a
+ * pending camera of the group with a new number, name or rate goes with its applied config (a live change, 8.1). An
+ * open at another rate than the group's also sends each camera of the group at that rate (Q1053). A tick never retries
+ * a failed camera: "Update Cameras" does (Q1052). `blocked`: an apply or a detection runs, a recording runs, or a 409
+ * waits for the next live state.
+ */
+export function selectionRequest<C extends { use_this_camera: boolean; framerate: number }>(
+    cameras: CameraForSelection<C>[],
+    groupConfigs: Record<string, C>,
+    pending: string[],
+    blocked: boolean,
+): Record<string, C> | null {
+    if (blocked || pending.length === 0 || Object.keys(groupConfigs).length === 0) return null;
+    const rows = new Map(cameras.map(cam => [cam.id, cam]));
+    const out: Record<string, C> = {};
+    const differs = (a: number, b: number) => Math.abs(a - b) > 0.5;
+    for (const id of pending) {
+        const cam = rows.get(id), group = groupConfigs[id];
+        if (!cam) {
+            if (group) out[id] = { ...group, use_this_camera: false };  // the detection no longer lists it
+        } else if (cam.deviceInfo.virtual) {
+            continue;
+        } else if (cam.selected && !group) {
+            out[id] = { ...cam.desiredConfig, use_this_camera: true };
+        } else if (!cam.selected && group) {
+            out[id] = { ...group, use_this_camera: false };
+        } else if (cam.selected && group && cam.connectionStatus !== 'error'
+                   && (renamed(cam) || differs(cam.desiredConfig.framerate, group.framerate))) {
+            out[id] = { ...group, framerate: cam.desiredConfig.framerate, use_this_camera: true };
+        }
+    }
+    const opened = Object.entries(out).find(([id, config]) => config.use_this_camera && !(id in groupConfigs));
+    if (opened) {  // Q1053: one rate for the group, so each camera of the group goes at the rate of the new camera
+        for (const [id, group] of Object.entries(groupConfigs)) {
+            const cam = rows.get(id);
+            if (id in out || !cam?.selected || cam.connectionStatus === 'error' || !differs(group.framerate, opened[1].framerate)) continue;
+            out[id] = { ...group, framerate: opened[1].framerate, use_this_camera: true };
+        }
+    }
+    return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The tick of a camera after a detection: the tick of the list, else, while cameras are open, ticked only when it is in
+ * the group (Q1061: a new camera does not open by itself), else the stored tick, else ticked. A virtual camera never. */
+export function selectedAfterDetect(
+    camera: { virtual: boolean; existingSelected?: boolean; savedSelected?: boolean; inGroup: boolean },
+    groupOpen: boolean,
+): boolean {
+    if (camera.virtual) return false;
+    if (camera.existingSelected !== undefined) return camera.existingSelected;
+    return groupOpen ? camera.inGroup : camera.savedSelected ?? true;
+}
+
+/** The changes that a detection while cameras are open sends at once: a camera of the group with a new number or name
+ * (item 18 of ADR-B4CD, proposed), and an ID of the group that the detection no longer lists. */
+export function pendingAfterDetect(
+    cameras: { id: string; selected: boolean; inGroup?: boolean; index?: number; name?: string; actualConfig?: { camera_index: number; camera_name: string } }[],
+    groupIds: string[],
+): string[] {
+    if (groupIds.length === 0) return [];  // no camera open: Connect sends the numbers
+    const rowIds = new Set(cameras.map(cam => cam.id));
+    return [
+        ...cameras.filter(cam => cam.inGroup && cam.selected && renamed(cam)).map(cam => cam.id),
+        ...groupIds.filter(id => !rowIds.has(id)),
+    ];
+}
+
+/** After a failed selection request: a 409 puts the sent cameras back, to go at the next live state; any other failure
+ * is not sent again (no loop) [ADR-6YX0]. */
+export function pendingAfterReject(pending: string[], sentIds: string[], code: string | undefined): string[] {
+    return code === '409' ? [...pending, ...sentIds.filter(id => !pending.includes(id))] : pending;
+}
+
+/** "Opening…" or "Closing…" of a camera row (1.8) [ADR-6YX0]; `inTransit`: its change waits or its request runs. */
+export function selectionRowKey(
+    camera: { selected: boolean; inGroup?: boolean; connectionStatus: string; state?: string },
+    hasGroup: boolean,
+    inTransit: boolean,
+): 'cameraOpening' | 'cameraClosing' | null {
+    if (!hasGroup || camera.connectionStatus === 'error') return null;
+    if (camera.selected && (['starting', 'waiting'].includes(camera.state ?? '') || (!camera.inGroup && inTransit))) return 'cameraOpening';
+    if (!camera.selected && camera.inGroup && inTransit) return 'cameraClosing';
+    return null;
 }
