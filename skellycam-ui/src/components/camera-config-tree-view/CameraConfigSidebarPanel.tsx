@@ -72,7 +72,8 @@ export const CameraConfigSidebarPanel: React.FC = () => {
         const blocked = isLoading || isRecording || selectionWaits;
         const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked);
         if (configs) dispatch(camerasConnectOrUpdate({ configs, kind: 'select' }));  // the store keeps an error
-        else if (!blocked && selectionPending.length > 0) dispatch(selectionSettled());
+        // nothing to send (a tick and an untick of one camera); with no live group yet, the ticks wait for it
+        else if (!blocked && selectionPending.length > 0 && Object.keys(groupConfigs).length > 0) dispatch(selectionSettled());
     });
 
     // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
