@@ -38,10 +38,6 @@ def _worker_that_respects_kill_flag(
         time.sleep(0.01)
 
 
-# ---------------------------------------------------------------------------
-# ManagedThread
-# ---------------------------------------------------------------------------
-
 class TestManagedThread:
     def test_thread_starts_and_exits(self) -> None:
         kill_flag = multiprocessing.Value("b", False)
@@ -109,10 +105,6 @@ class TestManagedThread:
         assert thread.name == "my-thread-name"
 
 
-# ---------------------------------------------------------------------------
-# ManagedWorker.terminate_gracefully
-# ---------------------------------------------------------------------------
-
 class TestTerminateGracefully:
     def test_already_dead_worker(self) -> None:
         kill_flag = multiprocessing.Value("b", False)
@@ -144,10 +136,6 @@ class TestTerminateGracefully:
         thread.terminate_gracefully(wait_timeout=2.0, sigterm_timeout=1.0)
         assert not thread.is_alive()
 
-
-# ---------------------------------------------------------------------------
-# WorkerRegistry
-# ---------------------------------------------------------------------------
 
 class TestWorkerRegistry:
     def test_create_thread_worker(self) -> None:

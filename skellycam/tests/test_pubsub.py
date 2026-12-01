@@ -30,10 +30,6 @@ from skellycam.core.recorders.framerate_tracker import CurrentFramerate
 GET_TIMEOUT: float = 2.0
 
 
-# ---------------------------------------------------------------------------
-# PubSubTopicManager
-# ---------------------------------------------------------------------------
-
 class TestPubSubTopicManager:
     def test_has_all_topic_types(self, manager) -> None:
         for topic_type in TopicTypes:
@@ -54,10 +50,6 @@ class TestPubSubTopicManager:
         manager.close()
         assert len(manager.topics) == 0
 
-
-# ---------------------------------------------------------------------------
-# Publish / Subscribe Integration
-# ---------------------------------------------------------------------------
 
 class TestPubSubPublishSubscribe:
     def test_publish_delivers_to_subscriber(self, manager) -> None:
@@ -110,10 +102,6 @@ class TestPubSubPublishSubscribe:
                 subscriber.get(timeout=0.1)
 
 
-# ---------------------------------------------------------------------------
-# FramerateMessage
-# ---------------------------------------------------------------------------
-
 class TestFramerateMessage:
     def test_framerate_message_roundtrip(self) -> None:
         durations = np.array([33.0, 34.0, 33.5, 32.5, 33.0])
@@ -125,10 +113,6 @@ class TestFramerateMessage:
         assert msg.current_framerate.mean_frames_per_second > 0
         assert msg.current_framerate.framerate_source == "test"
 
-
-# ---------------------------------------------------------------------------
-# RecordingInfoMessage
-# ---------------------------------------------------------------------------
 
 class TestRecordingInfoMessage:
     def test_recording_info_message(self) -> None:

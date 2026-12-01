@@ -14,10 +14,6 @@ from skellycam.core.timestamps.full_timestamp import FullTimestamp
 from skellycam.utilities.time_unit_conversion import ns_to_ms, ms_to_ns, ns_to_sec, ms_to_sec
 
 
-# ---------------------------------------------------------------------------
-# CurrentFramerate
-# ---------------------------------------------------------------------------
-
 class TestCurrentFramerate:
     def test_from_durations_ms(self) -> None:
         durations = np.array([33.33, 33.33, 33.33])
@@ -63,10 +59,6 @@ class TestCurrentFramerate:
         assert d["framerate_source"] == "dict"
 
 
-# ---------------------------------------------------------------------------
-# FramerateTracker
-# ---------------------------------------------------------------------------
-
 class TestFramerateTracker:
     def test_no_data_initially(self) -> None:
         tracker = FramerateTracker.create(framerate_source="test")
@@ -95,10 +87,6 @@ class TestFramerateTracker:
         tracker.clear()
         assert tracker.has_data is False
 
-
-# ---------------------------------------------------------------------------
-# TimebaseMapping
-# ---------------------------------------------------------------------------
 
 class TestTimebaseMapping:
     def test_default_creation(self) -> None:
@@ -149,10 +137,6 @@ class TestTimebaseMapping:
         assert hash(a) == hash(b)
 
 
-# ---------------------------------------------------------------------------
-# FullTimestamp
-# ---------------------------------------------------------------------------
-
 class TestFullTimestamp:
     def test_now_creates_valid_timestamp(self) -> None:
         ts = FullTimestamp.now()
@@ -181,10 +165,6 @@ class TestFullTimestamp:
         assert ts.unix_timestamp_utc > 0
         assert ts.perf_counter_ns == mapping.perf_counter_ns
 
-
-# ---------------------------------------------------------------------------
-# Time Unit Conversions
-# ---------------------------------------------------------------------------
 
 class TestTimeUnitConversion:
     def test_ns_to_ms(self) -> None:

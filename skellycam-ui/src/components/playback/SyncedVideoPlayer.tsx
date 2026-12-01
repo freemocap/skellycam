@@ -129,9 +129,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
     const allReady = videosReady >= videos.length && videos.length > 0;
     const currentTime = fpsRef.current > 0 ? currentFrameRef.current / fpsRef.current : 0;
 
-    // -----------------------------------------------------------------------
-    // Grid layout (same auto-tiling as CameraViewsGrid)
-    // -----------------------------------------------------------------------
     const GRID_COLS = 12;
     const GRID_MARGIN: [number, number] = [2, 2];
 
@@ -275,9 +272,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [videoKey]);
 
-    // -----------------------------------------------------------------------
-    // Direct DOM overlay updates — fast, no React involved
-    // -----------------------------------------------------------------------
     const updateOverlays = useCallback((frame: number) => {
         const s = settingsRef.current;
         const ts = frameTimestampsRef.current;
@@ -308,9 +302,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         timeOverlayRefs.current.forEach((el) => { el.textContent = timeText; });
     }, []);
 
-    // -----------------------------------------------------------------------
-    // Ref registration
-    // -----------------------------------------------------------------------
     const setVideoRef = useCallback((videoId: string, el: HTMLVideoElement | null) => {
         if (el) videoRefs.current.set(videoId, el);
         else videoRefs.current.delete(videoId);
@@ -326,9 +317,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         else timeOverlayRefs.current.delete(videoId);
     }, []);
 
-    // -----------------------------------------------------------------------
-    // Seek all videos to a frame (used when PAUSED / stepping only)
-    // -----------------------------------------------------------------------
     const seekAllToFrame = useCallback((frame: number) => {
         const clamped = Math.max(0, Math.min(frame, totalFramesRef.current - 1));
         const targetTime = fpsRef.current > 0 ? clamped / fpsRef.current : 0;
@@ -339,9 +327,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         updateOverlays(clamped);
     }, [updateOverlays]);
 
-    // -----------------------------------------------------------------------
-    // Native play/pause
-    // -----------------------------------------------------------------------
     const playAllVideos = useCallback(() => {
         const rate = playbackRateRef.current;
         const leaderId = leaderIdRef.current;
@@ -361,9 +346,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         videoRefs.current.forEach((el) => { el.pause(); });
     }, []);
 
-    // -----------------------------------------------------------------------
-    // rAF playback loop — reads leader.currentTime as the time source.
-    // -----------------------------------------------------------------------
     const tick = useCallback((timestamp: DOMHighResTimeStamp) => {
         if (!isPlayingRef.current) return;
 
@@ -445,9 +427,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
 
     useEffect(() => stopLoop, [stopLoop]);
 
-    // -----------------------------------------------------------------------
-    // Metadata
-    // -----------------------------------------------------------------------
     const handleLoadedMetadata = useCallback((e: React.SyntheticEvent<HTMLVideoElement>) => {
         const el = e.currentTarget;
         if (el.duration && el.duration !== Infinity) {
@@ -463,9 +442,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         setVideosReady((prev) => prev + 1);
     }, []);
 
-    // -----------------------------------------------------------------------
-    // Playback commands
-    // -----------------------------------------------------------------------
     const handlePlayPause = useCallback(() => {
         if (isPlayingRef.current) {
             isPlayingRef.current = false;
@@ -554,9 +530,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         }
     }, [allReady, initialFrame, seekAllToFrame]);
 
-    // -----------------------------------------------------------------------
-    // Keyboard
-    // -----------------------------------------------------------------------
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -573,9 +546,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [handlePlayPause, handleFrameStep, handleSeekToStart, handleSeekToEnd, handleToggleLoop]);
 
-    // -----------------------------------------------------------------------
-    // Render
-    // -----------------------------------------------------------------------
     if (videos.length === 0) {
         return (
             <div className="flex items-center justify-center h-full">

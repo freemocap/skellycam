@@ -19,10 +19,6 @@ from skellycam.core.camera.config.camera_config import (
 from skellycam.core.camera.config.image_resolution import ImageResolution
 
 
-# ---------------------------------------------------------------------------
-# validate_camera_configs
-# ---------------------------------------------------------------------------
-
 class TestValidateCameraConfigs:
     @pytest.mark.parametrize("rates", [(60, 60.0002), (30, 30.00003), (59.94, 59.94006)])
     def test_driver_quantization_preserves_a_common_rate(self, rates):
@@ -95,10 +91,6 @@ class TestValidateCameraConfigs:
             validate_camera_configs(configs)
 
 
-# ---------------------------------------------------------------------------
-# Orientation and Image Shape
-# ---------------------------------------------------------------------------
-
 class TestCameraConfigOrientation:
     def test_landscape_no_rotation(self) -> None:
         config = CameraConfig(
@@ -150,10 +142,6 @@ class TestCameraConfigOrientation:
         assert config.video_image_shape == (640, 480)
 
 
-# ---------------------------------------------------------------------------
-# Numpy Record Array Roundtrip — Edge Cases
-# ---------------------------------------------------------------------------
-
 class TestFrameCameraInfo:
     def test_camera_info_with_rotation(self) -> None:
         config = CameraConfig(
@@ -182,10 +170,6 @@ class TestFrameCameraInfo:
         assert int(info.rotation[0]) == config.rotation.value
 
 
-# ---------------------------------------------------------------------------
-# Image Size Calculation
-# ---------------------------------------------------------------------------
-
 class TestImageSizeBytes:
     def test_default_image_size(self) -> None:
         config = CameraConfig()
@@ -200,10 +184,6 @@ class TestImageSizeBytes:
         assert config.image_size_bytes == 100 * 100 * 1
 
 
-# ---------------------------------------------------------------------------
-# get_video_file_type
-# ---------------------------------------------------------------------------
-
 class TestGetVideoFileType:
     def test_known_fourcc_codes(self) -> None:
         import cv2
@@ -215,10 +195,6 @@ class TestGetVideoFileType:
         with pytest.raises(ValueError, match="Unrecognized"):
             get_video_file_type(999999999)
 
-
-# ---------------------------------------------------------------------------
-# ImageResolution
-# ---------------------------------------------------------------------------
 
 class TestImageResolution:
     def test_from_string(self) -> None:

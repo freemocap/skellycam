@@ -19,10 +19,6 @@ from skellycam.api.http.app.shutdown import shutdown_router
 from skellycam.api.routers import SKELLYCAM_ROUTERS
 
 
-# ---------------------------------------------------------------------------
-# Core mocks
-# ---------------------------------------------------------------------------
-
 @pytest.fixture()
 def mock_global_kill_flag():
     """A real multiprocessing.Value used as the global kill flag."""
@@ -82,10 +78,6 @@ def mock_camera_group_manager():
     mgr.camera_groups = {}
     return mgr
 
-
-# ---------------------------------------------------------------------------
-# FastAPI app + TestClient (lightweight — no lifespan)
-# ---------------------------------------------------------------------------
 
 @pytest.fixture()
 def app(mock_global_kill_flag, mock_worker_registry, mock_camera_group_manager, logging_runtime):

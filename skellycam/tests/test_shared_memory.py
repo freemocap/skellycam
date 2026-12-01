@@ -19,10 +19,6 @@ def _make_record(x: float, y: float, z: float) -> np.recarray:
     return np.rec.array([(x, y, z)], dtype=TEST_DTYPE)
 
 
-# ---------------------------------------------------------------------------
-# SharedMemoryElement
-# ---------------------------------------------------------------------------
-
 class TestSharedMemoryElement:
     def test_create_and_retrieve_data(self) -> None:
         element = SharedMemoryElement.create(dtype=TEST_DTYPE, read_only=False)
@@ -98,10 +94,6 @@ class TestSharedMemoryElement:
             original.unlink_and_close()
 
 
-# ---------------------------------------------------------------------------
-# SharedMemoryNumber
-# ---------------------------------------------------------------------------
-
 class TestSharedMemoryNumber:
     def test_create_and_read_value(self) -> None:
         num = SharedMemoryNumber.create(initial_value=42, read_only=False)
@@ -132,10 +124,6 @@ class TestSharedMemoryNumber:
         finally:
             original.unlink_and_close()
 
-
-# ---------------------------------------------------------------------------
-# SharedMemoryRingBuffer
-# ---------------------------------------------------------------------------
 
 class TestSharedMemoryRingBuffer:
     @pytest.fixture()

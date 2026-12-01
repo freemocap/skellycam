@@ -35,11 +35,6 @@ from skellycam.core.types.numpy_record_dtypes import (
 from skellycam.utilities.descriptive_statistics import DescriptiveStatistics
 
 
-# ---------------------------------------------------------------------------
-# Frontend Payload Protocol
-# ---------------------------------------------------------------------------
-
-
 class TestFrontendPayloadProtocol:
     def test_manager_keeps_payloads_and_cursors_independent(self) -> None:
         manager = MagicMock(spec=CameraGroupManager)
@@ -201,11 +196,6 @@ class TestFrontendPayloadProtocol:
         assert payload_bytes[jpeg_start + 1] == 0xD8
 
 
-# ---------------------------------------------------------------------------
-# Numpy Dtype Construction
-# ---------------------------------------------------------------------------
-
-
 class TestNumpyDtypes:
     def test_create_frame_dtype(self) -> None:
         config = CameraConfig(
@@ -238,11 +228,6 @@ class TestNumpyDtypes:
         assert "frame_number" in FRAME_METADATA_DTYPE.names
         assert "timebase_mapping" in FRAME_METADATA_DTYPE.names
         assert "timestamps" in FRAME_METADATA_DTYPE.names
-
-
-# ---------------------------------------------------------------------------
-# RecordingInfo
-# ---------------------------------------------------------------------------
 
 
 class TestRecordingInfo:
@@ -312,11 +297,6 @@ class TestRecordingInfo:
         assert info.recording_name in s
 
 
-# ---------------------------------------------------------------------------
-# RotationTypes utilities
-# ---------------------------------------------------------------------------
-
-
 class TestRotationTypes:
     def test_rotation_int_to_name_known(self) -> None:
         assert rotation_int_to_name(-1) == "NO_ROTATION"
@@ -324,11 +304,6 @@ class TestRotationTypes:
 
     def test_rotation_int_to_name_unknown(self) -> None:
         assert rotation_int_to_name(9999) == "UNKNOWN_ROTATION"
-
-
-# ---------------------------------------------------------------------------
-# DescriptiveStatistics
-# ---------------------------------------------------------------------------
 
 
 class TestDescriptiveStatistics:

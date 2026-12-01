@@ -34,10 +34,6 @@ VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 TIMESTAMP_EXTENSIONS = {".csv"}
 
 
-# ---------------------------------------------------------------------------
-# Response models
-# ---------------------------------------------------------------------------
-
 class VideoInfo(BaseModel):
     video_id: str
     filename: str
@@ -55,10 +51,6 @@ class RecordingListEntry(BaseModel):
     duration_seconds: Optional[float] = None
     fps: Optional[float] = None
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def _resolve_recording_path(
     recording_id: str,

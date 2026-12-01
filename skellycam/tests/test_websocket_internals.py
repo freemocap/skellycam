@@ -13,10 +13,6 @@ from skellycam.core.camera.config.image_resolution import ImageResolution
 from skellycam.core.types.frame_dtype_factories import create_frame_dtype
 
 
-# ---------------------------------------------------------------------------
-# ServerFramerateCalculator
-# ---------------------------------------------------------------------------
-
 class TestServerFramerateCalculator:
     def test_no_data_returns_none(self) -> None:
         calc = ServerFramerateCalculator(source_name="test")
@@ -74,10 +70,6 @@ class TestServerFramerateCalculator:
         assert calc.current_framerate is None
 
 
-# ---------------------------------------------------------------------------
-# Performance Data Extraction helpers
-# ---------------------------------------------------------------------------
-
 class TestPerformanceDataHelpers:
     def test_ns_to_ms(self) -> None:
         assert _ns_to_ms(1_000_000) == pytest.approx(1.0)
@@ -87,10 +79,6 @@ class TestPerformanceDataHelpers:
         assert _safe_duration_ms(1_000_000, 2_000_000) == pytest.approx(1.0)
         assert _safe_duration_ms(0, 0) == -1.0
 
-
-# ---------------------------------------------------------------------------
-# Performance Data Extraction
-# ---------------------------------------------------------------------------
 
 class TestExtractPerformanceData:
     @staticmethod

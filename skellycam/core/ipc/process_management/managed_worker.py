@@ -191,11 +191,6 @@ class ManagedWorker(abc.ABC):
             pass
 
 
-# ══════════════════════════════════════════════════════════════════
-# Process implementation
-# ══════════════════════════════════════════════════════════════════
-
-
 def _process_entry_point(
     *,
     target_fn: Callable[..., None],
@@ -317,11 +312,6 @@ class ManagedProcess(ManagedWorker):
         self.wait_for_recording_save()
         if self.is_alive():
             self._process.kill()
-
-
-# ══════════════════════════════════════════════════════════════════
-# Thread implementation
-# ══════════════════════════════════════════════════════════════════
 
 
 class ManagedThread(ManagedWorker):

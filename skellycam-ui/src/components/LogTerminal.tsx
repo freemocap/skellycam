@@ -14,10 +14,6 @@ const OVERSCAN = 10;
 // Ordered level list used for the filter toolbar
 const LOG_LEVELS = ["TRACE", "DEBUG", "INFO", "SUCCESS", "API", "WARNING", "ERROR", "CRITICAL"];
 
-// ---------------------------------------------------------------------------
-// URL linkification
-// ---------------------------------------------------------------------------
-
 const URL_REGEX = /(https?:\/\/[^\s)"'>\]]+)/g;
 
 const Linkify = ({ text }: { text: string }) => {
@@ -39,10 +35,6 @@ const Linkify = ({ text }: { text: string }) => {
         </>
     );
 };
-
-// ---------------------------------------------------------------------------
-// Variable-height virtualization helpers
-// ---------------------------------------------------------------------------
 
 const countLines = (text: string): number => {
     if (!text) return 1;
@@ -78,10 +70,6 @@ const findStartIndex = (prefixHeights: number[], y: number): number => {
     }
     return lo;
 };
-
-// ---------------------------------------------------------------------------
-// Log entry row
-// ---------------------------------------------------------------------------
 
 const LogEntryRow = React.memo(({ log, style }: { log: LogRecord; style: React.CSSProperties }) => {
     const [expanded, setExpanded] = useState(false);
@@ -149,10 +137,6 @@ const LogEntryDetail = ({ log }: { log: LogRecord }) => {
     );
 };
 
-// ---------------------------------------------------------------------------
-// Filtering
-// ---------------------------------------------------------------------------
-
 function applyFilters(entries: LogRecord[], selectedLevels: string[], searchText: string): LogRecord[] {
     let filtered = entries;
     if (selectedLevels.length > 0) {
@@ -169,10 +153,6 @@ function applyFilters(entries: LogRecord[], selectedLevels: string[], searchText
     }
     return filtered;
 }
-
-// ---------------------------------------------------------------------------
-// Collapsed summary view
-// ---------------------------------------------------------------------------
 
 const LogCollapsedView = ({ getLogStore, selectedLevels }: { getLogStore: ReturnType<typeof useServer>["getLogStore"]; selectedLevels: string[] }) => {
     const { t } = useTranslation();
@@ -213,10 +193,6 @@ const LogCollapsedView = ({ getLogStore, selectedLevels }: { getLogStore: Return
         </div>
     );
 };
-
-// ---------------------------------------------------------------------------
-// LogTerminal (full view)
-// ---------------------------------------------------------------------------
 
 interface LogTerminalFullProps {
     selectedLevels: string[];
