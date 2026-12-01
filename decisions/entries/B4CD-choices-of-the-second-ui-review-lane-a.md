@@ -42,3 +42,15 @@ made these further choices:
 14. **`player.yml` runs on more paths:** `ui-components/**` (in place of `SegmentedControl.tsx`),
     `recording-info-panel/**`, `framerate-viewer/**`, `assets/icons/**` and `specs/player-legacy.md`.
 15. **The tile button keeps its English text** "Camera settings" in the code, as before.
+16. **Placement details of `camera-requests.md` 1.8 that the user did not set:** each tooltip is at least 8 px from
+    the window edges; a tooltip goes to the other side when its named side has no room; it also shows at a focus
+    of its host (`focusin`, any focus), which the old tooltips never did; the header button group wraps onto a new
+    line; a long tooltip wraps at `min(400px, 100vw - 16px)`.
+17. **A behaviour change of the other drop-downs (measured by the reviewer).** With `fitWidest` off, the trigger of
+    each other `NameDropdownSelector` (microphone, connection, server executable, `CameraConfigResolution`) also wraps
+    its text in an inline-grid span. In a narrow parent the text now ends in an ellipsis, where before the button
+    grew past its parent: in a 160 px parent, the button was 417 px before and is 160 px now.
+18. **For lane B: a new camera number after Detect is sent at once, with no reopen**, while "Update Cameras" stays only
+    to retry failed cameras (Q1052). The user did not see this sentence.
+19. **Owed with lane B:** no test covers that a box opened from a tile closes the box of the row, and the reverse. A
+    mutation of the reviewer at `CameraTreeItem.tsx:42` was not caught.
