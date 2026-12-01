@@ -74,7 +74,9 @@ def patch_fakes(monkeypatch):
     monkeypatch.setattr(log_queue_module, "WEBSOCKET_LOG_QUEUE", multiprocessing.Queue(maxsize=1000))
     monkeypatch.setattr(logging.Logger, "trace", logging.Logger.debug, raising=False)
     monkeypatch.setattr(logging.Logger, "success", logging.Logger.info, raising=False)
-    # A camera session runs the shared loop with the OpenCV source (ADR-HP7D item 13).
+    # A camera session runs the shared loop with the OpenCV source (ADR-HP7D item 13). It asks for it: Media
+    # Foundation is the default on Windows (windows-capture.md 14.2, ADR-8KZZ).
+    monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
     import skellycam.core.camera.capture.opencv_source as opencv_source_module
     monkeypatch.setattr(opencv_source_module, "create_cv2_video_capture", fake_create_cv2_video_capture)
 
