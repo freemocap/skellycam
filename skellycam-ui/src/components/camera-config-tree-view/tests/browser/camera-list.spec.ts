@@ -1,0 +1,169 @@
+// ui-browser tests of the camera list: T-REQ-101 (the 30/60 fps selector, specs/camera-requests.md 2.8) and
+// T-REQ-102 (the classes of the row, 3.6). The harness page `camera-list` mounts the real CameraConfigSidebarPanel
+// in the sidebar of the app with fake cameras in the store, and no server. Each window size is set with
+// setViewportSize, so the test does not depend on the size of the screen.
+import {expect, test} from '@playwright/test';
+import type {ElectronApplication, Page} from '@playwright/test';
+import {mkdtempSync, rmSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {launch} from '../../../../player/tests/browser/harness.ts';
+import type {StartOptions} from '../harness/camera-list/page.tsx';
+
+async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'skellycam-camera-list-'));
+    let app: ElectronApplication | null = null;
+    try {
+        const launched = await launch(path.join(root, 'recordings'), 'camera-list');
+        app = launched.app;
+        await run(launched.page);
+    } finally {
+        await app?.close();
+        rmSync(root, {recursive: true, force: true});
+    }
+}
+
+const start = (page: Page, options: StartOptions) => page.evaluate(o => window['camera-list'].start(o), options);
+
+interface Box {
+    what: string;
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/** The selector, the items it must not cover, the sidebar panel, and the item at the centre of each option. */
+const geometry = (page: Page) => page.evaluate(() => {
+    const box = (e: Element, what: string) => {
+        const b = e.getBoundingClientRect();
+        return {what, left: b.left, top: b.top, right: b.right, bottom: b.bottom};
+    };
+    const text = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const header = document.querySelector('.camera-group-header')!;
+    const selector = header.querySelector('[role="group"]')!;
+    const others = [
+        ...[...header.querySelectorAll(':scope > p, :scope > span')].filter(e => !e.contains(selector)),
+        ...header.querySelectorAll('.button-group > *'),
+        ...document.querySelectorAll('.camera-config-sidebar-panel > p'),
+        ...document.querySelectorAll('.camera-item-row'),
+    ].filter(e => e.getBoundingClientRect().width > 0).map(e => box(e, text(e)));
+    const options = [...selector.querySelectorAll('button')].map(b => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        // a disabled option takes no pointer events (`.disabled` of components.css): the hit is then the selector
+        const hitIsOption = !!hit && (hit.closest('button') === b || (b.disabled && hit === selector));
+        return {label: text(b), hitIsOption, hit: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing'};
+    });
+    return {selector: box(selector, 'selector'), panel: box(document.querySelector('.camera-config-sidebar-panel')!, 'panel'), others, options};
+});
+
+const overlap = (a: Box, b: Box) =>
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+test('T-REQ-101 the 30/60 fps selector covers no other item and stays inside the sidebar at each window size', async () => {
+    test.setTimeout(120_000);
+    await withPage(async page => {
+        const faults: string[] = [];
+        for (const can60 of [false, true]) {
+            await start(page, {cameras: 4, can60});
+            for (const width of [560, 800, 1280, 1600]) {
+                for (const height of [500, 900]) {
+                    await page.setViewportSize({width, height});
+                    await page.waitForTimeout(100);
+                    const g = await geometry(page);
+                    const at = `${width}x${height}, ${can60 ? 'no reason text' : 'reason text'}`;
+                    const reasonShown = g.others.some(o => o.what.includes('has no 60 fps'));
+                    expect(reasonShown, `${at}: the reason text shows exactly when no camera has 60 fps`).toBe(!can60);
+                    for (const o of g.others) if (overlap(g.selector, o)) faults.push(`${at}: the selector covers "${o.what}"`);
+                    const s = g.selector, p = g.panel;
+                    if (s.left < p.left - 0.5 || s.right > p.right + 0.5 || s.top < p.top - 0.5 || s.bottom > p.bottom + 0.5) {
+                        faults.push(`${at}: the selector (${Math.round(s.left)}..${Math.round(s.right)}) is not inside the sidebar panel (${Math.round(p.left)}..${Math.round(p.right)})`);
+                    }
+                    for (const o of g.options) if (!o.hitIsOption) faults.push(`${at}: the centre of "${o.label}" hits ${o.hit}`);
+                }
+            }
+        }
+        expect(faults, 'the faults of the selector').toEqual([]);
+    });
+});
+
+/** The WCAG relative luminance of a CSS rgb() or rgba() colour (alpha ignored: each colour here is opaque). */
+function luminance(css: string): number {
+    const m = /rgba?\((\d+), (\d+), (\d+)/.exec(css);
+    if (!m) throw new Error(`not an rgb colour: ${css}`);
+    const [r, g, b] = [m[1], m[2], m[3]].map(v => {
+        const c = Number(v) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrast = (a: string, b: string) => {
+    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+};
+
+/** The texts of each row: the number, the name and the chips, with their size and colour. */
+const rowStyles = (page: Page) => page.evaluate(() => {
+    const style = (e: Element) => {
+        const c = getComputedStyle(e);
+        return {text: (e.textContent ?? '').trim(), size: parseFloat(c.fontSize), color: c.color};
+    };
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-warning)';
+    document.body.appendChild(probe);
+    const warning = getComputedStyle(probe).color;
+    probe.remove();
+    const rows = [...document.querySelectorAll('.camera-item-row')].map(row => {
+        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child > p')].map(style);
+        return {
+            number, name,
+            chips: [...row.querySelectorAll('.camera-config-chip')].map(style),
+            background: getComputedStyle(row).backgroundColor,
+        };
+    });
+    return {rows, warning};
+});
+
+test('T-REQ-102 the camera name is the most prominent text of the row; the number and the chips are quieter and readable', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.setViewportSize({width: 1280, height: 800});
+        await start(page, {cameras: 4, can60: false});
+        await page.evaluate(() => window['camera-list'].addLight('cam1'));
+        await expect(page.locator('.camera-config-chip', {hasText: 'Add light'})).toHaveCount(1);
+        await page.mouse.move(1270, 790);   // no row is hovered
+        const {rows, warning} = await rowStyles(page);
+        expect(rows.length, 'four rows').toBe(4);
+
+        // the hover background of a row: the button of the row under the mouse
+        await page.locator('.camera-item-row .camera-settings-button').first().hover();
+        await page.waitForTimeout(400);   // the background transition (--speed-1)
+        const hover = await page.locator('.camera-item-row .camera-settings-button').first().evaluate(e => getComputedStyle(e).backgroundColor);
+        expect(hover, 'the hover background is opaque').toMatch(/^rgb\(/);
+
+        const faults: string[] = [];
+        for (const row of rows) {
+            const at = `row "${row.number.text} ${row.name.text}"`;
+            const quiet = [row.number, ...row.chips.filter(c => c.text !== 'Add light')];
+            expect(row.chips.length, `${at}: the row has chips`).toBeGreaterThan(2);
+            for (const t of quiet) {   // the warning chips do not change (Q1038)
+                if (!(row.name.size > t.size)) faults.push(`${at}: the name (${row.name.size} px) is not larger than "${t.text}" (${t.size} px)`);
+            }
+            for (const t of quiet) {
+                if (!(luminance(row.name.color) > luminance(t.color))) faults.push(`${at}: the name (${row.name.color}) is not brighter than "${t.text}" (${t.color})`);
+            }
+            for (const t of quiet) {
+                for (const [bg, where] of [[row.background, 'the row'], [hover, 'the hover background']]) {
+                    const ratio = contrast(t.color, bg);
+                    if (ratio < 4.5) faults.push(`${at}: "${t.text}" has a contrast of ${ratio.toFixed(2)}:1 against ${where}`);
+                }
+            }
+            for (const t of row.chips.filter(c => c.text === 'Add light')) {
+                if (t.color !== warning) faults.push(`${at}: the warning chip has ${t.color}, not the warning colour ${warning}`);
+            }
+        }
+        expect(faults, 'the faults of the row styles').toEqual([]);
+    });
+});

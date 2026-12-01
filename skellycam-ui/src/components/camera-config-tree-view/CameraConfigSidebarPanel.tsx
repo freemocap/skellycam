@@ -157,6 +157,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                             value={String(rate)}
                             onChange={handleRate}
                             size="sm"
+                            className="segmented-control-sm"
                             describedBy={rateReason ? rateReasonId : undefined}
                         />
                     </span>

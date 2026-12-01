@@ -34,6 +34,7 @@
     "src/player/tests",
     "src/components/playback/tests",
     "src/components/camera-views/tests",
+    "src/components/camera-config-tree-view/tests",
     "src/services/server/preview/tests"
   ],
   "references": [

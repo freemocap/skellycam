@@ -44,6 +44,7 @@ const pages: Record<string, string> = {
     harness: path.join(here, '..', 'renderer', 'player', 'tests', 'harness', 'index.html'),
     host: path.join(here, '..', 'renderer', 'components', 'playback', 'tests', 'harness', 'host', 'index.html'),
     preview: path.join(here, '..', 'renderer', 'components', 'camera-views', 'tests', 'harness', 'preview', 'index.html'),
+    'camera-list': path.join(here, '..', 'renderer', 'components', 'camera-config-tree-view', 'tests', 'harness', 'camera-list', 'index.html'),
 };
 
 interface WindowOptions {
