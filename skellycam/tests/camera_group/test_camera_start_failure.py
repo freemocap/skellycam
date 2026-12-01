@@ -27,7 +27,9 @@ def failure(camera_id, stage, reason):
 
 
 def detected(**connections):
-    return [SimpleNamespace(camera_id=camera_id, usb_link=version) for camera_id, version in connections.items()]
+    # no mode list: the request opens no YUY2 or NV12 (13.2), also on the Media Foundation default of Windows (14.2)
+    return [SimpleNamespace(camera_id=camera_id, usb_link=version, capture_modes=None)
+            for camera_id, version in connections.items()]
 
 
 def test_usb_reset_is_explained_with_connections_and_advice():

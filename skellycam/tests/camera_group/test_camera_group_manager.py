@@ -69,7 +69,8 @@ class TestExposureClamp:
         from skellycam.core.camera_group.camera_group import CameraGroup
 
         config = CameraConfig(camera_id="c1", camera_index=0, exposure_mode=mode, exposure=requested)
-        manager.detected_cameras = {"c1": Mock(virtual=False)}
+        # no mode list: no YUY2 or NV12 open, so no Quick Sync check (13.2) on the Media Foundation default (14.2)
+        manager.detected_cameras = {"c1": Mock(virtual=False, capture_modes=None)}
         monkeypatch.setattr(manager, "_check_request", lambda camera_configs, camera_group: ([], True))
         start = AsyncMock(return_value=(Mock(spec=CameraGroup, configs={"c1": config}), {}))
         monkeypatch.setattr(manager, "_create_and_start", start)
