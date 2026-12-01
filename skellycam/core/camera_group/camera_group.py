@@ -239,23 +239,32 @@ class CameraGroup:
         await self._await_settled(list(self.configs))
         return self._failures(list(self.configs))
 
-    async def apply(self, requested: CameraConfigs, retry=()) -> tuple[dict, list]:
+    async def apply(self, requested: CameraConfigs, retry=(), identities: dict | None = None) -> tuple[dict, list]:
         """Apply a checked request to each camera on its own (8.3, U10). Return the failures and the warnings.
 
         A `failed` or `dead` camera, or one whose process ended, starts again only when `retry` (the request's
-        `retry_camera_ids`) names it; else the request leaves it as it is (8.3) [Z7F3].
-        A camera that was unselected and is selected again starts again (8.3). Each other selected camera of
-        the request that is not in the group is left out, as before phase 3: the other camera processes have
-        no status for it, so it cannot join their gate. The warnings then have one `cameras_left_out` item.
+        `retry_camera_ids`) names it; else the request leaves it as it is (8.3) [Z7F3]. That holds also for a
+        camera that was `failed` or `dead` at its unselect: it comes back in that state [ADR-6YX0].
+        A camera that was unselected and is selected again starts again (8.3). A selected camera of the request
+        that was never in the group takes a spare status, which each camera process holds, and starts in the same
+        way (11.3). With no spare left it is left out: the warnings then have one `cameras_left_out` item.
+        `identities`: the identity of the restore file of each such new camera (unix-capture.md 4.7.1).
         """
         statuses = self.cameras.orchestrator.camera_statuses
         restart, changed, removed, left_out, left = [], {}, [], [], []
         for camera_id, config in requested.items():
             if camera_id not in self.configs:
-                if config.use_this_camera and camera_id in self.cameras.removed_statuses:
+                if not config.use_this_camera:
+                    continue
+                if camera_id in self.cameras.removed_failed and camera_id not in retry:
+                    self.cameras.keep_failed(camera_id)  # an unselect and a select never reopen it [ADR-6YX0]
+                    self.configs[camera_id] = config
+                    left.append(camera_id)
+                elif camera_id in self.cameras.removed_statuses or self.cameras.take_spare(
+                        camera_id, (identities or {}).get(camera_id)):
                     self.configs[camera_id] = config
                     restart.append(camera_id)
-                elif config.use_this_camera:
+                else:
                     left_out.append(camera_id)
                 continue
             worker = self.cameras.camera_workers.get(camera_id)

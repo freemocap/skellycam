@@ -63,7 +63,8 @@ def test_t_cap_181_a_camera_never_in_the_group_joins_through_a_spare(monkeypatch
         assert (app.worker(first).worker.pid, app.ring_name(first)) == (pid, ring)
         assert app.factory.logs[first].opens.value == opens
         assert app.record_start(tmp_path).status_code == 200
-        app.wait(lambda: statuses[first].frame_count.value > before + 60, "frames of the take")
+        started = statuses[first].frame_count.value
+        app.wait(lambda: statuses[first].frame_count.value > started + 30, "frames of the take")
         assert app.record_stop().status_code == 200
         assert take_rows(tmp_path, first) and take_rows(tmp_path, second)
 

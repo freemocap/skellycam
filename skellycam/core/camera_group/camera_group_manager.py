@@ -120,15 +120,21 @@ class CameraGroupManager:
         camera_group.request_runs = False
         return camera_group
 
+    def _restore_identities(self, camera_ids) -> dict:
+        """4.7.1: the identity of the restore file of each camera; a camera with no record in memory takes the entry
+        of its file. For a new group and for a camera that joins a running group (windows-capture.md 11.3)."""
+        if self.restore_store is None:
+            return {}
+        salt = restore_files.salt_of(self.restore_store)  # the main process only: a camera process gets its key
+        identities = {camera_id: restore_files.identity(self.detected_cameras.get(camera_id), salt=salt)
+                      for camera_id in camera_ids}
+        missing = [camera_id for camera_id in camera_ids if not self.restore_records.get(camera_id)]
+        self.restore_records.update(restore_files.read_entries(self.restore_store, missing, self.detected_cameras,
+                                                               identities))
+        return identities
+
     async def _create_and_start(self, camera_configs: CameraConfigs) -> tuple:
-        identities = {}
-        if self.restore_store is not None:  # 4.7.1: a camera with no record in memory takes the entry of its file
-            salt = restore_files.salt_of(self.restore_store)  # the main process only: a camera process gets its key
-            identities = {camera_id: restore_files.identity(self.detected_cameras.get(camera_id), salt=salt)
-                          for camera_id in camera_configs}
-            missing = [camera_id for camera_id in camera_configs if not self.restore_records.get(camera_id)]
-            self.restore_records.update(restore_files.read_entries(self.restore_store, missing, self.detected_cameras,
-                                                                   identities))
+        identities = self._restore_identities(list(camera_configs))
         camera_group = CameraGroup.create(
             camera_configs=camera_configs,
             heartbeat_timestamp=self.worker_registry.heartbeat_timestamp,
@@ -237,7 +243,9 @@ class CameraGroupManager:
             camera_group, failures = await self._create_and_start(selected)
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
         else:
-            failures, change_warnings = await camera_group.apply(camera_configs, retry)
+            new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
+                   and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
+            failures, change_warnings = await camera_group.apply(camera_configs, retry, self._restore_identities(new))
             warnings += change_warnings
         # [Z7F3]: a failed camera that the request left alone is in the answer, but it is no failure of this request
         kept = {camera_id for item in warnings if item["kind"] == "camera_not_retried" for camera_id in item["camera_ids"]}

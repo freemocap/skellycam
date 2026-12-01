@@ -18,6 +18,9 @@ from skellycam.core.types.type_overloads import CameraIdString
 
 logger = logging.getLogger(__name__)
 
+# windows-capture.md 11.3 (Q1055 of ADR-H6MG): the statuses that a group makes for cameras that join it later
+SPARE_PLACES = 4
+
 
 @dataclass
 class CameraManager:
@@ -30,6 +33,10 @@ class CameraManager:
     # selected again joins their gate with it (8.3).
     removed_statuses: dict[CameraIdString, CameraStatus] = field(default_factory=dict)
     removed_workers: dict[CameraIdString, CameraWorker] = field(default_factory=dict)  # a restart joins them first
+    # 8.3 [ADR-6YX0]: camera_id -> "failed" or "dead", the state of a camera at its unselect
+    removed_failed: dict[CameraIdString, str] = field(default_factory=dict)
+    # 11.3: each camera process gets these at its spawn, so a camera that was never in the group can join its gate
+    spare_statuses: list[CameraStatus] = field(default_factory=list)
     # unix-capture.md 4.7 [NYT6]: camera_id -> the restore record that a closed group left; the group manager keeps it
     restore_records: dict = field(default_factory=dict)
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files (None: no file) and the key and USB IDs of each camera
@@ -64,7 +71,8 @@ class CameraManager:
 
         manager = cls(ipc=ipc, camera_workers={}, orchestrator=orchestrator, worker_registry=worker_registry,
                       source_factory=source_factory, restore_records=restore_records,
-                      restore_store=restore_store, restore_identities=dict(restore_identities or {}))
+                      restore_store=restore_store, restore_identities=dict(restore_identities or {}),
+                      spare_statuses=[CameraStatus() for _ in range(SPARE_PLACES)])
         for camera_id, camera_config in camera_configs.items():
             manager.camera_workers[camera_id] = manager._create_worker(camera_id, camera_config)
         return manager
@@ -72,9 +80,11 @@ class CameraManager:
     def _create_worker(self, camera_id: CameraIdString, config: CameraConfig) -> CameraWorker:
         topics = self.ipc.pubsub.topics
         # A camera process keeps the status table of its start. It also gets the status of each unselected
-        # camera, so that it gates on that camera when it is selected again (5.2, 8.3).
+        # camera, so that it gates on that camera when it is selected again (5.2, 8.3), and the spare statuses (11.3).
+        # The gate reads the other statuses only by value, so the key of a spare does not matter (5.2).
+        spares = {f"spare place {i}": status for i, status in enumerate(self.spare_statuses)}
         orchestrator = dataclasses.replace(
-            self.orchestrator, camera_statuses={**self.orchestrator.camera_statuses, **self.removed_statuses})
+            self.orchestrator, camera_statuses={**self.orchestrator.camera_statuses, **self.removed_statuses, **spares})
         worker = CameraWorker.create(
             camera_id=camera_id,
             ipc=self.ipc,
@@ -94,6 +104,7 @@ class CameraManager:
     def restart_camera(self, camera_id: CameraIdString, config: CameraConfig) -> None:
         """"Apply again" for a `failed` or `dead` camera, or a camera selected again after an unselect: a new
         camera process with the same status (8.2, 8.3, D23)."""
+        self.removed_failed.pop(camera_id, None)
         if camera_id in self.removed_statuses:
             self.orchestrator.camera_statuses[camera_id] = self.removed_statuses.pop(camera_id)
             old = self.removed_workers.pop(camera_id, None)
@@ -117,12 +128,34 @@ class CameraManager:
     def remove_camera(self, camera_id: CameraIdString) -> None:
         """Unselect (8.3, agent 24): close the camera and remove it from the gate and the record check."""
         status = self.orchestrator.camera_statuses[camera_id]
+        if status.state in ("failed", "dead"):
+            self.removed_failed[camera_id] = status.state
         status.should_close.value = True
         worker = self.removed_workers[camera_id] = self.camera_workers.pop(camera_id)
         worker.worker.mark_stopping()
         worker.join(timeout=2 * BOUNDED_CALL_LIMIT_S)
         status.set_state("failed")  # not in the gate of the other camera processes, which keep this status
         self.removed_statuses[camera_id] = self.orchestrator.camera_statuses.pop(camera_id)
+
+    def keep_failed(self, camera_id: CameraIdString) -> None:
+        """8.3 [ADR-6YX0]: a camera that was `failed` or `dead` at its unselect comes back in that state, with its
+        failure and its ended process, when a request selects it again with no retry."""
+        status = self.orchestrator.camera_statuses[camera_id] = self.removed_statuses.pop(camera_id)
+        status.set_state(self.removed_failed.pop(camera_id))
+        self.camera_workers[camera_id] = self.removed_workers.pop(camera_id)
+
+    def take_spare(self, camera_id: CameraIdString, identity: dict | None = None) -> bool:
+        """11.3: give a spare status to a camera that was never in the group, as the status of an unselected camera,
+        so that `restart_camera` starts it. False when no spare is left. With its restore record and the identity of
+        its restore file, as at the creation of a group (unix-capture.md 4.7, 4.7.1)."""
+        if not self.spare_statuses:
+            return False
+        status = self.spare_statuses.pop()
+        status.set_restore_record(self.restore_records.get(camera_id, {}))
+        if identity is not None:
+            self.restore_identities[camera_id] = identity
+        self.removed_statuses[camera_id] = status
+        return True
 
     def start(self) -> None:
         logger.info("Starting camera processes...")
