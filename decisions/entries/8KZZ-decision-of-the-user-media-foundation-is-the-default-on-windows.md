@@ -1,6 +1,6 @@
 # 8KZZ — Decision of the user: Media Foundation is the default capture source on Windows (Q1042)
 
-**Status:** accepted, 2026-12-01 (user, Q1042, relayed by the supervisor; commit to dom/mf-default).
+**Status:** absorbed into [`specs/windows-capture.md#142-windows-the-temporary-setting-and-the-deletion-d8`](../../specs/windows-capture.md#142-windows-the-temporary-setting-and-the-deletion-d8), [`specs/windows-capture.md#164-comparison-run-d48`](../../specs/windows-capture.md#164-comparison-run-d48), 2026-12-01 (commit to dom/mf-default; was accepted, 2026-12-01 (user, Q1042, relayed by the supervisor; commit to dom/mf-default)).
 
 ## Decision
 
