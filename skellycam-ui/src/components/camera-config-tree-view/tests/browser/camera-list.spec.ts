@@ -148,10 +148,10 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
             const at = `row "${row.number.text} ${row.name.text}"`;
             const quiet = [row.number, ...row.chips.filter(c => c.text !== 'Add light')];
             expect(row.chips.length, `${at}: the row has chips`).toBeGreaterThan(2);
-            for (const t of [row.number, ...row.chips]) {
+            for (const t of quiet) {   // the warning chips do not change (Q1038)
                 if (!(row.name.size > t.size)) faults.push(`${at}: the name (${row.name.size} px) is not larger than "${t.text}" (${t.size} px)`);
             }
-            for (const t of row.chips.filter(c => c.text !== 'Add light')) {
+            for (const t of quiet) {
                 if (!(luminance(row.name.color) > luminance(t.color))) faults.push(`${at}: the name (${row.name.color}) is not brighter than "${t.text}" (${t.color})`);
             }
             for (const t of quiet) {
