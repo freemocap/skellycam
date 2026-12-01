@@ -101,8 +101,6 @@ A marker gives the condition under which a test runs, for example `pace`, `captu
 `capture_local`, `camera_hardware`, `ring_slow` or `recorder_slow`. The list `markers` in
 `[tool.pytest.ini_options]` of `pyproject.toml` gives each marker and its condition.
 
-Some tests are not in this layout yet. Their moves are in [open-work.md](decisions/open-work.md).
-
 ## 4. Project Rules
 
 Pin each Python package, npm package, git revision, CI action and toolchain to one exact version.

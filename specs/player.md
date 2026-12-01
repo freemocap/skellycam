@@ -1386,8 +1386,7 @@ cold disk; a low-end laptop; a file that a writer still writes; real clock align
 - **benchmark**: timed runs on the Windows test machine, started by hand. They record results and
   compare them with the targets of 11.3. They do not run in CI.
 
-Today: the UI has one Node test (`test:recording-shutdown`) and one Playwright example
-(`e2e/example.spec.ts`). No UI test runs in CI [C `.github/workflows/`].
+Today: the UI has one Node test (`test:recording-shutdown`). No UI test runs in CI [C `.github/workflows/`].
 
 npm scripts: `test:player:unit` and `test:player:browser`. No new npm package is needed.
 
