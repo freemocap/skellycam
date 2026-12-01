@@ -239,7 +239,7 @@ class CameraGroup:
         await self._await_settled(list(self.configs))
         return self._failures(list(self.configs))
 
-    async def apply(self, requested: CameraConfigs, retry=(), identities: dict | None = None) -> tuple[dict, list]:
+    async def apply(self, requested: CameraConfigs, retry=()) -> tuple[dict, list]:
         """Apply a checked request to each camera on its own (8.3, U10). Return the failures and the warnings.
 
         A `failed` or `dead` camera, or one whose process ended, starts again only when `retry` (the request's
@@ -248,7 +248,6 @@ class CameraGroup:
         A camera that was unselected and is selected again starts again (8.3). A selected camera of the request
         that was never in the group takes a spare status, which each camera process holds, and starts in the same
         way (11.3). With no spare left it is left out: the warnings then have one `cameras_left_out` item.
-        `identities`: the identity of the restore file of each such new camera (unix-capture.md 4.7.1).
         """
         statuses = self.cameras.orchestrator.camera_statuses
         restart, changed, removed, left_out, left = [], {}, [], [], []
@@ -260,8 +259,7 @@ class CameraGroup:
                     self.cameras.keep_failed(camera_id)  # an unselect and a select never reopen it [ADR-6YX0]
                     self.configs[camera_id] = config
                     left.append(camera_id)
-                elif camera_id in self.cameras.removed_statuses or self.cameras.take_spare(
-                        camera_id, (identities or {}).get(camera_id)):
+                elif camera_id in self.cameras.removed_statuses or self.cameras.take_spare(camera_id):
                     self.configs[camera_id] = config
                     restart.append(camera_id)
                 else:

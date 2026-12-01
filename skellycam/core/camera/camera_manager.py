@@ -144,16 +144,15 @@ class CameraManager:
         status.set_state(self.removed_failed.pop(camera_id))
         self.camera_workers[camera_id] = self.removed_workers.pop(camera_id)
 
-    def take_spare(self, camera_id: CameraIdString, identity: dict | None = None) -> bool:
+    def take_spare(self, camera_id: CameraIdString) -> bool:
         """11.3: give a spare status to a camera that was never in the group, as the status of an unselected camera,
-        so that `restart_camera` starts it. False when no spare is left. With its restore record and the identity of
-        its restore file, as at the creation of a group (unix-capture.md 4.7, 4.7.1)."""
+        so that `restart_camera` starts it. False when no spare is left. With its restore record, as at the creation
+        of a group (unix-capture.md 4.7); the group manager has put the identity of its restore file in
+        `restore_identities` (4.7.1)."""
         if not self.spare_statuses:
             return False
         status = self.spare_statuses.pop()
         status.set_restore_record(self.restore_records.get(camera_id, {}))
-        if identity is not None:
-            self.restore_identities[camera_id] = identity
         self.removed_statuses[camera_id] = status
         return True
 

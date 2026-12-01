@@ -245,7 +245,8 @@ class CameraGroupManager:
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
                    and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
-            failures, change_warnings = await camera_group.apply(camera_configs, retry, self._restore_identities(new))
+            camera_group.cameras.restore_identities.update(self._restore_identities(new))
+            failures, change_warnings = await camera_group.apply(camera_configs, retry)
             warnings += change_warnings
         # [Z7F3]: a failed camera that the request left alone is in the answer, but it is no failure of this request
         kept = {camera_id for item in warnings if item["kind"] == "camera_not_retried" for camera_id in item["camera_ids"]}
