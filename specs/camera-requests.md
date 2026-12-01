@@ -1133,10 +1133,10 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
 
 - `CameraConfigSidebarPanel.tsx`: a `SegmentedControl` "30 fps | 60 fps" in the header, before the
   stream buttons. It uses the house components of the header.
-- The selector is in the flow of the header row. It is never drawn over another item. When the header
-  is too narrow for one row, its items wrap to the next row. The selector, its reason text and its
-  note stay fully visible inside the sidebar at each window size. The selector uses the small size
-  `segmented-control-sm` [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+- The selector is in the flow of the header row. It is never drawn over another item. The selector uses
+  the small size `segmented-control-sm` [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+  When the header is too narrow for one row, its items wrap to the next row. The selector stays fully
+  visible inside the sidebar at each window size [ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) (proposed).
 - `SegmentedControl` is in the flow of its parent by default. Only the Cameras/Playback tab switch of
   `MainTabPanel.tsx` has the fixed place: it passes the class `main-segmented-control` (position
   absolute) [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
@@ -1359,11 +1359,13 @@ each camera:
   `Camera.deviceInfo` gets `usbLink` (it has `virtual` already).
 - `CameraTreeItem.tsx`: the chip of 3.5 after the name, in the "Camera info row".
 - The camera name is the most prominent text of the row: `text md text-white` (12 px, the primary text
-  colour, normal weight). The number `Camera <n>` and the chips are quieter: `text sm text-gray` (11 px,
-  `--color-text-muted`). The chips are the link chip of 3.5 and the size, rotation, format and exposure
-  chips of 1.8. The warning chips of 1.8 keep the warning colour. Each quieter text keeps a contrast of
-  at least 4.5:1 against the row, also on hover
-  [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+  colour, weight 500, not bold). The number `Camera <n>` and the chips are quieter: `text sm text-gray`
+  (11 px, `--color-text-muted`). The chips are the link chip of 3.5 and the size, rotation, format and
+  exposure chips of 1.8. The warning chips of 1.8 keep the warning colour. Each quieter text keeps a
+  contrast of at least 4.5:1 against the row, also on hover
+  [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). The one
+  exception is the row of a virtual camera: it is drawn at opacity 0.5 on purpose (3.5, [G9]), so its
+  quieter texts have about 2.5:1 [ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) (proposed).
 
 ### 3.7 Changes to windows-capture.md
 

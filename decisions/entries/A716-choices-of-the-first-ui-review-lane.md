@@ -26,7 +26,17 @@ made these further choices:
    test folders. `tsconfig.tests.json` checks it.
 6. **The `z-index: 2` of `main-segmented-control` goes from the callers that also had `segmented-control-sm`.** Their
    `position: static` already removed `left` and `top`; on a flex item the `z-index` still made a stacking context.
-   No caller puts an item over them, so nothing changes on the screen.
+   No caller puts an item over them, so nothing changes on the screen. `CameraConfigExposure.tsx` passed no class, so
+   it moves from position absolute to the flow of its parent. No rendered component uses it.
+7. **The selector stays fully visible inside the sidebar, and the header items wrap.** `camera-requests.md` 2.8 says
+   so. The user agreed the flow and the small size (Q1034, Q1035), not these two sentences. T-REQ-101 checks the
+   selector only. No test checks that the reason text or the note is fully visible, so the spec does not claim it.
+8. **Two facts that correct the text of 3.6.** They describe the code; they decide nothing.
+   - `text md` computes to font weight 500 (`.text.md` of `font.css`). The spec says "weight 500, not bold", not
+     "normal weight".
+   - The row of a virtual camera is drawn at opacity 0.5 on purpose (`CameraTreeItem.tsx`, [G9] of the spec). Its
+     quieter texts have a contrast of about 2.5:1 (#9b9b9b at 50 % on #1b1b1b), so the 4.5:1 rule of 3.6 does not
+     hold there. The spec names this exception.
 
 ## Reason
 
