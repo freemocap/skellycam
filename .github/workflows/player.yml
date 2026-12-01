@@ -15,7 +15,10 @@ on:
       - "skellycam-ui/src/services/server/**"
       - "skellycam-ui/src/components/camera-views/**"
       - "skellycam-ui/src/components/camera-config-tree-view/**"
-      - "skellycam-ui/src/components/ui-components/SegmentedControl.tsx"
+      - "skellycam-ui/src/components/ui-components/**"
+      - "skellycam-ui/src/components/recording-info-panel/**"
+      - "skellycam-ui/src/components/framerate-viewer/**"
+      - "skellycam-ui/src/assets/icons/**"
       - "skellycam-ui/src/styles/**"
       - "specs/camera-requests.md"
       - "skellycam/tests/preview/**"
@@ -29,6 +32,7 @@ on:
       - "skellycam-ui/vite.player-harness.config.ts"
       - "skellycam-ui/playwright.player.config.ts"
       - "specs/player.md"
+      - "specs/player-legacy.md"
       - ".github/workflows/player.yml"
   pull_request:
     paths:
@@ -38,7 +42,10 @@ on:
       - "skellycam-ui/src/services/server/**"
       - "skellycam-ui/src/components/camera-views/**"
       - "skellycam-ui/src/components/camera-config-tree-view/**"
-      - "skellycam-ui/src/components/ui-components/SegmentedControl.tsx"
+      - "skellycam-ui/src/components/ui-components/**"
+      - "skellycam-ui/src/components/recording-info-panel/**"
+      - "skellycam-ui/src/components/framerate-viewer/**"
+      - "skellycam-ui/src/assets/icons/**"
       - "skellycam-ui/src/styles/**"
       - "specs/camera-requests.md"
       - "skellycam/tests/preview/**"
@@ -52,6 +59,7 @@ on:
       - "skellycam-ui/vite.player-harness.config.ts"
       - "skellycam-ui/playwright.player.config.ts"
       - "specs/player.md"
+      - "specs/player-legacy.md"
       - ".github/workflows/player.yml"
   workflow_dispatch:
 

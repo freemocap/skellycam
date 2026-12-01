@@ -1,5 +1,5 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101 and T-REQ-102 (specs/camera-requests.md 0, 2.10,
-// 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102 and T-REQ-105 to T-REQ-109
+// (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
 import {useEffect} from 'react';
@@ -95,6 +95,16 @@ const cameraList = {
         const cameras = Object.fromEntries(cams.map(c => [c.id, {
             status: {state: 'ready', warnings: c.id === warnId ? [{kind: 'add_light', text: 'Add light'}] : []},
         }]));
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
+        store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+    },
+
+    /** T-REQ-105, T-REQ-107: a live state with one group of the cameras `openIds`, each `ready`; the other cameras
+     * are not in the group, so a ticked one shows "Update Cameras". */
+    group(openIds: string[]): void {
+        const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
+        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
     },
