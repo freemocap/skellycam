@@ -22,7 +22,8 @@ choices:
 4. **The search with no verdict** (`camera-requests.md` 1.3c): the early decision still ends a window, so the
    time limits of 1.3 hold; no value is measured again; the choice runs over each value that the camera set;
    `add_light` is false also for a dark image, because Q1043 says no "add light". Thus no text tells the user to
-   add light on this source.
+   add light on this source. A consequence that the user has not ruled on: the search can choose a value at
+   which the camera is really slow (the Kiyo Pro at -6: 28.7 fps), and nothing on this source reports it.
 5. **No verdict in both directions.** The 10.2 check of the OpenCV source also gives no `rate-high` verdict, and a
    block of 10.3 gives no "slow" warning (Q1043: "no slow").
 6. **The line of 10.7.** Level INFO. Every window after the start-up whose rate is outside the 3 % limit gives it,

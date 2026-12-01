@@ -424,9 +424,10 @@ that searches (1.7) [cap 10.6].
   [cap 10.6].
 - The row of the camera (1.8) shows the chip `E:<value> auto`. It never shows "Add light" or the text of 1.5a on
   this source. It can show "Exposure search failed" for a failure above.
-- A value at which the camera is really slow can be chosen, for example the Kiyo Pro at -5 (23.1 fps in
+- A value at which the camera is really slow can be chosen, for example the Kiyo Pro at -6 (28.7 fps in
   [cap 10.5]). No text tells it on this source. The Captured rate of the frame rate viewer shows the rate of
-  the group. The user accepted this with Q1043.
+  the group. This follows from Q1043 (no exposure rejected for rate); the user has not ruled on this
+  consequence ([ADR-XJB0](../decisions/entries/XJB0-choices-of-the-slow-flag-lane.md) item 4, proposed).
 
 ### 1.4 States and the other cameras
 
