@@ -3135,8 +3135,10 @@ with the limit of 20 s of the detection (9.3). Windows: the detection of the run
 the counts. The label is `cam.opencv.<vid>-<pid>.<n>` (3.1 with the backend word `opencv`), so no row of the block
 mixes with a row of a native source or with the local record. The block takes the first unit of each model with
 USB ids, and each unit with no USB ids, because its model is not known. It leaves out each virtual camera. A camera
-of the Kiyo Pro (`1532:0e05`) runs last (8.1). The name of a camera follows 9.4: a name with an Apple device word
-gets its class text, and the text itself is never copied.
+of the Kiyo Pro (`1532:0e05`) runs last (8.1). The name of a camera follows 9.4, with one change of order: a name
+with an Apple device word gets its class text also when the camera has no USB ids (rule 2 before rule 1), because
+on macOS the OpenCV detection often gives no USB ids. Each other camera with no USB ids is `Camera (no USB id)`. The
+text itself is never copied.
 
 **Alone, through the product source [U Q1068; A].** One camera at a time, in its own spawn probe child (10.4). The
 child uses the product `OpenCVSource` (`open`, `read_frame`, `set_controls`, `close`), the product
