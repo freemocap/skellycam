@@ -60,6 +60,8 @@ These entries are `accepted`.
 | [D6YZ](entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md) | Q961, Q973 to Q975: `dom/server-spawn` merges; stdout stays dropped; YR3G accepted once safe; the packaged app tried after the merge | accepted |
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
+| [A716](entries/A716-choices-of-the-first-ui-review-lane.md) | Choices of the first UI review lane: the harness page copies the sidebar, `setViewportSize`, a disabled option, `player.yml` paths, `tsconfig.json` | accepted |
+| [N5HR](entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md) | Q1041 to Q1047: OpenCV gives no rate verdict after the start-up and stamps after `retrieve()`; the slow-window line; Media Foundation default waits | accepted |
 
 ### Proposed
 
@@ -92,7 +94,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls | none | proposed |
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
-| [A716](entries/A716-choices-of-the-first-ui-review-lane.md) | Choices of the first UI review lane: the harness page copies the sidebar, `setViewportSize`, a disabled option, `player.yml` paths, `tsconfig.json` | `skellycam_ui` | proposed |
+| [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | `capture` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

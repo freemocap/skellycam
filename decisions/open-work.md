@@ -198,3 +198,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
   section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
 - **Dead close buttons** ([ADR-66VD](entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md), Q1040): the X of the
   "Connecting..." and "Connect Cameras" boxes does nothing (`BasePanelLayout.tsx`, `onClose={() => {}}`). The user decides what it does.
+- **Media Foundation default** ([ADR-N5HR](entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md), Q1042): agreed, not built.
+  When the user says that his review on Media Foundation went well, `SKELLYCAM_WINDOWS_CAPTURE` defaults to
+  `media_foundation` (`windows-capture.md` 14.2), before the comparison run of 16.4.

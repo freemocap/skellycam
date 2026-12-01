@@ -253,7 +253,10 @@ Who does what:
   taken frame whose `source_frame_number` is 10 or more after the set. The same applies to the 40th
   frame. The formula counts delivered frames, so the gate does not change the rate of a push source
   [cap 10.1]. A frame that arrived in time and waits at the gate gives no early decision (agent 88
-  of [cap 10.2]).
+  of [cap 10.2]). This holds only on a source that pushes its frames. On the OpenCV source the
+  formula counts the frames that the loop took, so the gate and the waits of the other cameras lower
+  the rate. There the search gives no rate verdict (1.3c) [cap 10.6]
+  [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md).
 
 ### 1.3a The held value
 
@@ -394,6 +397,36 @@ Pause [K1]:
 - The public pause route `PUT /camera/group/all/pause` (and the older
   `GET /camera/group/all/pause_unpause`) is removed [K1] ([ADR-V8RS](../decisions/entries/V8RS-pause-freezes-the-ui-display-only.md)). The internal pause that the record start
   uses stays [cap 9.4].
+
+### 1.3c The search on a source that does not count delivered frames
+
+The rules of this section come from Q1043 of
+[ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md). They apply
+to a source whose `counts_delivered_frames` is false: today the OpenCV source of Windows, the one OpenCV source
+that searches (1.7) [cap 10.6].
+
+- The search runs as in 1.3: the same values, sets, 10 frames to settle, brightness of the 10th frame, window of
+  30 intervals and early decision of item 2.6. The early decision only ends the window, so the time limits of 1.3
+  stay.
+- Each value that the camera sets keeps the rate: `kept_rate` is true, whatever its measured rate. No value is
+  measured again (item 2.7 does not apply), so `first_fps` is null. `measured_fps` is the rate of the window, or of
+  the early decision.
+- Each value logs one line at level INFO: `The exposure search measures <value>: <rate> fps at <mode rate> fps;
+  no rate verdict on this source`, with `<rate>` to two decimals and `<mode rate>` in the form `%g`. A value
+  whose window is outside the 3 % limit also logs the line of [cap 10.7].
+- The choice is item 4 over all values that the camera set: the value nearest to 127.5, then one step darker
+  when that value is also in the list and in the range. `add_light` is false, and the warning `add_light` never
+  comes.
+- The reason `no-value-kept-rate` cannot come. The other failures of item 6 stay (`set-failed`,
+  `readback-differs`, `timed-out`, `no-value-in-range`, `camera-closed`), with the warning
+  `exposure_search_failed` and the held value set again.
+- After the search, the check of [cap 10.2] gives no verdict: the camera goes from `checking` to `ready`
+  [cap 10.6].
+- The row of the camera (1.8) shows the chip `E:<value> auto`. It never shows "Add light" or the text of 1.5a on
+  this source. It can show "Exposure search failed" for a failure above.
+- A value at which the camera is really slow can be chosen, for example the Kiyo Pro at -5 (23.1 fps in
+  [cap 10.5]). No text tells it on this source. The Captured rate of the frame rate viewer shows the rate of
+  the group. The user accepted this with Q1043.
 
 ### 1.4 States and the other cameras
 
@@ -579,6 +612,9 @@ then search again".
   check, and its row has the text.
 - The text names no exposure value. A shorter exposure is not always faster: the C922 at 60 fps is
   slower at -8 than at -7 (1.3 item 3).
+- On a source that does not count delivered frames (the OpenCV source), only the start-up rate check gives
+  these texts. No camera of such a source is `too_slow`, so its row never has the text of a `too_slow`
+  camera, and no `rate-high` row text comes (1.3c) [cap 10.6].
 
 ### 1.6 The auto exposure of the camera
 
@@ -699,6 +735,9 @@ What the OpenCV source can do:
   reports as failed, so the edit of the user stays (`replacesDesired`). It is
   disabled during a recording, with the text "Stop the recording first" (the English text of the key
   `stopRecordingFirst`, which reads "Stop recording first" today).
+- A camera on the OpenCV source of Windows: the server sends no `too_slow` state and no `add_light`
+  warning after the start-up (1.3c). The UI needs no change for this: `exposureRowText` shows no such text
+  when the state and the warnings do not have them.
 - A camera on the OpenCV source of Linux or macOS: 1.7. A camera with no working exposure control:
   its exposure row says "No manual exposure on this camera" and has no mode choice (1.9) [K3, B21].
 
@@ -911,6 +950,8 @@ the text of a slow camera.
 | T-REQ-26 | hardware | Windows. The Kiyo Pro alone in `AUTO`; connect and close five times; then press the button. | Each connect searches and reaches `ready` with its value, or records its diagnostics; the trials of each search are recorded, with the `first_fps` of each value measured again (1.3 item 2.7); the Kiyo Pro wedge rule applies [cap 16.1]. |
 | T-REQ-99 | fake | One fake `ready` in `MANUAL -7`; each set takes 0.2 s, so frames arrive during the set; the fake keeps 30 fps for the 8 values of the search and goes to 20 fps at the last set; press the button. | The search ends `done` at -9 with 8 trials; then `too_slow` at t_a + 59 / (0.97 x 30) s, within ±25 ms, where t_a is the 16th taken frame from skipped frame 1 of [cap 10.2]: the anchor is not later than the start of the last set and not earlier than the frame that ended the last trial, and the frames of that set count [ADR-JWZ1](../decisions/entries/JWZ1-decision-of-the-user-on-the-exact-skip-after-a-search.md). |
 | T-REQ-100 | fake | As T-REQ-99 with no wait in the first 8 sets, but the last set waits 7 s, longer than the 6 s limit of its answer; the fake keeps 30 fps until that set lands, then 20 fps; press the button. | The search fails with `set-failed` ("gave no answer in 6 s"); the anchor of the check is the time-out, at least 5.9 s after the start of the last set (6 s less 0.1 s for a step of the virtual clock), so no frame of the last trial counts; the check gives `too_slow`, not `ready` [cap 10.2] [ADR-0R76](../decisions/entries/0R76-choices-of-the-exact-skip-after-a-live-change.md). |
+| T-REQ-103 | fake | Two push fakes `ready` in `MANUAL -7`, brightness (-12, 3), (-11, 5), (-10, 8), (-9, 12), (-8, 18), (-7, 25), (-6, 40), (-5, 60): A at 30 fps; B at 30 fps at -7 and 28.5 fps at each other value; press the button. | A: each trial reads 30.00 fps (within 0.05) and keeps the rate; result -6 with `add_light`; `ready`. B: only -7 keeps the rate; result -7 with `add_light`; `ready`. The verdicts of 1.3 still run on a push source [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md). |
+| T-REQ-104 | fake | As T-REQ-103 with two fake pull sources (`counts_delivered_frames` false: the count of taken frames, the arrival stamped at the read, BGR frames, no exposure range). | Under the gate the rate of A falls under the limit at the values where B is slow. Each trial of A and B keeps the rate with `first_fps` null; no `add_light`; result -6 for both; both end `ready`, never `too_slow`; for each camera, the log has the line of 1.3c for each of the 8 values and the line `the rate check measures ... no rate verdict on this source` of [cap 10.6] (1.3c) [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md). |
 
 ## 2. Part 2: one frame rate for all cameras
 

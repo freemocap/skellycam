@@ -215,9 +215,12 @@ Thus a part that becomes slow still shows in that delay.
 
 Rules and limits:
 
-- `arrival_ns` is the time of the Media Foundation callback, or the time just after `grab()` of
-  OpenCV. It is not the time of the sensor [cap 4.2]. On Windows DirectShow, `grab()` returns at once,
-  so `arrival_ns` is the call time [M `research/frame_ring_buffer/prototypes/results/p9_real_camera.md`].
+- `arrival_ns` is the time of the Media Foundation callback, or the time just after `retrieve()` of
+  OpenCV [cap 10.6]. It is not the time of the sensor [cap 4.2]. On Windows DirectShow, `grab()` returns at
+  once and `retrieve()` waits for the frame [M `research/frame_ring_buffer/prototypes/results/p9_real_camera.md`].
+  Until 2026-12-01 the OpenCV stamp was taken just after `grab()`, so it was the call time; since then
+  `arrival_to_published` of the OpenCV source no longer holds the wait of `retrieve()`
+  [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md).
 - The Media Foundation callback reads `arrival_ns` after it gets the GIL. When another thread of the
   camera process holds the GIL (for example a copy of the decode thread, 0.2 to 0.9 ms at 1080p,
   ADR-ETJ1 M7), `arrival_ns` is late by that time.
