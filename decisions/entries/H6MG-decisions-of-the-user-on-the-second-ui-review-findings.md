@@ -78,7 +78,8 @@ Lane A builds musts 2, 3, 4, 7, 8 and 9 and Q1048 to Q1051, Q1057 and Q1058. Its
 [`preview-4b.md`](../../specs/preview-4b.md#56-the-grid-and-the-camera-list) 5.6,
 [`player.md`](../../specs/player.md#84-the-label-and-the-overlay-e6-agent-24) 8.4 and
 [`player-legacy.md`](../../specs/player-legacy.md#64-the-frame-to-time-map-agent-16-q711-yes) 6.4.
-Lane B (musts 1, 5, 6, Q1052 to Q1056) is built. Q1060 to Q1062 and Q1064 are for lane C, not built.
+Musts 1, 5 and 6 and Q1052 to Q1056 are for lane B. Q1060 to Q1062 and Q1064 are for lane C. They are not
+built.
 
 ## Reason
 

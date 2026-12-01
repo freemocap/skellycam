@@ -328,7 +328,7 @@ A failing ring write does not stop capture or recording, as in the 2a loop [ring
   it is never `starting`, `waiting` or a state of the gate, and it never holds the gate or the move from
   `waiting` of the other cameras. A camera process looks up only its own status by its ID; the gate reads
   the other statuses only by value. Thus the key under which a camera process keeps a spare does not
-  matter (Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
+  matter. The spare places are Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md); these rules of their state and key are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
 
 ### 5.3 Frame numbers [D27]
 
@@ -1672,8 +1672,10 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-178 | 3a | fake | One fake pull source (`counts_delivered_frames` false) at 30 fps, `ready`; a recording; during it the fake delivers 20 fps for 5 s. | No "slow during the recording" warning; at least one INFO line of 10.7 for `the recording block` (10.3, 10.6, Q1043). |
 | T-CAP-179 | 3a | fake | `select_capture_source()` with the platform `win32`: no setting, an empty value, `opencv`, `media_foundation`, a wrong value; with the platforms `linux` and `darwin`: no setting and `media_foundation`. Runs only before the last commit of phase 3. | `win32`: Media Foundation, Media Foundation, OpenCV, Media Foundation, an error that names the allowed values; `linux` and `darwin`: OpenCV in each case (14.2, Q1042). |
 | T-CAP-180 | 3a | fake | `CameraOrchestrator` with two statuses and 4 spare `CameraStatus()` in each combination of the states of 8.1 for the two; then one fake camera `ready` with THREAD workers, whose camera process holds 4 spare statuses that never change. | `should_grab_by_id` and `largest_gate_count` give the same values with and without the spares; the camera reaches `ready` and its gate count goes up by at least 30 in 1 s of the virtual clock (5.2). |
-| T-CAP-181 | 3a | fake | PROCESS workers; two fakes; a group of A `ready`; an apply that selects only B (never in the group); then a take of A and B, and its stop. | 200 with no `cameras_left_out`; the process, the JPEG ring name and the open count of A do not change, and A gets no set call; B goes `starting`, `waiting`, `ready` and starts at the largest gate count; the gate counts of A and B then differ by at most 1; the take starts and its stop response counts frames for A and B (5.2, 11.3). |
+| T-CAP-181 | 3a | fake | PROCESS workers; two fakes; a group of A `ready`; an apply that selects only B (never in the group); then a take of A and B, and its stop. | 200 with no `cameras_left_out`; the process, the JPEG ring name and the open count of A do not change, and A gets no set call (the set count of the fake, which the processes share); B goes `starting`, `waiting`, `ready`; in one snapshot (A read before and after B, unchanged) the gate counts of A and B differ by at most 1; the take starts and its stop response counts frames for A and B (5.2, 11.3). |
 | T-CAP-182 | 3a | fake | Six fakes; a group of the first; an apply for each of the other five, one after the other. | The first four join with no `cameras_left_out`; the fifth answers 200 with one `cameras_left_out` item, its ID and the text of 11.3, and stays out of the group; the next apply has no such item (11.3). |
+| T-CAP-184 | 3a | fake | PROCESS workers; A `ready`; B joins through a spare and is `ready`; then B stops delivering (a stall). | While B stalls and is still in the gate, the gate count of A goes up by at most 1 in 0.8 s; after B is `dead`, A takes frames again: A gates on the spare status that B took, so the spare is one status shared by the camera processes (5.2, 11.3). |
+| T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
@@ -1688,7 +1690,7 @@ T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB]
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
 step is 3a, and the counts of 16.6 do not hold them.
-T-CAP-180 to T-CAP-183 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
+T-CAP-180 to T-CAP-185 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
@@ -1970,6 +1972,8 @@ Reasons:
 | T-CAP-181 | runs | runs | runs |
 | T-CAP-182 | runs | runs | runs |
 | T-CAP-183 | runs | runs | runs |
+| T-CAP-184 | runs | runs | runs |
+| T-CAP-185 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
