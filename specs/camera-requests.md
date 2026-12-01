@@ -57,7 +57,8 @@ The tests have the IDs T-REQ-nn. The kinds are those of [cap 16.1], plus **ui-un
 pure TypeScript function that runs with `node --experimental-strip-types --test`, as the script
 `test:recording-shutdown` of `skellycam-ui/package.json`. Step 1 adds the script `test:cameras`:
 `node --experimental-strip-types --test "src/store/slices/**/*.test.ts"`. It runs each ui-unit test of
-this spec and the existing `camera-labels.test.ts`, which runs nowhere today. Step 1 also adds a CI
+this spec and the existing `camera-labels.test.ts`, which runs nowhere today. The script also runs
+`"src/components/ui-components/tests/unit/**/*.test.ts"` (T-REQ-106) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). Step 1 also adds a CI
 step `npm run test:cameras` to each job of `.github/workflows/player.yml` that runs
 `npm run test:player:unit`, and adds `skellycam-ui/src/store/slices/**` and
 `specs/camera-requests.md` to the paths of its `push` and `pull_request` triggers [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). **ui-manual** is a check that a person makes
@@ -685,11 +686,35 @@ What the OpenCV source can do:
   store loads it, by the pure function `normalizeExposureMode(config)` [G6]. The i18n key `recommend` stays unused until a cleanup of the locale files.
   `createDefaultCameraConfig` sets `exposure_mode: 'AUTO'`, `exposure: -7` and
   `exposure_found_at_fps: null` [G1].
-- The camera list (`CameraConfigSidebarPanel.tsx`): a button "Auto-set exposure (all cameras)" in
-  the header, next to the stream buttons. It is enabled when at least one selected camera streams
+- The camera list (`CameraConfigSidebarPanel.tsx`): an icon button "Auto-set exposure (all cameras)"
+  in the header, next to the stream buttons. Its icon is a sun with a small "A" (`autoexposure-icon` of
+  `icons.css`). The text "Auto-set exposure (all cameras)" is its tooltip and its accessible name
+  [E4, Q1048 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)]. It is enabled when at least one selected camera streams
   and no recording runs, as the "Update Cameras" button is disabled during a recording [UI 11-20].
   Else its tooltip says why (`stopRecordingFirst`, or "Connect the cameras first"). While it runs, it
-  shows the loader icon and the text "Setting exposure…".
+  shows the loader icon, and its tooltip says "Setting exposure…".
+- The buttons of the header are right-justified: the button group aligns to the right edge of the
+  header [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). It wraps onto a new line inside it [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. No button of the header is outside the box of the sidebar
+  at any window width [ADR-H6MG].
+- Tooltips, for the whole app [Q1049, Q1051 of ADR-H6MG]: each tooltip shows inside the window, at least
+  8 px from its edges (the 8 px: [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]). A hover tooltip (the `.tooltip-container` of a button or a cell) shows in one
+  layer at the end of the document body (`tooltip-layer.ts`), not in place, so that no panel cuts it. The
+  layer puts it on the side that its `tooltipPosition` names. When that side has no room, it uses the
+  other side [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. Then it moves the tooltip along the edge into the window (`placeTooltip` of
+  `tooltip-place.ts`). It shows at a pointer hover and at a focus of its host (`focusin`) [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. A long
+  tooltip wraps at `min(400px, 100vw - 16px)` [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. It hides when
+  the pointer leaves, when the focus goes and at Escape. At a scroll and at a resize, the layer places it
+  again. The layer copies the
+  DOM nodes of the tooltip (`cloneNode`). It never parses a text as HTML. The interactive
+  `PromptTooltip` stays in place, and moves itself into the window when it shows and at a resize.
+- `IconButton` gives its button an accessible name: its `label`, else its tooltip text.
+- The settings button of a camera (two sliders, `settings-icon`), in the row and on a tile, keeps its
+  icon while its box is open. While the box is open, the button has the pressed shade (`activated`)
+  and `aria-expanded="true"`. Both go when the box closes. One camera settings box is open at a time,
+  from a row or from a tile (`openCameraSettingsId` of the UI slice) [Q1050 of ADR-H6MG].
+- The drop-downs of the camera settings box (`NameDropdownSelector.tsx`): the button and the open
+  list are as wide as the widest option, whatever option is selected. No option text is cut
+  [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md).
 - Each camera row (`CameraTreeItem.tsx`):
   - the chip `E:-8` for `MANUAL` as today, and `E:-8 auto` for `AUTO`;
   - "Auto: no value found yet" for `AUTO` with no held value [B9];
@@ -941,6 +966,11 @@ the text of a slow camera.
 | T-REQ-71 | ui-manual | The pause button while the cameras stream, while a camera is `adjusting`, and during a recording. | The tiles keep the shown frame (`setStreamPaused` of `MainTabPanel.tsx`); no request goes to the server; the camera rows still change when a new live state arrives; un-pause shows the current frame [K1]. |
 | T-REQ-72 | fake | Run `await CameraGroupManager.search_exposure(camera_ids=None)` with no HTTP server, then `POST /camera/group/exposure/auto` on a second group with the same fakes. | The two responses are equal, apart from the measured times; the states and the `count` move in the same way [B18]. |
 | T-REQ-27 | ui-unit | `exposureRowText`: `MANUAL -8`; `AUTO -8` found at 30 with mode rate 30; `AUTO` with no held value; a camera in `adjusting`; `too_slow` in `MANUAL` and in `AUTO`; an `add_light` warning; an `exposure_clamped` warning in `MANUAL` and in `AUTO`; `MANUAL` step 2 and `AUTO` step 5 on a route with `exposure_unit` `ev`; `too_slow` with `measuredFps` 31.42 at mode rate 30. | `E:-8`; `E:-8 auto`; "Auto: no value found yet"; "Setting exposure…"; `Camera is slow. Try adding more light` for both `too_slow` cases, to the character [G3]; "Add light"; "The longest manual exposure is -5. The camera uses -5." in `MANUAL` only; `E:3/8` and "Auto: step 6 of 8", with no time label; `The camera delivers more frames than its mode rate` for the fast camera. No case gives a "Found at" text [B9]. |
+| T-REQ-105 | ui-browser | The harness page `camera-list` with four fake cameras: three in a group and `ready`, one ticked and not in the group (so "Update Cameras" shows); then each camera in the group (no "Update Cameras"). Windows 560, 800, 1280 and 1600 px wide, 900 px high. | Each button of the header is inside the box of the sidebar panel, and `elementFromPoint` at its centre gives that button; the right edge of the last button is within 8 px of the inner right edge of the header; the auto-set exposure button shows no text, has the icon `autoexposure-icon` and the accessible name "Auto-set exposure (all cameras)" (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
+| T-REQ-106 | ui-unit | `placeTooltip(anchor, size, viewport, position)` of `tooltip-place.ts`: each `TooltipPosition` with room; the Detect case (anchor 17 to 45 px from the left, `pos-bottom`, a tooltip 140 px wide); an anchor at the right edge with `pos-bottom-left`; `pos-top` at the top edge; `pos-bottom` at the bottom edge; `pos-left` at the left edge; a tooltip wider than the window. | The box is at least 8 px inside the window, or 8 px from the left edge when it is wider than the window; the side is the named side when it has room, else the other side; the arrow points at the centre of the anchor and is at least 12 px from each end of the box (1.8). |
+| T-REQ-107 | ui-browser | The page `camera-list` (three cameras open, one new) at 560, 800 and 1280 px wide, and the host view of the player with a take of 2 cameras at 800 and 1280 px (`skellycam-ui/src/components/playback/tests/browser/`; it hides the sync info, so it has 7 controls with a tooltip). Each button and cell with a tooltip: a pointer hover; each one that takes the focus: a focus (`focus()`). Then a `PromptTooltip` 20 px from the left edge of the page `camera-list`, on its left side. | One tooltip shows, in the layer, with the text of the in-place tooltip of that host; its box is at least 8 px inside the window; `elementFromPoint` at its centre is inside it; it hides when the pointer leaves or the focus goes; no in-place copy shows; each host of the page shows its tooltip. The prompt is at least 8 px inside the window, and its close button removes it (1.8). |
+| T-REQ-108 | ui-browser | The page `camera-list`; the settings box of camera 0; each drop-down with each of its options selected; each list open. | The button of a drop-down is at least as wide as its widest option text and keeps its width when the selection changes; in the open list, each option text shows in full (`scrollWidth` not more than `clientWidth`) inside the list (1.8). |
+| T-REQ-109 | ui-browser | The page `camera-list`: the settings button of camera 0 closed, open, then closed; then the settings button of camera 1 while the box of camera 0 is open. | Closed: the icon `settings-icon` and `aria-expanded="false"`. Open: the same icon (never `close-icon`), `aria-expanded="true"`, and a background colour that differs from the closed one by a contrast of at least 1.5:1. The second button closes the first box and opens its own: one box at a time (1.8) [Q1050]. |
 | T-REQ-74 | fake | One fake in `AUTO` at 30 fps; connect; then a reopen by a size change and a reopen by a rate change (each in the same camera process), "apply again" after a fail (a new camera process), and an unselect and a reselect. | `exposure_search.count` is 1, 2, 3, 4, 5 after each search; it never goes back to 1 while the group runs; a new group starts at 1 (1.5). |
 | T-REQ-75 | fake | Step 7b (it needs the clamp in the source, 1.1). A native fake whose exposure route has no time unit (`exposure_unit` `native`), with a brightness model; connect in `AUTO`; then apply `MANUAL` with `exposure` -7, then with 2. | The search sets the steps 0 to 7 in order and stores a step; the status reports `exposure_unit` `native`; `MANUAL -7` stores the step 5; `MANUAL 2` stores the step 2 (1.1, 1.3). |
 | T-REQ-28 | ui-unit | `labelText` with the text `Camera a1b2: add light. ...` and the list where a1b2 is number 2, "Logitech C922"; a text with two IDs; the cases of today's `camera-labels.test.ts`. | `Camera 2 · Logitech C922: add light. ...`; each ID replaced; an unknown ID stays; no file imports `withCameraLabels` (1.8). |

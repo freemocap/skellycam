@@ -282,6 +282,7 @@
   "cameraListCount": "{{count}} Cameras",
   "streamingCount": "{{count}} Streaming",
   "detectNewCameras": "Detect new cameras",
+  "cameraSettings": "Camera settings",
   "connectCamerasButton": "Connect Cameras",
   "connectingCameras": "Connecting...",
   "connectToCamerasTooltip": "Connect to Cameras",

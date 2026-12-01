@@ -5,6 +5,9 @@ import {SERIES, SERIES_KEY} from "./viewer-cameras";
 import type {Series, ViewerCamera} from "./viewer-cameras";
 import {useTranslation} from "react-i18next";
 import {useServer} from "@/services/server/ServerContextProvider";
+import {installTooltipLayer} from "@/components/ui-components/tooltip-layer";
+
+installTooltipLayer();  // its tooltips show in the one layer (camera-requests.md 1.8)
 
 const STATS_POLL_INTERVAL_MS = 500;
 

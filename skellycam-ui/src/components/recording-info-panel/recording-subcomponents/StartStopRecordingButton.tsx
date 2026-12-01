@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { installTooltipLayer } from '@/components/ui-components/tooltip-layer';
+
+installTooltipLayer();  // its tooltip shows in the one layer (camera-requests.md 1.8)
 
 interface StartStopButtonProps {
     isRecording: boolean;

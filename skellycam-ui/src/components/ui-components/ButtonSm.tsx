@@ -1,6 +1,9 @@
 import React from "react";
 import clsx from "clsx";
 import type { TooltipPosition } from "./types";
+import { installTooltipLayer } from "./tooltip-layer";
+
+installTooltipLayer();  // the tooltips show in one layer, inside the window (camera-requests.md 1.8)
 
 
 /**

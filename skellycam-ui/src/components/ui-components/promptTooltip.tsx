@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { shiftInside } from "./tooltip-place";
 
 // COMPONENTS
 import IconButton from "./IconButton";
@@ -83,6 +84,22 @@ useEffect(() => {
   setIsVisible(show);
 }, [show]);
 
+  // The prompt stays in place, and moves itself into the window when it shows and at a resize (camera-requests.md 1.8)
+  const boxRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!isVisible || !el) return;
+    const keepInside = () => {
+      el.style.translate = "";
+      const view = document.documentElement;
+      const { dx, dy } = shiftInside(el.getBoundingClientRect(), { width: view.clientWidth, height: view.clientHeight });
+      el.style.translate = dx || dy ? `${dx}px ${dy}px` : "";
+    };
+    keepInside();
+    window.addEventListener("resize", keepInside);
+    return () => window.removeEventListener("resize", keepInside);
+  }, [isVisible]);
+
   if (!isVisible) return null;
 
   const variantClasses = {
@@ -107,6 +124,7 @@ const handleClose = () => {
 
   return (
     <div
+      ref={boxRef}
       className={clsx(
         "prompt-tooltip-container text-wrap border-1 border-solid border-mid-black tooltip-container elevated-sharp",
         position,

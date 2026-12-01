@@ -1,5 +1,5 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101 and T-REQ-102 (specs/camera-requests.md 0, 2.10,
-// 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102 and T-REQ-105 to T-REQ-109
+// (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
 import {useEffect} from 'react';
@@ -12,6 +12,7 @@ import {store} from '@/store';
 import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
+import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
@@ -97,6 +98,27 @@ const cameraList = {
         }]));
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+    },
+
+    /** T-REQ-105, T-REQ-107: a live state with one group of the cameras `openIds`, each `ready`; the other cameras
+     * are not in the group, so a ticked one shows "Update Cameras". */
+    group(openIds: string[]): void {
+        const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
+        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
+        store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+    },
+
+    /** T-REQ-107: the interactive PromptTooltip at `left` px from the left edge, on its left side (as the prompts of
+     * BasePanelLayout.tsx near the sidebar), in a root of its own. The close button removes it. */
+    prompt(left: number): void {
+        const host = document.createElement('div');
+        host.style.cssText = `position: fixed; left: ${left}px; top: 300px; width: 28px; height: 28px;`;
+        document.body.appendChild(host);
+        const promptRoot = ReactDOM.createRoot(host);
+        promptRoot.render(<PromptTooltip show title="A prompt" text="The prompt of the harness page." position="pos-left"
+                                         onClose={() => setTimeout(() => { promptRoot.unmount(); host.remove(); })}/>);
     },
 };
 

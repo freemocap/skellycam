@@ -9,6 +9,7 @@ import PromptTooltip from "@/components/ui-components/promptTooltip";
 import SubactionHeader from "@/components/ui-components/SubactionHeader";
 import ToggleComponent from "@/components/ui-components/ToggleComponent";
 import { useDismissibleTooltip } from "@/hooks/useDismissibleTooltip";
+import { fpsText } from "@/components/playback/fps-text";
 
 interface PlaybackControlsProps {
   isPlaying: boolean;
@@ -202,7 +203,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
       {recordingFps != null && recordingFps > 0 && (
         <span title={t("recordingCaptureFps")}>
-          · Rec: {recordingFps} fps
+          · Rec: {fpsText(recordingFps)}
         </span>
       )}
     </div>

@@ -15,7 +15,7 @@
   "scripts": {
     "test:recording-shutdown": "node --experimental-strip-types --test electron/main/services/tests/unit/graceful-python-shutdown.test.mjs",
     "test:player:unit": "node --experimental-strip-types --test \"src/player/tests/unit/**/*.test.ts\" \"src/components/playback/tests/**/*.test.ts\" \"src/services/server/preview/tests/unit/**/*.test.ts\" \"src/store/slices/cameras/**/*.test.ts\" \"electron/main/**/*.test.ts\"",
-    "test:cameras": "node --experimental-strip-types --test \"src/store/slices/**/*.test.ts\"",
+    "test:cameras": "node --experimental-strip-types --test \"src/store/slices/**/*.test.ts\" \"src/components/ui-components/tests/unit/**/*.test.ts\"",
     "test:player:browser": "vite build -c vite.player-harness.config.ts && playwright test -c playwright.player.config.ts",
     "dev": "cross-env NODE_ENV=development vite",
     "build": "tsc && vite build && electron-builder",

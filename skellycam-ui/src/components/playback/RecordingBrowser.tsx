@@ -14,6 +14,7 @@ import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFo
 import { useTranslation } from "react-i18next";
 import ButtonSm from "../ui-components/ButtonSm";
 import SubactionHeader from "../ui-components/SubactionHeader";
+import { fpsText } from "@/components/playback/fps-text";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -609,7 +610,7 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
               className="camera-config-chip text-gray"
               title={t("recordingCaptureFps")}
             >
-              {rec.fps} fps
+              {fpsText(rec.fps)}
             </span>
           )}
           {parsedDate && (

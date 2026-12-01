@@ -768,8 +768,10 @@ The times serve the clock, the labels and the pace only:
   no usable time file, the median header rate. This spec does not repeat them.
 - **Tile label.** A camera with a usable time file shows v_c(k*) − B, or no time part for a frame with
   no time. A camera with no usable time file shows T_k* with a `~` in front.
-- **"Rec: fps"** (F15) shows r, rounded to 3 decimals. With time files, r comes from the header
-  rates too.
+- **"Rec: fps"** (F15) shows r with at most 2 decimals and no trailing zero (`fpsText`, as
+  [`player.md`](player.md) 8.4) [Q1057 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)]. With time files, r comes from the header
+  rates too. The fps of an old recording in the list of recordings (`RecordingBrowser.tsx`) also shows at
+  most 2 decimals and no trailing zero [Q1058]. T-LEG-81.
 - **Play.** At open, k* = 0 (or the `initialFrame` of the host, F19) and t = T_k*. Play starts at t
   and advances t by the speed × the elapsed time, as 6a 7.4. During play, k* is the frame of 6.5.
   Pause sets t = T_k*. The end and the loop follow 6a 7.4.
@@ -1539,6 +1541,7 @@ bytes that the test builds with no codec data (box structures, NPY headers, file
 | T-LEG-76 | component | W, L, M | gen | 4 tiles of H.264 on the WebCodecs route, play 30 s at speed 1: a test hook lets tile 2 give at most 20 outputs per second of a 30 fps take, so that tile 2 is late. | Tile 2 switches to WASM with `too_slow` after its first full window, and plays on with the exact frames (hash and barcode); the frame number of each tile never goes down; the other tiles stay on WebCodecs with 0 different frame numbers among them; `lateShare` and `switchAt` of tile 2 are in the camera state. |
 | T-LEG-77 | server | W, L, M | none | `GET` on the old routes `list_videos`, `stream_video` and `get_all_timestamps`, with each origin and with a good `Host` and secret; a search of `skellycam-ui/src/` for their URLs and for `SyncedVideoPlayer`. | Each request gets 404 (no such route) and no byte of a file; no UI file names their URLs (`server-urls.ts`) or `SyncedVideoPlayer`; `routeTake` gives no `video` result [Q800 A]. |
 | T-LEG-79 | unit | W, L, M | none | The report of the certify check `player-legacy-decode` (10.5), built from fake tile states: an `mp4v` tile, a WebCodecs tile, a tile switched by F6, a tile that the core rule stopped, a tile with no full window. | The report has, for each tile, the route and its reason, the `decoderInfo`, the seek, step and play times, the `lateShare` at 12 s and 22 s (null where no full window), and the switch with its reason and `switchAt` (or none); the blocked tile has its `lateShare`; a report with a field missing fails the format check. Runs in CI, with no certify run [Q766 yes]. |
+| T-LEG-81 | unit | W, L, M | none | `fpsText` with the rates of an old recording: 29.97002997 (a time map), 30.5 and 29.97 (header rates of T-LEG-04), 25, 59.94005994, and 29.973812 (the list value (frames - 1) / duration of `read_recording_statistics`). | `29.97 fps`, `30.5 fps`, `29.97 fps`, `25 fps`, `59.94 fps`, `29.97 fps` (6.4 "Rec: fps") [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-LEG-80 | unit | W, L, M | none | The call of `list_recordings` by the recording browser, with a fake fetch and a fake bridge. | The request carries `X-Skellycam-Key` with the value of the bridge; the URL holds no secret. |
 | T-LEG-50 | benchmark | W (test machine) | gen and real | 200 seeks, 48 steps and 60 s of play at 1, 3 and 6 tiles of 720x1280 `mp4v`; and the treadmill session. | The targets of 12.2; p50, p95 and maximum recorded. |
 | T-LEG-51 | benchmark | W (test machine) | gen | 16 tiles of 720x1280 `mp4v`, 60 s of play; CPU and working set. | The target of 12.2; results recorded. |

@@ -37,7 +37,9 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const rowId = useId();
 
     const openCameraSettingsId = useAppSelector(state => state.ui.openCameraSettingsId);
-    const settingsOpen = openCameraSettingsId === camera.id;
+    const openCameraSettingsFrom = useAppSelector(state => state.ui.openCameraSettingsFrom);
+    // this row's box: a box that a tile opened belongs to the tile (one box at a time, camera-requests.md 1.8)
+    const settingsOpen = openCameraSettingsId === camera.id && openCameraSettingsFrom === 'row';
     const cameras = useAppSelector(selectCameras);
     const isRecording = useAppSelector(state => state.recording.isRecording);
     const groups = useAppSelector(state => state.connection.cameraGroups);
@@ -61,7 +63,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
             dispatch(closeCameraSettings());
         } else {
             // Close any other open modal and open this one
-            dispatch(openCameraSettings(camera.id));
+            dispatch(openCameraSettings({ id: camera.id, from: 'row' }));
             if (settingsBtnRef.current) {
                 const rect = settingsBtnRef.current.getBoundingClientRect();
                 setModalPos({ top: rect.bottom + 8, left: rect.right + 8 });
@@ -128,7 +130,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         {!isVirtual && (
                             <button
                                 ref={settingsBtnRef}
-                                className={clsx("pos-abs top-50 right-0 button icon-button", settingsOpen && "activated")}
+                                className={clsx("pos-abs top-50 right-0 button icon-button camera-settings-toggle", settingsOpen && "activated")}
+                                aria-expanded={settingsOpen}
                                 onClick={e => {
                                     e.stopPropagation();
                                     handleOpenSettings(e);
@@ -136,7 +139,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 onMouseDown={e => e.stopPropagation()}
                                 title={t('cameraSettings')}
                             >
-                                <span className={clsx("icon icon-size-20", settingsOpen ? "close-icon" : "settings-icon")} />
+                                {/* the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG) */}
+                                <span className="icon icon-size-20 settings-icon" />
                             </button>
                         )}
                     </div>
