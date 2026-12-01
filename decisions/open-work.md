@@ -196,7 +196,3 @@ task. Delete an item when its work is done. The PR that closes an item records t
   feature text of `content.config` (`preview-4b.md` 5.9).
 - **Recently opened folders** (`player.md` 5.10): by hand, not done: the dialog start folder, the `api.ts` wiring, the
   section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
-- **Test layout: the e2e sample** (Q998, Q1028, [ADR-C8DD](entries/C8DD-decisions-of-the-user-on-the-test-layout-moves.md)):
-  a permission rule stopped the delete in the moves lane. Delete `skellycam-ui/e2e/` (`example.spec.ts`, `screenshots/example.png`),
-  `skellycam-ui/playwright.config.ts`, the scripts `pree2e` and `e2e` of `package.json`, `"e2e"` in
-  `tsconfig.tests.json`, and the `npm run e2e` lines of the development page of the docs (four languages).
