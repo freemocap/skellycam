@@ -1062,7 +1062,7 @@ choices [ADR-M5PJ](../decisions/entries/M5PJ-choices-of-the-shutdown-follow-ups-
      a Ctrl-Break to the process group ended each camera process at once (exit code `0xC000013A`): the take ended
      with `camera_dead` for each camera, and the server process ended with exit code 3.
    - A second Ctrl-C is an abort, not a take end (item 9).
-4. **Tests.** `skellycam/tests/test_server_exit.py` runs the real server in a child process with its port in use:
+4. **Tests.** `skellycam/tests/take_recorder/test_server_exit.py` runs the real server in a child process with its port in use:
    the process ends with an error code. With one connection that never leaves its server, the process ends after
    `/shutdown` (the blocking half), within the limit plus the period of the worker monitor (the `pace` half).
    `test_entry_point.py` checks the cancel of item 1.
