@@ -29,7 +29,7 @@ uv sync --group dev
 uv run pytest skellycam/tests/ -v
 
 # 运行特定测试文件
-uv run pytest skellycam/tests/test_health.py -v
+uv run pytest skellycam/tests/server/test_health.py -v
 
 # 使用简短回溯运行
 uv run pytest skellycam/tests/ -v --tb=short
