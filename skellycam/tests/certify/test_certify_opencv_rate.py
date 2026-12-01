@@ -66,7 +66,8 @@ def devices_of(factory, *ids):
     for device, change in zip(factory.device_infos(), ids + (None,) * len(factory.scripts)):
         if change is not None:
             vendor, product_id, name = change
-            device = device.model_copy(update=dict(vendor_id=vendor, product_id=product_id, name=name))
+            device = device.model_copy(update=dict(vendor_id=vendor, product_id=product_id, name=name,
+                                                          virtual="virtual" in name.lower()))
         out.append(device)
     return out
 
@@ -174,8 +175,8 @@ def test_t_cert_155_the_rates_and_the_brightness():
     source, _ = one_source(kiyo_like())
     rows = rows_of(collect(source, request()))
     auto = rows["opencv-rate:auto"]
-    assert auto[2] == "pass" and abs(auto[4]["measured_fps"] - 30.0) < 0.1, auto
-    assert abs(auto[4]["startup_fps"] - 30.0) < 0.1, auto
+    assert auto[2] == "pass" and abs(auto[4]["measured_fps"] - 29.9) < 0.1, auto  # its own state: -7, 29.9 fps
+    assert abs(auto[4]["startup_fps"] - 29.9) < 0.1, auto
     sweep = rows["opencv-rate:sweep"][4]
     for value, rate in zip(VALUES, (30, 30, 30, 30, 30, 29.9, 28.7, 23.1)):
         assert abs(sweep[f"fps_at_{key(value)}"] - rate) < 0.1, (value, sweep)
@@ -491,7 +492,7 @@ def test_t_cert_162_the_controls_of_an_iphone(tmp_path, backend):
     no set of a control that cannot be read; each change set back; a control that does not come back gives
     `camera-not-restored`; the camera ends on its own auto exposure."""
     backend("avfoundation")
-    factory = fakes(script(rate=30, brightness=((-7, 90),)), source_class=Phone)
+    factory = fakes(script(rate=30.0, brightness=((-7, 90),)), source_class=Phone)
     devices = devices_of(factory, (None, None, "Alex's iPhone Camera"))
     report = block("full", tmp_path, factory, devices)
     assert_valid(report)
