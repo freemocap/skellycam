@@ -323,7 +323,12 @@ A failing ring write does not stop capture or recording, as in the 2a loop [ring
   their recording. `should_grab_by_id` and `CameraOrchestrator.all_ready` must change for this.
   Today they need the status of every camera to be ready.
 - A camera that joins the gate again (after "apply again" or a mode change) starts with the largest
-  gate count of the group [agent 5].
+  gate count of the group [agent 5]. A camera that joins through a spare place (11.3) does the same.
+- A spare place (11.3) is a status with no camera process. Its state is none until a camera takes it, so
+  it is never `starting`, `waiting` or a state of the gate, and it never holds the gate or the move from
+  `waiting` of the other cameras. A camera process looks up only its own status by its ID; the gate reads
+  the other statuses only by value. Thus the key under which a camera process keeps a spare does not
+  matter (Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
 
 ### 5.3 Frame numbers [D27]
 
@@ -808,7 +813,11 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   in retry_camera_ids to open it again`) lists them. Such a camera does not start the fall back of
   [req 2.4] and gets no `start_failure` text. An ID in `retry_camera_ids` that is unknown, that is not
   `failed` or `dead`, or that is not in `camera_configs` is ignored, with no 422. A camera that is not in the group, and a camera that the request selects again after
-  an unselect, need no retry list [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md).
+  an unselect, need no retry list [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). One exception: a camera that was `failed` or `dead`
+  when it was unselected comes back to the group in that state, with its failure and no new process,
+  when a request selects it again without it in `retry_camera_ids`. The answer names it as a camera left
+  alone (`camera_failures` and `camera_not_retried`). Thus an unselect and a select never reopen a
+  wedged camera (8.2) [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. A camera that was never in the group joins through a spare place (11.3).
 - For a camera in `ready`, `checking` or `too_slow`, a changed config is a live change or a reopen of
   that camera (11.2) [D31].
 - "Unselect" is `use_this_camera: false` for the camera in a request to `/camera/group/apply`. The
@@ -1157,8 +1166,20 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   applies [agent 33]. The kinds are `auto_control`, `mixed_rate` (7.5), `control_change_failed`
   (11.2), and `add_light`, `exposure_search_failed`, `no_manual_exposure` and `rate_fallback`
   ([`camera-requests.md`](camera-requests.md) 1.5, 2.4). On a native source, `auto_control` no longer comes for exposure.
-- An apply to a running group that selects a camera that was never in the group leaves that camera out:
-  it cannot join the gate of the other cameras. The `warnings` of that apply response then have one item
+- Spare places (Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)): a group makes 4 spare statuses (`SPARE_PLACES` of `camera_manager.py`)
+  when it is made, and each camera process gets them at its spawn, with the statuses of the group and of
+  each unselected camera. An apply to a running group that selects a camera that was never in the group
+  gives that camera one spare status, then starts it as a camera selected again after an unselect (8.3):
+  a new camera process, only that camera opens, and it joins the gate with the largest gate count (5.2).
+  The other cameras keep their process, rings, values and preview, and get no set call. The camera takes
+  the frame rate of its request, which the whole-request check of 8.3 holds to the one rate of the group
+  (7.5). Its rings open as for "apply again", so the preview and a later take get it. During a take the
+  request is refused (D36). The main process keys the spare status to the ID of the camera; a status
+  that a camera took stays its own, also after an unselect, so a group takes at most 4 new cameras.
+  Before the start, the camera gets its restore record and the identity of its restore file, as at the
+  creation of a group ([`unix-capture.md`](unix-capture.md) 4.7, 4.7.1) [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+- With no spare place left, the camera stays out: it cannot join the gate of the other cameras. The
+  `warnings` of that apply response then have one item
   of the kind `cameras_left_out`, with the IDs of those cameras and the text "Camera `<id>` cannot join a
   running group: close the cameras and open them again" ("Cameras `<id>`, `<id>`" for two or more). Only
   that response has the item [ADR-QJH6](../decisions/entries/QJH6-choices-of-the-fix-lane.md).
@@ -1650,6 +1671,10 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-177 | 3a | fake | `OpenCVSource` with a stand-in capture: `grab()` returns at once, `retrieve()` waits 20 ms and records the time when it ends. Read 5 frames. | The `arrival_ns` of each frame is at or after the end of its `retrieve()` (10.6, Q1044). |
 | T-CAP-178 | 3a | fake | One fake pull source (`counts_delivered_frames` false) at 30 fps, `ready`; a recording; during it the fake delivers 20 fps for 5 s. | No "slow during the recording" warning; at least one INFO line of 10.7 for `the recording block` (10.3, 10.6, Q1043). |
 | T-CAP-179 | 3a | fake | `select_capture_source()` with the platform `win32`: no setting, an empty value, `opencv`, `media_foundation`, a wrong value; with the platforms `linux` and `darwin`: no setting and `media_foundation`. Runs only before the last commit of phase 3. | `win32`: Media Foundation, Media Foundation, OpenCV, Media Foundation, an error that names the allowed values; `linux` and `darwin`: OpenCV in each case (14.2, Q1042). |
+| T-CAP-180 | 3a | fake | `CameraOrchestrator` with two statuses and 4 spare `CameraStatus()` in each combination of the states of 8.1 for the two; then one fake camera `ready` with THREAD workers, whose camera process holds 4 spare statuses that never change. | `should_grab_by_id` and `largest_gate_count` give the same values with and without the spares; the camera reaches `ready` and its gate count goes up by at least 30 in 1 s of the virtual clock (5.2). |
+| T-CAP-181 | 3a | fake | PROCESS workers; two fakes; a group of A `ready`; an apply that selects only B (never in the group); then a take of A and B, and its stop. | 200 with no `cameras_left_out`; the process, the JPEG ring name and the open count of A do not change, and A gets no set call; B goes `starting`, `waiting`, `ready` and starts at the largest gate count; the gate counts of A and B then differ by at most 1; the take starts and its stop response counts frames for A and B (5.2, 11.3). |
+| T-CAP-182 | 3a | fake | Six fakes; a group of the first; an apply for each of the other five, one after the other. | The first four join with no `cameras_left_out`; the fifth answers 200 with one `cameras_left_out` item, its ID and the text of 11.3, and stays out of the group; the next apply has no such item (11.3). |
+| T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1663,6 +1688,8 @@ T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB]
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
 step is 3a, and the counts of 16.6 do not hold them.
+T-CAP-180 to T-CAP-183 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
+16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
 replaces T-CAP-43; its step is 3a, and the counts of 16.6 do not hold it.
@@ -1939,6 +1966,10 @@ Reasons:
 | T-CAP-177 | runs | runs | runs |
 | T-CAP-178 | runs | runs | runs |
 | T-CAP-179 | runs | runs | runs |
+| T-CAP-180 | runs | runs | runs |
+| T-CAP-181 | runs | runs | runs |
+| T-CAP-182 | runs | runs | runs |
+| T-CAP-183 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
