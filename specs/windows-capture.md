@@ -35,6 +35,11 @@ section 21 is accepted by the user, with the choices of ADR-FR2J (Q813, [ADR-5PA
 monitor, the code `0x80070020`, the take marks and the tests T-CAP-130 to T-CAP-146. Where section 21 and an older
 section differ, section 21 is the rule.
 
+Note of 2026-12-01 (the Windows default, [ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)):
+Media Foundation is the default source on Windows (Q1042). This replaces "OpenCV stays the default" of D8 and the
+words "While OpenCV is the default" of U1; section 20 keeps their text. The changed sections are 14.2, 16.1, 16.2,
+16.4, 16.5 and 16.7. T-CAP-179 replaces T-CAP-43.
+
 ## 0. How to read this spec
 
 Marks:
@@ -1331,9 +1336,17 @@ test list of the encode at capture (2026-11-25).
 ### 14.2 Windows: the temporary setting and the deletion [D8]
 
 - While phase 3 is built, the environment variable `SKELLYCAM_WINDOWS_CAPTURE` chooses the source on
-  Windows: `opencv` (the default) or `media_foundation` [D8] [agent 38].
-- The last commit of phase 3 deletes the OpenCV source on Windows and the setting, after the
-  comparison run passes [D8]. On Windows there is then no fallback [P §3, D8].
+  Windows: `media_foundation` (the default) or `opencv` [D8] [agent 38]. Media Foundation is the default
+  from 2026-12-01, before the comparison run of 16.4 (Q1042 of
+  [ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)).
+  An empty value counts as no setting. A wrong value gives an error that names the allowed values.
+- `SKELLYCAM_WINDOWS_CAPTURE=opencv` is the way back to the OpenCV source on Windows. The packaged app
+  reads it too: the UI starts the server with its own environment.
+- No fallback: a camera that the Media Foundation source cannot open fails, with its stage and reason
+  (section 12). The server does not try the OpenCV source for it [P §3, D8].
+- The comparison run of 16.4 is not a gate for the default. It stays the gate for the deletion: the last
+  commit of phase 3 deletes the OpenCV source on Windows and the setting, after the comparison run
+  passes [D8]. On Windows there is then no fallback [P §3, D8].
 - The shared loop has no "reset after 30 slow frames" reopen (`check_framerate_reset`) and no
   burned-in frame stamp (`draw_doubled_text`), on each OS, from step 3a [D8, U2].
 - While the setting chooses OpenCV on Windows, detection is Media Foundation [D11]. The OpenCV source
@@ -1476,10 +1489,12 @@ Systems [U18, U20, U21]:
 
 - The package `media_foundation/` is Windows only [U18]. Thus T-CAP-22, T-CAP-23, T-CAP-24 and
   T-CAP-48 run on the Windows development machine and on the Windows CI job, and are skipped on
-  other systems (a skip by platform). T-CAP-43 (the setting of 14.2) and T-CAP-46 (the Media
-  Foundation module) are Windows only too. The kinds of these tests do not change.
+  other systems (a skip by platform). T-CAP-46 (the Media Foundation module) is Windows only too. The
+  kinds of these tests do not change. T-CAP-179 (the setting of 14.2) replaces T-CAP-43 and runs on each
+  system: it sets the platform that `camera_worker` reads.
 - The other fake-source tests, the OpenCV-source tests and T-CAP-45 run on Windows, Linux and macOS
-  [U20].
+  [U20]. A test that runs the OpenCV source with no source factory (`ring_session.patch_fakes`) sets
+  `SKELLYCAM_WINDOWS_CAPTURE=opencv`, because Media Foundation is the default on Windows (14.2).
 - The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 are their
   counterparts with the OpenCV source on Linux and macOS [U21]. They are skipped on Windows, and they
   run in phase 0 on the word of the user. 16.7 gives the state of each test on each system [U22].
@@ -1505,7 +1520,8 @@ Switches of the hardware tests [agent 73]:
 
 Run rules [agent 2]:
 
-- T-CAP-43 runs only before the last commit of phase 3. That commit deletes it with the setting.
+- T-CAP-179 runs only before the last commit of phase 3. That commit deletes it with the setting.
+  T-CAP-43 is replaced by T-CAP-179 on 2026-12-01; its row stays for the record.
 - T-CAP-76 comes in the last commit of phase 3. It runs only after that commit.
 
 The pass thresholds that this table adds to the decisions (for example the times of T-CAP-03 and
@@ -1557,7 +1573,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-40 | 3a | fake | A fake source in a real camera process hangs in `open` past the limit, at the reopen after a resolution change, while a second camera streams in `ready` [agent 69]. | The failure arrives with stage `open`; the process exits within the limit plus 2 s; the main process cleans up only that camera; the second camera has no gap above 100 ms. The blocking test: each check, with the exit within 10 times the limit and no gap above 1 s. The `pace` test `test_t_cap_40_the_exit_and_the_gap_are_within_their_tolerance`: the exit within the limit plus 2 s, and no gap above 100 ms (16.1) [ADR-F4N7](../decisions/entries/F4N7-decisions-of-the-user-on-the-pace-tests-of-fix-lane-6.md). |
 | T-CAP-41 | 3a | fake | `MANUAL -7`, `AUTO` held at -9, and `RECOMMEND`, with a brightness model in the fake. | The fake gets the values in log2 seconds; `MANUAL` opens with one manual set and no search; `AUTO` opens with one set of -9, then searches after the warm-up; `RECOMMEND` is read as `AUTO`, and it searches ([`camera-requests.md`](camera-requests.md) 1.3b, 1.5). |
 | T-CAP-42 | 3a | fake | The fake reports its exposure in auto, with no set through the config; the fake changes its exposure from -6 to -5, its gain from 0 to 4 and its focus from 30 to 40, with no set through the config. | Within 2 s, the status shows `exposure` with `auto: true` and `value: -5`, and the new gain and focus values. |
-| T-CAP-43 | 3a | fake | On Windows: no setting, `opencv`, `media_foundation`, a wrong value. Runs only before the last commit of phase 3. | OpenCV, OpenCV, Media Foundation, an error that names the allowed values. |
+| T-CAP-43 | 3a | fake | On Windows: no setting, `opencv`, `media_foundation`, a wrong value. Runs only before the last commit of phase 3. Replaced by T-CAP-179 on 2026-12-01. | OpenCV, OpenCV, Media Foundation, an error that names the allowed values. |
 | T-CAP-44 | 3a | fake | The OpenCV fake under the shared loop, with a reported rate of 30 and of 0. | Warm-up and rate check in both: with 0, against the requested rate, and `ready` with `measured_fps` within 3 % of 30 [W2]; the ring gets a q90 JPEG with no burned-in stamp (it decodes to the fake image); the BGR ring gets the OpenCV image. |
 | T-CAP-45 | 3a | CI | Read `pyproject.toml` and `uv.lock`. | `comtypes==1.5.0` with the marker `sys_platform == "win32"`; locked at 1.5.0. |
 | T-CAP-46 | 3a | CI | On the Windows runner: import the Media Foundation module; if `mfplat.dll` loads, call `MFStartup`, enumerate, `MFShutdown`. | The import passes; the interface declarations exist; an enumeration returns a list. |
@@ -1633,6 +1649,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-176 | 3a | fake | One push fake `ready` in `MANUAL -7`; a live exposure change after which it delivers 15 fps. | `too_slow`; one INFO line of 10.7 for `the rate check`, with 29 to 32 frames taken, 0 ms waited at the gate, at least 1500 ms waited in the read, and a longest gap of 66 to 68 ms ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md), Q1045). |
 | T-CAP-177 | 3a | fake | `OpenCVSource` with a stand-in capture: `grab()` returns at once, `retrieve()` waits 20 ms and records the time when it ends. Read 5 frames. | The `arrival_ns` of each frame is at or after the end of its `retrieve()` (10.6, Q1044). |
 | T-CAP-178 | 3a | fake | One fake pull source (`counts_delivered_frames` false) at 30 fps, `ready`; a recording; during it the fake delivers 20 fps for 5 s. | No "slow during the recording" warning; at least one INFO line of 10.7 for `the recording block` (10.3, 10.6, Q1043). |
+| T-CAP-179 | 3a | fake | `select_capture_source()` with the platform `win32`: no setting, an empty value, `opencv`, `media_foundation`, a wrong value; with the platforms `linux` and `darwin`: no setting and `media_foundation`. Runs only before the last commit of phase 3. | `win32`: Media Foundation, Media Foundation, OpenCV, Media Foundation, an error that names the allowed values; `linux` and `darwin`: OpenCV in each case (14.2, Q1042). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1646,6 +1663,9 @@ T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB]
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
 step is 3a, and the counts of 16.6 do not hold them.
+T-CAP-179 comes with the Windows default on 2026-12-01
+([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
+replaces T-CAP-43; its step is 3a, and the counts of 16.6 do not hold it.
 
 ### 16.3 Hardware tests of D49
 
@@ -1656,6 +1676,10 @@ results. They have no fixed pass value, because the decisions do not give one.
 
 ### 16.4 Comparison run [D48]
 
+- The run is not a gate for the default source on Windows: the user made Media Foundation the default
+  before it (14.2, Q1042 of [ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)).
+  It stays item 3 of the done list of step 3a (2.1) and the gate for the deletion of the OpenCV source on
+  Windows (D8).
 - Three cameras: the C922, the C930e and the Kiyo Pro, at 1280x720 MJPG 30 fps, lockstep, lights on,
   one recording of 60 s for each run [agent 40].
 - The reference run uses the OpenCV loop of today: the last commit of `dom/native-jpeg` before phase
@@ -1679,7 +1703,7 @@ results. They have no fixed pass value, because the decisions do not give one.
 | D5 | no test: the order of the phases |
 | D6 | T-CAP-01, T-CAP-08, T-CAP-44 |
 | D7 | T-CAP-45, T-CAP-46 |
-| D8 | T-CAP-43, T-CAP-76 |
+| D8 | T-CAP-76, T-CAP-179 (T-CAP-43 until 2026-12-01) |
 | D9 | T-CAP-09, T-CAP-10, T-CAP-67 |
 | D10 | T-CAP-40, T-CAP-48, T-CAP-80, T-CAP-82, T-CAP-85 |
 | D11 | T-CAP-24, T-CAP-51 |
@@ -1839,7 +1863,7 @@ Reasons:
 | T-CAP-40 | runs | runs | runs |
 | T-CAP-41 | runs | runs | runs |
 | T-CAP-42 | runs | runs | runs |
-| T-CAP-43 | runs | not applicable (c) | not applicable (c) |
+| T-CAP-43 | replaced by T-CAP-179 | not applicable (c) | not applicable (c) |
 | T-CAP-44 | runs | runs | runs |
 | T-CAP-45 | runs | runs | runs |
 | T-CAP-46 | runs | no counterpart until phase 7 (a) | no counterpart until phase 7 (a) |
@@ -1914,6 +1938,7 @@ Reasons:
 | T-CAP-176 | runs | runs | runs |
 | T-CAP-177 | runs | runs | runs |
 | T-CAP-178 | runs | runs | runs |
+| T-CAP-179 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
