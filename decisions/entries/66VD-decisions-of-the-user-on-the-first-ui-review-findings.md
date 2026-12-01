@@ -1,6 +1,7 @@
 # 66VD — Decisions of the user on the first UI review findings, Q1034 to Q1040
 
-**Status:** accepted, 2026-12-01 (user, Q1034 to Q1040, relayed by the supervisor; commit to dom/ui-review-1).
+**Status:** absorbed into [`specs/camera-requests.md#0-how-to-read-this-spec`](../../specs/camera-requests.md#0-how-to-read-this-spec), [`specs/camera-requests.md#28-ui`](../../specs/camera-requests.md#28-ui), [`specs/camera-requests.md#210-tests`](../../specs/camera-requests.md#210-tests), [`specs/camera-requests.md#36-api-and-ui-changes`](../../specs/camera-requests.md#36-api-and-ui-changes), [`specs/camera-requests.md#39-tests`](../../specs/camera-requests.md#39-tests), 2026-12-01 (commit to dom/ui-review-1; was accepted, 2026-12-01 (user, Q1034 to
+Q1040, relayed by the supervisor; commit to dom/ui-review-1)). The open work of Q1040 is in `open-work.md`.
 
 ## Decision
 

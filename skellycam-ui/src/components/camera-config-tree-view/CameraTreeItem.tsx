@@ -115,12 +115,12 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                 >
                     {/* Camera info row: the label "Camera <n> · <name>" */}
                     <div className="flex flex-row items-center gap-1">
-                        <p className="text sm text-white text-nowrap" style={{ minWidth: 72 }}>Camera {camera.index}</p>
-                        <p className="text sm text-gray text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <p className="text sm text-gray text-nowrap" style={{ minWidth: 72 }}>Camera {camera.index}</p>
+                        <p className="text md text-white text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             · {camera.name}
                         </p>
                         {chip && (
-                            <span className="camera-config-chip text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
+                            <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
                         )}
 
                         <div className="flex-1" />
@@ -145,7 +145,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     {configSummary.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                             {configSummary.map(item => (
-                                <span key={item} className="camera-config-chip">{item}</span>
+                                <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
                         </div>
                     )}

@@ -32,6 +32,7 @@ export const MainTabPanel: React.FC = () => {
                 value={activeTab}
                 onChange={(v) => navigate('/' + v)}
                 size="md"
+                className="main-segmented-control"
             />
             <div className="mode-container flex-5 br-2 bg-darkgray border-mid-black border-1 overflow-hidden flex flex-col flex-1 gap-1 p-1">
                 <BaseContentRouter />
