@@ -178,7 +178,7 @@ of `CameraGroupManager` stays [agent 13].
 | `skellycam/tests/test_image_payload.py` | The layout of the group message | T-PRV-01 [4a 9.2]; T-PRV-25 and T-PRV-32 (one fixture, Python and TypeScript) |
 | T-RING-33 in `skellycam/tests/frame_ring/test_camera_process.py` | The relay sends the ring JPEG untouched | T-PRV-02 [4a 9.2]; T-PRV-26 (the product endpoint) |
 | T-CAP-86 in `skellycam/tests/capture/test_states.py`, with `_collect`, and `parse_relay` in `capture_session.py` | Each camera on its own while one camera reopens | T-PRV-09, T-PRV-14, T-PRV-15 [4a 9.2]; T-PRV-48 (the UI) |
-| `test_websocket_frame_acknowledgment` in `skellycam/tests/test_websocket.py` | A client text keeps the connection open, and `ping` works after it | T-PRV-21 [4a 9.2]; T-PRV-27 (the product endpoint) |
+| `test_websocket_frame_acknowledgment` in `skellycam/tests/preview/test_websocket.py` | A client text keeps the connection open, and `ping` works after it | T-PRV-21 [4a 9.2]; T-PRV-27 (the product endpoint) |
 | The mocks `get_latest_frontend_payloads` and `get_backend_framerate_updates` in `skellycam/tests/conftest.py` | none (mocks) | The mock manager gets `closing = False` instead |
 | The two T-TIM-19 tests of the interim relay in `skellycam/tests/capture_timings/test_main_process.py` | the steps of the interim relay (`capture-timings.md` 6.5) | none: the relay is gone. The send-lock test of T-TIM-19 runs through `WebsocketServer.__init__` and its `PreviewRelay` [ADR-BPP8](../decisions/entries/BPP8-answers-of-the-user-q864-to-q873-on-the-step-4b-code.md) |
 
