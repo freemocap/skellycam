@@ -1,7 +1,8 @@
 # EZT1 — The gate test counts rows after the gap, not source frames
 
-**Status:** proposed, 2026-11-30 (agent, gate-test lane on `dom/gate-test-wait`; corrects the reason of item 5 of
-[ADR-B7YV](B7YV-choices-of-fix-lane-6.md); waits for the user).
+**Status:** accepted, 2026-12-01 (user, Q1010 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
+proposed, 2026-11-30 (agent, gate-test lane on `dom/gate-test-wait`; corrects the reason of item 5 of
+[ADR-B7YV](B7YV-choices-of-fix-lane-6.md); waits for the user)).
 
 ## Decision
 

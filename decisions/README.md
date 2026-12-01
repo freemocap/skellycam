@@ -60,6 +60,11 @@ These entries are `accepted`.
 | [D6YZ](entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md) | Q961, Q973 to Q975: `dom/server-spawn` merges; stdout stays dropped; YR3G accepted once safe; the packaged app tried after the merge | accepted |
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
+| [PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) | Choices of the test layout rule lane (Q994): place in `AGENTS.md` 3, a subject with more specs, markers, two more UI files, cases left to the moves lane | accepted |
+| [JY8E](entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) | Choices of the Q1002 bound: three bounds of the dead camera with a margin of 1.5 s, `end_ms` in the take result, a slow-writer case, the grace in rec 8.1 | accepted |
+| [EZT1](entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) | The gate test waits for 30 ring frames of camera A after its gap, not for source frame 330; corrects the reason of B7YV item 5 | accepted |
+| [ER2R](entries/ER2R-choices-of-the-ring-head-store-lane.md) | Choices of the ring head store lane (Q1008): T-RING-50 as three blocking cases, T-RING-51 parse and close, `field_view`, one store per counter | accepted |
+| [C8DD](entries/C8DD-decisions-of-the-user-on-the-test-layout-moves.md) | Q995 to Q999, Q1009 to Q1030: PJH3, JY8E, EZT1, ER2R accepted; a subject folder for each loose test; support folders; no e2e sample; no `hardware` marker | accepted |
 
 ### Proposed
 
@@ -90,12 +95,8 @@ These entries wait for a decision of the user. Section is the section or area of
 | [9GHT](entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) | Choices of the answers lane of Q929 to Q955: the Q931 split, the Q932 tolerance, the split of WP77, log facts | none | proposed |
 | [590X](entries/590X-choices-of-the-ui-messages-lane.md) | Choices of the UI messages lane (Q925, Q927): native boxes, 10 s from the quit, the bind-error rule, no retry, `isRunning` after the exit, texts via the menu | `recorder` | proposed |
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls | none | proposed |
-| [PJH3](entries/PJH3-choices-of-the-test-layout-rule-lane.md) | Choices of the test layout rule lane (Q994): place in `AGENTS.md` 3, a subject with more specs, markers, two more UI files, cases left to the moves lane | none | proposed |
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
-| [JY8E](entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) | Choices of the Q1002 bound: three bounds of the dead camera with a margin of 1.5 s, `end_ms` in the take result, a slow-writer case, the grace in rec 8.1 | `recorder` | proposed |
-| [EZT1](entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) | The gate test waits for 30 ring frames of camera A after its gap, not for source frame 330; corrects the reason of B7YV item 5 | none | proposed |
-| [ER2R](entries/ER2R-choices-of-the-ring-head-store-lane.md) | Choices of the ring head store lane (Q1008): T-RING-50 as three blocking cases, T-RING-51 parse and close, `field_view`, one store per counter | `skellycam.core.ipc.frame_ring` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

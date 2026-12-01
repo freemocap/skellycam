@@ -224,7 +224,6 @@ markers = [
     "recorder_slow: recorder tests that run longer than 10 s (specs/recorder.md 12.1)",
     "pace: tests whose result depends on the pace of the machine or a wall-clock limit (Q619); strict on a real machine, a non-blocking step with SKELLYCAM_PACE_MARGIN on CI (specs/windows-capture.md 16.1)",
     "recorder_bench: recorder benchmarks of section 11; they run only with SKELLYCAM_BENCH=1 (specs/recorder.md 12.1)",
-    "hardware: tests that require physical USB cameras (skipped in CI)",
 ]
 
 # =============================================================================
