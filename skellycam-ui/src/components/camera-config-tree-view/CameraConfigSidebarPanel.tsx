@@ -162,7 +162,9 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                         />
                     </span>
                     {/* Buttons: Detect + Connect OR Pause/Stop (when connected) */}
-                    <div data-onboarding="connect-cameras" className="button-group flex items-center gap-1 pos-rel">
+                    {/* Right-justified; it wraps inside the header, so no button leaves the sidebar (camera-requests.md 1.8) */}
+                    <div data-onboarding="connect-cameras" className="button-group flex items-center gap-1 pos-rel"
+                         style={{ marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' }}>
                            
                            
                         
@@ -203,14 +205,14 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                                         tooltipPosition="pos-bottom-right"
                                     />
                                 )}
-                                <ButtonSm
-                                    text={isSearching ? t('settingExposure') : t('autoSetExposureAll')}
-                                    iconClass={isSearching ? 'loader-icon' : undefined}
+                                {/* An icon: its text is the tooltip and the name (1.8, Q1048 of ADR-H6MG) */}
+                                <IconButton
+                                    icon={isSearching ? 'loader-icon' : 'autoexposure-icon'}
+                                    label={t('autoSetExposureAll')}
                                     onClick={handleSearchExposure}
-                                    className={isSearching ? 'disabled' : ''}
                                     disabled={isSearching || searchDisabledText !== undefined}
-                                    tooltip={searchDisabledText !== undefined}
-                                    tooltipText={searchDisabledText}
+                                    tooltip={true}
+                                    tooltipText={searchDisabledText ?? (isSearching ? t('settingExposure') : t('autoSetExposureAll'))}
                                     tooltipPosition="pos-bottom-right"
                                 />
                                 <IconButton

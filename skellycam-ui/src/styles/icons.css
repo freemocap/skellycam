@@ -88,6 +88,7 @@ Study the codebase HTML structure carefully. You will notice that whenever icons
   --search-icon: url("../assets/icons/search_icon.svg");
 
   --settings-icon: url("../assets/icons/settings_icon.svg");
+  --autoexposure-icon: url("../assets/icons/autoexposure_icon.svg");
   --subfolder_icon: url("../assets/icons/subfolder_icon.svg");
   --addsubfolder_icon: url("../assets/icons/addsubfolder_icon.svg");
   --file_icon: url("../assets/icons/file_icon.svg");
@@ -189,6 +190,10 @@ Study the codebase HTML structure carefully. You will notice that whenever icons
 
 .grid2-icon {
   background-image: var(--grid2_icon);
+}
+
+.autoexposure-icon {
+  background-image: var(--autoexposure-icon);
 }
 
 .settings-icon {

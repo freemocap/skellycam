@@ -1,6 +1,9 @@
 import React from "react";
 import clsx from "clsx";
 import type { TooltipPosition } from "./types";
+import { installTooltipLayer } from "./tooltip-layer";
+
+installTooltipLayer();  // the tooltips show in one layer, inside the window (camera-requests.md 1.8)
 
 /**
  * =========================================
@@ -80,6 +83,8 @@ interface IconButtonProps {
   title?: string;
   className?: string;
   iconSize?: string;
+  label?: string;  // the accessible name; else the tooltip text (camera-requests.md 1.8)
+  ariaExpanded?: boolean;
 
   // TOOLTIP
   tooltip?: boolean;
@@ -95,12 +100,15 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
   title,
   className = "icon-size-28",
   iconSize = "icon-size-20",
+  label,
+  ariaExpanded,
 
   // TOOLTIP
   tooltip = false,
   tooltipText = "",
   tooltipPosition = "pos-bottom",
 }, ref) => {
+  const name = label ?? (tooltipText || undefined);
   const iconEl = (
     <span className={clsx("icon", icon, iconSize)} />
   );
@@ -132,6 +140,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
         <button
           ref={ref}
           disabled
+          aria-label={name}
           onMouseDown={onMouseDown}
           className={clsx("button icon-button pos-rel br-1", className)}
           style={{ pointerEvents: "none" }}
@@ -150,6 +159,8 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
       onMouseDown={onMouseDown}
       disabled={disabled}
       title={title}
+      aria-label={name}
+      aria-expanded={ariaExpanded}
       className={clsx(
         "button icon-button pos-rel br-1",
         className

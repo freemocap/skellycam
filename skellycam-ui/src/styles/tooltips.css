@@ -395,3 +395,71 @@
   border-bottom: 6px solid transparent;
   border-right: 6px solid var(--color-bg-primary);
 }
+
+/* =========================================
+   THE TOOLTIP LAYER (camera-requests.md 1.8, ADR-H6MG)
+   A hover tooltip stays in its host as the source and never shows there;
+   tooltip-layer.ts shows a copy in one layer, placed inside the window.
+========================================= */
+
+.tooltip-container:not(.prompt-tooltip-container) {
+  display: none !important;
+}
+
+.camera-settings-toggle.activated,
+.camera-settings-toggle.activated:hover {
+  background-color: var(--color-border-primary);
+}
+
+.tooltip-layer {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(400px, calc(100vw - 16px));
+}
+
+.tooltip-layer[hidden] {
+  display: none;
+}
+
+.tooltip-layer p,
+.tooltip-layer span {
+  white-space: normal;
+}
+
+.tooltip-layer::before {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 6px solid transparent;
+}
+
+.tooltip-layer[data-side="bottom"]::before {
+  top: -12px;
+  left: var(--tooltip-arrow, 50%);
+  transform: translateX(-50%);
+  border-bottom-color: var(--color-bg-primary);
+}
+
+.tooltip-layer[data-side="top"]::before {
+  bottom: -12px;
+  left: var(--tooltip-arrow, 50%);
+  transform: translateX(-50%);
+  border-top-color: var(--color-bg-primary);
+}
+
+.tooltip-layer[data-side="left"]::before {
+  right: -12px;
+  top: var(--tooltip-arrow, 50%);
+  transform: translateY(-50%);
+  border-left-color: var(--color-bg-primary);
+}
+
+.tooltip-layer[data-side="right"]::before {
+  left: -12px;
+  top: var(--tooltip-arrow, 50%);
+  transform: translateY(-50%);
+  border-right-color: var(--color-bg-primary);
+}
