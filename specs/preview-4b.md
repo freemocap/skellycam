@@ -291,7 +291,7 @@ line 304). One camera in `starting`, `failed` or `dead` thus makes the whole gro
 | `skellycam-ui/src/services/server/preview/server-messages.ts` | Pure functions from an `app_state` or a `framerate_update` object, and the camera list, to the values of 5.5. The provider calls them. Node can load the file, so T-PRV-40 tests it. |
 | `skellycam-ui/src/store/slices/cameras/camera-labels.ts` | From the demo commits [demo]. It has `cameraLabel` and `labelText` (5.4) [agent 20, Q825]. No import. |
 | `skellycam-ui/src/services/server/preview/tests/unit/` | The Node unit tests (7.4). |
-| `skellycam-ui/src/services/server/preview/tests/camera-messages.json` | The shared fixture. `skellycam/tests/preview/write_camera_message_fixture.py` writes it (7.2). |
+| `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` | The shared fixture. `skellycam/tests/preview/write_camera_message_fixture.py` writes it (7.2). |
 | `skellycam-ui/src/components/camera-views/tests/browser/` | The component tests (7.4). |
 | `skellycam-ui/src/components/camera-views/tests/harness/preview/` | The harness page `index.html` with `page.tsx` (7.2). |
 | `skellycam-ui/src/components/camera-views/tests/bench/` | The benchmarks (section 6). |
@@ -760,7 +760,7 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
 - **The logging prerequisites.** The fixture `logging_runtime` of `skellycam/tests/conftest.py` gives them
   (3.2). 4b adds no session fixture [Q872].
 - **The shared fixture.** `skellycam/tests/preview/write_camera_message_fixture.py` writes
-  `skellycam-ui/src/services/server/preview/tests/camera-messages.json` with `pack_camera_frame`.
+  `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` with `pack_camera_frame`.
   `--check` compares the tracked file with a new output, and writes nothing. Each case has its input
   fields (64-bit values as decimal strings) and the message as hex. Cases: the example of [4a 3.2];
   a `FLAGGED` read with flags 0x04; an `OVERSIZE` read; flags 0x30 with rotation 270; a

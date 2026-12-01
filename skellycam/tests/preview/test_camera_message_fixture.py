@@ -9,7 +9,7 @@ from skellycam.tests.preview.preview_helpers import SPEC_EXAMPLE, parse_camera_m
 
 ROOT = Path(__file__).resolve().parents[3]
 TOOL = Path(__file__).with_name("write_camera_message_fixture.py")
-FIXTURE = ROOT / "skellycam-ui" / "src" / "services" / "server" / "preview" / "tests" / "camera-messages.json"
+FIXTURE = ROOT / "skellycam-ui" / "src" / "services" / "server" / "preview" / "tests" / "fixtures" / "camera-messages.json"
 CASES = {"spec-example", "flagged", "oversize", "flags-0x30-rotation-270", "camera-id-16", "large-values"}
 
 

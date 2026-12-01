@@ -36,7 +36,7 @@ export interface FixtureCase {
 
 /** The shared fixture of T-PRV-25 (skellycam/tests/preview/write_camera_message_fixture.py). */
 export function fixtureCases(): FixtureCase[] {
-    return JSON.parse(readFileSync(new URL('../camera-messages.json', import.meta.url), 'utf8')).cases;
+    return JSON.parse(readFileSync(new URL('../fixtures/camera-messages.json', import.meta.url), 'utf8')).cases;
 }
 
 export function bufferOf(bytes: Uint8Array): ArrayBuffer {
