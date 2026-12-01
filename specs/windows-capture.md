@@ -1558,7 +1558,7 @@ T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for th
 Changed on 2026-11-20 ([`camera-requests.md`](camera-requests.md) 1.10): each test that does not name an exposure mode uses `MANUAL -7`,
 so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 `skellycam/tests/capture/capture_hardware.py` takes the form of 10.4. The tests of the public pause
-route in `skellycam/tests/test_camera_control_contract.py` and `skellycam/tests/test_camera_router.py`
+route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
 
@@ -1665,7 +1665,7 @@ results. They have no fixed pass value, because the decisions do not give one.
 | W4 | T-CAP-107 |
 | W5 | T-CAP-105 |
 | W6 | T-CAP-106 |
-| W7 | `skellycam/tests/test_utf8_console.py` |
+| W7 | `skellycam/tests/capture/test_utf8_console.py` |
 | W8 | T-CAP-49 (T-RING-31 is retired) |
 
 ### 16.6 Counts
