@@ -189,6 +189,28 @@ def test_t_cert_155_the_frames_before_the_set_do_not_count():
     source, _ = one_source(script(rates))
     sweep = rows_of(collect(source, request()))["opencv-rate:sweep"][4]
     assert abs(sweep["fps_at_m12"] - 10.0) < 0.1 and abs(sweep["fps_at_m11"] - 30.0) < 0.1, sweep
+    # a driver queue that still holds 40 frames of before the set (dark, 10 fps) when the probe reads again
+    backlog = Backlog(set_ns=10**9, old=40)
+    numbers, _ = product(RATE).read_window(backlog, backlog.set_ns, 15, 105, 10, lambda: False)
+    assert numbers["brightness"] == 200.0 and abs(numbers["fps"] - 30.0) < 0.1, numbers
+
+
+class Backlog:
+    """A source whose first reads give `old` frames that arrived before `set_ns` (10 fps, black), then new frames
+    at 30 fps (brightness 200)."""
+
+    def __init__(self, set_ns, old):
+        import numpy as np
+        from skellycam.core.camera.capture.source import CapturedFrame
+        self.set_ns, self.old, self.n = set_ns, old, 0
+        self.frame, self.dark, self.light = CapturedFrame, np.zeros((4, 4, 3), np.uint8), np.full((4, 4, 3), 200, np.uint8)
+
+    def read_frame(self, timeout_s):
+        k, self.n = self.n, self.n + 1
+        old = k < self.old
+        arrival = self.set_ns - (self.old - k) * 100_000_000 if old else self.set_ns + (k - self.old + 1) * 33_333_333
+        return self.frame(payload=self.dark if old else self.light, format="BGR", arrival_ns=arrival, sample_ns=0,
+                          delivered_len=0, driver_error=False, source_frame_number=k, discontinuity=False)
 
 
 def test_t_cert_155_the_value_of_each_os():

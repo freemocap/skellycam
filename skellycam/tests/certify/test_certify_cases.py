@@ -609,7 +609,7 @@ def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeyp
         app.manager.source_factory = None
         block = dict(devices=factory.device_infos(), thread=True,
                      factory=lambda config: created.append("block") or factory(config))
-        report = run_with(app, tmp_path, level=level, **({"opencv": block} if level == "full" else {}))
+        report = run_with(app, tmp_path, level=level, opencv=block)  # quick: the seam is given, the level decides
     assert_valid(report)
     session = [c for c in created if c != "block"]
     assert session and set(session) == {"native"}, created
