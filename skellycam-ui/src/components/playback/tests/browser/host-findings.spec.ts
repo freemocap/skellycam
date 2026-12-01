@@ -1,7 +1,7 @@
 // T-PLAY-80: the loading message of the host view with a camera that has no image to show (ADR-5FBS).
 import {expect} from '@playwright/test';
-import {planOf} from '../../../player/tests/fixtures/takes.ts';
-import {harnessTest} from '../../../player/tests/browser/harness.ts';
+import {planOf} from '../../../../player/tests/fixtures/takes.ts';
+import {harnessTest} from '../../../../player/tests/browser/harness.ts';
 
 const test = harnessTest('host');
 

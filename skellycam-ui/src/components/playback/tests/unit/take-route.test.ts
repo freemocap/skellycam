@@ -8,7 +8,7 @@ type Bridge = {open(p: string): Promise<unknown>; close(t: string): Promise<void
 const setBridge = (b: Bridge) => ((globalThis as {skellycamTake?: Bridge}).skellycamTake = b);
 
 test('T-PLAY-81 a refused folder routes to not_allowed, an old folder to video', async () => {
-    const {routeTake, chooseTakePlayer} = await import('../take-route.ts');
+    const {routeTake, chooseTakePlayer} = await import('../../take-route.ts');
     setBridge({open: () => Promise.reject(new Error("Error invoking remote method 'skellycam-take:open': Error: folder not allowed")), close: async () => {}});
     assert.equal(await routeTake('/outside/take'), 'not_allowed');
     assert.equal(await chooseTakePlayer('/outside/take'), 'video', 'the L1 route of today stays');
@@ -22,7 +22,7 @@ test('T-PLAY-81 a refused folder routes to not_allowed, an old folder to video',
 });
 
 test('T-PLAY-92 a picked folder path: trailing separators go, a root stays a root, white space stays; its name', async () => {
-    const {folderNameOf, trimFolder} = await import('../take-route.ts');
+    const {folderNameOf, trimFolder} = await import('../../take-route.ts');
     assert.equal(trimFolder('D:\\'), 'D:\\', 'a drive root stays absolute');
     assert.equal(trimFolder('/'), '/');
     assert.equal(trimFolder('C:\\takes\\t1\\\\'), 'C:\\takes\\t1');
@@ -38,7 +38,7 @@ test('T-PLAY-92 a picked folder path: trailing separators go, a root stays a roo
 });
 
 test('T-PLAY-97 the message of each error of a click on a recently opened folder', async () => {
-    const {recentOpenMessage} = await import('../take-route.ts');
+    const {recentOpenMessage} = await import('../../take-route.ts');
     const ipc = (text: string) => new Error(`Error invoking remote method 'skellycam-take:open-recent': Error: ${text}`);
     assert.deepEqual(recentOpenMessage(ipc('folder gone')), {key: 'recentFolderGone', keep: false,
         text: 'This folder no longer exists or was moved. It was removed from Recently Opened.'});
