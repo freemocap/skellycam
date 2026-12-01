@@ -61,7 +61,6 @@ These entries are `accepted`.
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
 | [A716](entries/A716-choices-of-the-first-ui-review-lane.md) | Choices of the first UI review lane: the harness page copies the sidebar, `setViewportSize`, a disabled option, `player.yml` paths, `tsconfig.json` | accepted |
-| [N5HR](entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md) | Q1041 to Q1047: OpenCV gives no rate verdict after the start-up and stamps after `retrieve()`; the slow-window line; Media Foundation default waits | accepted |
 
 ### Proposed
 

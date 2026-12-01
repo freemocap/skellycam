@@ -1,6 +1,6 @@
 # N5HR — Decisions of the user on the slow flag of the OpenCV source, Q1041 to Q1047
 
-**Status:** accepted, 2026-12-01 (user, Q1041 to Q1047, relayed by the supervisor; commit to dom/slow-flag-triage).
+**Status:** absorbed into [`specs/windows-capture.md#101-at-start-up-d22`](../../specs/windows-capture.md#101-at-start-up-d22), [`specs/windows-capture.md#106-a-source-that-does-not-count-delivered-frames-the-opencv-source`](../../specs/windows-capture.md#106-a-source-that-does-not-count-delivered-frames-the-opencv-source), [`specs/windows-capture.md#107-the-line-of-a-window-outside-the-limit`](../../specs/windows-capture.md#107-the-line-of-a-window-outside-the-limit), [`specs/camera-requests.md#13-the-search`](../../specs/camera-requests.md#13-the-search), [`specs/camera-requests.md#13c-the-search-on-a-source-that-does-not-count-delivered-frames`](../../specs/camera-requests.md#13c-the-search-on-a-source-that-does-not-count-delivered-frames), 2026-12-01 (commit to dom/slow-flag-triage; was accepted, 2026-12-01 (user, Q1041 to Q1047, relayed by the supervisor; commit to dom/slow-flag-triage)). The open work of Q1042 is in `open-work.md`.
 
 ## Decision
 
