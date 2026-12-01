@@ -61,7 +61,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 harness: path.join(HARNESS, 'index.html'),
-                host: path.join(SRC, 'components', 'playback', 'tests', 'host', 'index.html'),
+                host: path.join(SRC, 'components', 'playback', 'tests', 'harness', 'host', 'index.html'),
                 preview: path.join(SRC, 'components', 'camera-views', 'tests', 'harness', 'preview', 'index.html'),
             },
         },

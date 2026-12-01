@@ -1361,7 +1361,7 @@ test list of the encode at capture (2026-11-25).
   with a loose time limit, not for 12 s, and the take must hold the gap of A. After frame 300 it waits for 30 ring
   frames of A, not for a source frame number: a ring frame of a take is one row, and a loop that waits lets the
   source replace frames ([`recorder.md`](recorder.md) 5.2)
-  [ADR-EZT1](../decisions/entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) (proposed).
+  [ADR-EZT1](../decisions/entries/EZT1-the-gate-test-counts-rows-not-source-frames.md) (accepted).
   The nominal value of a gap between two frames of one camera is one frame period (1/30 s), so the tolerance of
   the limit of 100 ms is 67 ms. The nominal value of the time between the arrivals of one row of two cameras is 0.
   A blocking half has a loose bound of 1 s on a gap of 100 ms
@@ -1558,7 +1558,7 @@ T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for th
 Changed on 2026-11-20 ([`camera-requests.md`](camera-requests.md) 1.10): each test that does not name an exposure mode uses `MANUAL -7`,
 so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 `skellycam/tests/capture/capture_hardware.py` takes the form of 10.4. The tests of the public pause
-route in `skellycam/tests/test_camera_control_contract.py` and `skellycam/tests/test_camera_router.py`
+route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
 
@@ -1665,7 +1665,7 @@ results. They have no fixed pass value, because the decisions do not give one.
 | W4 | T-CAP-107 |
 | W5 | T-CAP-105 |
 | W6 | T-CAP-106 |
-| W7 | `skellycam/tests/test_utf8_console.py` |
+| W7 | `skellycam/tests/capture/test_utf8_console.py` |
 | W8 | T-CAP-49 (T-RING-31 is retired) |
 
 ### 16.6 Counts

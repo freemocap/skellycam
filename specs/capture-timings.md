@@ -407,7 +407,7 @@ has `where`, `n`, `p50_ms`, `p95_ms` and `max_ms`; its `where` is the place of i
   `grab_stddev_ms`). The build deletes: the module `skellycam/api/websocket/performance_data.py`;
   `CameraGroupManager.get_latest_performance_data` and its import
   (`camera_group_manager.py:11`); `WebsocketMessageType.PERFORMANCE_DATA`; in
-  `skellycam/tests/test_websocket_internals.py`, the import of the module (`:5-9`) and the classes
+  `skellycam/tests/preview/test_websocket_internals.py`, the import of the module (`:5-9`) and the classes
   `TestPerformanceDataHelpers` and `TestExtractPerformanceData`. `TestServerFramerateCalculator`
   stays. The stop response keeps `inter_camera_grab_range_ms_stats` for each take.
 - `read_latest_ring_frames` stays for the interim relay (Q871 deletes it after 4b,

@@ -4,9 +4,9 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {defaultTake} from '../../../player/tests/fixtures/take.ts';
-import {harnessTest} from '../../../player/tests/browser/harness.ts';
-import type {Harness} from '../../../player/tests/browser/harness.ts';
+import {defaultTake} from '../../../../player/tests/fixtures/take.ts';
+import {harnessTest} from '../../../../player/tests/browser/harness.ts';
+import type {Harness} from '../../../../player/tests/browser/harness.ts';
 
 const test = harnessTest('host');
 

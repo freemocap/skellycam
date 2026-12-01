@@ -1,7 +1,7 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/camera-updates.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/camera-updates.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeAllAndConnect, missingFromGroup, pendingCameraChanges, updateRequestConfigs } from './camera-updates.ts';
+import { closeAllAndConnect, missingFromGroup, pendingCameraChanges, updateRequestConfigs } from '../../camera-updates.ts';
 
 const cam = (id: string, over: object) => ({
     id, selected: true, inGroup: true, connectionStatus: 'connected', deviceInfo: {}, ...over,

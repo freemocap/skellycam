@@ -1,7 +1,7 @@
-// Run: node --experimental-strip-types --test src/store/slices/error-detail.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/tests/unit/error-detail.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { errorDetail } from './error-detail.ts';
+import { errorDetail } from '../../error-detail.ts';
 
 test('T4: a string detail is the text', () => {
     assert.equal(errorDetail({ detail: 'camera c3c6 is recording' }, 'Conflict'), 'camera c3c6 is recording');

@@ -98,7 +98,7 @@ depend on the lockstep gate [E].
 |---|---|
 | `skellycam/api/websocket/preview_relay.py` | `CAMERA_FRAME_VERSION`, `CAMERA_FRAME_HEADER` (a `struct.Struct`), `pack_camera_frame`, `PreviewRelay` (section 7). |
 | `skellycam/core/ipc/frame_ring/reader.py` | Two read-only properties of `FrameRingReader`: `oversize_count` [A5] and `skipped_count` [A8]. |
-| `skellycam/core/recorders/framerate_tracker.py` | `ServerFramerateCalculator`, moved from `api/websocket/websocket_server.py`, with the two changes of 6.3 [agent 19]. The old relay and `tests/test_websocket_internals.py` import it from here. Thus `preview_relay.py` and `websocket_server.py` do not import each other in a circle. |
+| `skellycam/core/recorders/framerate_tracker.py` | `ServerFramerateCalculator`, moved from `api/websocket/websocket_server.py`, with the two changes of 6.3 [agent 19]. The old relay and `tests/preview/test_websocket_internals.py` import it from here. Thus `preview_relay.py` and `websocket_server.py` do not import each other in a circle. |
 | `skellycam/tests/preview/` | The tests of section 9, a fake group manager, and a test route that wires `PreviewRelay` to a websocket as 4b will. |
 
 ### 2.2 Code that 4a does not change [A1]
@@ -121,7 +121,7 @@ depend on the lockstep gate [E].
 | `tests/test_image_payload.py` | T-PRV-01 |
 | T-RING-33 in `tests/frame_ring/test_camera_process.py` | T-PRV-02 |
 | T-CAP-86 and its helpers `parse_relay` and `_collect` (`tests/capture/`) | T-PRV-09, T-PRV-14, T-PRV-15 |
-| `test_websocket_frame_acknowledgment` in `tests/test_websocket.py` | T-PRV-21 |
+| `test_websocket_frame_acknowledgment` in `tests/preview/test_websocket.py` | T-PRV-21 |
 | The parser of the group message in the UI and its `frameAcknowledgment` message | Section 10 |
 
 `read_latest_ring_frames` stays for `get_latest_performance_data` [ring A5]. Changed 2026-11-23: the

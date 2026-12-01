@@ -1,10 +1,10 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tracking-note-controls.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/tracking-note-controls.test.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // No React render in the node unit tests: this test reads the two resolution controls as text.
-const source = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+const source = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
 
 test('T-CAP-165: each resolution control shows the tracking note and points at it (windows-capture.md 22.2, Q888)', () => {
     for (const path of ['components/camera-config-panel/CameraConfigResolution.tsx',

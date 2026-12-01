@@ -244,7 +244,7 @@ def test_t_tim_21_performance_data_goes():
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("skellycam.api.websocket.performance_data")
     assert not hasattr(CameraGroupManager, "get_latest_performance_data")
-    internals = importlib.import_module("skellycam.tests.test_websocket_internals")
+    internals = importlib.import_module("skellycam.tests.preview.test_websocket_internals")
     assert hasattr(internals, "TestServerFramerateCalculator")
     assert not hasattr(internals, "TestPerformanceDataHelpers") and not hasattr(internals, "TestExtractPerformanceData")
 

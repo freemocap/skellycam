@@ -1,6 +1,6 @@
 """Write the shared fixture of the camera message (specs/preview-4b.md 7.2, T-PRV-25).
 
-The file `skellycam-ui/src/services/server/preview/tests/camera-messages.json` holds one case for each row of 7.2.
+The file `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` holds one case for each row of 7.2.
 Each case has its input fields (64-bit values as decimal strings) and the message of the real `pack_camera_frame`
 as hex. The Python test T-PRV-25 and the TypeScript test T-PRV-32 read the same file. The JPEG bytes are synthetic.
 
@@ -20,7 +20,7 @@ from skellycam.api.websocket.preview_relay import pack_camera_frame
 from skellycam.core.ipc.frame_ring import FrameRead, ReadResult
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = ROOT / "skellycam-ui" / "src" / "services" / "server" / "preview" / "tests" / "camera-messages.json"
+FIXTURE = ROOT / "skellycam-ui" / "src" / "services" / "server" / "preview" / "tests" / "fixtures" / "camera-messages.json"
 
 # name, camera id, result, flags, frame number, arrival ns, rotation, JPEG (synthetic bytes, not a camera frame)
 CASES = (

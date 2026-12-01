@@ -105,8 +105,8 @@ Tests that change in 2a [A1]:
 | `tests/test_shared_memory.py` | Deleted. Section 12 replaces it. |
 | `tests/test_multiframe_ownership.py` | Deleted. |
 | `tests/test_image_payload.py` | Kept for the wire-format dtypes, because [A4] is accepted. Without [A4], it would be deleted. |
-| `tests/test_frontend_payload_and_recording.py` | Payload cases removed; recording cases kept. |
-| `tests/test_camera_shutdown.py` (line 142), `tests/conftest.py` (line 79) | Mocks point at the new types. |
+| `tests/frame_ring/test_frontend_payload_and_recording.py` | Payload cases removed; recording cases kept. |
+| `tests/capture/test_camera_shutdown.py` (line 142), `tests/conftest.py` (line 79) | Mocks point at the new types. |
 | `tests/reference_recordings/test_camera_loop_shared_memory.py`, `test_concurrent_camera_replay.py`, `test_camera_loop_failures.py` | Rewritten against the new writer. |
 
 Docs: `skellycam-docs/docs/technical/architecture.mdx` names the old classes. Step 2a updates it.
@@ -1203,4 +1203,4 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     `shm.close()`. The typed views use the native byte order, so the ring package refuses to load
     on a big-endian CPU (3.2). The layout does not change. T-RING-50 and T-RING-51 test this rule.
     The stores of the creator, its private header copy and the refusal on a big-endian CPU are
-    choices of the lane (proposed, [ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).
+    choices of the lane (accepted, [ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).

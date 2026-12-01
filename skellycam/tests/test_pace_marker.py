@@ -47,7 +47,7 @@ PACE_TESTS = [
     ("skellycam.tests.take_recorder.test_queue_and_writer", "test_t_rec_36_has_no_give_wait"),
     ("skellycam.tests.preview.test_ws_flow", "test_t_prv_17_b_gets_15_messages_within_1_s"),
     # Q907, Q928 [ADR-9V4Y]: the connection limit of the shutdown of the server (recorder.md 9.1)
-    ("skellycam.tests.test_server_exit", "test_the_server_ends_within_the_connection_limit"),
+    ("skellycam.tests.take_recorder.test_server_exit", "test_the_server_ends_within_the_connection_limit"),
     # Q931: no camera ends under load with THREAD workers (a GIL of the test process; the product uses processes)
     ("skellycam.tests.capture.test_stall_watch", "test_no_camera_ends_under_load_with_thread_workers"),
     # Q934: the bound of 9.1 item 9 after a second Ctrl-C
@@ -94,7 +94,7 @@ NOT_PACE = [
     ("skellycam.tests.take_recorder.test_queue_and_writer", "test_t_rec_36_1080p60_frames_of_600_kb_for_30_s"),
     ("skellycam.tests.preview.test_ws_flow", "test_t_prv_17_reader_removed_then_closed"),
     # Q907, Q928 [ADR-9V4Y]: the server process ends after /shutdown with a lost connection
-    ("skellycam.tests.test_server_exit", "test_the_server_ends_after_shutdown_with_a_lost_connection"),
+    ("skellycam.tests.take_recorder.test_server_exit", "test_the_server_ends_after_shutdown_with_a_lost_connection"),
     # Q934: each process ends and each hold is released after a second Ctrl-C
     ("skellycam.tests.take_recorder.test_second_ctrl_c", "test_a_second_ctrl_c_ends_every_process_and_releases_each_hold"),
     ("skellycam.tests.take_recorder.test_second_ctrl_c", "test_a_hung_take_stop_ends_with_the_forced_exit"),

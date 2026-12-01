@@ -23,7 +23,7 @@ const host = {
     productError: () => (window as unknown as {harnessIpc: {productError(): Promise<string | null>}}).harnessIpc.productError(),
 
     async mount(folderPath: string, props: MountProps = {}): Promise<void> {
-        const {CanvasTakePlayer} = await import('../../CanvasTakePlayer');
+        const {CanvasTakePlayer} = await import('../../../CanvasTakePlayer');
         root ??= ReactDOM.createRoot(document.getElementById('root')!);
         root.render(
             <CanvasTakePlayer
@@ -39,7 +39,7 @@ const host = {
     frames: () => frames.slice(),
 
     async route(folderPath: string): Promise<'canvas' | 'video'> {
-        const {chooseTakePlayer} = await import('../../take-route');
+        const {chooseTakePlayer} = await import('../../../take-route');
         return chooseTakePlayer(folderPath);
     },
 

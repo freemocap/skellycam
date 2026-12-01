@@ -1,4 +1,4 @@
-// Run: node --experimental-strip-types --test electron/main/services/tests/server-messages.test.ts
+// Run: node --experimental-strip-types --test electron/main/services/tests/unit/server-messages.test.ts
 // specs/recorder.md 9.2: the "saving" message (Q925) and "port in use" (Q927) [ADR-9V4Y], choices ADR-590X
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,9 +10,9 @@ import {
     noticeWhileWaiting,
     processIsRunning,
     savingBoxPlace,
-} from '../server-messages.ts';
+} from '../../server-messages.ts';
 
-const source = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
+const source = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

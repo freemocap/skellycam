@@ -1062,7 +1062,7 @@ choices [ADR-M5PJ](../decisions/entries/M5PJ-choices-of-the-shutdown-follow-ups-
      a Ctrl-Break to the process group ended each camera process at once (exit code `0xC000013A`): the take ended
      with `camera_dead` for each camera, and the server process ended with exit code 3.
    - A second Ctrl-C is an abort, not a take end (item 9).
-4. **Tests.** `skellycam/tests/test_server_exit.py` runs the real server in a child process with its port in use:
+4. **Tests.** `skellycam/tests/take_recorder/test_server_exit.py` runs the real server in a child process with its port in use:
    the process ends with an error code. With one connection that never leaves its server, the process ends after
    `/shutdown` (the blocking half), within the limit plus the period of the worker monitor (the `pace` half).
    `test_entry_point.py` checks the cancel of item 1.
@@ -1231,7 +1231,7 @@ The rules:
    back to English. "Launch server" stays in English in each language, because the button has no translation. No
    native speaker checked the translations.
 4. **Tests.** Unit tests with `node --test`, in `npm run test:player:unit`
-   (`skellycam-ui/electron/main/services/tests/server-messages.test.ts`):
+   (`skellycam-ui/electron/main/services/tests/unit/server-messages.test.ts`):
    - T-APP-01: no box when the wait ends before 10 s; a box at 10 s; the box closes when the wait ends and when it
      fails; the result or the error of the wait is unchanged. Mocked timers.
    - T-APP-02: the port-in-use rule is true for code 3 with the Windows line of a real run, and with the Linux and
@@ -1285,7 +1285,7 @@ The rules:
    "All Files" filter of the file picker allows) no longer starts: `spawn` throws at once (EINVAL for `.cmd`, EFTYPE
    for `.py` on Node 26.13.1), the user sees "Start failed: spawn EINVAL", and the retry of the renderer runs.
    Through `cmd.exe` such a path started.
-4. **Test.** T-APP-06 (unit, `electron/main/services/tests/server-process.test.ts`): `startServerProcess` starts a
+4. **Test.** T-APP-06 (unit, `electron/main/services/tests/unit/server-process.test.ts`): `startServerProcess` starts a
    real Node child (`process.execPath`, which has a space on the Windows test machine, and the script
    `big-output-child.mjs`) that writes 105 MiB to stdout, then 105 MiB to stderr, then the bind-error line. When
    the stderr tail ends with that line, the child must still run (no exit code, no signal, not killed), with a PID,

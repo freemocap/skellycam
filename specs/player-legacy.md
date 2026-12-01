@@ -673,7 +673,7 @@ The list is a code reading of 2026-11-24 [C]. Each item needs a check at the tim
 | The `video` result of the route | `skellycam-ui/src/components/playback/take-route.ts` (`routeTake`, `chooseTakePlayer`), and the `SyncedVideoPlayer` branch of `skellycam-ui/src/pages/PlaybackPage.tsx` | step 6c part 1 [Q800 A] |
 | The `<video>` player | `skellycam-ui/src/components/playback/SyncedVideoPlayer.tsx` (the type `PlaybackSettings` moves to `PlaybackControls.tsx`) | step 6c part 1: only the removed branch uses it [agent 53] |
 | The video loading of the context | `LoadedVideo` and the timestamp fetch of `skellycam-ui/src/contexts/PlaybackContext.tsx`; the `stream_url` use in `RecordingBrowser.tsx` | step 6c part 1: they call the removed URLs [agent 53] |
-| The server transcode | `skellycam/core/recorders/videos/browser_stream.py` (H.264 fragments from the server), with `skellycam/tests/test_browser_stream.py` and `skellycam/tests/browser_stream_server.py`; only tests use it [C] | the later PR |
+| The server transcode | `skellycam/core/recorders/videos/browser_stream.py` (H.264 fragments from the server), with `skellycam/tests/playback/test_browser_stream.py` and `skellycam/tests/playback/browser_stream_server.py`; only tests use it [C] | the later PR |
 | The sync warning | F16 of `PlaybackControls.tsx` and its prop `hideSyncInfo` (6a 10, U3), because no player shows it | the later PR |
 
 `video_file_metadata.probe_video_files` and `recording_statistics` stay if another caller uses them

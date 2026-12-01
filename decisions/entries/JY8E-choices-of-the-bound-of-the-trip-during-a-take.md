@@ -1,7 +1,8 @@
 # JY8E — Choices of the bound of the trip during a take
 
-**Status:** proposed, 2026-11-30 (agent of the F1 bound lane, for Q1002 of
-[ADR-QM1F](QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md)).
+**Status:** accepted, 2026-12-01 (user, Q1009 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
+proposed, 2026-11-30 (agent of the F1 bound lane, for Q1002 of
+[ADR-QM1F](QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md))).
 
 ## Decision
 

@@ -204,7 +204,7 @@ test = { cmd = "pytest", help = "Run test suite" }
 test-reference = { cmd = "python -B -m pytest skellycam/tests/reference_recordings -v -m 'not sample_data'", executor = { type = "virtualenv", location = ".venv" }, help = "Run real capture reads on the 222-frame reference recording" }
 test-reference-sample = { cmd = "python -B -m pytest skellycam/tests/reference_recordings -v -m sample_data", executor = { type = "virtualenv", location = ".venv" }, help = "Run capture reads on the 1108-frame sample recording" }
 test-reference-concurrent = { cmd = "python -B -m pytest skellycam/tests/reference_recordings/test_concurrent_camera_replay.py -v", executor = { type = "virtualenv", location = ".venv" }, help = "Replay three test cameras concurrently through the shared loop and verify group synchronization and pause" }
-test-camera-lifecycle = { cmd = "python -B -m pytest skellycam/tests/test_camera_shutdown.py skellycam/tests/reference_recordings/test_camera_loop_failures.py skellycam/tests/test_worker_isolation.py skellycam/tests/test_camera_orchestrator.py skellycam/tests/test_camera_group_manager.py skellycam/tests/test_worker_lifecycle.py -v", executor = { type = "virtualenv", location = ".venv" }, help = "Test camera group failure, bounded shutdown, and worker lifecycle without hardware or downloads" }
+test-camera-lifecycle = { cmd = "python -B -m pytest skellycam/tests/capture/test_camera_shutdown.py skellycam/tests/camera_group/test_worker_isolation.py skellycam/tests/camera_group/test_camera_orchestrator.py skellycam/tests/camera_group/test_camera_group_manager.py skellycam/tests/camera_group/test_worker_lifecycle.py -v", executor = { type = "virtualenv", location = ".venv" }, help = "Test camera group failure, bounded shutdown, and worker lifecycle without hardware or downloads" }
 
 
 # =============================================================================
@@ -224,7 +224,6 @@ markers = [
     "recorder_slow: recorder tests that run longer than 10 s (specs/recorder.md 12.1)",
     "pace: tests whose result depends on the pace of the machine or a wall-clock limit (Q619); strict on a real machine, a non-blocking step with SKELLYCAM_PACE_MARGIN on CI (specs/windows-capture.md 16.1)",
     "recorder_bench: recorder benchmarks of section 11; they run only with SKELLYCAM_BENCH=1 (specs/recorder.md 12.1)",
-    "hardware: tests that require physical USB cameras (skipped in CI)",
 ]
 
 # =============================================================================

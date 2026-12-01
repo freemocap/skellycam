@@ -178,7 +178,7 @@ of `CameraGroupManager` stays [agent 13].
 | `skellycam/tests/test_image_payload.py` | The layout of the group message | T-PRV-01 [4a 9.2]; T-PRV-25 and T-PRV-32 (one fixture, Python and TypeScript) |
 | T-RING-33 in `skellycam/tests/frame_ring/test_camera_process.py` | The relay sends the ring JPEG untouched | T-PRV-02 [4a 9.2]; T-PRV-26 (the product endpoint) |
 | T-CAP-86 in `skellycam/tests/capture/test_states.py`, with `_collect`, and `parse_relay` in `capture_session.py` | Each camera on its own while one camera reopens | T-PRV-09, T-PRV-14, T-PRV-15 [4a 9.2]; T-PRV-48 (the UI) |
-| `test_websocket_frame_acknowledgment` in `skellycam/tests/test_websocket.py` | A client text keeps the connection open, and `ping` works after it | T-PRV-21 [4a 9.2]; T-PRV-27 (the product endpoint) |
+| `test_websocket_frame_acknowledgment` in `skellycam/tests/preview/test_websocket.py` | A client text keeps the connection open, and `ping` works after it | T-PRV-21 [4a 9.2]; T-PRV-27 (the product endpoint) |
 | The mocks `get_latest_frontend_payloads` and `get_backend_framerate_updates` in `skellycam/tests/conftest.py` | none (mocks) | The mock manager gets `closing = False` instead |
 | The two T-TIM-19 tests of the interim relay in `skellycam/tests/capture_timings/test_main_process.py` | the steps of the interim relay (`capture-timings.md` 6.5) | none: the relay is gone. The send-lock test of T-TIM-19 runs through `WebsocketServer.__init__` and its `PreviewRelay` [ADR-BPP8](../decisions/entries/BPP8-answers-of-the-user-q864-to-q873-on-the-step-4b-code.md) |
 
@@ -291,7 +291,7 @@ line 304). One camera in `starting`, `failed` or `dead` thus makes the whole gro
 | `skellycam-ui/src/services/server/preview/server-messages.ts` | Pure functions from an `app_state` or a `framerate_update` object, and the camera list, to the values of 5.5. The provider calls them. Node can load the file, so T-PRV-40 tests it. |
 | `skellycam-ui/src/store/slices/cameras/camera-labels.ts` | From the demo commits [demo]. It has `cameraLabel` and `labelText` (5.4) [agent 20, Q825]. No import. |
 | `skellycam-ui/src/services/server/preview/tests/unit/` | The Node unit tests (7.4). |
-| `skellycam-ui/src/services/server/preview/tests/camera-messages.json` | The shared fixture. `skellycam/tests/preview/write_camera_message_fixture.py` writes it (7.2). |
+| `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` | The shared fixture. `skellycam/tests/preview/write_camera_message_fixture.py` writes it (7.2). |
 | `skellycam-ui/src/components/camera-views/tests/browser/` | The component tests (7.4). |
 | `skellycam-ui/src/components/camera-views/tests/harness/preview/` | The harness page `index.html` with `page.tsx` (7.2). |
 | `skellycam-ui/src/components/camera-views/tests/bench/` | The benchmarks (section 6). |
@@ -760,7 +760,7 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
 - **The logging prerequisites.** The fixture `logging_runtime` of `skellycam/tests/conftest.py` gives them
   (3.2). 4b adds no session fixture [Q872].
 - **The shared fixture.** `skellycam/tests/preview/write_camera_message_fixture.py` writes
-  `skellycam-ui/src/services/server/preview/tests/camera-messages.json` with `pack_camera_frame`.
+  `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` with `pack_camera_frame`.
   `--check` compares the tracked file with a new output, and writes nothing. Each case has its input
   fields (64-bit values as decimal strings) and the message as hex. Cases: the example of [4a 3.2];
   a `FLAGGED` read with flags 0x04; an `OVERSIZE` read; flags 0x30 with rotation 270; a
@@ -1257,7 +1257,7 @@ The player owns these tests. They change on the branch that holds the player (`d
 The change of `tile.ts`, `format.ts` and section 8.3 of `specs/player.md` for `frame: null` goes
 with them [Q1].
 
-One test of the demo commits changes too [Q13]: `src/store/slices/cameras/camera-labels.test.ts`
+One test of the demo commits changes too [Q13]: `src/store/slices/cameras/tests/unit/camera-labels.test.ts`
 expects `Camera 1 · USB Camera` and `Camera 5 · Kiyo Pro` in place of `Camera 1 (USB Camera)` and
 `Camera 5 (Kiyo Pro)`. The unit glob of 7.8 runs it in CI.
 
