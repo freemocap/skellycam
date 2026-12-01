@@ -12,6 +12,7 @@ import {store} from '@/store';
 import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
+import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
@@ -107,6 +108,17 @@ const cameraList = {
         const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+    },
+
+    /** T-REQ-107: the interactive PromptTooltip at `left` px from the left edge, on its left side (as the prompts of
+     * BasePanelLayout.tsx near the sidebar), in a root of its own. The close button removes it. */
+    prompt(left: number): void {
+        const host = document.createElement('div');
+        host.style.cssText = `position: fixed; left: ${left}px; top: 300px; width: 28px; height: 28px;`;
+        document.body.appendChild(host);
+        const promptRoot = ReactDOM.createRoot(host);
+        promptRoot.render(<PromptTooltip show title="A prompt" text="The prompt of the harness page." position="pos-left"
+                                         onClose={() => setTimeout(() => { promptRoot.unmount(); host.remove(); })}/>);
     },
 };
 

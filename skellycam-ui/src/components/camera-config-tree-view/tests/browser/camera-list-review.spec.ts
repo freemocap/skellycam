@@ -96,6 +96,19 @@ test('T-REQ-107 each tooltip of the camera list shows in the layer, inside the w
             faults.push(...r.faults);
         }
         expect(faults, faults.join('\n')).toEqual([]);
+
+        // The interactive PromptTooltip near the left edge, on its left side: it moves into the window; its close works
+        await page.setViewportSize({width: 800, height: 900});
+        await page.evaluate(() => window['camera-list'].prompt(20));
+        const prompt = page.locator('.prompt-tooltip-container');
+        await expect(prompt).toBeVisible();
+        await page.waitForTimeout(400);  // its reveal animation
+        const b = (await prompt.boundingBox())!;
+        const view = await page.evaluate(() => ({width: document.documentElement.clientWidth, height: document.documentElement.clientHeight}));
+        expect(b.x >= 7.5 && b.y >= 7.5 && b.x + b.width <= view.width - 7.5 && b.y + b.height <= view.height - 7.5,
+            `the prompt ${JSON.stringify(b)} is 8 px inside the window ${JSON.stringify(view)}`).toBe(true);
+        await prompt.locator('.icon-button').first().click();
+        await expect(prompt).toHaveCount(0);
     });
 });
 
