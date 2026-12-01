@@ -61,7 +61,10 @@ this spec and the existing `camera-labels.test.ts`, which runs nowhere today. St
 step `npm run test:cameras` to each job of `.github/workflows/player.yml` that runs
 `npm run test:player:unit`, and adds `skellycam-ui/src/store/slices/**` and
 `specs/camera-requests.md` to the paths of its `push` and `pull_request` triggers [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). **ui-manual** is a check that a person makes
-in the running app.
+in the running app. **ui-browser** is a Playwright test of a component in a page of the player harness
+(`playwright.player.config.ts`, `npm run test:player:browser`). Its file is in `tests/browser/` of the
+folder of the component. It uses fake cameras in the store and no server
+[ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
 
 In the UI, each text that names a camera uses the form `Camera <list number> · <name>`
 [UI 11-20]. The texts of the server name a camera by its ID, as today. Section 1.8 gives the rule
@@ -1130,6 +1133,13 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
 
 - `CameraConfigSidebarPanel.tsx`: a `SegmentedControl` "30 fps | 60 fps" in the header, before the
   stream buttons. It uses the house components of the header.
+- The selector is in the flow of the header row. It is never drawn over another item. When the header
+  is too narrow for one row, its items wrap to the next row. The selector, its reason text and its
+  note stay fully visible inside the sidebar at each window size. The selector uses the small size
+  `segmented-control-sm` [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+- `SegmentedControl` is in the flow of its parent by default. Only the Cameras/Playback tab switch of
+  `MainTabPanel.tsx` has the fixed place: it passes the class `main-segmented-control` (position
+  absolute) [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
 - The store slice gets one action that sets `framerate` of each camera config (desired) to the
   choice. The default choice is 30. `createDefaultCameraConfig` sets `framerate: 30` [A15].
 - A pure function `rateChoice(cameras)` in a new file `skellycam-ui/src/store/slices/cameras/rate-choice.ts`
@@ -1238,6 +1248,7 @@ Change to section 16.2, T-CAP-20 item (3): "apply a request that gives all three
 | T-REQ-98 | ui-unit | `replacesDesired` for the response of a pick, of a settings request and for a camera that the request did not send. | false, true, false: the response of a pick keeps the unapplied edits of the list (2.8). |
 | T-REQ-96 | fake | Two fakes `ready` at 30 in `MANUAL -7`; B delivers 29.66 fps. A request at 60 for both; its apply waits after it returned. During the wait: a request at 30 with `exposure` -9, a press of the button and "Search again" for A. | Each gets 409 with the reason of 2.4a item 7. Then the first request falls back: both cameras run at 30 with -7; B has one `rate_fallback` item (2.4a item 7). Also: two apply requests while no group exists, the detection of the first one slow: the second gets the same 409 (the flag `creating`), and one group is made [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). |
 | T-REQ-97 | fake | As T-REQ-96, but with no wait in the product code: the reopen of A at 60 waits in its open (`hold_opens`), so B fails at 60 while A is `starting`. Then a request for B alone at 30 with -9. | That request gets 409. After the release of A, the first request falls back: A and B run at 30 and are `ready`; no camera is `dead` (2.4a item 7). |
+| T-REQ-101 | ui-browser | The harness page `camera-list`: `CameraConfigSidebarPanel` with four fake detected cameras in the store and no server. Two cases: no camera has a 60 fps mode (the reason text shows), and the reason text is absent. Windows 560, 800, 1280 and 1600 px wide, each 500 and 900 px high. | The box of the selector overlaps no other item of the header (the count, each button), no reason or note line and no camera row; it is inside the box of the sidebar panel; at the centre of each option, `elementFromPoint` gives that option (2.8). |
 | T-REQ-95 | ui-unit | `pendingCameraChanges` with a group camera whose desired rate is 30 and applied rate 60, one at 30 and 29.97, and one ticked camera not in the group; `withChosenRate` with an old list at 60 and a new list at 30, and with an empty old list. | The first camera is in `renumber`, the second is not, the third is in `add`; each new camera gets 60, then the rate of the first selected camera of the new list (2.8). |
 
 ## 3. Part 3: USB link label
@@ -1347,6 +1358,12 @@ each camera:
 - `cameras-types.ts`: `DetectCamerasResponse.cameras[]` gets `usb_link` and `virtual`;
   `Camera.deviceInfo` gets `usbLink` (it has `virtual` already).
 - `CameraTreeItem.tsx`: the chip of 3.5 after the name, in the "Camera info row".
+- The camera name is the most prominent text of the row: `text md text-white` (12 px, the primary text
+  colour, normal weight). The number `Camera <n>` and the chips are quieter: `text sm text-gray` (11 px,
+  `--color-text-muted`). The chips are the link chip of 3.5 and the size, rotation, format and exposure
+  chips of 1.8. The warning chips of 1.8 keep the warning colour. Each quieter text keeps a contrast of
+  at least 4.5:1 against the row, also on hover
+  [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
 
 ### 3.7 Changes to windows-capture.md
 
@@ -1390,6 +1407,7 @@ No spec and no test now.
 | T-REQ-54 | fake | Extends `skellycam/tests/capture/test_usb_connection.py`. Detection with a lookup that raises, with a virtual camera by its name, and with a camera whose link starts with `\\?\root#` and whose name does not contain "virtual". | The detection returns each camera; the field is `unknown` for each; the two virtual cameras have `virtual: true` and get no lookup call [G9]. |
 | T-REQ-55 | fake | Windows only [U18]: the detection child with a lookup that hangs. | That camera has `unknown`; the detection returns within 9 s: `STEP_LIMIT_S` (7 s, `media_foundation/detect.py`) plus 2 s. |
 | T-REQ-59 | ui-unit | `linkChip` with `USB 3`, `USB 2`, `USB 1`, `unknown`, and `unknown` with `virtual: true`. | The chips `USB 3`, `USB 2`, `USB 1`, `USB ?`, `virtual`, with the tooltips of 3.5. |
+| T-REQ-102 | ui-browser | The harness page `camera-list` of T-REQ-101, at 1280 x 800, with an `add_light` warning on one camera. | In each row, the font size of the name is larger than that of each chip and of the number, and the name is brighter (relative luminance) than each chip; the number and each chip that is not a warning chip have a contrast of at least 4.5:1 against the row background and against the hover background; the warning chip has the warning colour (3.6). |
 | T-REQ-56 | hardware | Windows. The Kiyo Pro in a USB 3 port, then the same Kiyo Pro in a USB 2 port (or behind a USB 2 hub); the C922 and the C930e. Compare with the output of the research script. | `USB 3`, then `USB 2`; `USB 2` for the C922 and the C930e; each value agrees with the speed of the research script. |
 | T-REQ-57 | hardware | Linux and macOS (phase 0, the user): the same cameras and ports as T-REQ-56. Compare with `lsusb -t` (Linux) or `system_profiler SPUSBDataType` (macOS). | Each value agrees with the speed that the system tool gives. |
 | T-REQ-58 | ui-manual | The app after a detection, and during a second detection, with a virtual camera present and an NDI camera (Windows). | The chips and tooltips of 3.5; the chip `virtual` on the virtual camera and on the NDI camera; their rows are greyed and their tick boxes are disabled [G9, B11]; old chips stay during the second detection. |
