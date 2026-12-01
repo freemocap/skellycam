@@ -1371,7 +1371,7 @@ cold disk; a low-end laptop; a file that a writer still writes; real clock align
 
 - **unit**: the reader, the clock, the frame choice, the scheduling and the `TakeFiles` check suite on
   the Node implementation. No browser. Node with `node --test --experimental-strip-types`, as the
-  existing test `tests/graceful-python-shutdown.test.mjs` [C `package.json` `test:recording-shutdown`].
+  existing test `electron/main/services/tests/unit/graceful-python-shutdown.test.mjs` [C `package.json` `test:recording-shutdown`].
   The decoder and the time source are test doubles.
 - **component**: the tile and the player in Electron 45.3.4, with the real `ImageDecoder` and canvas.
   `@playwright/test` 1.65.1 starts a test Electron app (`tests/harness/`) with `_electron.launch`. A

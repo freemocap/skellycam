@@ -1,7 +1,7 @@
 import {EventEmitter} from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {gracefulPythonShutdown} from '../electron/main/services/graceful-python-shutdown.ts';
+import {gracefulPythonShutdown} from '../../graceful-python-shutdown.ts';
 
 class Backend extends EventEmitter {
     exitCode = null;

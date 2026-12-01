@@ -1,10 +1,10 @@
-// Run: node --experimental-strip-types --test electron/main/services/tests/server-process.test.ts
+// Run: node --experimental-strip-types --test electron/main/services/tests/unit/server-process.test.ts
 // specs/recorder.md 9.3: no output size can kill or detach the server (choices ADR-YR3G)
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { startServerProcess } from '../server-process.ts';
+import { startServerProcess } from '../../server-process.ts';
 
 const CHILD = fileURLToPath(new URL('./big-output-child.mjs', import.meta.url));
 const LINE = "ERROR:    [Errno 10048] error while attempting to bind on address ('127.0.0.1', 53117): end\n";
