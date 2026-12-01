@@ -1121,6 +1121,9 @@ def bare_loop(config, state="ready"):
     loop.search = loop.search_before = loop.search_final = loop.take_writer = loop.check = loop.exposure_range = None
     loop.no_exposure, loop.reference_rate = False, 30.0
     loop.recent_frames = deque(maxlen=RECENT_FRAMES)  # the taken frames that a new check gets (ADR-0R76)
+    loop.take_log, loop.rate_verdict = deque(maxlen=RECENT_FRAMES), True  # windows-capture.md 10.6, 10.7 (ADR-N5HR)
+    loop.gate_total_ns = loop.read_total_ns = 0
+    loop.read_started = None
     loop.timing_sets, loop.timing_reader = {}, WindowReader()  # no capture timings (capture-timings.md 5.1)
     return loop
 
