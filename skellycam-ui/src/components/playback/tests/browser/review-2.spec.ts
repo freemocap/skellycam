@@ -21,8 +21,8 @@ async function mount(h: Harness, name: string, rate: [number, number]) {
 }
 
 test('T-PLAY-98 "Rec: fps" shows at most 2 decimals and no trailing zero', async ({harness: h}) => {
-    await mount(h, 'rate_ntsc', [30000, 1001]);
-    await expect(h.page.locator('.playback-timeline-frame-counter')).toContainText('Rec: 29.97 fps');
+    await mount(h, 'rate_three_decimals', [25033, 1000]);  // the reader keeps 25.033 (3 decimals, 8.4)
+    await expect(h.page.locator('.playback-timeline-frame-counter')).toContainText('Rec: 25.03 fps');
     await h.page.evaluate(() => window.host.unmount());
     await mount(h, 'rate_30', [30, 1]);
     await expect(h.page.locator('.playback-timeline-frame-counter')).toContainText('Rec: 30 fps');

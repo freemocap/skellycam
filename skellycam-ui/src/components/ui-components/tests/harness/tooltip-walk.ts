@@ -91,6 +91,7 @@ export async function walkTooltips(page: Page, at: string): Promise<{hosts: numb
             return (h.querySelector('button')?.getAttribute('aria-label') ?? h.getAttribute('aria-label') ?? h.className).slice(0, 50);
         }, sel);
         await away();
+        await page.locator(sel).scrollIntoViewIfNeeded();  // a user scrolls to a button before the pointer reaches it
         const box = await page.locator(sel).boundingBox();
         if (!box) { faults.push(`${at}, host ${name}: no box`); continue; }
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

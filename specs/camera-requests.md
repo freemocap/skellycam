@@ -665,7 +665,8 @@ What the OpenCV source can do:
   layer puts it on the side that its `tooltipPosition` names. When that side has no room, it uses the
   other side. Then it moves the tooltip along the edge into the window (`placeTooltip` of
   `tooltip-place.ts`). It shows at a pointer hover and at a keyboard focus of its button. It hides when
-  the pointer leaves, when the focus goes, at Escape, at a scroll and at a resize. The layer copies the
+  the pointer leaves, when the focus goes and at Escape. At a scroll and at a resize, the layer places it
+  again. The layer copies the
   DOM nodes of the tooltip (`cloneNode`). It never parses a text as HTML. The interactive
   `PromptTooltip` stays in place, and moves itself into the window when it shows and at a resize.
 - `IconButton` gives its button an accessible name: its `label`, else its tooltip text.
