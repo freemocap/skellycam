@@ -105,7 +105,7 @@ Tests that change in 2a [A1]:
 | `tests/test_shared_memory.py` | Deleted. Section 12 replaces it. |
 | `tests/test_multiframe_ownership.py` | Deleted. |
 | `tests/test_image_payload.py` | Kept for the wire-format dtypes, because [A4] is accepted. Without [A4], it would be deleted. |
-| `tests/test_frontend_payload_and_recording.py` | Payload cases removed; recording cases kept. |
+| `tests/frame_ring/test_frontend_payload_and_recording.py` | Payload cases removed; recording cases kept. |
 | `tests/capture/test_camera_shutdown.py` (line 142), `tests/conftest.py` (line 79) | Mocks point at the new types. |
 | `tests/reference_recordings/test_camera_loop_shared_memory.py`, `test_concurrent_camera_replay.py`, `test_camera_loop_failures.py` | Rewritten against the new writer. |
 
