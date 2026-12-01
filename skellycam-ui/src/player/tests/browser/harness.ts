@@ -29,7 +29,7 @@ export interface Harness {
 /** The Electron userData folder of a harness, beside its recordings folder (player.md 12.1). */
 export const userDataOf = (recordings: string) => path.join(path.dirname(recordings), 'harness-user-data');
 
-export async function launch(recordings: string, pageName: 'harness' | 'host' | 'preview',
+export async function launch(recordings: string, pageName: 'harness' | 'host' | 'preview' | 'camera-list',
                              extraEnv: Record<string, string> = {}): Promise<{app: ElectronApplication; page: Page}> {
     const env: Record<string, string> = {};
     for (const [k, v] of Object.entries(process.env)) if (v !== undefined && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;

@@ -1,0 +1,109 @@
+// The harness page `camera-list` of the ui-browser tests T-REQ-101 and T-REQ-102 (specs/camera-requests.md 0, 2.10,
+// 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
+// classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
+// connection: the provider never connects. The tests call `window['camera-list']`.
+import {useEffect} from 'react';
+import ReactDOM from 'react-dom/client';
+import {Provider} from 'react-redux';
+import {Panel, PanelGroup, PanelResizeHandle} from 'react-resizable-panels';
+import '@/index.css';
+import i18n from '@/i18n/i18n';
+import {store} from '@/store';
+import {ServerContextProvider} from '@/services/server/ServerContextProvider';
+import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
+import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
+import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
+import {serverStateReceived} from '@/store/slices/connection/connection-slice';
+import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
+import type {Camera} from '@/store/slices/cameras/cameras-types';
+import type {AppStateMessage} from '@/store/slices/connection/connection-types';
+
+export interface StartOptions {
+    cameras: number;      // fake cameras, `Camera 0` to `Camera n-1`
+    can60: boolean;       // each camera has a 60 fps mode at its size: no reason text under the selector
+}
+
+const NAMES = ['Logitech BRIO', 'Razer Kiyo Pro', 'HD Pro Webcam C920', 'USB Camera'];
+
+function seedCamera(i: number, can60: boolean): Camera {
+    const id = `cam${i}`, name = NAMES[i % NAMES.length];
+    const config = createDefaultCameraConfig(id, i, name);
+    const {width, height} = config.resolution;
+    return {
+        id, index: i, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
+        connectionStatus: 'available', selected: true,
+        deviceInfo: {usbLink: i % 2 ? 'USB 2' : 'USB 3', supportedModes: can60 ? [{width, height, framerates: [30, 60]}] : []},
+    };
+}
+
+let root: ReactDOM.Root | null = null;
+let mounted = false;
+
+function Mounted() {
+    useEffect(() => {
+        mounted = true;
+    }, []);
+    return null;
+}
+
+/** The sidebar of the app: BasePanelLayout.tsx (panel sizes 24 and 60) and LeftSidePanelContent.tsx (wrappers). */
+function Page() {
+    return (
+        <Provider store={store}>
+            <ServerContextProvider>
+                <RecordingGuardProvider>
+                    <Mounted/>
+                    <div className="main-app-container" style={{display: 'flex', flexDirection: 'column', height: '100vh'}}>
+                        <PanelGroup className="pos-rel app-container-sub pr-1 pl-1 pt-1 pb-0" direction="horizontal" style={{direction: 'ltr'}}>
+                            <Panel id="sidebar" className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1" defaultSize={24} minSize={10}>
+                                <div className="side-action-main-container h-full flex flex-col gap-1 flex-1 overflow-hidden">
+                                    <div className="flex-1 min-h-0 overflow-hidden">
+                                        <CameraConfigSidebarPanel/>
+                                    </div>
+                                </div>
+                            </Panel>
+                            <PanelResizeHandle className="resizable-component" style={{width: '4px'}}/>
+                            <Panel id="main" className="right-side-panel" defaultSize={60} minSize={10}>
+                                <div id="main-area" style={{width: '100%', height: '100%'}}/>
+                            </Panel>
+                        </PanelGroup>
+                    </div>
+                </RecordingGuardProvider>
+            </ServerContextProvider>
+        </Provider>
+    );
+}
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const cameraList = {
+    /** Seed the camera list and mount the page (once). */
+    async start(options: StartOptions): Promise<void> {
+        await i18n.changeLanguage('en');
+        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60));
+        store.dispatch(detectCameras.fulfilled(cameras, 'camera-list-harness-seed', undefined));
+        root ??= ReactDOM.createRoot(document.getElementById('root')!);
+        root.render(<Page/>);
+        for (let i = 0; i < 200 && !mounted; i++) await sleep(10);
+        if (!mounted) throw new Error('the page did not mount');
+    },
+
+    /** A live state with one group of all cameras, each `ready`; the camera `warnId` has an `add_light` warning. */
+    addLight(warnId: string): void {
+        const cams = store.getState().cameras.cameras;
+        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {
+            status: {state: 'ready', warnings: c.id === warnId ? [{kind: 'add_light', text: 'Add light'}] : []},
+        }]));
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
+        store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+    },
+};
+
+declare global {
+    interface Window {
+        'camera-list': typeof cameraList;
+    }
+}
+
+window['camera-list'] = cameraList;

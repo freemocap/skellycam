@@ -4,6 +4,7 @@ name: Player
 # Linux and macOS (Y7). The benchmarks do not run here. Each job also runs the unit tests of the cameras slice
 # (`npm run test:cameras`) in a step of its own. The step 4b preview component tests start a Python server with
 # uv, so each job installs uv, Python and the dev group as capture.yml does (specs/preview-4b.md 7.8, ADR-S1DJ).
+# The ui-browser tests of the camera list run in the same step (specs/camera-requests.md 0, ADR-66VD).
 on:
   push:
     branches: [dom/player, dom/native-jpeg, dom/integration]
@@ -13,6 +14,10 @@ on:
       - "skellycam-ui/src/store/slices/**"
       - "skellycam-ui/src/services/server/**"
       - "skellycam-ui/src/components/camera-views/**"
+      - "skellycam-ui/src/components/camera-config-tree-view/**"
+      - "skellycam-ui/src/components/ui-components/SegmentedControl.tsx"
+      - "skellycam-ui/src/styles/**"
+      - "specs/camera-requests.md"
       - "skellycam/tests/preview/**"
       - "specs/preview-4b.md"
       - "skellycam-ui/electron/**"
@@ -32,6 +37,10 @@ on:
       - "skellycam-ui/src/store/slices/**"
       - "skellycam-ui/src/services/server/**"
       - "skellycam-ui/src/components/camera-views/**"
+      - "skellycam-ui/src/components/camera-config-tree-view/**"
+      - "skellycam-ui/src/components/ui-components/SegmentedControl.tsx"
+      - "skellycam-ui/src/styles/**"
+      - "specs/camera-requests.md"
       - "skellycam/tests/preview/**"
       - "specs/preview-4b.md"
       - "skellycam-ui/electron/**"
