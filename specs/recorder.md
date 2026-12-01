@@ -266,7 +266,8 @@ error = writer.abandon() -> str | None
   `queue_high_water` (items), `give_wait_count`,
   `give_wait_ms_max`, `files_closed` (true when the writer thread ended and both files are closed),
   `error` (`None`, `"disk stall"` or the text of a write error), and `end_ms` (the time of `end`: the put
-  of the frame count and the drain of the queue; the log line of `end` holds it too; Q1002).
+  of the frame count and the drain of the queue; the log line of `end` holds it too; it is read only and
+  changes no behaviour; Q1002, [ADR-JY8E](../decisions/entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md)).
 - The writer is not reusable. A call of `give` or `give_missing` before `start` or after `end`, or a
   second `end`, raises `RuntimeError`.
 
@@ -872,7 +873,8 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
      process ended, for a result that can still be in the queue, then joins it (at most 10 s, `BOUNDED_JOIN_S`; the process has ended,
      so the join returns at once). The main process checks each camera in the same loop, each 0.1 s:
      the 1 s of a dead camera runs while it waits for a live camera, and does not come after it
-     (T-UNX-110, Q1002 [ADR-QM1F](../decisions/entries/QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md));
+     (T-UNX-110, Q1002 [ADR-QM1F](../decisions/entries/QM1F-decision-of-the-user-on-the-bound-of-the-trip-during-a-take.md),
+     [ADR-JY8E](../decisions/entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md) item 5);
    - no result in time, or a result with `error="disk stall"`: the main process ends the process
      (`terminate`, then `kill` when it still runs), joins it, and gives the camera the state `failed`
      of 5.3 [C6].
@@ -1251,7 +1253,8 @@ The rules:
 ### 9.3 The start of the server process by the Electron app
 
 Added on 2026-11-27 (a fault found in 9.2 and confirmed by a review run; choices
-[ADR-YR3G](../decisions/entries/YR3G-choices-of-the-server-spawn-lane.md), proposed). The rule of the user that no
+[ADR-YR3G](../decisions/entries/YR3G-choices-of-the-server-spawn-lane.md), accepted by Q974 of
+[ADR-D6YZ](../decisions/entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md)). The rule of the user that no
 recording is lost applies.
 
 Before this section: `python-server.ts` started the server with `child_process.exec("\"<path>\"")` and a `maxBuffer`

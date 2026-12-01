@@ -405,7 +405,7 @@ would start. In 2a (OpenCV, synchronous) this never occurs. The counter stays 0.
 | W4 | `published_ns = perf_counter_ns()`. Pack bytes 0 to 59 with `struct.pack_into`, then `header_crc32` over them. |
 | W5 | `table[s][0:64] = header_buffer` (one 64-byte slice assignment). |
 | W6 | `head = k` (one 8-byte store, item 69). |
-| W7 | Update the counters and `largest_payload_len`: one 8-byte store for each counter that changes (item 69). |
+| W7 | Update the counters and `largest_payload_len`: one 8-byte store for each counter that changes (item 69): `frames_committed`, then each flag counter whose flag is set, then `largest_payload_len` when it grows. Not one 64-byte slice copy: a `memcpy` of 64 bytes need not copy each field in one access. |
 
 A store into the block is one copy of the value (item 69). `struct.pack_into` into the block is
 not one store: CPython first writes zeros over the field, then writes the value. A reader in another
@@ -935,8 +935,8 @@ are written.
 | T-RING-46 | 2b | Log flooding | Decode 1,000 JPEGs with extra bytes before EOI. | At most one log line per distinct message per minute, with a count. |
 | T-RING-47 | 2b | Uncompressed path | Synthetic YUY2 and NV12 frames; BGR ring requested; both hand-over cases of 8.7. | BGR matches a reference conversion; ring array never shares memory with the recorder buffer; BGR skips leave the encoder path untouched. |
 | T-RING-48 | 2b | BGR on ARM | T-RING-36 on Apple Silicon and on arm64 CI. | All pass. The arm64 CI job runs it with the marker `ring_portable` [A68]. It has not run yet. |
-| T-RING-50 | 2a | One store for each field (item 69) | Unthrottled writer process with 2 kB frames on a ring of 2 slots; the reader loads one field in a loop for 2 s: `head`, the `frame_number` of slot 0, `frames_committed`. | `head` and `frames_committed` never go back; the `frame_number` of slot 0 is never 0 after the writer passed frame 2. |
-| T-RING-51 | 2a | No zero-fill store, views released (item 69) | Parse the ring package; open, write, close and unlink a ring. | No `struct.pack_into` into the block (only into a private buffer); `close()` of the writer and of the creator raise nothing. |
+| T-RING-50 | 2a | One store for each field (item 69) | Unthrottled writer process with 2 kB frames on a ring of 2 slots; the reader loads one field in a loop for 2 s: `head`, the `frame_number` of slot 0, `frames_committed`. | `head` and `frames_committed` never go back; the `frame_number` of slot 0 is never 0 after the writer passed frame 2. One wrong load fails it: no tolerance, no time bound. Markers `ring_portable` (the arm64 job) and `ring_slow` (an unthrottled writer, as T-RING-08), not `pace`: it blocks in the backend job. |
+| T-RING-51 | 2a | No zero-fill store, views released (item 69) | Parse the ring package; open a JPEG ring and a BGR ring, write a frame, a flagged frame, a skip and the skip count, then close and unlink them with no cleanup fixture (the fixture ignores errors, so it would hide the `BufferError` of a view that is not released). | No `struct.pack_into` into the block (only into a private buffer: `self._header` or a local `header`); `close()` of the writer and of the creator raise nothing. |
 | T-RING-49 | 2a | Four-camera smoke (optional; needs cameras and the user) | Four cameras at 720p30, 10 min, UI open. | Oversize 0; cut-off count logged; UI shows all four; no traceback. |
 
 ## 13. Open questions and unverified items
@@ -1193,7 +1193,8 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
 69. A store into the block is one copy of the value
     ([ADR-804D](../decisions/entries/804D-decision-of-the-user-on-q1008-one-copy-stores-in-the-frame-ring.md),
     Q1008). The writer stores `head` (W6), the `frame_number` of a slot (W2) and each counter (W7)
-    through a typed `memoryview` of the block. The creator stores `closed` and the -1 of each slot
+    through a typed `memoryview` of the block (`field_view` of `layout.py`: a typed view of `count`
+    items at an offset). The creator stores `closed` and the -1 of each slot
     the same way, and it packs the ring header in a private buffer and copies it with one slice
     assignment. `struct.pack_into` into the block is not one store: CPython 3.13 `s_pack_internal`
     (`Modules/_struct.c`) first writes zeros over the field with `memset`, then writes the value. A
@@ -1201,6 +1202,10 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     run 46458920023 with `NOT_YET_WRITTEN`. An item assignment of a `memoryview` is one `memcpy`
     (`PACK_SINGLE`, `Objects/memoryobject.c`). The writer and the creator release each view before
     `shm.close()`. The typed views use the native byte order, so the ring package refuses to load
-    on a big-endian CPU (3.2). The layout does not change. T-RING-50 and T-RING-51 test this rule.
-    The stores of the creator, its private header copy and the refusal on a big-endian CPU are
-    choices of the lane (accepted, [ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).
+    on a big-endian CPU (3.2): `layout.py` raises `ImportError` at import. The layout does not
+    change. T-RING-50 and T-RING-51 test this rule. The test helper `RawRing` stores through a typed
+    view in `mark_writing` and `set_head`, because `commit()` models a correct writer; its creation
+    and its writes that break the rules on purpose do not change.
+    The stores of the creator, its private header copy, the refusal on a big-endian CPU and
+    `RawRing` are choices of the lane
+    ([ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).

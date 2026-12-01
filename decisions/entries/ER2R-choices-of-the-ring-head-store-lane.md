@@ -1,8 +1,14 @@
 # ER2R — Choices of the ring head store lane (Q1008): T-RING-50 and 51, `field_view`, one store per counter
 
-**Status:** accepted, 2026-12-01 (user, Q1011 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
+**Status:** absorbed into
+[`specs/frame-ring.md#54-writer-steps-jpeg-frame-k-a20`](../../specs/frame-ring.md#54-writer-steps-jpeg-frame-k-a20),
+[`specs/frame-ring.md#62-readk-steps-a27`](../../specs/frame-ring.md#62-readk-steps-a27),
+[`specs/frame-ring.md#10-concurrency-and-platform-assumptions`](../../specs/frame-ring.md#10-concurrency-and-platform-assumptions),
+[`specs/frame-ring.md#12-test-list`](../../specs/frame-ring.md#12-test-list),
+[`specs/frame-ring.md#14-accepted-decisions`](../../specs/frame-ring.md#14-accepted-decisions), 2026-12-01 (commit to dom/absorb-3; was
+accepted, 2026-12-01 (user, Q1011 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
 proposed, 2026-11-30 (ring head store lane, from
-[ADR-804D](804D-decision-of-the-user-on-q1008-one-copy-stores-in-the-frame-ring.md); commit to dom/ring-head-store)).
+[ADR-804D](804D-decision-of-the-user-on-q1008-one-copy-stores-in-the-frame-ring.md); commit to dom/ring-head-store))).
 
 ## Decision
 

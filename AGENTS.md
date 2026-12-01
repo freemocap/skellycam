@@ -93,7 +93,8 @@ In `skellycam-ui/`, a test file is in a folder `tests/unit/` (the Node test runn
 
 Support folders hold helpers, not a subject: `tests/bench/`, `tests/harness/` and `tests/fixtures/` in
 `skellycam-ui/`, and `skellycam/tests/mocks/`; the files directly in `skellycam/tests/` (`conftest.py`,
-`pace.py`, `skip_guard.py`, `old_video_writer.py`, `test_pace_marker.py`) serve the whole suite
+`pace.py`, `skip_guard.py`, `old_video_writer.py`, `test_pace_marker.py`) serve the whole suite.
+`skellycam/tests/reference_recordings/` is not a support folder: it is the subject folder of the spec of its reader
 ([ADR-C8DD](decisions/entries/C8DD-decisions-of-the-user-on-the-test-layout-moves.md)).
 
 A marker gives the condition under which a test runs, for example `pace`, `capture_timing`,
