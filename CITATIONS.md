@@ -6,4 +6,4 @@ beside the implementation or claim it supports. Record review limits explicitly.
 Do not invent authors or publication dates. `urldate` is the access date.
 
 Validate references with `.venv/Scripts/python.exe -m pytest
-skellycam/tests/test_references.py` from this repository root.
+tools/tests/test_references.py` from this repository root.
