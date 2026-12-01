@@ -46,12 +46,17 @@ class ExposureSearch:
     """One search on the open stream. `pending` is the value to set next (None while a set runs or after the end);
     `result` is None until the end, then the `exposure_search` object of 1.5 without `count`."""
 
-    def __init__(self, mode_rate: float, start_ns: int | None = None, exposure_range: tuple | None = None):
+    def __init__(self, mode_rate: float, start_ns: int | None = None, exposure_range: tuple | None = None,
+                 rate_verdict: bool = True):
         """`start_ns`: the time of the first set; None: the first `take_pending(now_ns)` sets it (1.3 item 6).
         `exposure_range`: (min, max, step) of the camera, as `exposure_range()` of each source gives it; the search
         tries only the values in it, on its step grid (1.3 item 1). With no range, a value that the camera cannot set
-        is skipped (1.3 item 6)."""
+        is skipped (1.3 item 6). `rate_verdict`: false on a source that does not count delivered frames: each value
+        keeps the rate, none is measured again, and `add_light` is false (1.3c)."""
         self.mode_rate = mode_rate
+        self.rate_verdict = rate_verdict
+        # windows-capture.md 10.7: called with (value, s_a, measured, end_ns) for the window that decides a value
+        self.on_decided: Callable[[int, int, float, int | None], None] | None = None
         self.limit_ns = None if start_ns is None else start_ns + LIMIT_NS
         self.strict = exposure_range is not None
         low, high, _ = exposure_range or (VALUES[0], VALUES[-1], 1)
@@ -120,7 +125,7 @@ class ExposureSearch:
         """No frame came by `now_ns` (the loop waited until `wake_ns`)."""
         if self.result is None and self._returned_ns is not None and self._a is not None and now_ns >= self._deadline:
             sfn = self._last[0] if self._last is not None else self._a[0]
-            self._trial(rate_check.measured_rate(self._a[0], self._a[1], sfn, now_ns), early=True)
+            self._trial(rate_check.measured_rate(self._a[0], self._a[1], sfn, now_ns), early=True, end_ns=now_ns)
         self.tick(now_ns)
 
     def tick(self, now_ns: int) -> None:
@@ -133,8 +138,13 @@ class ExposureSearch:
         if self.result is None:
             self.fail(reason, None)
 
-    def _trial(self, measured: float, early: bool = False) -> None:
-        kept = not early and not rate_check.is_slow(measured, self.mode_rate)
+    def _trial(self, measured: float, early: bool = False, end_ns: int | None = None) -> None:
+        if not self.rate_verdict:  # 1.3c: the rate is logged, and it decides nothing
+            logger.info(f"The exposure search measures {self._value}: {measured:.2f} fps at {self.mode_rate:g} fps; "
+                        f"no rate verdict on this source")
+            kept = True
+        else:
+            kept = not early and not rate_check.is_slow(measured, self.mode_rate)
         if not kept and self._first_fps is None and measured >= (1 - BORDERLINE) * self.mode_rate:
             # 1.3 item 2.7 [NYT6]: the window grows to 60 intervals from frame a; its whole rate decides
             self._first_fps, self._frames = measured, 2 * RATE_FRAMES
@@ -142,6 +152,8 @@ class ExposureSearch:
                         f"{self.mode_rate:g} fps")
             self._deadline = early_deadline_ns(self._a[1], self.mode_rate, self._frames)
             return
+        if self.on_decided is not None:
+            self.on_decided(self._value, self._a[0], measured, end_ns)
         self.trials.append(dict(value=self._value, brightness=self._a[2], measured_fps=measured, kept_rate=kept,
                                 first_fps=self._first_fps))
         self._next(self._value)
@@ -161,7 +173,8 @@ class ExposureSearch:
         if reason is not None:
             self.fail(reason, f"no exposure from {tried[0]} to {tried[-1]} keeps {self.mode_rate:g} fps")
         else:
-            self.result = dict(state="done", chosen=chosen, add_light=add_light, reason=None, trials=self.trials,
+            self.result = dict(state="done", chosen=chosen, add_light=add_light and self.rate_verdict, reason=None,
+                               trials=self.trials,
                                skipped=self.skipped)
 
     def fail(self, reason: str, detail: str | None) -> None:

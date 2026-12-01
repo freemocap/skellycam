@@ -77,6 +77,7 @@ class MediaFoundationSource:
     the `camera_id` of the request (6.2, agent 12)."""
 
     timing_steps = MEDIA_FOUNDATION_STEPS  # capture-timings.md 5.4
+    counts_delivered_frames = True  # windows-capture.md 10.6: a push source
     timing_set = OFF_SET  # the loop gives each open source its own set (5.1)
 
     def __init__(self):

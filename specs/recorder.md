@@ -317,7 +317,7 @@ process [R10]. The kill and stall tests run the camera level in a child process 
   `source_frame_number` counts grabs [cap 4.2]. Thus the gap does not show in the flag. It shows only
   in `arrival_ns` (section 15.3).
 - The 2 s stall watch of [cap 9.5] must not count the time that a loop does not grab. With the
-  OpenCV source, the last arrival is the last grab. A `give` wait of more than 2 s stops the grabs of
+  OpenCV source, the last arrival is the end of the last `retrieve()` [cap 10.6]. A `give` wait of more than 2 s stops the grabs of
   that camera, and it also stops the grabs of each other camera, which waits at the gate for it
   (item 1 above). Thus a healthy camera would be marked `dead`. The watch of each source counts from
   the later of the last arrival and the end of the last wait of its loop (in `give` or at the gate)

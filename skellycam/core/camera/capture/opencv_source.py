@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 class OpenCVSource:
     name = "opencv"
+    counts_delivered_frames = False  # windows-capture.md 10.6: a pull source; the loop gives no rate verdict after start-up
     timing_steps = OPENCV_STEPS  # capture-timings.md 5.4; the loop writes `jpeg_encode`
     timing_set = OFF_SET  # the loop gives each open source its own set (5.1)
 
@@ -86,10 +87,10 @@ class OpenCVSource:
             with self._lock:
                 ok = image = None
                 if self._capture.grab():
-                    arrival_ns = time.perf_counter_ns()
                     pre_ns = clock()
                     ok, image = self._capture.retrieve()
                     post_ns = clock()
+                    arrival_ns = time.perf_counter_ns()  # 10.6 (Q1044): after retrieve(), which waits on DirectShow
             if ok and image is not None:
                 number, self._grabs = self._grabs, self._grabs + 1
                 self.retrieve_ns = (pre_ns, post_ns)

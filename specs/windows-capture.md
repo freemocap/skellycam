@@ -243,11 +243,11 @@ format (`capture_fourcc`, MJPG unless 3b [D19]) and the device to open (section 
 |---|---|---|---|---|
 | `payload` | `bytes` (MJPG); `numpy.ndarray` (YUY2, NV12 in 3b; BGR from OpenCV) | One `bytes` object, copied out of the `IMFMediaBuffer` of the sample [proto mf.py `process_sample`] | The decoded BGR image of `retrieve` | A synthetic JPEG made by `cv2.imencode` |
 | `format` | str | `MJPG`, `YUY2`, `NV12` | `BGR` | any of these |
-| `arrival_ns` | int | `perf_counter_ns()` at entry to `OnReadSample` [D28] | `perf_counter_ns()` after `grab()` returns (as the 2a loop) | as scripted |
+| `arrival_ns` | int | `perf_counter_ns()` at entry to `OnReadSample` [D28] | `perf_counter_ns()` after `retrieve()` returns (10.6) [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md) | as scripted |
 | `sample_ns` | int | `100 x IMFSample::GetSampleTime` [agent 10] [NV] | `NO_SAMPLE_NS` | as scripted |
 | `delivered_len` | int | the current length of the media buffer | set by the loop: `len` of the re-encoded JPEG | as scripted |
 | `driver_error` | bool | `False` [agent 11] [NV] | `False` | as scripted |
-| `source_frame_number` | int | the running count of delivered frames since the open, from 0 [D27] | the count of successful grabs since the open, from 0 [agent 5] | as scripted |
+| `source_frame_number` | int | the running count of delivered frames since the open, from 0 [D27] | the count of successful grabs since the open, from 0 [agent 5]: the frames that the loop took, not the frames that the camera delivered (10.6) | as scripted |
 | `discontinuity` | bool | `MFSampleExtension_Discontinuity` is non-zero [proto mf.py] | `False` | as scripted |
 
 A gap in `source_frame_number` between two taken frames shows only the frames that the gate did not
@@ -937,8 +937,17 @@ Reason: on the C930e the gain read 6 before the stream started and 0 after it st
 - Window: warm-up frames 6 to 90 [D22].
 - Rate = (frames - 1) / (last arrival time - first arrival time) [D22]. The loop computes it as
   `(s_b - s_a) / (t_b - t_a)`, where a and b are taken frames, `s` is `source_frame_number` and `t` is
-  `arrival_ns`. Because `s` counts every delivered frame, this is the same number when the gate or a
-  slow loop makes the loop miss a frame [agent 26].
+  `arrival_ns`. On a source that pushes its frames (Media Foundation, the fake source), `s` counts every
+  delivered frame and `t` is the time that the frame came. Then this is the same number when the gate or a
+  slow loop makes the loop miss a frame [agent 26]. This holds only on such a source. The OpenCV source pulls
+  its frames, and the formula does not measure the camera there (10.6)
+  [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md).
+- The start-up check stays valid on the OpenCV source, with its verdict. The loop reads the warm-up frames
+  alone, before the camera joins the gate (9.4), and it does no other work between two reads. Thus it misses
+  no frame that the camera delivers at the mode rate, and the rate is the rate of the camera. Evidence: the
+  generic camera read 25.73 fps on the OpenCV source of Windows on 2026-12-01, and 10.5 gives 25.74 fps; fake
+  pull sources at 30.00, 29.2 and 28.8 fps read 29.99 to 30.01, 29.21 and 28.81 fps at start-up
+  ([ADR-XJB0](../decisions/entries/XJB0-choices-of-the-slow-flag-lane.md)).
 - Limit: the camera fails when the rate is more than 3 % below or more than 3 % above the mode rate
   [D22]. At a mode rate of 30 fps, a rate from 29.1 to 30.9 passes.
 - The reference is the mode rate (6.3 step 5), not the requested rate [D22].
@@ -978,6 +987,8 @@ Reason: on the C930e the gain read 6 before the stream started and 0 after it st
 - While the check runs, the state is `checking`. A recording cannot start [D33].
 - A camera that fails is `too_slow`. It stays open with its preview, and recording is blocked until a
   later change passes the check [D32].
+- On a source that does not count delivered frames (the OpenCV source), the check gives no verdict. It
+  measures and logs the rate, and the camera goes to `ready` (10.6).
 - A new change while a check runs starts a new check [agent 27].
 - A change can lower the frame rate for a moment while the camera adjusts [D31]. A frame that a camera
   drops after a change is normal, with no warning [D34]. It shows only in the `DISCONTINUITY` flag
@@ -990,6 +1001,8 @@ Reason: on the C930e the gain read 6 before the stream started and 0 after it st
 - A block more than 3 % below the mode rate starts a "slow" period and gives one warning with the
   camera ID and the measured rate. The next block at a normal rate ends the period. Each new slow
   period gives one more warning [agent 28].
+- On a source that does not count delivered frames (the OpenCV source), a block gives no "slow" warning.
+  A block outside the 3 % limit gives the line of 10.7 (10.6).
 - The recording continues [D39].
 
 ### 10.4 Message of a slow camera [D25]
@@ -1024,6 +1037,69 @@ mode rate` ([`camera-requests.md`](camera-requests.md) 1.5a) [ADR-AC5B](../decis
   | -5 | 30 | 30 | 23.1 | 25.74 |
   | -4 | 16.0 | 16.0 | 19.5 | 25.74 |
   | -3 | 8.0 | 8.0 | 14.7 | 25.74 |
+
+### 10.6 A source that does not count delivered frames (the OpenCV source)
+
+The rules of this section come from
+[ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md) (Q1043,
+Q1044, Q1046).
+
+- The formula of 10.1 measures the camera only when the source pushes its frames: `s` counts each frame that
+  the camera delivered, and `t` is the time that the frame came, also when the loop takes it later.
+- The OpenCV source pulls its frames. `s` counts the frames that the loop took, and the driver drops the
+  frames that came while the loop did not read (Windows DirectShow keeps one frame and drops each later frame
+  until the read [M `research/usb_cameras/docs/timestamp_accuracy_options.md`]).
+  Under the gate (5.2), a camera that waits for a slower camera loses frames, and its rate is the rate of the
+  group. A control call or a control read of another camera of the group stops the loop of that camera, and the
+  wait reaches each camera through the gate.
+- Thus a rate that the 10.2 check, an exposure search or a block of 10.3 measures on the OpenCV source is not
+  the rate of the camera. On 2026-12-01 the C922 got the slow text and the flag `add_light` on the OpenCV source
+  of Windows, while it keeps 30 fps from -7 to -5 (10.5). With fake pull sources at 30.00 and 29.2 fps under the
+  gate, the camera at 30.00 fps read 29.1 to 29.2 fps, and the camera at 29.2 fps read 28.6 fps; with a push
+  source both read their own rate ([ADR-XJB0](../decisions/entries/XJB0-choices-of-the-slow-flag-lane.md)).
+- A source tells the loop which kind it is by the class attribute `counts_delivered_frames`:
+  `MediaFoundationSource` and the fake push source have `True`; `OpenCVSource` has `False`. A source with no
+  such attribute counts as `True`.
+- On a source with `counts_delivered_frames` false, the loop gives no rate verdict after the start-up:
+  - The check of 10.2 measures its window as before. It logs the line `Camera <id>: the rate check measures
+    <rate> fps at <mode rate> fps; no rate verdict on this source`, sets `measured_fps` in the status, and the
+    camera goes to `ready`, not `too_slow`, in both directions. Its early decision ends the window, with the
+    same line.
+  - The exposure search drops no value for its rate, measures no value again and sets no `add_light`
+    ([`camera-requests.md`](camera-requests.md) 1.3c).
+  - A block of 10.3 gives no "slow" warning.
+- The start-up check of 10.1 keeps its verdict on each source (10.1).
+- `arrival_ns` of the OpenCV source is `perf_counter_ns()` after `retrieve()` returns, not after `grab()`. On
+  Windows DirectShow, `grab()` returns at once and `retrieve()` waits for the frame, so the stamp after `grab()`
+  was the time that the loop started to wait, up to one frame period early, and late by the age of a frame that
+  was waiting. The stamp after `retrieve()` is the time that the frame is in the hands of the loop. Recorded
+  arrival times of the OpenCV source are now later by the wait of `retrieve()`, up to one frame period. The
+  readers of `arrival_ns` (the rate formula, the preview rate, the recorder, the stall watch of 9.5) need no
+  change: none of them needs the stamp before the retrieve.
+
+### 10.7 The line of a window outside the limit
+
+Each window of a rate check after the start-up whose rate is more than 3 % below or above the mode rate gives
+one log line at level INFO: the window of the 10.2 check, the window that decides a value of the exposure search
+(the longer window when the value is measured again), and a block of 10.3. This holds on each source, also on a
+source that gives no verdict (10.6). The start-up check of 10.1 does not give it ([ADR-XJB0](../decisions/entries/XJB0-choices-of-the-slow-flag-lane.md))
+[ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md) (Q1045).
+
+`Camera <id>: <window> measures <rate> fps at <mode rate> fps: <n> frames taken in <d> s; <g> ms waited at the gate; <w> ms waited in the read; longest gap between takes <gap> ms`
+
+- `<window>` is `the rate check`, `the exposure search at <value>` or `the recording block`.
+- `<rate>` and `<d>` have two decimals, `<mode rate>` has the form `%g`, and `<g>`, `<w>` and `<gap>` are whole
+  milliseconds.
+- `<n>`: the frames that the loop took from frame a (the first frame of the window) to the last taken frame of
+  the window, both included.
+- `<d>`: from the arrival of frame a to the end of the window: the arrival of the frame that ends it, or the time
+  of the decision when no frame came.
+- `<g>`: the time that the loop waited at the gate (5.1 step 1) in the same span. `<w>`: the time of its
+  `read_frame` calls in the same span.
+- `<gap>`: the longest time between the arrival times of two taken frames that follow each other in the window;
+  when the window ends with no frame, also the time from the last taken frame to the decision.
+- A large `<g>` tells that the camera waited for the group. A large `<w>` with a large `<gap>` tells that the
+  camera itself was slow.
 
 ## 11. Controls
 
@@ -1231,7 +1307,8 @@ test list of the encode at capture (2026-11-25).
 - The start-up rules apply to it: warm-up (9.2), the ready limit (9.3), the failed-camera flag
   (section 8) and one rate per group (7.5) [D46].
 - The rate check runs on each OpenCV camera. The reference is the reported rate, or the requested
-  rate (30 fps for "auto") when OpenCV reports no rate [W2].
+  rate (30 fps for "auto") when OpenCV reports no rate [W2]. Only the start-up check gives a verdict there;
+  the later checks give none, on each OS (10.6).
 - The size floor of 22.2 applies to the OpenCV source as the rate floor does [U Q889]: a request for a size
   below the floor is refused in the whole-request check [YQN1 3], and a camera whose open reports a size
   below the floor fails, stage `set mode` [YQN1 4] [NV for Linux and macOS until a certify report].
@@ -1553,6 +1630,9 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-112 | 3a | fake | Frames 2 to 95 arrive together, 94 ms after frame 1. | `ready`, with `measured_fps` within 3 % of 30; no failure of an empty window [agent 26]. |
 | T-CAP-113 | 3a | fake | Two fakes are `ready`; the second delivers 1.6 fps for 12 s, so the first waits at the gate. A live exposure change of the first. | The check ends `ready`, with `measured_fps` within 3 % of 30, not `too_slow` [agent 88]. |
 | T-CAP-114 | 3a | fake | Two fakes are `ready`; then the close of all groups. | `CAMERA_GROUP_PUB_SUB_MANAGERS` has no entry for the group; each subscription queue of the group refuses a `put` (it is closed), and the read end of each subscription queue and of the queue of the setup failures is closed (5.9) [ADR-2SX2]. |
+| T-CAP-176 | 3a | fake | One push fake `ready` in `MANUAL -7`; a live exposure change after which it delivers 15 fps. | `too_slow`; one INFO line of 10.7 for `the rate check`, with 29 to 32 frames taken, 0 ms waited at the gate, at least 1500 ms waited in the read, and a longest gap of 66 to 68 ms ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md), Q1045). |
+| T-CAP-177 | 3a | fake | `OpenCVSource` with a stand-in capture: `grab()` returns at once, `retrieve()` waits 20 ms and records the time when it ends. Read 5 frames. | The `arrival_ns` of each frame is at or after the end of its `retrieve()` (10.6, Q1044). |
+| T-CAP-178 | 3a | fake | One fake pull source (`counts_delivered_frames` false) at 30 fps, `ready`; a recording; during it the fake delivers 20 fps for 5 s. | No "slow during the recording" warning; at least one INFO line of 10.7 for `the recording block` (10.3, 10.6, Q1043). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1563,6 +1643,9 @@ so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
+T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
+([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
+step is 3a, and the counts of 16.6 do not hold them.
 
 ### 16.3 Hardware tests of D49
 
@@ -1828,6 +1911,9 @@ Reasons:
 | T-CAP-112 | runs | runs | runs |
 | T-CAP-113 | runs | runs | runs |
 | T-CAP-114 | runs | runs | runs |
+| T-CAP-176 | runs | runs | runs |
+| T-CAP-177 | runs | runs | runs |
+| T-CAP-178 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests

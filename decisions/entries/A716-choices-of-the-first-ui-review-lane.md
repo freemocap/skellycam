@@ -1,6 +1,6 @@
 # A716 — Choices of the first UI review lane
 
-**Status:** proposed, 2026-12-01 (agent of the lane `dom/ui-review-1`; the user did not decide these points).
+**Status:** accepted, 2026-12-01 (user, Q1047 of [ADR-N5HR](N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md); commit to dom/slow-flag-triage; was proposed, 2026-12-01 (agent of the lane `dom/ui-review-1`; the user did not decide these points)).
 
 ## Decision
 

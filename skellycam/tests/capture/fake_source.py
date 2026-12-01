@@ -33,7 +33,7 @@ import struct
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 
 import cv2
@@ -434,6 +434,8 @@ def with_comment(jpeg, frame_number):
 
 class FakeSource:
     """A push source with a script (section 4.4). See the module docstring."""
+
+    counts_delivered_frames = True  # windows-capture.md 10.6: a push source
 
     def __init__(self, script, *, camera_id="0", link="", clock=None, types=None, log=None, on_read=None):
         self.script = script
@@ -915,6 +917,47 @@ class FakeSource:
             self._deliver_until(time.perf_counter_ns())
 
 
+class PullFakeSource(FakeSource):
+    """The schedule of `FakeSource` behind a pull read, as the OpenCV source (specs/windows-capture.md 10.6):
+    `source_frame_number` counts the frames that the loop took, `arrival_ns` is the clock time when the read starts
+    (the old DirectShow stamp after `grab()`), each frame is a BGR image, the exposure range is not reported, and
+    `counts_delivered_frames` is false. Frames that came while the loop did not read are lost, as in the driver. It
+    holds no lock, so it runs on the virtual clock (ADR-XJB0 item 8)."""
+
+    counts_delivered_frames = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._takes = 0
+        self._images = {}
+
+    def open(self, request):
+        self._takes = 0
+        return super().open(request)
+
+    def read_frame(self, timeout_s):
+        started = self.clock.now_ns()
+        frame = super().read_frame(timeout_s)
+        if frame is None:
+            return None
+        number, self._takes = self._takes, self._takes + 1
+        return replace(frame, payload=self._image(), format="BGR", delivered_len=0, arrival_ns=started,
+                                   sample_ns=self.types.NO_SAMPLE_NS, source_frame_number=number, discontinuity=False)
+
+    @property
+    def replaced_count(self):
+        return 0  # a pull source keeps no waiting place (4.4)
+
+    def exposure_range(self):
+        return None  # OpenCV gives no range
+
+    def _image(self):
+        gray = self._gray()
+        if gray not in self._images:
+            self._images[gray] = np.full((self._mode.height, self._mode.width, 3), 128 if gray is None else gray, np.uint8)
+        return self._images[gray]
+
+
 # ---------------------------------------------------------------------------
 # A fake Media Foundation enumeration for detection (7.1)
 # ---------------------------------------------------------------------------
@@ -957,6 +1000,7 @@ class FakeSourceFactory:
     types: object = None
     on_read: object = None
     full_modes: bool = False
+    source_class: type = FakeSource  # `PullFakeSource` for the OpenCV-like pull read (10.6)
     logs: dict = field(default_factory=dict)
     sources: dict = field(default_factory=dict)
 
@@ -973,7 +1017,7 @@ class FakeSourceFactory:
 
     def __call__(self, config):
         index = self.by_id[config.camera_id]
-        source = FakeSource(self.scripts[index], camera_id=config.camera_id, link=self.links[index],
+        source = self.source_class(self.scripts[index], camera_id=config.camera_id, link=self.links[index],
                             clock=self.clock or RealClock(), types=self.types, log=self.logs[config.camera_id],
                             on_read=self.on_read)
         self.sources[config.camera_id] = source
