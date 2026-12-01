@@ -1,8 +1,8 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/exposure-row.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/exposure-row.test.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { anyAdjusting, copyHeldValues, exposureRowText, normalizeExposureMode, searchBlocked, serverModeRate, serverStatusOf } from './exposure-row.ts';
+import { anyAdjusting, copyHeldValues, exposureRowText, normalizeExposureMode, searchBlocked, serverModeRate, serverStatusOf } from '../../exposure-row.ts';
 
 test('T-REQ-70: a stored RECOMMEND loads as AUTO; AUTO and MANUAL stay; the other fields do not change', () => {
     const stored = (exposure_mode: string) => ({ exposure_mode, exposure: -8, resolution: { width: 1280, height: 720 } });
@@ -16,7 +16,7 @@ test('a stored config with no exposure_mode stays as it is', () => {
     assert.deepEqual(normalizeExposureMode(partial), { exposure: -7 });
 });
 
-const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
+const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
 const texts = (row: { chip: string | null; keys: string[] }) => [row.chip, ...row.keys.map(key => en[key])].filter(Boolean);
 
 test('T-REQ-27: the exposure row texts of 1.8, to the character; no "Found at" text', () => {

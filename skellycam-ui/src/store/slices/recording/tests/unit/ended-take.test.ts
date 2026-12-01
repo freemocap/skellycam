@@ -1,7 +1,7 @@
-// Run: node --experimental-strip-types --test src/store/slices/recording/ended-take.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/recording/tests/unit/ended-take.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endedTakeNotice, recordingAfterAppState, takeErrorText } from './ended-take.ts';
+import { endedTakeNotice, recordingAfterAppState, takeErrorText } from '../../ended-take.ts';
 
 const cameras = [{ id: 'a1b2', index: 2, name: 'Logitech C922' }, { id: 'c3c6', index: 1, name: 'USB Camera' }];
 const summary = { recording_name: 'take_1', number_of_frames: 120 };

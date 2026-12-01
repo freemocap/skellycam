@@ -1257,7 +1257,7 @@ The player owns these tests. They change on the branch that holds the player (`d
 The change of `tile.ts`, `format.ts` and section 8.3 of `specs/player.md` for `frame: null` goes
 with them [Q1].
 
-One test of the demo commits changes too [Q13]: `src/store/slices/cameras/camera-labels.test.ts`
+One test of the demo commits changes too [Q13]: `src/store/slices/cameras/tests/unit/camera-labels.test.ts`
 expects `Camera 1 · USB Camera` and `Camera 5 · Kiyo Pro` in place of `Camera 1 (USB Camera)` and
 `Camera 5 (Kiyo Pro)`. The unit glob of 7.8 runs it in CI.
 

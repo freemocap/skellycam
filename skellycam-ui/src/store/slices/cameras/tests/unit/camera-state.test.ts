@@ -1,8 +1,8 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/camera-state.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/camera-state.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from './camera-state.ts';
-import { pendingCameraChanges } from './camera-updates.ts';
+import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from '../../camera-state.ts';
+import { pendingCameraChanges } from '../../camera-updates.ts';
 
 const group = (alive: boolean, cameras: Record<string, { state?: string | null; failure?: { stage: string; reason: string } | null } | null>) => ({
     alive,

@@ -1,10 +1,10 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/rate-choice.test.ts
+// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/rate-choice.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     chosenRate, groupRate, nextRateChecking, normalizeFramerate, rateCheckingAtResponse, rateChoice, rateFallbackText,
     rateRequestConfigs, replacesDesired, withChosenRate,
-} from './rate-choice.ts';
+} from '../../rate-choice.ts';
 
 test('a stored "auto" rate (-1 or 0) loads as 30, so saved and new cameras request one rate (camera-requests.md 2.2, 2.8)', () => {
     const stored = (framerate: number) => ({ framerate, exposure: -7 });
