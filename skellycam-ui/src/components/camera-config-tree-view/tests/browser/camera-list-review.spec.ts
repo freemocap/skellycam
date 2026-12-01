@@ -25,10 +25,10 @@ async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
     }
 }
 
-/** Four fake cameras; `openIds` are in a group and `ready`. A ticked camera that is not in the group shows "Update Cameras". */
-async function seed(page: Page, openIds: string[]): Promise<void> {
+/** Four fake cameras; `openIds` are in a group and `ready`, except `failed`. A ticked failed camera shows "Update Cameras" (Q1052). */
+async function seed(page: Page, openIds: string[], failed: string[] = []): Promise<void> {
     await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
-    await page.evaluate(ids => window['camera-list'].group(ids), openIds);
+    await page.evaluate(([ids, bad]) => window['camera-list'].group(ids, {failed: bad}), [openIds, failed]);
     await page.waitForTimeout(100);
 }
 
@@ -36,8 +36,8 @@ test('T-REQ-105 the header buttons stay inside the sidebar and right-justified; 
     test.setTimeout(120_000);
     await withPage(async page => {
         const faults: string[] = [];
-        for (const openIds of [['cam0', 'cam1', 'cam2'], ['cam0', 'cam1', 'cam2', 'cam3']]) {
-            await seed(page, openIds);
+        for (const failed of [['cam3'], []]) {
+            await seed(page, ['cam0', 'cam1', 'cam2', 'cam3'], failed);
             for (const width of [560, 800, 1280, 1600]) {
                 await page.setViewportSize({width, height: 900});
                 await page.waitForTimeout(150);
@@ -61,7 +61,7 @@ test('T-REQ-105 the header buttons stay inside the sidebar and right-justified; 
                         auto: auto ? {text: auto.innerText.trim(), icon: !!auto.querySelector('.autoexposure-icon, .loader-icon')} : null,
                     };
                 }, AUTO_NAME);
-                const at = `${width} px, ${openIds.length === 3 ? 'with' : 'no'} Update Cameras`;
+                const at = `${width} px, ${failed.length ? 'with' : 'no'} Update Cameras`;
                 const p = g.panel;
                 for (const b of g.buttons) {
                     if (b.left < p.left - 0.5 || b.right > p.right + 0.5 || b.top < p.top - 0.5 || b.bottom > p.bottom + 0.5) {
@@ -76,7 +76,7 @@ test('T-REQ-105 the header buttons stay inside the sidebar and right-justified; 
                     if (g.auto.text) faults.push(`${at}: the auto-set exposure button shows the text "${g.auto.text}"`);
                     if (!g.auto.icon) faults.push(`${at}: the auto-set exposure button has no icon autoexposure-icon`);
                 }
-                expect(openIds.length === 3 ? g.buttons.length === 5 : g.buttons.length === 4, `${at}: the header buttons ${g.buttons.map(b => b.name).join(', ')}`).toBe(true);
+                expect(failed.length ? g.buttons.length === 5 : g.buttons.length === 4, `${at}: the header buttons ${g.buttons.map(b => b.name).join(', ')}`).toBe(true);
             }
         }
         expect(faults, faults.join('\n')).toEqual([]);
@@ -87,7 +87,7 @@ test('T-REQ-107 each tooltip of the camera list shows in the layer, inside the w
     test.setTimeout(180_000);
     await withPage(async page => {
         const faults: string[] = [];
-        await seed(page, ['cam0', 'cam1', 'cam2']);
+        await seed(page, ['cam0', 'cam1', 'cam2', 'cam3'], ['cam3']);
         for (const width of [560, 800, 1280]) {
             await page.setViewportSize({width, height: 900});
             await page.waitForTimeout(150);

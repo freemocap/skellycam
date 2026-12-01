@@ -362,6 +362,39 @@ def test_t_req_43_a_reselected_camera_searches_alone(monkeypatch, tmp_path):
             assert app.state(camera_id) == "ready"
 
 
+def test_t_req_43_an_added_camera_searches_alone(monkeypatch, tmp_path):
+    """T-REQ-43, 1.3b [H2] (must 6 of ADR-H6MG): two fakes `ready` in `AUTO`, held at -9 and -8; a third that was
+    never in the group is added (a spare place, windows-capture.md 11.3). Only the third camera searches; the two
+    others get no set call and keep their values and their search count; a record start during the search gets 409
+    that names the third camera."""
+    scripts = [FakeScript(brightness=MODEL), FakeScript(brightness=MODEL),
+               FakeScript(brightness=MODEL, hold_first_change=True)]
+    with capture_app(monkeypatch, scripts) as app:
+        ids = app.factory.camera_ids
+        app.detect()
+        held = [auto(app, ids[0], exposure=-9, exposure_found_at_fps=30.0),
+                auto(app, ids[1], exposure=-8, exposure_found_at_fps=30.0)]
+        assert app.apply(held).status_code == 200
+        for camera_id in ids[:2]:
+            app.wait_state(camera_id, "ready")
+        statuses = app.group.cameras.orchestrator.camera_statuses
+        before = {camera_id: len(app.factory.logs[camera_id].settings) for camera_id in ids[:2]}
+        counts = {camera_id: statuses[camera_id].search_count.value for camera_id in ids[:2]}
+        values = {camera_id: app.group.configs[camera_id].exposure for camera_id in ids[:2]}
+        response = app.apply([auto(app, ids[2])])
+        assert response.status_code == 200 and app.state(ids[2]) == "adjusting", response.text
+        refused = app.record_start(tmp_path)
+        assert refused.status_code == 409 and f"camera {ids[2]} is adjusting" in refused.text, refused.text
+        app.factory.sources[ids[2]].release()
+        app.wait_state(ids[2], "ready")
+        assert statuses[ids[2]].search_count.value == 1
+        for camera_id in ids[:2]:
+            assert not [s for s in app.factory.logs[camera_id].settings[before[camera_id]:] if s]
+            assert app.state(camera_id) == "ready"
+            assert statuses[camera_id].search_count.value == counts[camera_id]
+            assert app.group.configs[camera_id].exposure == values[camera_id]
+
+
 def test_t_req_45_manual_never_searches(monkeypatch):
     """T-REQ-45, 1.3b [G1]: one fake in `MANUAL -6`: a connect and a reopen by a rate change. No search; one set
     of -6 at each open; the start-up rate check judges each open; `waiting`, then `ready`."""
@@ -1436,14 +1469,20 @@ def test_the_refusal_of_a_changed_config_names_the_search(monkeypatch):
         app.wait_state(camera_id, "ready", "too_slow")
 
 
-def test_a_camera_that_was_never_in_the_running_group_gets_a_left_out_warning(monkeypatch):
-    """windows-capture.md 11.3 (fix lane F): an apply to a running group that selects a camera that was never in it
-    answers 200 with one `cameras_left_out` item; the camera stays out. The next apply has no such item."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
-        first, second = app.factory.camera_ids
+def test_t_cap_182_a_new_camera_with_no_spare_place_left_gets_a_left_out_warning(monkeypatch):
+    """T-CAP-182, windows-capture.md 11.3 (fix lane F; Q1055 of ADR-H6MG): the first four cameras that were never in
+    the running group join it through its spare places; an apply that selects a fifth answers 200 with one
+    `cameras_left_out` item; that camera stays out. The next apply has no such item."""
+    with capture_app(monkeypatch, [FakeScript() for _ in range(6)]) as app:
+        first, *joiners, second = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(first)]).status_code == 200
         app.wait_state(first, "ready")
+        for camera_id in joiners:
+            response = app.apply([app.config(camera_id)])
+            assert response.status_code == 200, response.text
+            assert not [item for item in response.json()["warnings"] if item["kind"] == "cameras_left_out"]
+            app.wait_state(camera_id, "ready")
         response = app.apply([app.config(first), app.config(second)])
         assert response.status_code == 200, response.text
         items = [item for item in response.json()["warnings"] if item["kind"] == "cameras_left_out"]

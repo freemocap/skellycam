@@ -100,3 +100,89 @@ test('T-REQ-95: a camera of the group whose desired rate differs from the rate o
     ], Object.keys(group), group);
     assert.deepEqual(changes, { retry: [], close: [], add: ['new'], renumber: ['slow'] });
 });
+
+// ---------- Selection while cameras are open (camera-requests.md 1.8; must 1, Q1052 to Q1055, Q1061 of ADR-H6MG) ----------
+
+const cfg = (id: string, over: object = {}) => ({ camera_id: id, use_this_camera: true, framerate: 30, exposure: -7, ...over });
+const row = (id: string, over: object = {}) => ({
+    id, selected: true, inGroup: true, connectionStatus: 'connected', deviceInfo: {}, index: 0, name: id,
+    actualConfig: { camera_index: 0, camera_name: id }, desiredConfig: cfg(id), ...over,
+});
+
+test('T-REQ-110: selectionRequest sends only the pending changes, as opens and closes', async () => {
+    const { selectionRequest } = await import('../../camera-updates.ts');
+    const group = { a: cfg('a', { exposure: -9 }), b: cfg('b', { exposure: -8 }) };
+    const cameras = [
+        row('a'), row('b'),
+        row('new', { inGroup: false, connectionStatus: 'available', desiredConfig: cfg('new', { exposure: -6 }) }),
+    ];
+    assert.equal(selectionRequest(cameras, {}, ['new'], false), null, 'no group: a tick only changes the list');
+    assert.equal(selectionRequest(cameras, group, ['new'], true), null, 'blocked: an apply runs, or a recording');
+    assert.deepEqual(selectionRequest(cameras, group, ['new'], false), { new: cfg('new', { exposure: -6 }) });
+    const unticked = [row('a'), row('b', { selected: false }), cameras[2]];
+    assert.deepEqual(selectionRequest(unticked, group, ['b'], false), { b: cfg('b', { exposure: -8, use_this_camera: false }) });
+    const backAgain = [row('a'), row('b'), row('new', { selected: false, inGroup: false, connectionStatus: 'available' })];
+    assert.equal(selectionRequest(backAgain, group, ['new'], false), null, 'a tick then an untick of a camera not in the group');
+    const virtual = [row('a'), row('v', { inGroup: false, connectionStatus: 'available', deviceInfo: { virtual: true } })];
+    assert.equal(selectionRequest(virtual, group, ['v'], false), null);
+    const failed = [row('a', { connectionStatus: 'error', failure: 'streaming: device removed' }), row('b')];
+    assert.equal(selectionRequest(failed, group, ['a'], false), null, 'a tick never retries a failed camera');
+    const renumbered = [row('a', { index: 3 }), row('b')];
+    assert.deepEqual(selectionRequest(renumbered, group, ['a'], false), { a: cfg('a', { exposure: -9 }) },
+        'the applied config; the number of the detection goes in with applyRequestBody (8.1)');
+    assert.deepEqual(selectionRequest([row('a')], group, ['b'], false), { b: cfg('b', { exposure: -8, use_this_camera: false }) },
+        'an ID of the group with no row is closed');
+    assert.equal(selectionRequest(cameras, group, ['a'], false), null, 'no change for a pending open camera');
+});
+
+test('T-REQ-110 (Q1053): a tick of a camera at 30 fps while the group runs at 60 sends each camera of the group at 30', async () => {
+    const { selectionRequest } = await import('../../camera-updates.ts');
+    const group = { a: cfg('a', { framerate: 60, exposure: -9 }), b: cfg('b', { framerate: 60, exposure: -8 }) };
+    const cameras = [
+        row('a', { desiredConfig: cfg('a', { exposure: -5 }) }), row('b'),
+        row('slow', { inGroup: false, connectionStatus: 'available' }),
+    ];
+    assert.deepEqual(selectionRequest(cameras, group, ['slow'], false), {
+        slow: cfg('slow'),
+        a: cfg('a', { exposure: -9 }),
+        b: cfg('b', { exposure: -8 }),
+    }, 'the applied configs at 30 fps: an edit that the user did not apply does not go');
+});
+
+test('T-REQ-111: the tick of a camera after a detection, the changes sent at once, and a 409 that waits', async () => {
+    const { selectedAfterDetect, pendingAfterDetect, pendingAfterReject } = await import('../../camera-updates.ts');
+    assert.equal(selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, false), true, 'no group: as before');
+    assert.equal(selectedAfterDetect({ virtual: false, inGroup: false }, false), true);
+    assert.equal(selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, true), false, 'Q1061: unticked');
+    assert.equal(selectedAfterDetect({ virtual: false, existingSelected: false, inGroup: true }, true), false, 'the tick of the list stays');
+    assert.equal(selectedAfterDetect({ virtual: true, existingSelected: true, inGroup: false }, false), false);
+    assert.equal(selectedAfterDetect({ virtual: false, inGroup: true }, true), true, 'a camera of the group');
+    const cameras = [row('a', { index: 2 }), row('b'), row('c', { inGroup: false, connectionStatus: 'available', index: 5 })];
+    assert.deepEqual(pendingAfterDetect(cameras, ['a', 'b', 'gone']), ['a', 'gone']);
+    assert.deepEqual(pendingAfterDetect(cameras, []), [], 'no group: nothing to send');
+    assert.deepEqual(pendingAfterReject(['c'], ['a', 'b'], '409'), ['c', 'a', 'b']);
+    assert.deepEqual(pendingAfterReject(['c'], ['a', 'b'], '422'), ['c']);
+    assert.deepEqual(pendingAfterReject([], ['a'], undefined), []);
+});
+
+test('T-REQ-112: the row texts "Opening…" and "Closing…"', async () => {
+    const { selectionRowKey } = await import('../../camera-updates.ts');
+    const at = (over: object) => ({ id: 'x', selected: true, inGroup: true, connectionStatus: 'available', state: undefined, ...over });
+    assert.equal(selectionRowKey(at({ state: 'starting' }), true, false), 'cameraOpening');
+    assert.equal(selectionRowKey(at({ state: 'waiting' }), true, false), 'cameraOpening');
+    assert.equal(selectionRowKey(at({ inGroup: false }), true, true), 'cameraOpening');
+    assert.equal(selectionRowKey(at({ inGroup: false }), true, false), null);
+    assert.equal(selectionRowKey(at({ connectionStatus: 'error', state: 'failed' }), true, true), null);
+    assert.equal(selectionRowKey(at({ selected: false, connectionStatus: 'connected', state: 'ready' }), true, true), 'cameraClosing');
+    assert.equal(selectionRowKey(at({ selected: false, connectionStatus: 'connected', state: 'ready' }), true, false), null);
+    assert.equal(selectionRowKey(at({ state: 'starting' }), false, true), null);
+    const { readFileSync } = await import('node:fs');
+    const en = JSON.parse(readFileSync(new URL('../../../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
+    assert.equal(en.cameraOpening, 'Opening…');
+    assert.equal(en.cameraClosing, 'Closing…');
+});
+
+test('T-REQ-110: the close-all fall back also runs for a tick that the server left out (no spare place, Q1055)', () => {
+    assert.equal(closeAllAndConnect('select' as never, { n: { use_this_camera: true } }, {}), true);
+    assert.equal(closeAllAndConnect('select' as never, { n: { use_this_camera: true } }, { n: {} }), false);
+});
