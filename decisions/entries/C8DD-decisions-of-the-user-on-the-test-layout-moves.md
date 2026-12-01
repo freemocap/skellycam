@@ -1,7 +1,8 @@
 # C8DD — Decisions of the user on the test layout moves, Q995 to Q999 and Q1009 to Q1030
 
-**Status:** accepted, 2026-12-01 (user, Q995 to Q999 and Q1009 to Q1030, relayed by the supervisor; commit to
-dom/test-layout-moves).
+**Status:** absorbed into [`AGENTS.md#test-layout`](../../AGENTS.md#test-layout), 2026-12-01 (commit to dom/test-layout-moves; was
+accepted, 2026-12-01 (user, Q995 to Q999 and Q1009 to Q1030, relayed by the supervisor; commit to
+dom/test-layout-moves)).
 
 ## Decision
 
@@ -63,3 +64,7 @@ The other UI moves of AT2R had no question: `take-route.test.ts` to `tests/unit/
 ## Reason
 
 The words of the user, above.
+
+## Open work
+
+[open-work.md](../open-work.md)

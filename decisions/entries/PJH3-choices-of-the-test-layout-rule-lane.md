@@ -1,6 +1,7 @@
 # PJH3 — Choices of the test layout rule lane
 
-**Status:** accepted, 2026-12-01 (user, Q995 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
+**Status:** absorbed into [`AGENTS.md#test-layout`](../../AGENTS.md#test-layout), 2026-12-01 (commit to dom/test-layout-moves; was
+accepted, 2026-12-01 (user, Q995 of [ADR-C8DD](C8DD-decisions-of-the-user-on-the-test-layout-moves.md); commit to dom/test-layout-moves; was
 proposed, 2026-11-27 (agent of the test layout rule lane, for Q994)).
 
 ## Decision

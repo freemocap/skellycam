@@ -49,21 +49,30 @@ skellycam/tests/
 ├── mocks/
 │   ├── camera_mock.py                     # MockVideoCapture (simula cv2.VideoCapture)
 │   └── test_camera_mock.py                # Pruebas para el mock
-├── test_camera_config.py                  # Logica del modelo CameraConfig
-├── test_camera_config_extended.py         # Pruebas extendidas de configuracion
-├── test_camera_group_manager.py           # Creacion y singleton de CameraGroupManager
-├── test_camera_orchestrator.py            # Pruebas de sincronizacion del orquestador
-├── test_camera_router.py                  # Pruebas de endpoints REST de camara
-├── test_frontend_payload_and_recording.py # Pruebas de creacion de carga binaria y grabacion
-├── test_health.py                         # Pruebas de endpoints de salud y raiz
-├── test_playback.py                       # Pruebas de endpoints de reproduccion
-├── test_pubsub.py                         # Pruebas de publicacion/suscripcion IPC
-├── test_shared_memory.py                  # Pruebas de buffer circular de memoria compartida
-├── test_shutdown.py                       # Pruebas de endpoint de apagado
-├── test_timestamps_and_framerate.py       # Pruebas de marcas de tiempo y velocidad de fotogramas
-├── test_websocket.py                      # Pruebas de conexion y protocolo WebSocket
-├── test_websocket_internals.py            # Pruebas de logica interna del servidor WebSocket
-└── test_worker_lifecycle.py               # Pruebas de ciclo de vida de procesos worker
+├── camera_group/
+│   ├── test_camera_group_manager.py       # Creacion y singleton de CameraGroupManager
+│   ├── test_camera_orchestrator.py        # Pruebas de sincronizacion del orquestador
+│   ├── test_pubsub.py                     # Pruebas de publicacion/suscripcion IPC
+│   └── test_worker_lifecycle.py           # Pruebas de ciclo de vida de procesos worker
+├── capture/
+│   ├── test_camera_config.py              # Logica del modelo CameraConfig
+│   ├── test_camera_config_extended.py     # Pruebas extendidas de configuracion
+│   ├── test_camera_router.py              # Pruebas de endpoints REST de camara
+│   └── test_timestamps_and_framerate.py   # Pruebas de marcas de tiempo y velocidad de fotogramas
+├── capture_timings/
+├── certify/
+├── frame_ring/
+│   └── test_frontend_payload_and_recording.py # Pruebas de creacion de carga binaria y grabacion
+├── playback/
+│   └── test_playback.py                   # Pruebas de endpoints de reproduccion
+├── preview/
+│   ├── test_websocket.py                  # Pruebas de conexion y protocolo WebSocket
+│   └── test_websocket_internals.py        # Pruebas de logica interna del servidor WebSocket
+├── reference_recordings/
+├── server/
+│   ├── test_health.py                     # Pruebas de endpoints de salud y raiz
+│   └── test_shutdown.py                   # Pruebas de endpoint de apagado
+└── take_recorder/
 ```
 
 ### Fixtures Clave de Prueba (conftest.py)
@@ -155,11 +164,11 @@ GitHub Actions se ejecuta en cada push y pull request (`.github/workflows/test.y
    from skellycam.api.http.your_module.your_router import your_router
    SKELLYCAM_ROUTERS = [..., your_router]
    ```
-4. Escribe pruebas en `skellycam/tests/test_your_router.py` usando el fixture `client` de `conftest.py`.
+4. Escribe pruebas en `skellycam/tests/<subject>/test_your_router.py` usando el fixture `client` de `conftest.py`.
 
 ## Agregar una Nueva Prueba
 
-1. Crea un archivo de prueba en `skellycam/tests/test_*.py`.
+1. Crea un archivo de prueba en `skellycam/tests/<subject>/test_*.py`.
 2. Usa el fixture `client` para pruebas de endpoints HTTP/WebSocket.
 3. Usa `mock_camera_group_manager` para pruebas que necesiten interactuar con la gestion de camaras.
 4. Las funciones de prueba asincronas funcionan automaticamente — no se necesita decorador (`asyncio_mode = "auto"`).

@@ -125,21 +125,30 @@ skellycam/tests/
 ├── mocks/
 │   ├── camera_mock.py                     # MockVideoCapture (simulates cv2.VideoCapture)
 │   └── test_camera_mock.py                # Tests for the mock itself
-├── test_camera_config.py                  # CameraConfig model logic
-├── test_camera_config_extended.py         # Extended config tests
-├── test_camera_group_manager.py           # CameraGroupManager creation and singleton
-├── test_camera_orchestrator.py            # Orchestrator synchronization tests
-├── test_camera_router.py                  # Camera REST endpoint tests
-├── test_frontend_payload_and_recording.py # Binary payload creation and recording tests
-├── test_health.py                         # Health and root endpoint tests
-├── test_playback.py                       # Playback endpoint tests
-├── test_pubsub.py                         # IPC publish/subscribe tests
-├── test_shared_memory.py                  # Shared memory ring buffer tests
-├── test_shutdown.py                       # Shutdown endpoint tests
-├── test_timestamps_and_framerate.py       # Timestamp and framerate tracking tests
-├── test_websocket.py                      # WebSocket connection and protocol tests
-├── test_websocket_internals.py            # WebSocket server internal logic tests
-└── test_worker_lifecycle.py               # Worker process lifecycle tests
+├── camera_group/
+│   ├── test_camera_group_manager.py       # CameraGroupManager creation and singleton
+│   ├── test_camera_orchestrator.py        # Orchestrator synchronization tests
+│   ├── test_pubsub.py                     # IPC publish/subscribe tests
+│   └── test_worker_lifecycle.py           # Worker process lifecycle tests
+├── capture/
+│   ├── test_camera_config.py              # CameraConfig model logic
+│   ├── test_camera_config_extended.py     # Extended config tests
+│   ├── test_camera_router.py              # Camera REST endpoint tests
+│   └── test_timestamps_and_framerate.py   # Timestamp and framerate tracking tests
+├── capture_timings/
+├── certify/
+├── frame_ring/
+│   └── test_frontend_payload_and_recording.py # Binary payload creation and recording tests
+├── playback/
+│   └── test_playback.py                   # Playback endpoint tests
+├── preview/
+│   ├── test_websocket.py                  # WebSocket connection and protocol tests
+│   └── test_websocket_internals.py        # WebSocket server internal logic tests
+├── reference_recordings/
+├── server/
+│   ├── test_health.py                     # Health and root endpoint tests
+│   └── test_shutdown.py                   # Shutdown endpoint tests
+└── take_recorder/
 ```
 
 ### Key Test Fixtures (conftest.py)
@@ -231,11 +240,11 @@ GitHub Actions runs on every push and pull request (`.github/workflows/test.yml`
    from skellycam.api.http.your_module.your_router import your_router
    SKELLYCAM_ROUTERS = [..., your_router]
    ```
-4. Write tests in `skellycam/tests/test_your_router.py` using the `client` fixture from `conftest.py`.
+4. Write tests in `skellycam/tests/<subject>/test_your_router.py` using the `client` fixture from `conftest.py`.
 
 ## Adding a New Test
 
-1. Create a test file in `skellycam/tests/test_*.py`.
+1. Create a test file in `skellycam/tests/<subject>/test_*.py`.
 2. Use the `client` fixture for HTTP/WebSocket endpoint tests.
 3. Use `mock_camera_group_manager` for tests that need to interact with camera management.
 4. Async test functions work automatically — no decorator needed (`asyncio_mode = "auto"`).

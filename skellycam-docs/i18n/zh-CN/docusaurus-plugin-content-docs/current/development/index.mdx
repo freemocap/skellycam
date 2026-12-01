@@ -49,21 +49,30 @@ skellycam/tests/
 ├── mocks/
 │   ├── camera_mock.py                     # MockVideoCapture（模拟 cv2.VideoCapture）
 │   └── test_camera_mock.py                # 模拟对象本身的测试
-├── test_camera_config.py                  # CameraConfig 模型逻辑
-├── test_camera_config_extended.py         # 扩展配置测试
-├── test_camera_group_manager.py           # CameraGroupManager 创建和单例
-├── test_camera_orchestrator.py            # 协调器同步测试
-├── test_camera_router.py                  # 摄像头 REST 端点测试
-├── test_frontend_payload_and_recording.py # 二进制负载创建和录制测试
-├── test_health.py                         # 健康检查和根端点测试
-├── test_playback.py                       # 回放端点测试
-├── test_pubsub.py                         # IPC 发布/订阅测试
-├── test_shared_memory.py                  # 共享内存环形缓冲区测试
-├── test_shutdown.py                       # 关闭端点测试
-├── test_timestamps_and_framerate.py       # 时间戳和帧率跟踪测试
-├── test_websocket.py                      # WebSocket 连接和协议测试
-├── test_websocket_internals.py            # WebSocket 服务器内部逻辑测试
-└── test_worker_lifecycle.py               # 工作进程生命周期测试
+├── camera_group/
+│   ├── test_camera_group_manager.py       # CameraGroupManager 创建和单例
+│   ├── test_camera_orchestrator.py        # 协调器同步测试
+│   ├── test_pubsub.py                     # IPC 发布/订阅测试
+│   └── test_worker_lifecycle.py           # 工作进程生命周期测试
+├── capture/
+│   ├── test_camera_config.py              # CameraConfig 模型逻辑
+│   ├── test_camera_config_extended.py     # 扩展配置测试
+│   ├── test_camera_router.py              # 摄像头 REST 端点测试
+│   └── test_timestamps_and_framerate.py   # 时间戳和帧率跟踪测试
+├── capture_timings/
+├── certify/
+├── frame_ring/
+│   └── test_frontend_payload_and_recording.py # 二进制负载创建和录制测试
+├── playback/
+│   └── test_playback.py                   # 回放端点测试
+├── preview/
+│   ├── test_websocket.py                  # WebSocket 连接和协议测试
+│   └── test_websocket_internals.py        # WebSocket 服务器内部逻辑测试
+├── reference_recordings/
+├── server/
+│   ├── test_health.py                     # 健康检查和根端点测试
+│   └── test_shutdown.py                   # 关闭端点测试
+└── take_recorder/
 ```
 
 ### 关键测试 Fixtures（conftest.py）
@@ -155,11 +164,11 @@ GitHub Actions 在每次推送和拉取请求时运行（`.github/workflows/test
    from skellycam.api.http.your_module.your_router import your_router
    SKELLYCAM_ROUTERS = [..., your_router]
    ```
-4. 在 `skellycam/tests/test_your_router.py` 中使用 `conftest.py` 的 `client` fixture 编写测试。
+4. 在 `skellycam/tests/<subject>/test_your_router.py` 中使用 `conftest.py` 的 `client` fixture 编写测试。
 
 ## 添加新测试
 
-1. 在 `skellycam/tests/test_*.py` 中创建测试文件。
+1. 在 `skellycam/tests/<subject>/test_*.py` 中创建测试文件。
 2. 对 HTTP/WebSocket 端点测试使用 `client` fixture。
 3. 对需要与摄像头管理交互的测试使用 `mock_camera_group_manager`。
 4. 异步测试函数自动工作——不需要装饰器（`asyncio_mode = "auto"`）。
