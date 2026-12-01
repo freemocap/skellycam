@@ -74,6 +74,8 @@ export function installTooltipLayer(): void {
     document.addEventListener('pointerout', leave, true);
     document.addEventListener('focusout', leave, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); }, true);
-    document.addEventListener('scroll', () => { if (host) hide(); }, true);
-    window.addEventListener('resize', () => { if (host) hide(); });
+    // A scroll (also the one of a focus that brings its button into view) or a resize places it again
+    const placeAgain = () => { if (host) show(host); };
+    document.addEventListener('scroll', placeAgain, true);
+    window.addEventListener('resize', placeAgain);
 }
