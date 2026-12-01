@@ -28,8 +28,11 @@ choices:
 6. **The line of 10.7.** Level INFO. Every window after the start-up whose rate is outside the 3 % limit gives it,
    on each source, also with no verdict, so that the OpenCV source still shows a slow window. The start-up check
    does not give it: it runs alone and its reason already gives the rate. The gap is measured between the arrival
-   times of taken frames, the quantity that the rate uses. The gate and read waits are measured in each pass of the
-   loop, with no clock read beyond the two of each bracket.
+   times of taken frames, the quantity that the rate uses. The loop adds the gate and read waits in each pass with its
+   own clock (`camera_loop.perf_counter_ns`), always, not only when the capture timings are on: one read before
+   the gate, one before and one after the read. In T-REQ-104 the line tells the two cameras apart: the camera at
+   30 fps waited about 1050 ms at the gate in a window of 1.05 s, and the slow camera waited about 1000 ms in the
+   read.
 7. **No UI change.** The server sends no `too_slow` and no `add_light` for an OpenCV camera after the start-up, and
    `exposureRowText` shows no text without them. No new UI text says that the rate is not checked.
 8. **The test fake.** `PullFakeSource` in `skellycam/tests/capture/fake_source.py` has the schedule of the push

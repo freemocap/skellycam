@@ -137,6 +137,11 @@ class CameraLoop:
         self.last_number = -1
         self.recent_frames: deque[tuple[int, int]] = deque(maxlen=RECENT_FRAMES)  # (sfn, arrival) of taken frames
         self.last_wait_end = 0  # the end of the last wait of the loop at the gate or in `give` (recorder.md 5.2)
+        # 10.7: (sfn, arrival, gate wait total, read wait total) of each taken frame; the totals only grow
+        self.take_log: deque[tuple[int, int, int, int]] = deque(maxlen=RECENT_FRAMES)
+        self.gate_total_ns = self.read_total_ns = 0
+        self.read_started: int | None = None  # the start of the `_read` of `_pass` that runs
+        self.rate_verdict = True  # 10.6: false on a source that does not count delivered frames
         self.stage = "open"
         self.started = False
         self.take_writer: CameraTakeWriter | None = None
@@ -259,16 +264,22 @@ class CameraLoop:
         on = timing.on
         if on:
             t0 = timing.clock()
+        g0 = perf_counter_ns()  # 10.7: the wait at the gate
         if not self.orchestrator.should_grab_by_id(camera_id=self.camera_id):
             time.sleep(0.001)  # no spin at the gate (4.3)
             self.last_wait_end = perf_counter_ns()
+            self.gate_total_ns += self.last_wait_end - g0
             if on:
                 self.gate_ns += self.last_wait_end - t0  # 3.1: the read that exists ends a refused pass
             return
         if on:
             t1 = timing.clock()
             self.gate_ns += t1 - t0
+        self.read_started = perf_counter_ns()
+        self.gate_total_ns += self.read_started - g0
         frame = self._read()
+        self.read_total_ns += perf_counter_ns() - self.read_started
+        self.read_started = None
         t2 = None
         if on:
             retrieve = getattr(self.source, "retrieve_ns", None) if frame is not None and frame.format == "BGR" else None
@@ -304,7 +315,7 @@ class CameraLoop:
             now = perf_counter_ns()
             if check is not None and check["deadline"] is not None and now >= check["deadline"]:
                 # 10.2: no frame came by the deadline, so frame s_a + 59 cannot be in time
-                self._too_slow(rate_check.measured_rate(*check["start"], self.last_number, now))
+                self._too_slow(rate_check.measured_rate(*check["start"], self.last_number, now), check["start"][0], now)
             if self.search is not None:
                 self.search.no_frame(now)
             return None
@@ -324,6 +335,7 @@ class CameraLoop:
         deadline = perf_counter_ns() + READY_LIMIT_NS
         config = self.config
         self.source = self._new_source(config)
+        self.rate_verdict = getattr(self.source, "counts_delivered_frames", True)  # 10.6
         # `searches`: false for the OpenCV source of Linux and macOS (camera-requests.md 1.7); the endpoint reads it
         self.status.update_info(source=getattr(self.source, "name", "fake"),
                                 searches=getattr(self.source, "searches", True))
@@ -332,6 +344,7 @@ class CameraLoop:
                                                  capture_fourcc=config.capture_fourcc))
         self.last_arrival, self.last_number = perf_counter_ns(), -1
         self.recent_frames.clear()  # the source frame numbers start again at each open
+        self.take_log.clear()
         rate = opened.fps_num / opened.fps_den if opened.fps_num > 0 else 0.0
         if rate and not at_floor(rate):
             raise CaptureFailure("set mode", NO_FLOOR_MODE, code="below-floor")  # 14.1: OpenCV reports a rate under the floor
@@ -545,7 +558,9 @@ class CameraLoop:
         self.search_before = {name: getattr(self.config, name) for name in HELD_FIELDS}
         while not self.search_replies.empty():  # a late reply of an earlier search
             self.search_replies.get_nowait()
-        self.search, self.search_final = ExposureSearch(self.reference_rate, None, self.exposure_range), None
+        self.search, self.search_final = ExposureSearch(self.reference_rate, None, self.exposure_range,
+                                                        rate_verdict=self.rate_verdict), None
+        self.search.on_decided = self._search_window  # 10.7
         self.status.update_info(exposure_search=dict(state="running", chosen=None, add_light=False, reason=None,
                                                      trials=[], skipped=[]))
         self.status.set_state("adjusting")
@@ -742,6 +757,7 @@ class CameraLoop:
         self.status.frame_count.value = number
         self.status.replaced_count.value = self.replaced_total + self.source.replaced_count - self.replaced_base
         self.recent_frames.append((frame.source_frame_number, frame.arrival_ns))
+        self.take_log.append((frame.source_frame_number, frame.arrival_ns, self.gate_total_ns, self.read_total_ns))
         self._feed_check(frame.source_frame_number, frame.arrival_ns)
         if self.search is not None:
             self.search.frame(frame.source_frame_number, frame.arrival_ns,
@@ -764,16 +780,17 @@ class CameraLoop:
         if sfn < check["start"][0] + rate_check.CHECK_FRAMES - 1:
             if arrival_ns > check["deadline"]:
                 # 10.2: a later frame came after the deadline, so frame s_a + 59 did not come in time
-                self._too_slow(rate_check.measured_rate(*check["start"], sfn, arrival_ns))
+                self._too_slow(rate_check.measured_rate(*check["start"], sfn, arrival_ns), check["start"][0])
             return
         measured = rate_check.measured_rate(*check["start"], sfn, arrival_ns)
         self.check = None
         self.status.update_info(measured_fps=measured)
+        within = rate_check.within_limit(measured, self.reference_rate)
+        self._log_check(check["start"][0], measured, within)
         if self.signals.empty():  # a newer change starts a new check (agent 27)
-            self.status.set_state("ready" if rate_check.within_limit(measured, self.reference_rate)
-                                  else "too_slow")
+            self.status.set_state("ready" if within or not self.rate_verdict else "too_slow")  # 10.6: no verdict
 
-    def _too_slow(self, measured: float) -> None:
+    def _too_slow(self, measured: float, s_a: int, end_ns: int | None = None) -> None:
         """The early decision of 10.2. Only a frame that did not come decides it: a frame that came in time
         but waits (paused, or at the gate) gives no decision.
 
@@ -783,8 +800,40 @@ class CameraLoop:
         if self.search is not None:
             return
         self.status.update_info(measured_fps=measured)
+        self._log_check(s_a, measured, False, end_ns)
         if self.signals.empty():
-            self.status.set_state("too_slow")
+            self.status.set_state("too_slow" if self.rate_verdict else "ready")  # 10.6: no verdict
+
+    def _log_check(self, s_a: int, measured: float, within: bool, end_ns: int | None = None) -> None:
+        """The log lines of a 10.2 check that decided: the line of 10.7 outside the limit, and the measured rate on a
+        source with no verdict (10.6)."""
+        if not within:
+            self._window_line("the rate check", s_a, measured, end_ns)
+        if not self.rate_verdict:
+            logger.info(f"Camera {self.camera_id}: the rate check measures {measured:.2f} fps at "
+                        f"{self.reference_rate:g} fps; no rate verdict on this source")
+
+    def _search_window(self, value: int, s_a: int, measured: float, end_ns: int | None) -> None:
+        """10.7: the window that decided a value of the exposure search."""
+        if not rate_check.within_limit(measured, self.reference_rate):
+            self._window_line(f"the exposure search at {value}", s_a, measured, end_ns)
+
+    def _window_line(self, window: str, s_a: int, measured: float, end_ns: int | None = None) -> None:
+        """10.7: one line for a rate window outside the limit, from frame `s_a` to the last taken frame, or to
+        `end_ns` when the window ended with no frame."""
+        taken = [entry for entry in self.take_log if entry[0] >= s_a]
+        if not taken:
+            return
+        times = [entry[1] for entry in taken]
+        if end_ns is not None and end_ns > times[-1]:
+            times.append(end_ns)
+        reading = perf_counter_ns() - self.read_started if self.read_started is not None else 0
+        gap = max((b - a for a, b in zip(times, times[1:])), default=0)
+        logger.info(f"Camera {self.camera_id}: {window} measures {measured:.2f} fps at {self.reference_rate:g} fps: "
+                    f"{len(taken)} frames taken in {(times[-1] - times[0]) / 1e9:.2f} s; "
+                    f"{(self.gate_total_ns - taken[0][2]) / 1e6:.0f} ms waited at the gate; "
+                    f"{(self.read_total_ns + reading - taken[0][3]) / 1e6:.0f} ms waited in the read; "
+                    f"longest gap between takes {gap / 1e6:.0f} ms")
 
     def _feed_block(self, frame: CapturedFrame) -> None:
         """10.3: one warning for each slow period of a recording; blocks of 60 delivered frames."""
@@ -797,7 +846,9 @@ class CameraLoop:
         if frame.source_frame_number < self.block[0] + rate_check.BLOCK_FRAMES:
             return
         measured = rate_check.measured_rate(*self.block, frame.source_frame_number, frame.arrival_ns)
-        slow = rate_check.is_slow(measured, self.reference_rate)
+        if not rate_check.within_limit(measured, self.reference_rate):
+            self._window_line("the recording block", self.block[0], measured)
+        slow = self.rate_verdict and rate_check.is_slow(measured, self.reference_rate)  # 10.6: no "slow"
         if slow and not self.slow:
             logger.warning(f"Camera {self.camera_id} is slow during the recording: {measured:.2f} fps")
         self.slow = slow
