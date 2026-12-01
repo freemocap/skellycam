@@ -1,4 +1,4 @@
-"""T-CAP-43, T-CAP-45 to T-CAP-47, T-CAP-49 and T-CAP-50: the source setting, the dependency, the
+"""T-CAP-179 (in place of T-CAP-43), T-CAP-45 to T-CAP-47, T-CAP-49 and T-CAP-50: the source setting, the dependency, the
 Media Foundation module, no compiled extension, and the two "local" tests (specs/windows-capture.md,
 sections 3, 4.3, 5.6, 14.2, 15 and 16.1).
 """
@@ -25,22 +25,29 @@ INTERFACES = ("IMFActivate", "IMFAttributes", "IMFMediaSource", "IMFSourceReader
               "IMFMediaType", "IMFSample", "IMFMediaBuffer", "IAMCameraControl", "IAMVideoProcAmp", "IKsControl")
 
 
-@pytest.mark.skipif(not WINDOWS, reason="the setting chooses the source on Windows only (14.2)")
-def test_t_cap_43_source_setting_on_windows(monkeypatch):
-    """T-CAP-43, section 14.2 [D8, agent 38]: on Windows: no setting, `opencv`, `media_foundation`, a
-    wrong value. OpenCV, OpenCV, Media Foundation, an error that names the allowed values. Runs only
+def test_t_cap_179_media_foundation_is_the_default_on_windows(monkeypatch):
+    """T-CAP-179, section 14.2 [D8, Q1042 of ADR-8KZZ]; replaces T-CAP-43. With the platform `win32`: no setting,
+    an empty value, `opencv`, `media_foundation`, a wrong value give Media Foundation, Media Foundation, OpenCV,
+    Media Foundation, an error that names the allowed values. With `linux` and `darwin`: OpenCV, also with
+    `media_foundation` set. It runs on each system: it sets the platform that `camera_worker` reads. Runs only
     before the last commit of phase 3 (16.1); that commit deletes this test with the setting."""
     worker = product("skellycam.core.camera.camera_worker")
+    monkeypatch.setattr(worker, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.delenv("SKELLYCAM_WINDOWS_CAPTURE", raising=False)
-    assert worker.select_capture_source() == "opencv"
-    monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
-    assert worker.select_capture_source() == "opencv"
-    monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "media_foundation")
     assert worker.select_capture_source() == "media_foundation"
+    for value, source in (("", "media_foundation"), ("opencv", "opencv"), ("media_foundation", "media_foundation")):
+        monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", value)
+        assert worker.select_capture_source() == source, value
     monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "directshow")
     with pytest.raises(ValueError) as error:
         worker.select_capture_source()
     assert "opencv" in str(error.value) and "media_foundation" in str(error.value)
+    for platform in ("linux", "darwin"):
+        monkeypatch.setattr(worker, "sys", SimpleNamespace(platform=platform))
+        monkeypatch.delenv("SKELLYCAM_WINDOWS_CAPTURE", raising=False)
+        assert worker.select_capture_source() == "opencv", platform
+        monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "media_foundation")
+        assert worker.select_capture_source() == "opencv", platform
 
 
 def test_t_cap_45_comtypes_pinned_for_windows_only():

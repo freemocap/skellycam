@@ -35,13 +35,14 @@ def start_method() -> str:
 
 
 def select_capture_source() -> str:
-    """The source on Windows while phase 3 is built (14.2, D8): `SKELLYCAM_WINDOWS_CAPTURE`, default `opencv`.
+    """The source on Windows while phase 3 is built (14.2, D8): `SKELLYCAM_WINDOWS_CAPTURE`, default
+    `media_foundation` (Q1042, ADR-8KZZ); `opencv` is the way back.
 
     Other systems always use OpenCV (14.1).
     """
     if sys.platform != "win32":
         return "opencv"
-    value = os.environ.get("SKELLYCAM_WINDOWS_CAPTURE") or "opencv"
+    value = os.environ.get("SKELLYCAM_WINDOWS_CAPTURE") or "media_foundation"
     if value not in CAPTURE_SOURCES:
         raise ValueError(f"SKELLYCAM_WINDOWS_CAPTURE must be one of {', '.join(CAPTURE_SOURCES)}, not {value!r}")
     return value

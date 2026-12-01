@@ -1737,7 +1737,7 @@ States: **same**; **differs** (how); **n/a** (why); **unknown** (certify must sh
 | D5 (phase order) | differs: phase 7 moves before phase 0 [U] | the same |
 | D6 | same: `V4L2Source` | same: `AVFoundationSource` |
 | D7 (comtypes) | n/a: no dependency | differs: PyObjC (7.2) [U] |
-| D8, U1, T-CAP-43, T-CAP-76, T-CAP-88 | differs: `SKELLYCAM_LINUX_CAPTURE`; OpenCV until a model passes the gate of [cert 11.3] [U] | differs: `SKELLYCAM_MACOS_CAPTURE` |
+| D8, U1, T-CAP-43, T-CAP-76, T-CAP-88, T-CAP-179 | differs: `SKELLYCAM_LINUX_CAPTURE`; OpenCV until a model passes the gate of [cert 11.3] [U] | differs: `SKELLYCAM_MACOS_CAPTURE` |
 | D9 | n/a | n/a |
 | D10, U12, U16 | same: A-13 | same if M-8 holds |
 | D11, D12, D13, W6 | same: A-1, A-2, A-14 | same: M-1, M-2; in use differs (M-11) |
@@ -1798,7 +1798,7 @@ States: **same**; **differs** (how); **n/a** (why); **unknown** (certify must sh
 | 22 (HRESULT map) | differs: T-UNX-12 | differs: T-UNX-32 |
 | 23 (duplicates refused) | differs: T-UNX-08 | differs: T-UNX-42 |
 | 24, 106 (`camera_id` input) | differs: T-UNX-07 | differs: T-UNX-41 |
-| 43, 76 (Windows setting) | differs: T-UNX-61 | differs: T-UNX-61 |
+| 43, 76, 179 (Windows setting) | differs: T-UNX-61 | differs: T-UNX-61 |
 | 45 (pin of comtypes) | differs: T-UNX-63 | differs: T-UNX-63 |
 | 46 (module on the runner) | differs: T-UNX-80, T-UNX-81 | differs: T-UNX-84 to T-UNX-87 |
 | 47 (no compiled extension) | same | same |
