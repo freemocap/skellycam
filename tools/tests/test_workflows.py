@@ -5,7 +5,7 @@
   specs and the Active entries of the decision log name no other uv version.
 - The push runs (Q915 item 4; ADR-PA3A for `test.yml`): `test.yml`, `capture.yml`, `recorder.yml`,
   `player.yml` and `ring-arm64.yml` run on each push to the product branch `dom/native-jpeg`. No workflow
-  names the retired name `dom/integration` (Q1097, Q1134).
+  names the retired name `dom/integration` (ADR-V7TV: Q1097, Q1134).
 - macOS by hand on the product branch (ADR-N14T, ADR-C47T, ADR-QF7V): on a push, `capture-macos` and
   `recorder-macos` do not run; `player-macos` does not run on a push to `dom/native-jpeg` but runs on a pull
   request; `test.yml` runs on Windows and Linux on a push and also on macOS on a pull request. The Windows
