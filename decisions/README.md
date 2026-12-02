@@ -61,6 +61,7 @@ These entries are `accepted`.
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 | [3M79](entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md) | Q1098 to Q1104: merge upstream `development` to our side; port PortAudio on demand; no Rust; only the `close_camera_groups` alias; the import rule | accepted |
+| [QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md) | Q1140, Q1143 to Q1147: Quick Sync out of live code until phase 8, `cv2_jpeg` alone; tests removed; `jpeg_encoder` `cv2`; a throughput check in full certify | accepted |
 
 ### Proposed
 
@@ -96,6 +97,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [G770](entries/G770-choices-of-the-certify-opencv-rate-lane.md) | Certify OpenCV block choices | `certify` | proposed |
 | [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, carried failures at a reopen, Q1053 configs | `skellycam_ui` | proposed |
 | [SE4P](entries/SE4P-choices-of-the-upstream-development-merge-lane.md) | Choices of the upstream merge lane: `-s ours`, the 23 files of the real delta, the forms of the two ports, the OpenCV exposure order, UTF-8 | none | proposed |
+| [E30T](entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md) | Choices of the Quick Sync lane: `FrameEncoder` with no Quick Sync, the twelve rate rows of full certify, the late frame, `no-quick-sync`, one child per case | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
