@@ -1,4 +1,5 @@
 import asyncio
+import asyncio
 import logging
 import multiprocessing
 import threading
@@ -75,7 +76,9 @@ class CameraGroupManager:
     _quick_sync_lock: object = field(default_factory=threading.Lock)  # 22.7 item 8: one check at a time
     encoder_failed: set = field(default_factory=set)  # 22.2 [U Q886]: cameras that fell back from Quick Sync
     _last_statuses: dict = field(default_factory=dict)  # camera_id -> its status of the newest group (Q886)
-    device_changes: int = 0  # windows-capture.md 7.6: the device notifications so far; the UI rescans at a new count
+    device_changes: int = 0  # windows-capture.md 7.6 item 5: the device notifications so far
+    detected_changes: int | None = None  # 7.6 item 5: device_changes at the start of the last detection
+    detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
 
     @property
     def log_capture_times(self) -> bool:
@@ -542,6 +545,21 @@ class CameraGroupManager:
         """A camera was plugged in or out (windows-capture.md 7.6 item 5): only the count changes, no camera opens."""
         self.device_changes += 1
 
+    def held_camera_ids(self) -> set:
+        """7.6 item 13: the cameras that this session holds as failed or dead; a rescan does not activate them."""
+        held = set(self.closed_failures)
+        for group in list(self.camera_groups.values()):
+            held |= set(group.cameras.removed_failed)
+            held |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
+                     if status.state in ("failed", "dead")}
+        return held
+
+    def recording(self) -> bool:
+        """A take runs or starts in a group (D36); 7.6 item 15: no rescan then."""
+        return any(group.take is not None or group.take_busy or any(
+            status.recording_in_progress.value for status in list(group.cameras.orchestrator.camera_statuses.values()))
+            for group in list(self.camera_groups.values()))
+
     def to_state_dict(self) -> dict[CameraGroupIdString, dict]:
         """Convert the CameraGroupManager to a serializable state dictionary."""
         return {
@@ -549,6 +567,7 @@ class CameraGroupManager:
                 cg_id: cg.to_state().model_dump() for cg_id, cg in self.camera_groups.items()
             },
             "device_changes": self.device_changes,
+            "detected_changes": self.detected_changes,
         }
 
 

@@ -4,6 +4,7 @@ Shared test fixtures for the skellycam test suite.
 Builds a lightweight FastAPI app with the same routes as the real app
 but WITHOUT the heavy lifespan (bytecode compilation, logging setup, etc).
 """
+import asyncio
 import multiprocessing
 
 # unix-capture.md 4.12 [ADR-HQE5]: the test session sets "spawn" first, as the entry point of the app does.
@@ -96,6 +97,7 @@ def mock_camera_group_manager():
 
     # Sync methods
     mgr.closing = False  # the preview sender of each connection reads it (preview-4b.md 3.2)
+    mgr.detect_lock = asyncio.Lock()  # windows-capture.md 7.6 item 12: the detect endpoint holds it
     mgr.to_state_dict = MagicMock(return_value={"camera_groups": {}})
     mgr.camera_groups = {}
     # capture-timings.md 6.3: the switch is off (the `capture_timings` message of the websocket encodes this body)

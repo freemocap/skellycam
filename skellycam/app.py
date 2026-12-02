@@ -62,26 +62,27 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     device_notifier = DeviceNotifier(lambda: get_or_create_camera_group_manager(app).device_changed())
     device_notifier.start()
 
-    yield
+    try:
+        yield
+    finally:  # 7.6 item 7: also when the lifespan ends with an exception
+        # ===== SHUTDOWN =====
+        logger.api("SkellyCam API shutting down...")
+        device_notifier.stop()  # 7.6 item 7: first, so that no rescan starts during the close
 
-    # ===== SHUTDOWN =====
-    logger.api("SkellyCam API shutting down...")
-    device_notifier.stop()  # 7.6 item 7: first, so that no rescan starts during the close
+        shutdown_telemetry()
 
-    shutdown_telemetry()
+        # A running take ends through the take level before the kill flag (recorder.md 8.1). Ctrl-C comes here
+        # too: uvicorn ends the server, and __main__ sets the flag after it. A close of `/shutdown` that runs ends
+        # first: two closes at the same time race. The second call then closes only a group whose close raised.
+        shutdown_task = getattr(app.state, "shutdown_task", None)
+        if shutdown_task is not None:
+            await shutdown_task
+        await close_camera_groups_before_exit()
 
-    # A running take ends through the take level before the kill flag (recorder.md 8.1). Ctrl-C comes here
-    # too: uvicorn ends the server, and __main__ sets the flag after it. A close of `/shutdown` that runs ends
-    # first: two closes at the same time race. The second call then closes only a group whose close raised.
-    shutdown_task = getattr(app.state, "shutdown_task", None)
-    if shutdown_task is not None:
-        await shutdown_task
-    await close_camera_groups_before_exit()
+        # Then set the flag — __main__ owns the WorkerRegistry and calls shutdown_all()
+        app.state.global_kill_flag.value = True
 
-    # Then set the flag — __main__ owns the WorkerRegistry and calls shutdown_all()
-    app.state.global_kill_flag.value = True
-
-    logger.success("SkellyCam API shutdown complete - Goodbye! 👋")
+        logger.success("SkellyCam API shutdown complete - Goodbye! 👋")
 
 
 def create_fastapi_app(

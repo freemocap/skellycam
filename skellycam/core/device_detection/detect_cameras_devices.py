@@ -46,6 +46,7 @@ class CameraDeviceInfo(BaseModel):
     capture_modes: list[CaptureModeEntry] = []  # spec 7.4, 22.2 [V1]: every native type; [] with the OpenCV detection
     virtual: bool = False  # ADR-PDD3 W5: detection shows a virtual camera; a request cannot select it
     modes_read: bool = False  # the native mode list was read: [] then means no mode at the floor (7.5)
+    needs_detect: bool = False  # windows-capture.md 7.6 items 13, 14: a rescan did not read its modes
     usb_link: str = "unknown"  # "USB 3", "USB 2", "USB 1" or "unknown"
     # unix-capture.md 4.2 item 8: the native backend, the identity source, and the result of certify for the model
     backend: str | None = None  # "v4l2", "avfoundation", "media-foundation"; None for the OpenCV detection
@@ -106,7 +107,8 @@ def _add_usb_links(cameras: list[CameraDeviceInfo]) -> list[CameraDeviceInfo]:
 
 
 def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virtual:bool=True,
-                             modes: bool = True, known: dict | None = None) -> list[CameraDeviceInfo]:
+                             modes: bool = True, known: dict | None = None,
+                             hold: frozenset = frozenset()) -> list[CameraDeviceInfo]:
     """
     Detects available cameras using the cv2_enumerate_cameras package.
     Returns a list of CameraInfo objects for each detected camera.
@@ -115,13 +117,14 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
     False it lists the devices only and activates none; elsewhere detection activates no camera in any case. With
     `modes` False no USB link is looked up either: the caller (the check after a failed start) uses the links of the
     detection before. `known` (the last detection result, by `camera_id`): on Windows, a camera of it whose modes were
-    read is not activated again; its modes come from it (windows-capture.md 7.6 item 6, Q1060).
+    read is not activated again; its modes come from it (windows-capture.md 7.6 item 6, Q1060). A camera of `hold` is
+    not activated (7.6 item 13).
     """
     if platform.system() == "Windows":
         # Windows only, and it can load comtypes (U18): import it only here.
         from skellycam.core.camera.capture.media_foundation.detect import detect_media_foundation_cameras
         from skellycam.core.camera.capture.camera_checks import mark_devices
-        cameras = detect_media_foundation_cameras(modes=modes, known=known) if known else detect_media_foundation_cameras(modes=modes)
+        cameras = detect_media_foundation_cameras(modes=modes, known=known, hold=hold)
         return mark_devices(_add_usb_links(cameras) if modes else cameras)
     if backend_id is None:
         backend = determine_opencv_camera_backend()
