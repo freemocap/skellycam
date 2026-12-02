@@ -1,4 +1,4 @@
-"""T-CAP-180, T-CAP-181 and T-CAP-183: the spare places of a group (specs/windows-capture.md 5.2, 8.3 and 11.3; Q1055
+"""T-CAP-180, T-CAP-181, T-CAP-183 to T-CAP-186: the spare places of a group (specs/windows-capture.md 5.2, 8.3 and 11.3; Q1055
 of ADR-H6MG). T-CAP-182 is in test_camera_requests.py, beside the other test of `cameras_left_out`."""
 
 import itertools
@@ -155,3 +155,44 @@ def test_t_cap_185_a_joining_camera_writes_its_restore_file(monkeypatch, tmp_pat
         assert entry["record"]["before"]["exposure"] == [True, True, -6]
     finally:
         app.close()
+
+
+def test_t_cap_186_the_failed_cameras_of_a_closed_group_are_carried_into_the_reopen(monkeypatch):
+    """T-CAP-186, 11.3 [U Q1078]: after a close of all groups, an apply with `carry_failures` puts the camera that was
+    `dead` into the new group as `dead`, with its failure, no camera process and no open; a healthy camera opens; a
+    retry opens the carried camera in its place. With no flag (Close All, then Connect) the camera opens."""
+    scripts = [FakeScript(), FakeScript(removed_after_frame=120)]
+    with capture_app(monkeypatch, scripts) as app:
+        first, second = app.factory.camera_ids
+        ready_app_steps_until_dead(app, first, second)
+        opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (first, second)}
+        assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
+        response = app.apply([app.config(first), app.config(second)], carry=True)
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        assert app.factory.logs[first].opens.value == opens[first] + 1, "a healthy camera is a plain open"
+        assert app.state(second) == "dead" and app.status(second)["failure"]["code"] == "device-removed"
+        assert second not in app.group.cameras.camera_workers, "no camera process"
+        assert app.factory.logs[second].opens.value == opens[second], "no open"
+        state = app.manager.to_state_dict()
+        assert any(group["cameras"].get(second, {}).get("status", {}).get("state") == "dead" for group in state["camera_groups"].values())
+        assert app.apply([app.config(second, use_this_camera=False)]).status_code == 200  # an untick, then a tick
+        assert app.apply([app.config(second)]).status_code == 200
+        assert app.state(second) == "dead" and app.factory.logs[second].opens.value == opens[second]
+        response = app.apply([app.config(second)], retry=[second])
+        assert response.status_code == 200, response.text
+        app.wait(lambda: app.factory.logs[second].opens.value == opens[second] + 1, "the retry opens it")
+    with capture_app(monkeypatch, scripts) as app:
+        first, second = app.factory.camera_ids
+        ready_app_steps_until_dead(app, first, second)
+        opens = app.factory.logs[second].opens.value
+        assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
+        assert app.apply([app.config(first), app.config(second)]).status_code == 200
+        app.wait(lambda: app.factory.logs[second].opens.value == opens + 1, "no flag: a new start")
+
+
+def ready_app_steps_until_dead(app, first, second):
+    app.detect()
+    assert app.apply([app.config(first), app.config(second)]).status_code == 200
+    app.wait_state(first, "ready")
+    app.wait_state(second, "dead")

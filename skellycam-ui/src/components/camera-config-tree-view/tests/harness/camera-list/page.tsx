@@ -15,7 +15,7 @@ import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/Cam
 import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
-import {serverStateReceived} from '@/store/slices/connection/connection-slice';
+import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera} from '@/store/slices/cameras/cameras-types';
 import type {AppStateMessage} from '@/store/slices/connection/connection-types';
@@ -120,7 +120,7 @@ const cameraList = {
     /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is
      * kept, in order. `leaveOut`: cameras that the answer leaves out (a group with no spare place). The close of all
      * cameras is answered at once, and the answers after it start from no group. */
-    applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]}; release: (status?: number) => void}[],
+    applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}; release: (status?: number) => void}[],
     closedAll: false,
     detects: [] as (() => void)[],
     releaseDetect(i: number): void {
@@ -159,7 +159,11 @@ const cameraList = {
             }}));
         };
     },
-    sentApplies(): {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]}[] {
+    /** T-REQ-126: the websocket to the server is lost (serverDisconnected), as at a reload or a server restart. */
+    disconnect(): void {
+        store.dispatch(serverDisconnected());
+    },
+    sentApplies(): {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}[] {
         return cameraList.applies.map(apply => apply.body);
     },
     releaseApply(i: number, status = 200): void {
