@@ -59,6 +59,7 @@ These entries are `accepted`.
 | [318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) | Q942 to Q955: SKZ8, W3VD, FP47, CM9S, C47T and WP77 (in part) accepted; three locales; Q950 marks; later lanes; Q946 open | accepted |
 | [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
+| [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 
 ### Proposed
 
@@ -91,7 +92,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls | none | proposed |
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
-| [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | `capture` | proposed |
+| [G770](entries/G770-choices-of-the-certify-opencv-rate-lane.md) | Certify OpenCV block choices | `certify` | proposed |
 | [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, carried failures at a reopen, Q1053 configs | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,

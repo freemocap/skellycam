@@ -1344,6 +1344,15 @@ test list of the encode at capture (2026-11-25).
 
 ## 14. The OpenCV source
 
+The retry count of an open [U Q1091, [ADR-V54P](../decisions/entries/V54P-opencv-block-decisions.md)]: `OpenCVSource.open_retries` is the count of retries
+of a failed open or a failed first read (`retry_count` of `create_cv2_video_capture`). Its default is 5, and with
+the default the source makes the same call as before the setting existed. Only the probe of
+[`certify.md`](certify.md) 10.8 sets 0 on its own source, so that a camera that gives no first frame is opened one
+time, not six times. The user accepted this change of capture code, which departs from the letter of Q1068 ("no
+capture code change"). The stated risk: with a single open, a healthy camera whose first frame comes later than the
+first-read wait of its backend (about 1 s on Windows; the Kiyo Pro was measured at 0.82 to 0.91 s) is reported
+"wedged, please replug" falsely.
+
 ### 14.1 Linux and macOS [D46]
 
 - The OpenCV source stays on Linux and macOS, with the JPEG re-encode of [ring 2.3, 8.8] [D6].
