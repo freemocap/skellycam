@@ -21,7 +21,7 @@ RATE = "skellycam.core.certify.opencv_rate"
 MODE = ((1280, 720, 30, 1, "MJPG"),)
 VALUES = tuple(range(-12, -4))
 LINUX_UNITS = (2, 5, 10, 20, 39, 78, 156, 313)
-ROWS = ("opencv-rate:auto", "opencv-rate:sweep", "opencv-rate:chosen")
+ROWS = ("opencv-rate:auto", "opencv-rate:sweep", "opencv-rate:chosen", "opencv-controls")  # Q1082
 
 
 def key(value):
@@ -357,7 +357,7 @@ def test_t_cert_158_the_rule_is_one_function():
 # ---------------------------------------------------------------------------
 
 def test_t_cert_159_an_open_that_fails(tmp_path, backend):
-    """T-CERT-159: `auto` `not-run` `open-failed`; the two other rows `not-run` `prior-check-failed`; no cleanup."""
+    """T-CERT-159: `auto` `not-run` `open-failed`; the other rows `not-run` `prior-check-failed`; no cleanup."""
     factory = fakes(script(fail_opens=(1,)))
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     report = block("full", tmp_path, factory, devices)
@@ -771,3 +771,48 @@ def test_t_cert_162_the_controls_of_an_iphone(tmp_path, backend):
     assert report["details"]["opencv"]["cameras"][0]["name"] == "iPhone used as camera"
     settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
     assert settings[-1]["exposure"].auto is True
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-168: the controls row of each camera (Q1082)
+# ---------------------------------------------------------------------------
+
+class Webcam(Phone):
+    """A webcam (not an iPhone) whose OpenCV capture reads and accepts each control, and puts each back."""
+
+    def open(self, request):
+        opened = super().open(request)
+        self._capture.refuse, self._capture.sticky = set(), set()
+        self._capture.props[cv2.CAP_PROP_BRIGHTNESS] = 128
+        return opened
+
+
+@pytest.mark.parametrize("source_class", [Webcam, PullFakeSource])
+def test_t_cert_168_each_camera_has_the_controls_row(tmp_path, backend, source_class):
+    """T-CERT-168, Q1082: four rows in this order; the controls row is `record-only` with the controls only; each
+    change is back (a capture with no controls: none tried); the camera ends on its own auto exposure."""
+    factory = fakes(c922_like(LINUX_UNITS), source_class=source_class)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices)
+    assert_valid(report)
+    label = opencv_label(devices[0])
+    assert [c["name"] for c in report["checks"] if c["name"].startswith(label)] == [f"{label}:{r}" for r in ROWS]
+    row = by_name(report)[f"{label}:opencv-controls"]
+    assert (row["result"], row["reason"]) == ("record-only", None), row
+    n = row["numbers"]
+    assert "measured_fps" not in n and "brightness" not in n, n
+    names = ("exposure", "auto_exposure", "gain", "brightness", "fps", "frame_size", "format")
+    if source_class is Webcam:
+        assert all(n[f"{c}_accepted"] is True and n[f"{c}_restored"] is True for c in names), n
+    else:
+        assert all(n[f"{c}_accepted"] is None and n[f"{c}_restored"] is None for c in names), n
+    assert report["cleanup"] == []
+    settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
+    assert settings[-1]["exposure"].auto is True
+
+
+def test_t_cert_168_the_plan_lists_four_rows_and_an_iphone_one():
+    """T-CERT-168: the names of a camera of the rate rows and of an iPhone."""
+    catalog = product(CATALOG)
+    assert catalog.opencv_names("cam.opencv.feed-0001.0", "rate") == [f"cam.opencv.feed-0001.0:{r}" for r in ROWS]
+    assert catalog.opencv_names("cam.opencv.nousb-nousb.0", "phone") == ["cam.opencv.nousb-nousb.0:opencv-controls"]
