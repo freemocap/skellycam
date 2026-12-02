@@ -1300,6 +1300,21 @@ The rules:
    server; the console window of the server (`console=True` of `skellycam.spec`) shows as it showed under
    `cmd.exe`. Not tried; the user tries the packaged app by hand.
 
+### 9.4 The import of the server and the close name of FreeMoCap
+
+Added on 2026-12-02 ([ADR-3M79](../decisions/entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md),
+choices [ADR-SE4P](../decisions/entries/SE4P-choices-of-the-upstream-development-merge-lane.md)).
+
+1. **PortAudio on demand [U Q1099].** The server imports and starts without PortAudio. Only
+   `get_available_microphones` (`skellycam/core/device_detection/detect_microphone_devices.py`) imports
+   `sounddevice`, in its body, at the first microphone detection. With no PortAudio, only that request fails.
+2. **The close name of FreeMoCap [U Q1102].** `close_camera_groups` of
+   `skellycam/core/camera_group/camera_group_manager.py` is the same function as `close_camera_groups_before_exit`.
+   FreeMoCap calls `await close_camera_groups()` at its exit. No other name of the old imports of FreeMoCap is kept.
+3. **Tests.** `skellycam/tests/take_recorder/test_server_import.py`: a child process with `sounddevice` made
+   unimportable imports `skellycam.__main__` and `skellycam.app`, makes the app and gets `/health`; the microphone
+   detection lists the inputs of a fake `sounddevice`; `close_camera_groups` is `close_camera_groups_before_exit`.
+
 ## 10. Connection to the shared loop (after step 3a)
 
 The module stays apart from the loop until step 3a of phase 3 is joined [R10]. Then one connection
