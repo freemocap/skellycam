@@ -1329,7 +1329,10 @@ The test writer checks each name and path on `dom/integration` first [S].
   The test names no package: it finds each folder with an `__init__.py` in the root or in `src/`, except
   `tools`, and parses each `.py` file of `tools/` with `ast`. It does not find a dynamic import
   (`importlib.import_module`, `__import__`, `spec_from_file_location`) or a `python -m <package>` call, and it
-  checks only the packages of the repository, not the third-party dependencies of the product. `capture.yml`
+  checks only the packages of the repository, not the third-party dependencies of the product. It does not find
+  a namespace package with no `__init__.py`, a package in `src/<org>/<pkg>`, or a product that is one module
+  file. It finds `import x`, `import x.y as z` and `from x.y import z`, also in a function, and it ignores a
+  relative import; a second test checks these forms on a fixed text (ADR-6MMJ items 1, 9). `capture.yml`
   has no `tools/` path and no `tools/` test in its selections; `player.yml` does not change
   ([ADR-6MMJ](../decisions/entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) items 1, 4, 9).
 

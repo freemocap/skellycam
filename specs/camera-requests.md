@@ -77,7 +77,7 @@ folder of the component. It uses fake cameras in the store and no server
 [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). The harness page
 `camera-list` copies the sidebar of the app: it mounts the real `CameraConfigSidebarPanel` in the panel group of
 `BasePanelLayout.tsx` (panel sizes 24 and 60, the same classes) and the wrappers of `LeftSidePanelContent.tsx`, not
-the whole app. A change of the panel sizes or of the wrappers in the app also changes the page. A test sets the
+the whole app. A change of the panel sizes or of the wrappers in the app must also be made in the page. A test sets the
 window size with `setViewportSize`, not with a window resize [ADR-A716 items 1, 2].
 
 In the UI, each text that names a camera uses the form `Camera <list number> · <name>`
@@ -753,7 +753,7 @@ What the OpenCV source can do:
   list are as wide as the widest option, whatever option is selected. No option text is cut
   [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). Only these
   two drop-downs set `fitWidest`. Each other `NameDropdownSelector` (microphone, connection, server
-  executable, `CameraConfigResolution`) keeps its width, so a long device name does not widen its panel; its
+  executable, `CameraConfigResolution`) is not widened to its widest option, so a long device name does not widen its panel; its
   trigger wraps its text in an inline-grid span, and in a narrow parent the text ends in an ellipsis
   [ADR-B4CD items 9, 17].
 - Each camera row (`CameraTreeItem.tsx`):
