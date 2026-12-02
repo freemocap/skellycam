@@ -1,6 +1,15 @@
 # QT8V — Decisions of the user on Quick Sync out of live capture (Q1140, Q1143 to Q1147)
 
-**Status:** accepted, 2026-12-02 (user, Q1140, Q1143 to Q1147; relayed by the supervisor; commit to dom/qsv-out).
+**Status:** absorbed into
+[`specs/windows-capture.md#132-frames`](../../specs/windows-capture.md#132-frames),
+[`specs/windows-capture.md#162-test-list`](../../specs/windows-capture.md#162-test-list),
+[`specs/windows-capture.md#222-rules-of-step-3b`](../../specs/windows-capture.md#222-rules-of-step-3b),
+[`specs/windows-capture.md#223-test-list-of-the-encode-at-capture`](../../specs/windows-capture.md#223-test-list-of-the-encode-at-capture),
+[`specs/windows-capture.md#227-the-quick-sync-check-in-a-child-process-q879`](../../specs/windows-capture.md#227-the-quick-sync-check-in-a-child-process-q879),
+[`specs/certify.md#362-the-check-catalogue-for-each-level`](../../specs/certify.md#362-the-check-catalogue-for-each-level),
+[`specs/capture-timings.md#102-test-list`](../../specs/capture-timings.md#102-test-list),
+2026-12-02 (commit to dom/qsv-out; was accepted, 2026-12-02 (user, Q1140, Q1143 to Q1147; relayed by the
+supervisor)).
 
 ## Decision
 

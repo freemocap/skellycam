@@ -61,7 +61,6 @@ These entries are `accepted`.
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 | [3M79](entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md) | Q1098 to Q1104: merge upstream `development` to our side; port PortAudio on demand; no Rust; only the `close_camera_groups` alias; the import rule | accepted |
-| [QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md) | Q1140, Q1143 to Q1147: Quick Sync out of live code until phase 8, `cv2_jpeg` alone; tests removed; `jpeg_encoder` `cv2`; a throughput check in full certify | accepted |
 
 ### Proposed
 
