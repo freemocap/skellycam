@@ -10,13 +10,14 @@ Q1081 are about the lane `dom/tick-to-open` (the choices of
 [ADR-H6MG](H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)):
 
 1. **Q1077.** Each tick and untick is sent as its own change, one request at a time. Quick ticks made while a request
-   runs join into the next one. The last state clicked always wins. A 409 is sent again at the next live state. Any
-   other failure is shown and not sent again.
+   runs join into the next one. The last state clicked always wins. A 409 is sent again about a second later (at the
+   next live state). Any other failure is shown and not retried.
 2. **Q1078.** A tick never reopens a `failed` or `dead` (wedged) camera. An untick then a tick brings it back still
    failed. The close and reopen of all cameras when no spare place is left does not reopen it either. Only "Update
    Cameras" (an explicit retry) reopens it.
-3. **Q1079.** Detect while cameras are open: a camera whose number or name changed is updated at once, with no
-   reopen. A camera that Detect no longer finds is closed and shown unticked.
+3. **Q1079.** "Detect while cameras are open: a camera whose number or name changed is updated at once without a
+   reopen; a camera Detect no longer finds is closed and shown unticked." The list drops the row of a camera that
+   Detect no longer finds, so "shown unticked" is not built; it is an open question (open-work.md).
 4. **Q1080.** A group takes 4 cameras that were not in it when it opened, with no change to the others. A place is not
    given back at an untick. A fifth new camera closes and reopens all cameras once. "Close All" and a new connect
    reset the count.
