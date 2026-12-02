@@ -8,8 +8,8 @@
   names the retired name `dom/integration` (ADR-V7TV: Q1097, Q1134).
 - macOS by hand on the product branch (ADR-N14T, ADR-C47T, ADR-QF7V): on a push, `capture-macos` and
   `recorder-macos` do not run; `player-macos` does not run on a push to `dom/native-jpeg` but runs on a pull
-  request; `test.yml` runs on Windows and Linux on a push and also on macOS on a pull request. The Windows
-  and Linux jobs have no job condition.
+  request; `test.yml` runs on Windows and Linux on a push and also on macOS on a pull request to `main` or
+  `development`. The Windows and Linux jobs and the arm64 job `ring-portable` have no job condition.
 - The type check of the UI test code (Q897): the job `frontend-typecheck` of `test.yml` also runs
   `npx tsc -p tsconfig.tests.json --noEmit`. `skellycam-ui/tsconfig.tests.json` extends the root
   `tsconfig.json`, includes `src` and excludes nothing, so it checks the test folders that the root
@@ -97,6 +97,7 @@ BY_HAND = "github.event_name == 'workflow_dispatch'"
         ("player.yml", "player-macos", f"{BY_HAND} || github.ref != 'refs/heads/dom/native-jpeg'"),
         ("test.yml", "backend-tests", None),
         ("test.yml", "frontend-typecheck", None),
+        ("ring-arm64.yml", "ring-portable", None),
     ],
 )
 def test_macos_runs_only_by_hand_on_a_push_to_the_product_branch(workflow: str, job: str, condition: str | None) -> None:
@@ -107,6 +108,11 @@ def test_a_push_runs_the_test_suite_on_windows_and_linux_only() -> None:
     matrix = "os: ${{ fromJSON(github.event_name == 'push' && '[\"ubuntu-24.04\", \"windows-2025\"]' || "
     matrix += "'[\"ubuntu-24.04\", \"windows-2025\", \"macos-15\"]') }}"
     assert matrix in (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
+
+
+def test_a_pull_request_runs_the_player_and_the_test_suite() -> None:
+    assert "\n  pull_request:\n    paths:\n" in (WORKFLOWS / "player.yml").read_text(encoding="utf-8")
+    assert "\n  pull_request:\n    branches: [main, development]\n" in (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
 
 
 def test_the_ui_test_code_has_a_type_check() -> None:

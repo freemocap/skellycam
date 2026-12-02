@@ -11,12 +11,14 @@ freemocap pins". "Yes" accepts each recommendation. Q1134 replaces the timing of
 
 1. The product branch is `dom/native-jpeg`. The main folder `skellycam` has it checked out. FreeMoCap pins it, and
    its PR goes to upstream `development`.
-2. **Q1095.** `dom/native-jpeg` takes `dom/integration` by a merge into the existing branch, with no force-push.
+2. **Q1095.** "make `dom/native-jpeg` by merging `dom/integration` into the existing branch (no force-push); the
+   two old FTC3 diagnostic commits stay in history; on conflict keep integration's version; first check that the
+   old commits were redone in integration". What the merge did: item 4 of
+   [ADR-Q36X](Q36X-choices-of-the-rename-to-dom-native-jpeg.md).
 3. **Q1096.** The research checkout is in `../skellycam-research`, on `dom/research`.
 4. **Q1097.** The name `dom/integration` is retired. The workflow triggers and the two test files name
    `dom/native-jpeg`. Delete the local `dom/integration`. The copy on the fork stays until the user says.
-5. Pushed entries keep their old mentions. An older entry, or a history sentence in a spec, that names
-   `dom/integration` means the same branch.
+5. Pushed decision entries keep their old mentions of `dom/integration`.
 
 ## Reason
 
