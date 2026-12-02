@@ -24,6 +24,7 @@ import {
     withChosenRate,
 } from './rate-choice';
 import { labelText } from './camera-labels';
+import { keepTicks, pendingAfterDetect, pendingAfterReject } from './camera-updates';
 
 /** One rate for each camera (camera-requests.md 2.2, 2.8): the desired config of each camera gets it. */
 const anyBusy = (state: CamerasState) => state.cameras.some(camera => BUSY_STATES.includes(camera.state ?? ''));
@@ -61,7 +62,30 @@ const initialState: CamerasState = {
     rateNote: null,
     rateFallbackSeen: null,
     rateChecking: false,
+    selectionPending: [],
+    selectionSending: [],
+    selectionWaitsForState: false,
+    selectionAnswered: {},
+    noSpareNote: null,
+    loading: 0,
+    closeCount: 0,
+    applyCloseCount: 0,
 };
+
+/** An apply request or a detection starts or ends: nothing goes while one runs (camera-requests.md 1.8). */
+function setLoading(state: CamerasState, change: number): void {
+    state.loading = Math.max(0, state.loading + change);
+    state.isLoading = state.loading > 0;
+}
+
+/** No selection change waits or runs (a close, a lost server). */
+function clearSelection(state: CamerasState): void {
+    state.selectionPending = [];
+    state.selectionSending = [];
+    state.selectionWaitsForState = false;
+    state.selectionAnswered = {};
+    state.noSpareNote = null;
+}
 
 export const cameraSlice = createSlice({
     name: 'cameras',
@@ -86,8 +110,17 @@ export const cameraSlice = createSlice({
                     setRate(state, 30);
                     state.rateNote = choice.reasons.join(' ');
                 }
+                // 1.8: while cameras are open, the panel sends the tick at once (selectionRequest) [ADR-6YX0]
+                if (state.cameras.some(cam => cam.inGroup) && !state.selectionPending.includes(camera.id)) {
+                    state.selectionPending.push(camera.id);
+                }
+                state.noSpareNote = null;
             }
             persistAllCameraSettings(state);
+        },
+        // The pending ticks give no request (a tick and an untick of one camera): nothing waits
+        selectionSettled(state) {
+            state.selectionPending = [];
         },
 
         // ========== Frame rate (camera-requests.md 2.8) ==========
@@ -160,29 +193,47 @@ export const cameraSlice = createSlice({
         builder
             // ========== Detect Cameras ==========
             .addCase(detectCameras.pending, (state) => {
-                state.isLoading = true;
+                setLoading(state, 1);
                 state.error = null;
             })
             .addCase(detectCameras.fulfilled, (state, action) => {
-                state.isLoading = false;
-                state.cameras = withChosenRate(state.cameras, action.payload);  // one rate also for a new camera (2.8)
+                setLoading(state, -1);
+                // 1.8: while cameras are open, a new number or name, and a camera that is gone, go at once [B4CD 18]
+                const groupIds = [...state.cameras, ...action.payload].filter(cam => cam.inGroup).map(cam => cam.id);
+                const sendNow = pendingAfterDetect(action.payload, [...new Set(groupIds)]);
+                state.selectionPending = [...new Set([...state.selectionPending, ...sendNow])];
+                state.noSpareNote = null;
+                // one rate also for a new camera (2.8); a tick made while the detection ran stays (1.8)
+                state.cameras = withChosenRate(state.cameras, keepTicks(action.payload, state.cameras));
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
                 persistAllCameraSettings(state);
             })
             .addCase(detectCameras.rejected, (state, action) => {
-                state.isLoading = false;
+                setLoading(state, -1);
                 state.error = action.error.message || 'Failed to detect cameras';
             })
 
             // ========== Connect Cameras ==========
-            .addCase(camerasConnectOrUpdate.pending, (state) => {
-                state.isLoading = true;
+            .addCase(camerasConnectOrUpdate.pending, (state, action) => {
+                setLoading(state, 1);
+                state.applyCloseCount = state.closeCount;
                 state.error = null;
+                if (action.meta.arg?.kind === 'select') {  // the request holds each pending tick (selectionRequest)
+                    state.selectionSending = Object.keys(action.meta.arg.configs ?? {});
+                    state.selectionPending = [];
+                }
             })
             .addCase(camerasConnectOrUpdate.fulfilled, (state, action) => {
-                state.isLoading = false;
+                setLoading(state, -1);
                 const { camera_configs: configs, camera_failures: failures, sentIds } = action.payload;
                 const kind = action.meta.arg?.kind ?? 'settings';
+                if (kind === 'select') state.selectionSending = [];
+                // An answer to a request that went before the last close of all cameras changes nothing (1.8)
+                if (state.closeCount !== action.payload.closesAtSend) return;
+                // The answer is newer than the live state: it decides the membership until a live state agrees (1.8)
+                sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
+                // Q1055: no spare place, each camera reopened; the server keeps the failed ones failed (Q1078)
+                if (kind === 'select') state.noSpareNote = action.payload.reopenedAll ? action.payload.failedIds ?? [] : null;
                 const autoSent = sentIds.some(id => (configs[id] as CameraConfig | undefined)?.exposure_mode === 'AUTO');
                 state.rateChecking = rateCheckingAtResponse(state.rateChecking, autoSent, anyBusy(state));
                 const after = statusesAfterApply(state.cameras, configs, failures, sentIds);
@@ -199,14 +250,24 @@ export const cameraSlice = createSlice({
                 persistAllCameraSettings(state);
             })
             .addCase(camerasConnectOrUpdate.rejected, (state, action) => {
-                state.isLoading = false;
+                setLoading(state, -1);
                 state.error = action.error.message || 'Failed to connect to cameras';
                 state.rateChecking = false;
+                if (action.meta.arg?.kind !== 'select') return;
+                if (state.closeCount === state.applyCloseCount) {  // a 409 goes again at the next live state; else not again
+                    state.selectionPending = pendingAfterReject(state.selectionPending, state.selectionSending, action.error.code);
+                    state.selectionWaitsForState = action.error.code === '409';
+                }
+                state.selectionSending = [];  // also when the request failed after a close: no "Opening…" stays
             })
 
 
             // ========== Close Cameras ==========
+            .addCase(closeCameras.pending, (state) => {
+                state.closeCount += 1;
+            })
             .addCase(closeCameras.fulfilled, (state) => {
+                clearSelection(state);
                 state.cameras.forEach(camera => {
                     Object.assign(camera, NOT_IN_GROUP);
                     camera.metrics = undefined;
@@ -220,6 +281,11 @@ export const cameraSlice = createSlice({
             .addCase(serverStateReceived, (state, action) => {
                 const live = cameraStatesFromAppState(Object.values(action.payload.state.camera_groups));
                 state.cameras.forEach(camera => Object.assign(camera, live[camera.id] ?? NOT_IN_GROUP));
+                state.selectionWaitsForState = false;  // a request that got 409 goes now (1.8)
+                const liveIds = new Set(Object.values(action.payload.state.camera_groups).flatMap(group => Object.keys(group.configs)));
+                for (const [id, inGroup] of Object.entries(state.selectionAnswered)) {
+                    if (liveIds.has(id) === inGroup) delete state.selectionAnswered[id];  // the live state agrees
+                }
                 adoptHeldValues(state, action.payload.state);  // a search at an open: no response carries it [B14]
                 // 2.4: a new fall back to 30 fps. An item seen before (a state from before a pick or a detection) is old.
                 const fallback = rateFallbackText(Object.values(action.payload.state.camera_groups));
@@ -250,6 +316,7 @@ export const cameraSlice = createSlice({
 
             // On websocket disconnect, reset to "not connected" so nothing goes stale.
             .addCase(serverDisconnected, (state) => {
+                clearSelection(state);
                 state.cameras.forEach(camera => {
                     Object.assign(camera, NOT_IN_GROUP);
                     camera.metrics = undefined;
@@ -264,6 +331,7 @@ export const {
     displayPauseToggled,
     cameraErrorCleared,
     cameraSelectionToggled,
+    selectionSettled,
     frameRateChosen,
     cameraDesiredConfigUpdated,
     configCopiedToAll,

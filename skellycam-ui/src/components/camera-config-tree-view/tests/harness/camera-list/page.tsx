@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102 and T-REQ-105 to T-REQ-109
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114 and T-REQ-115
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -13,8 +13,9 @@ import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import PromptTooltip from '@/components/ui-components/promptTooltip';
+import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
-import {serverStateReceived} from '@/store/slices/connection/connection-slice';
+import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera} from '@/store/slices/cameras/cameras-types';
 import type {AppStateMessage} from '@/store/slices/connection/connection-types';
@@ -100,14 +101,120 @@ const cameraList = {
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
     },
 
-    /** T-REQ-105, T-REQ-107: a live state with one group of the cameras `openIds`, each `ready`; the other cameras
-     * are not in the group, so a ticked one shows "Update Cameras". */
-    group(openIds: string[]): void {
+    /** T-REQ-105, T-REQ-107, T-REQ-114, T-REQ-116, T-REQ-119: a live state with one group of the cameras `openIds`, each
+     * `ready`, except each camera of `failed` (`failed`) and of `dead` (`dead`, device removed); a ticked failed camera
+     * shows "Update Cameras" (Q1052). `recording`: a take runs. */
+    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean} = {}): void {
         const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
-        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
-        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: {id: 'g', configs, cameras, alive: true, recording_in_progress: false}}}};
+        const failed = options.failed ?? [], dead = options.dead ?? [];
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: failed.includes(c.id)
+            ? {state: 'failed', failure: {stage: 'open', reason: 'in use by another program'}, warnings: []}
+            : dead.includes(c.id) ? {state: 'dead', failure: {stage: 'streaming', reason: 'device removed'}, warnings: []}
+            : {state: 'ready', warnings: []}}]));
+        const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: Boolean(options.recording)};
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+        // the group of the fake server is the group of this live state
+        cameraList.server = {configs: {...configs}, failures: Object.fromEntries(Object.entries(cameras)
+            .filter(([, camera]) => 'failure' in camera.status).map(([id, camera]) => [id, (camera.status as {failure: unknown}).failure]))};
+    },
+
+    /** The apply requests and detections that run (the store's count): 0 when each answer has arrived. */
+    loading(): number {
+        return store.getState().cameras.loading;
+    },
+
+    /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is
+     * kept, in order. `leaveOut`: cameras that the answer leaves out (a group with no spare place) until the first
+     * close of all cameras. The answers follow the rules of the server (windows-capture.md 8.3, 11.3): the group of the
+     * last live state or answer, each failed camera with its failure while no retry names it, an unselected failed camera
+     * failed again at a select, and the failed cameras of a closed group carried by `carry_failures`. */
+    applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}; release: (status?: number) => void}[],
+    closedAll: false,
+    server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
+    unselectedFailures: {} as Record<string, unknown>,
+    closedFailures: {} as Record<string, unknown>,
+    detects: [] as (() => void)[],
+    releaseDetect(i: number): void {
+        cameraList.detects[i]();
+    },
+    holdApplies(options: {leaveOut?: string[]} = {}): void {
+        const real = window.fetch.bind(window);
+        window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith('/skellycam/camera/detect')) {
+                // T-REQ-125: Detect answers when the test releases it, with the cameras of the list
+                return new Promise<Response>(resolve => cameraList.detects.push(() => {
+                    const cameras = store.getState().cameras.cameras.map(c => ({
+                        camera_id: c.id, index: c.index, name: c.name, virtual: false,
+                        usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
+                    }));
+                    resolve(new Response(JSON.stringify({cameras}), {status: 200, headers: {'Content-Type': 'application/json'}}));
+                }));
+            }
+            if (String(input).endsWith('/skellycam/camera/group/close/all')) {
+                cameraList.closedAll = true;
+                cameraList.closedFailures = {...(cameraList.server?.failures ?? {}), ...cameraList.unselectedFailures};
+                cameraList.server = {configs: {}, failures: {}};
+                cameraList.unselectedFailures = {};
+                return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}}));
+            }
+            if (!String(input).endsWith('/skellycam/camera/group/apply')) return real(input, init);
+            const body = JSON.parse(String(init?.body));
+            return new Promise<Response>(resolve => cameraList.applies.push({body, release: (status = 200) => {
+                // The server answers with the configs of its group after the request: the group, the opened cameras
+                // in, the closed ones out, and the failure of each failed camera that the request names
+                const now = cameraList.server ?? {configs: Object.assign({}, ...store.getState().connection.cameraGroups.map(g => g.configs)), failures: {}};
+                const configs: Record<string, unknown> = {...now.configs};
+                const failures: Record<string, unknown> = {...now.failures};
+                const retry: string[] = body.retry_camera_ids ?? [];
+                const made = Object.keys(now.configs).length === 0;  // this request makes the group
+                for (const [id, config] of Object.entries(body.camera_configs as Record<string, {use_this_camera: boolean}>)) {
+                    if (config.use_this_camera && !(cameraList.closedAll ? [] : options.leaveOut ?? []).includes(id)) {
+                        configs[id] = config;
+                        if (id in cameraList.unselectedFailures && !retry.includes(id)) failures[id] = cameraList.unselectedFailures[id];
+                        if (made && body.carry_failures && id in cameraList.closedFailures && !retry.includes(id)) failures[id] = cameraList.closedFailures[id];
+                        delete cameraList.unselectedFailures[id];
+                    } else {
+                        if (id in failures) cameraList.unselectedFailures[id] = failures[id];
+                        delete configs[id];
+                        delete failures[id];
+                    }
+                }
+                retry.forEach(id => { delete failures[id]; });
+                if (status === 200) {
+                    if (made && body.carry_failures) {  // a camera of the memory that the request does not select stays failed
+                        for (const [id, failure] of Object.entries(cameraList.closedFailures)) {
+                            if (!(id in configs) && !retry.includes(id)) cameraList.unselectedFailures[id] = failure;
+                        }
+                    }
+                    if (made) cameraList.closedFailures = {};  // only a group that is made clears it, as on the server
+                    cameraList.server = {configs, failures};
+                }
+                const named = Object.fromEntries(Object.entries(failures).filter(([id]) => id in body.camera_configs));
+                const json = status === 200 ? {camera_configs: configs, camera_failures: named, warnings: []} : {detail: `refused ${status}`};
+                resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));
+            }}));
+        };
+    },
+    /** T-REQ-126: the websocket to the server is lost (serverDisconnected), as at a reload or a server restart. */
+    disconnect(): void {
+        store.dispatch(serverDisconnected());
+    },
+    sentApplies(): {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}[] {
+        return cameraList.applies.map(apply => apply.body);
+    },
+    releaseApply(i: number, status = 200): void {
+        cameraList.applies[i].release(status);
+    },
+
+    /** T-REQ-115: the tile of `cameraId` (its settings button) at the top right, beside the camera list. */
+    tile(cameraId: string): void {
+        const host = document.createElement('div');
+        host.style.cssText = 'position: fixed; right: 16px; top: 16px; width: 480px; height: 270px;';
+        document.body.appendChild(host);
+        ReactDOM.createRoot(host).render(
+            <Provider store={store}><ServerContextProvider><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></ServerContextProvider></Provider>);
     },
 
     /** T-REQ-107: the interactive PromptTooltip at `left` px from the left edge, on its left side (as the prompts of

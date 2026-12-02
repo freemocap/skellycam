@@ -189,6 +189,8 @@ class CameraGroup:
         restore_records: dict | None = None,
         restore_store=None,
         restore_identities: dict | None = None,
+        closed_failures: dict | None = None,
+        extra_spares: int = 0,
     ) -> "CameraGroup":
         try:
             validate_camera_configs(camera_configs)
@@ -205,6 +207,8 @@ class CameraGroup:
                 restore_records=restore_records,
                 restore_store=restore_store,
                 restore_identities=restore_identities,
+                closed_failures=closed_failures,
+                extra_spares=extra_spares,
             )
         except Exception as e:
             logger.error(f"Error creating camera group: {type(e).__name__} - {e}")
@@ -243,19 +247,26 @@ class CameraGroup:
         """Apply a checked request to each camera on its own (8.3, U10). Return the failures and the warnings.
 
         A `failed` or `dead` camera, or one whose process ended, starts again only when `retry` (the request's
-        `retry_camera_ids`) names it; else the request leaves it as it is (8.3) [Z7F3].
-        A camera that was unselected and is selected again starts again (8.3). Each other selected camera of
-        the request that is not in the group is left out, as before phase 3: the other camera processes have
-        no status for it, so it cannot join their gate. The warnings then have one `cameras_left_out` item.
+        `retry_camera_ids`) names it; else the request leaves it as it is (8.3) [Z7F3]. That holds also for a
+        camera that was `failed` or `dead` at its unselect: it comes back in that state [ADR-6YX0].
+        A camera that was unselected and is selected again starts again (8.3). A selected camera of the request
+        that was never in the group takes a spare status, which each camera process holds, and starts in the same
+        way (11.3). With no spare left it is left out: the warnings then have one `cameras_left_out` item.
         """
         statuses = self.cameras.orchestrator.camera_statuses
         restart, changed, removed, left_out, left = [], {}, [], [], []
         for camera_id, config in requested.items():
             if camera_id not in self.configs:
-                if config.use_this_camera and camera_id in self.cameras.removed_statuses:
+                if not config.use_this_camera:
+                    continue
+                if camera_id in self.cameras.removed_failed and camera_id not in retry:
+                    self.cameras.keep_failed(camera_id)  # an unselect and a select never reopen it [ADR-6YX0]
+                    self.configs[camera_id] = config
+                    left.append(camera_id)
+                elif camera_id in self.cameras.removed_statuses or self.cameras.take_spare(camera_id):
                     self.configs[camera_id] = config
                     restart.append(camera_id)
-                elif config.use_this_camera:
+                else:
                     left_out.append(camera_id)
                 continue
             worker = self.cameras.camera_workers.get(camera_id)
@@ -307,6 +318,18 @@ class CameraGroup:
             logger.warning(text)
         logger.info(f"Applied camera configs - {list(requested.keys())}")
         return self._failures(reopened + left), warnings
+
+    def carry_failed(self, carried: dict) -> dict:
+        """11.3 [U Q1078]: each camera of `carried` (camera_id -> (config, state, failure)) joins the group in its
+        state, with its failure and no camera process, in a spare status; with no config (not selected) in the state
+        of an unselected failed camera. The group has one spare status for each. Return the failure of each selected
+        one."""
+        for camera_id, (config, state, failure) in carried.items():
+            if not self.cameras.carry_failed(camera_id, state, failure, selected=config is not None):
+                logger.error(f"Camera {camera_id} failed before the close and no spare place is left: it stays out")
+            elif config is not None:
+                self.configs[camera_id] = config
+        return self._failures(list(carried))
 
     async def update_camera_settings(self, requested_configs: CameraConfigs) -> CameraConfigs:
         await self.apply(requested_configs)
@@ -1086,8 +1109,11 @@ class CameraGroup:
             id=self.id,
             configs=self.configs,
             cameras={
-                camera_id: worker.to_state()
-                for camera_id, worker in list(self.cameras.camera_workers.items())
+                **{camera_id: worker.to_state() for camera_id, worker in list(self.cameras.camera_workers.items())},
+                # a camera with no process: carried as failed (11.3), or kept failed after an unselect (8.3)
+                **{camera_id: CameraState(pid=-1, name=f"camera {camera_id}", alive=False, status=status.serialize())
+                   for camera_id, status in list(self.cameras.orchestrator.camera_statuses.items())
+                   if camera_id not in self.cameras.camera_workers},
             },
             alive=self.alive,
             recording_in_progress=take_state == "recording",  # also when each camera died during the take

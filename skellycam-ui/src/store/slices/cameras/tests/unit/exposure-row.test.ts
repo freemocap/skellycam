@@ -25,7 +25,7 @@ test('T-REQ-27: the exposure row texts of 1.8, to the character; no "Found at" t
     const unset = { exposure_mode: 'AUTO', exposure: -7, exposure_found_at_fps: null };
     assert.deepEqual(texts(exposureRowText(manual, 30, 'ready', [], 30)), ['E:-8']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [], 30)), ['E:-8 auto']);
-    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30)), ['Auto: no value found yet']);
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['Auto: no value found yet']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'adjusting', [], null)), ['E:-8 auto', 'Setting exposure…']);
     assert.deepEqual(texts(exposureRowText(manual, 30, 'too_slow', [], 25.76)), ['E:-8', 'Camera is slow. Try adding more light']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'too_slow', [], 25.76)), ['E:-8 auto', 'Camera is slow. Try adding more light']);
@@ -36,6 +36,16 @@ test('T-REQ-27: the exposure row texts of 1.8, to the character; no "Found at" t
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [{ kind: 'exposure_clamped' }], 30)), ['E:-8 auto']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [{ kind: 'no_manual_exposure' }], 30)), ['No manual exposure on this camera']);
     assert.ok(!JSON.stringify(en).includes('Found at'));
+});
+
+test('T-REQ-113 (Q1056): a camera with no held value shows "E: auto" until a search of the group started on it or failed', () => {
+    const unset = { exposure_mode: 'AUTO', exposure: -7, exposure_found_at_fps: null };
+    assert.deepEqual(texts(exposureRowText(unset, 30, undefined, [], null, undefined)), ['E: auto'], 'not in a group');
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'starting', [], null, null)), ['E: auto'], 'opens, no search yet');
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'adjusting', [], null, { state: 'running', count: 1 })),
+        ['Auto: no value found yet', 'Setting exposure…']);
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['Auto: no value found yet']);
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'done', count: 0 })), ['E: auto']);
 });
 
 test('T-REQ-49: copyHeldValues copies only a camera whose search is done; running, failed and MANUAL stay', () => {

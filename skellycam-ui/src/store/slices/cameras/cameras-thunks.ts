@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -59,6 +59,7 @@ export const detectCameras = createAsyncThunk<
         // The live state of each camera comes from the last app state: a detection does not reset it (the server sends
         // the app state only when it changes).
         const live = cameraStatesFromAppState(getState().connection.cameraGroups);
+        const groupOpen = Object.keys(live).length > 0;
 
         // Prune persisted entries for cameras that are no longer detected
         const prunedPersisted: PersistedCameraSettingsMap = {};
@@ -84,8 +85,12 @@ export const detectCameras = createAsyncThunk<
             const desiredConfig: CameraConfig = existing?.desiredConfig
                 ?? (saved ? { ...defaultConfig, ...normalizeFramerate(normalizeExposureMode(saved.desiredConfig)) } : { ...defaultConfig });
 
-            // A virtual camera (e.g. NDI) is never ticked, also over a stored selection: the server refuses it
-            const selected: boolean = !serverCamera.virtual && (existing?.selected ?? saved?.selected ?? true);
+            // A virtual camera (e.g. NDI) is never ticked, also over a stored selection: the server refuses it.
+            // While cameras are open, a new camera is listed unticked: a tick would open it (camera-requests.md 1.8, Q1061)
+            const selected = selectedAfterDetect({
+                virtual: Boolean(serverCamera.virtual), existingSelected: existing?.selected, savedSelected: saved?.selected,
+                inGroup: Boolean(live[cameraId]?.inGroup),
+            }, groupOpen);
 
             return {
                 id: cameraId,
@@ -109,22 +114,30 @@ export const detectCameras = createAsyncThunk<
     }
 );
 
-async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = []): Promise<ConnectCamerasResponse> {
+async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = [],
+                            carry = false): Promise<ConnectCamerasResponse> {
     // A stored config can hold the number of an earlier detection: the request never sends it (camera-requests.md 8.1)
     const request: CamerasConnectOrUpdateRequest = applyRequestBody(configs, cameras, retry);
+    if (carry) request.carry_failures = true;  // windows-capture.md 11.3 [U Q1078]
     const response = await backendFetch(serverUrls.endpoints.camerasConnectOrUpdate, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error(errorDetail(await response.json().catch(() => null), response.statusText));
+        // `code`: the HTTP status, which the rejected action keeps; a 409 of a tick goes again (camera-requests.md 1.8)
+        throw Object.assign(new Error(errorDetail(await response.json().catch(() => null), response.statusText)),
+                            { code: String(response.status) });
     }
     return response.json() as Promise<ConnectCamerasResponse>;
 }
 
-/** The response, and the ids of the cameras that the last request sent: only their status and desired config change. */
-export type ConnectResult = ConnectCamerasResponse & { sentIds: string[] };
+/** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
+ * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
+export type ConnectResult = ConnectCamerasResponse & {
+    // closesAtSend: the close count when the answered request went: an answer from before a close changes nothing
+    sentIds: string[]; closesAtSend: number; reopenedAll?: boolean; failedIds?: string[];
+};
 
 export const camerasConnectOrUpdate = createAsyncThunk<
     ConnectResult,
@@ -139,16 +152,19 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         if (Object.keys(configs).length === 0) {
             throw new Error('No cameras selected for connection');
         }
+        const closesAtSend = getState().cameras.closeCount;
         const response = await applyConfigs(configs, getState().cameras.cameras, retry);
         if (!closeAllAndConnect(kind, configs, response.camera_configs)) {
-            return { ...response, sentIds: Object.keys(configs) };
+            return { ...response, sentIds: Object.keys(configs), closesAtSend };
         }
-        // The server left out a camera to open (a new camera in a running or empty group): close all, connect the selected.
-        // shortcut: today's server cannot add a new camera to a running group, so this reopens every camera; drop it when
-        // the server can add one.
+        // The server left out a camera to open (a running group with no spare place left, windows-capture.md 11.3, or an
+        // empty group): close all, connect the selected (Q1055), with carry_failures and no retry list: the server keeps
+        // each failed or dead camera failed in the new group, from its own memory (windows-capture.md 11.3, Q1078).
+        const { configs: all, failedIds } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
         await dispatch(closeCameras()).unwrap();
-        const all = selectSelectedCameraConfigs(getState());
-        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all) };
+        const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
+        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true)), sentIds: Object.keys(all),
+                 closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
     }
 );
 

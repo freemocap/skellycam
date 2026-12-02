@@ -370,6 +370,7 @@ class FakeLog:
         self.hang_started_ns = multiprocessing.Value("q", 0)
         self.hang_armed = multiprocessing.Value("b", 0)
         self.armed = multiprocessing.Value("b", 0)  # the event of `FakeScript.on_arm`
+        self.sets = multiprocessing.Value("i", 0)  # the set calls with changes (also seen from the main process)
         self.events = []  # (name, clock ns, detail)
         self.settings = []  # each `changes` of set_controls, in order
         self.frames = {}  # frame number -> (arrival_ns, sample_ns), of the last open
@@ -571,6 +572,8 @@ class FakeSource:
         types = self.types
         self._event("set_controls", dict(changes))
         self.log.settings.append(dict(changes))
+        if changes:
+            self.log.sets.value += 1
         self._maybe_hang("set_controls", "set controls")
         start = self.log.first_sfn_after_readback
         if changes and start is not None and self.log.taken and self.log.taken[-1] >= start + 90:
