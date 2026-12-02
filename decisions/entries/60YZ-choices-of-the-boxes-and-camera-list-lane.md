@@ -4,8 +4,8 @@
 
 ## Decision
 
-The answers of the user are in [ADR-4SXX](4SXX-decisions-of-the-user-on-the-boxes-and-the-camera-list.md). Q1087 is
-not built, so the boxes do not change. The lane made these further choices for Q1088 and Q1089:
+The answers of the user are in [ADR-4SXX](4SXX-decisions-of-the-user-on-the-boxes-and-the-camera-list.md). Q1092
+keeps the boxes as they are. The lane made these further choices:
 
 1. **Only `.camera-list-container` scrolls.** The lines under the header (the rate note and reason, the warning
    line, the error line) stay fixed with the header, so a warning stays in view. A focus scrolls the focused row
@@ -29,8 +29,12 @@ not built, so the boxes do not change. The lane made these further choices for Q
    list. T-REQ-129: 1280, 1024 and 800 px wide, and the sidebar at its minimum (10 %). The settings button is "at the
    right" when its right edge is within 12 px of the right edge of the row. The name is "readable" when at least
    48 px of it shows (about six characters at 12 px); at the minimum sidebar the test checks only the button.
+8. **The two boxes move, unchanged, from `BasePanelLayout.tsx` to `ConnectionPrompts` in
+   `skellycam-ui/src/layout/ConnectionPrompts.tsx`**, with three booleans from the layout, and `player.yml` also runs
+   on `skellycam-ui/src/layout/**`. The harness page mounts the component (`boxes(state)`) for T-REQ-130. The page
+   cannot mount the whole layout: it has no server, so it can never show "Connect Cameras".
 
 ## Reason
 
-Each choice is the smallest one that makes T-REQ-128 and T-REQ-129 pass, keeps the row of the user at normal widths
+Each choice is the smallest one that makes T-REQ-128 to T-REQ-130 pass, keeps the row of the user at normal widths
 and keeps the existing tests (T-REQ-101 to T-REQ-127) unchanged.
