@@ -60,6 +60,9 @@ class CameraGroupManager:
     searching: bool = False  # an exposure search of the endpoint runs (camera-requests.md 1.5)
     creating: bool = False  # an apply request makes a group: no second one may (camera-requests.md 2.4a item 7) [Z7F3]
     closes: int = 0  # the count of close requests: a close ends a request that makes a group (2.4a item 7) [Z7F3]
+    # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera of the groups
+    # that the last close ended, until the next group is made
+    closed_failures: dict = field(default_factory=dict)
     restore_records: dict = field(default_factory=dict)  # unix-capture.md 4.7 [NYT6]: from a group to the next
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files. None (certify, the tests): no file is read or written.
     restore_store: object = None
@@ -172,13 +175,13 @@ class CameraGroupManager:
         return camera_group, failures
 
     async def create_or_update_camera_group(self, camera_configs: CameraConfigs,
-                                            retry=()) -> tuple[CameraGroup, dict, list]:
+                                            retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
         """One change of the cameras at a time (camera-requests.md 2.4a item 7) [ADR-1T0S]: the request sets
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
         `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3)."""
         flagged = []
         try:
-            return await self._create_or_update(camera_configs, flagged, retry)
+            return await self._create_or_update(camera_configs, flagged, retry, carry)
         finally:
             for camera_group in flagged:
                 if camera_group is self:
@@ -187,7 +190,7 @@ class CameraGroupManager:
                     camera_group.request_runs = False
 
     async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list,
-                                retry=()) -> tuple[CameraGroup, dict, list]:
+                                retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
 
         Return the group, the failure object of each camera that failed (8.4) and the warnings (11.3).
@@ -240,8 +243,15 @@ class CameraGroupManager:
             if self.closes != closes:  # a close came during the detection: it ends this change (2.4a item 7)
                 raise RequestRefused(409, CLOSED_DURING_REQUEST)
             selected = {camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
-            camera_group, failures = await self._create_and_start(selected)
+            # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
+            carried = {camera_id: (selected[camera_id], *self.closed_failures[camera_id]) for camera_id in selected
+                       if carry and camera_id in self.closed_failures and camera_id not in retry}
+            self.closed_failures = {}
+            camera_group, failures = await self._create_and_start(
+                {camera_id: config for camera_id, config in selected.items() if camera_id not in carried})
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
+            if carried:
+                failures.update(camera_group.carry_failed(carried))
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
                    and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
@@ -476,6 +486,8 @@ class CameraGroupManager:
                 if group is None:  # a second close, or the teardown of a failed start, removed it first
                     continue
                 await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
+                self.closed_failures.update({camera_id: failed for camera_id in group.camera_ids  # 11.3 [U Q1078]
+                                             if (failed := group.failed_state(camera_id)) is not None})
                 await group.close()
                 self.closed_diagnostics.update({camera_id: group.diagnostics(camera_id) for camera_id in group.camera_ids})
                 self.camera_groups.pop(camera_group_id, None)

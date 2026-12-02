@@ -109,7 +109,7 @@ class CameraManager:
             self.orchestrator.camera_statuses[camera_id] = self.removed_statuses.pop(camera_id)
             old = self.removed_workers.pop(camera_id, None)
         else:
-            old = self.camera_workers[camera_id]
+            old = self.camera_workers.get(camera_id)  # none for a camera carried as failed (11.3)
         if old is not None:
             # The old process can still hold the device, for example while its close steps run (6.9), and
             # `reset_for_start` clears its stop flag, so an old loop that still runs would go on.
@@ -131,9 +131,11 @@ class CameraManager:
         if status.state in ("failed", "dead"):
             self.removed_failed[camera_id] = status.state
         status.should_close.value = True
-        worker = self.removed_workers[camera_id] = self.camera_workers.pop(camera_id)
-        worker.worker.mark_stopping()
-        worker.join(timeout=2 * BOUNDED_CALL_LIMIT_S)
+        worker = self.camera_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
+        if worker is not None:
+            self.removed_workers[camera_id] = worker
+            worker.worker.mark_stopping()
+            worker.join(timeout=2 * BOUNDED_CALL_LIMIT_S)
         status.set_state("failed")  # not in the gate of the other camera processes, which keep this status
         self.removed_statuses[camera_id] = self.orchestrator.camera_statuses.pop(camera_id)
 
@@ -142,7 +144,9 @@ class CameraManager:
         failure and its ended process, when a request selects it again with no retry."""
         status = self.orchestrator.camera_statuses[camera_id] = self.removed_statuses.pop(camera_id)
         status.set_state(self.removed_failed.pop(camera_id))
-        self.camera_workers[camera_id] = self.removed_workers.pop(camera_id)
+        worker = self.removed_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
+        if worker is not None:
+            self.camera_workers[camera_id] = worker
 
     def take_spare(self, camera_id: CameraIdString) -> bool:
         """11.3: give a spare status to a camera that was never in the group, as the status of an unselected camera,
@@ -154,6 +158,17 @@ class CameraManager:
         status = self.spare_statuses.pop()
         status.set_restore_record(self.restore_records.get(camera_id, {}))
         self.removed_statuses[camera_id] = status
+        return True
+
+    def carry_failed(self, camera_id: CameraIdString, state: str, failure: dict | None) -> bool:
+        """windows-capture.md 11.3 [U Q1078]: a camera that was `failed` or `dead` in the closed group joins this group
+        in that state, with its failure and no camera process, in a spare status: a later retry starts it with
+        `restart_camera`, and the gate of the other cameras holds its status. False when no spare is left."""
+        if not self.take_spare(camera_id):
+            return False
+        status = self.orchestrator.camera_statuses[camera_id] = self.removed_statuses.pop(camera_id)
+        status.update_info(failure=failure)
+        status.set_state(state)
         return True
 
     def start(self) -> None:

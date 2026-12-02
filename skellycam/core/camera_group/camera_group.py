@@ -315,6 +315,24 @@ class CameraGroup:
         logger.info(f"Applied camera configs - {list(requested.keys())}")
         return self._failures(reopened + left), warnings
 
+    def failed_state(self, camera_id: CameraIdString) -> tuple | None:
+        """windows-capture.md 11.3 [U Q1078]: (state, failure) of a selected camera that is `failed` or `dead`, else
+        None, for the memory of the close."""
+        status = self.cameras.orchestrator.camera_statuses.get(camera_id)
+        if status is None or status.state not in ("failed", "dead"):
+            return None
+        return status.state, status.info_dict().get("failure")
+
+    def carry_failed(self, carried: dict) -> dict:
+        """11.3 [U Q1078]: each camera of `carried` (camera_id -> (config, state, failure)) joins the group in its
+        state, with its failure and no camera process, in a spare status. Return the failure of each."""
+        for camera_id, (config, state, failure) in carried.items():
+            if self.cameras.carry_failed(camera_id, state, failure):
+                self.configs[camera_id] = config
+            else:
+                logger.warning(f"Camera {camera_id} failed before the close and no spare place is left: it stays out")
+        return self._failures(list(carried))
+
     async def update_camera_settings(self, requested_configs: CameraConfigs) -> CameraConfigs:
         await self.apply(requested_configs)
         return self.configs
@@ -1093,8 +1111,11 @@ class CameraGroup:
             id=self.id,
             configs=self.configs,
             cameras={
-                camera_id: worker.to_state()
-                for camera_id, worker in list(self.cameras.camera_workers.items())
+                **{camera_id: worker.to_state() for camera_id, worker in list(self.cameras.camera_workers.items())},
+                # a camera with no process: carried as failed (11.3), or kept failed after an unselect (8.3)
+                **{camera_id: CameraState(pid=-1, name=f"camera {camera_id}", alive=False, status=status.serialize())
+                   for camera_id, status in list(self.cameras.orchestrator.camera_statuses.items())
+                   if camera_id not in self.cameras.camera_workers},
             },
             alive=self.alive,
             recording_in_progress=take_state == "recording",  # also when each camera died during the take
