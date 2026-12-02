@@ -172,12 +172,13 @@ be rounded up to a page [NV, Python docs] [A12].
 
 The creator writes the static fields one time, before it gives out the name of the ring. The writer
 writes `head` and the counters. No other thread writes the block, except the single `closed` store
-of the creator at the end.
+of the creator at the end. The writer also stores `first_group_frame` one time (7.9)
+([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 1, proposed).
 
 | Offset | Size | Type | Name | Meaning | Written by, when |
 |---|---|---|---|---|---|
 | 0 | 4 | 4 bytes | `magic` | `SKR2` (0x53 0x4B 0x52 0x32) | creator, at creation |
-| 4 | 4 | u32 | `layout_version` | 1 for this spec | creator, at creation |
+| 4 | 4 | u32 | `layout_version` | 2 for this spec (3.9) | creator, at creation |
 | 8 | 4 | u32 | `header_size` | 4,096 | creator, at creation |
 | 12 | 4 | u32 | `pixel_format` | 1 = JPEG, 2 = BGR24 [D N:73] | creator, at creation |
 | 16 | 4 | u32 | `slot_count` | N (section 3.7) | creator, at creation |
@@ -197,7 +198,8 @@ of the creator at the end.
 | 104 | 4 | i32 | `utc_offset_s` | local time offset from UTC, seconds | creator, at creation |
 | 108 | 4 | u32 | `closed` | 0 = open, 1 = closed (section 7.4) | creator, at close |
 | 112 | 4 | u32 | `history_ms` | the history setting used | creator, at creation |
-| 116 | 12 | | reserved | zero | |
+| 116 | 4 | | reserved | zero | |
+| 120 | 8 | i64 | `first_group_frame` | the group frame of ring frame 0; -1 until the camera joins the gate (7.9) | creator: -1 at creation; writer: one store before the commit of its first frame |
 | 128 | 8 | i64 | `head` | newest committed frame number; -1 before the first | writer, last step of each commit |
 | 136 | 56 | | reserved | zero; `head` is alone on its 64-byte line | |
 | 192 | 8 | u64 | `frames_committed` | slots committed, flagged ones included | writer, each commit |
@@ -292,7 +294,9 @@ only: 106 MiB. Sixteen cameras at 1080p60 with both rings: 7.4 GiB. Today: 1 GiB
 
 ### 3.9 Layout version rule [A13]
 
-- `layout_version` is 1.
+- `layout_version` is 2. Version 1 had no `first_group_frame`: bytes 116 to 127 were reserved. The field
+  changes the meaning of reserved bytes, so the version increases by one
+  ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 16, proposed).
 - Each change to an offset, size, type or meaning of a field, or to a flag bit, must increase it by
   one.
 - A reader that sees a wrong `magic` or an unknown `layout_version` must refuse to attach. Its
@@ -465,6 +469,8 @@ The wording of the rule comes from the details of the 2026-10-28 study (N:228-23
   its resource tracker from unlinking the ring when the reader exits on Linux and macOS [NV on our
   machines].
 - It checks `magic` and `layout_version` (3.9). Then it reads the static header fields one time.
+  `first_group_frame` is not a static field: the reader loads it at each call of its property (7.9)
+  ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 1, proposed).
 - It reads through `shm.buf.toreadonly()`. It never writes to the block.
 - It releases each view before `close()`. If it does not, `close()` raises `BufferError` (Python
   behaviour).
@@ -596,6 +602,9 @@ rotation per frame, and the oversize count in the header.
   replaces `CameraGroupSharedMemoryDTO`.
 - Consumers outside the process get the same info from the API. The interface note (phase 4) tells
   how [D P:206-211].
+- A host in the process of skellycam gets the info and the ring generation of a group in one call,
+  `CameraGroup.ring_snapshot()` ([`host-api.md`](host-api.md) section 3) [U Q1107, Q1131]
+  ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md); design [ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 9, proposed).
 
 ### 7.4 The `closed` field [A35]
 
@@ -614,7 +623,8 @@ rotation per frame, and the oversize count in the header.
 - The camera loop gets the new ring name through the optional argument `shm_subscription` of
   `run_opencv_camera_loop` [A62].
 - `FrameRingWriter.name` is public, and `NO_SAMPLE_NS` is exported by the ring package [A62].
-- Frame numbers start again at 0 in the new ring [A17].
+- Frame numbers start again at 0 in the new ring [A17]. The ring publishes the group frame of its
+  first frame (7.9) [U Q1130] ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)).
 - A rotation change does not recreate the ring. Rotation is per frame. An upright/sideways change
   sets `DISCONTINUITY` [D N:74].
 
@@ -650,6 +660,43 @@ rotation per frame, and the oversize count in the header.
     compares the free space of `/dev/shm` (`os.statvfs`) with the total before it creates rings.
     If the free space is too small, the session start fails in the same way [A36].
   - macOS: not known [NV].
+
+### 7.9 The group frame of the first frame [U Q1130]
+
+Added on 2026-12-02 by the first public-API lane. The user decided the rule [U Q1130]
+([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)): each ring publishes the group frame of its first frame, and ring frame numbers stay
+as they are. The rest of this section is the design of the lane
+([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) items 1 to 3, 16 and 17, proposed).
+
+- The group frame of a frame is its gate count: the `frame_number` that the recorder gets
+  ([`windows-capture.md`](windows-capture.md) 5.3).
+- `first_group_frame` (3.3) is the group frame of ring frame 0. The group frame of ring frame k is
+  `first_group_frame + k`. The camera loop sets its gate count when the camera joins the gate
+  (`_wait_pass` of `camera_loop.py`: the larger of its own count and the largest gate count of the
+  group), sets the ring count to 0, and then counts both up by one in each `_process`. Thus the value
+  is that gate count plus 1, and the formula is exact for every k from 0.
+- The creator writes -1 in the header that it copies at creation. -1 means "not yet known". A valid
+  value is 0 or more. A camera in the group since its start that joined the gate in the first round
+  has 0.
+- The writer of the ring stores the value with one 8-byte store through a typed view (item 69), one
+  time, before the commit (W6) of the first frame that it writes. It never stores it again in the
+  life of the ring. The JPEG writer is the capture thread. The BGR writer is the decode thread: it
+  gets the value with each frame from the waiting place, as it gets the frame number (8.6).
+- `FrameRingWriter.write` takes the value as the keyword `first_group_frame` (default -1). The writer
+  stores it at the first call that gives 0 or more, and ignores it at each later call.
+- `FrameRingReader.first_group_frame` is a read-only property: one 8-byte load of the field at each
+  call (as `oversize_count`). The reader does not keep a copy, so a reader that attached before the
+  join sees the value after it.
+- Before the join, a reader gets -1. The ring exists then: from the open of the ring until the camera
+  leaves `waiting` ([`windows-capture.md`](windows-capture.md) 9.4). A ring whose camera never joins
+  keeps -1 until it closes.
+- No torn value: the field has two values in its life, -1 and then the value, and each is one store
+  and one load (item 69, 10). A `struct.pack_into` into the field would be wrong: its zeros read as
+  the valid value 0.
+- No order: Python has no memory fence (10). A reader can load -1 after it has read a committed frame
+  of the ring. It then has "not yet known" and asks again. It never gets a wrong value.
+- `first_group_frame` is not in `CameraRingInfo` (9). The info is made at the creation of the ring,
+  before the join.
 
 ## 8. Step 2b: BGR ring and decode stage
 
@@ -805,10 +852,13 @@ Records [A46, A47]:
 Width, height, frame rate and format are also in the ring header [D N:74]. In 2a, the mode list
 holds only the opened mode, with the FOURCC of the config as its format [A47].
 
+The group frame of the first frame of a ring is in the ring header, not in `CameraRingInfo` (7.9).
+
 ## 10. Concurrency and platform assumptions
 
 - One writer thread per ring [D N:13 one block; the one-writer rule is A8]. The creator writes only
-  the static fields before it publishes the name, and `closed` at the end.
+  the static fields before it publishes the name, and `closed` at the end. The writer thread of the
+  ring stores `first_group_frame` one time (7.9).
 - Many readers, in any process. Readers never write to the block.
 - There are no locks between processes. No reader can slow the writer.
 - Python has no memory fence or atomic API (N:149-151). The stores of the writer can become visible
@@ -937,6 +987,12 @@ are written.
 | T-RING-48 | 2b | BGR on ARM | T-RING-36 on Apple Silicon and on arm64 CI. | All pass. The arm64 CI job runs it with the marker `ring_portable` [A68]. It has not run yet. |
 | T-RING-50 | 2a | One store for each field (item 69) | Unthrottled writer process with 2 kB frames on a ring of 2 slots; the reader loads one field in a loop for 2 s: `head`, the `frame_number` of slot 0, `frames_committed`. | `head` and `frames_committed` never go back; the `frame_number` of slot 0 is never 0 after the writer passed frame 2. One wrong load fails it: no tolerance, no time bound. Markers `ring_portable` (the arm64 job) and `ring_slow` (an unthrottled writer, as T-RING-08), not `pace`: it blocks in the backend job. |
 | T-RING-51 | 2a | No zero-fill store, views released (item 69) | Parse the ring package; open a JPEG ring and a BGR ring, write a frame, a flagged frame, a skip and the skip count, then close and unlink them with no cleanup fixture (the fixture ignores errors, so it would hide the `BufferError` of a view that is not released). | No `struct.pack_into` into the block (only into a private buffer: `self._header` or a local `header`); `close()` of the writer and of the creator raise nothing. |
+| T-RING-52 | host 1 | Layout version 2 (7.9) | Parse a new JPEG ring and a new BGR ring with the test parser of `ring_spec.py`. | `layout_version` is 2; `first_group_frame` is an i64 at offset 120 that holds -1; bytes 116 to 119 are zero; `head` is still at 128. Catches: the field at another offset, 0 at creation, no version change. |
+| T-RING-53 | host 1 | An old reader (3.9) | A check with the rule of version 1 (the `attach_ring` check of the 2a code, kept in the test) attaches a new ring; the new reader attaches a block whose header says version 1. | Each refuses with `ValueError`, and the text names the magic and both versions; nothing attaches. Catches: a reader that accepts each version. |
+| T-RING-54 | host 1 | One store, one time (7.9) | A reader attaches. The writer writes four frames with `first_group_frame` -1, -1, V and W (V = 2^32 + 7, W = V + 1). | The property gives -1 after the first two writes and V after the third and the fourth; the field holds V. Catches: a store at each write, W stored, a reader that keeps the value of its attach. |
+| T-RING-55 | host 1 | The BGR ring (7.9, 8.6) | A decode stage with a BGR ring; items with the value V; the waiting place replaces the first item. A spy records the thread of each store into the BGR block. | The BGR property gives V; BGR frame k and JPEG frame k give the same group frame; each store into the BGR block is on the decode thread. Catches: a BGR ring that stays -1, a store from the capture thread. |
+| T-RING-56 | host 1 | No torn value (7.9, item 69) | A test writer process stores -1 and V (2^32 + 1) in turn through `field_view`, unthrottled, for 2 s; a reader loads `first_group_frame` in a loop. | Each load is -1 or V: never 0, 1 or 2^32. One wrong load fails it. Markers `ring_portable` and `ring_slow`, as T-RING-50. Catches: a `struct.pack_into` store (its zeros read as the valid value 0), two 4-byte stores. |
+| T-RING-57 | host 1 | The probe pattern ([`host-api.md`](host-api.md) 4) | Frames 0 to 9 committed; a test host runs the steps of host-api.md 4 with `last` = 9 under `tracemalloc`; then one write; then a lap; then the creator closes the ring. | No new frame: no allocation of 1 KiB or more, and no frame; after the write: frame 10, one copy; after the lap: the newest frame through `read_newest`; after the close: `CLOSED`, no copy. Catches: a probe that copies when nothing is new, a probe that misses the newest frame. |
 | T-RING-49 | 2a | Four-camera smoke (optional; needs cameras and the user) | Four cameras at 720p30, 10 min, UI open. | Oversize 0; cut-off count logged; UI shows all four; no traceback. |
 
 ## 13. Open questions and unverified items
@@ -1209,3 +1265,9 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     The stores of the creator, its private header copy, the refusal on a big-endian CPU and
     `RawRing` are choices of the lane
     ([ADR-ER2R](../decisions/entries/ER2R-choices-of-the-ring-head-store-lane.md)).
+
+The user decided item 70 on 2026-12-02 ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md), Q1130).
+
+70. Each ring publishes the group frame of its first frame. Ring frame numbers stay as they are: a new
+    ring still starts at 0 (item 17). Section 7.9 gives the proposed design
+    ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md), proposed). T-RING-52 to T-RING-57 test it.
