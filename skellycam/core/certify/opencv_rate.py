@@ -27,12 +27,15 @@ STARTUP_FIRST = rate_check.WINDOW_FIRST  # 6: `startup_fps` is frames 6 to 90, t
 BRIGHT_FRAME = exposure_search.SETTLE_FRAMES  # 10: the brightness frame of the search (1.3 item 2.3)
 STALL_S = 2.0  # no frame for 2 s is a stall (10.7 rule 5)
 WINDOW_LIMIT_S = 8.0  # a window ends 8 s after its first frame at the latest
-CHILD_LIMIT_S = 90.0  # from the first message of the probe child (9.3)
+TICK_FRAMES = 10  # the probe sends a message at least each 10 frames
+SILENCE_S = 30.0  # the limit of the probe child with no message (9.3)
+TOTAL_S = 300.0  # the limit of the probe child in all
 START_LIMIT_S = 60.0  # for the start of the probe child (its imports)
 UNITS = {"media-foundation": "log2-s", "v4l2": "100us", "avfoundation": "unknown"}
 AUTO, SWEEP, CHOSEN, CONTROLS = "opencv-rate:auto", "opencv-rate:sweep", "opencv-rate:chosen", "opencv-controls"
 LIMITS = dict(rate_tolerance=rate_check.LIMIT, skip_frames=SKIP_FRAMES, window_frames=WINDOW_FRAMES,
-              warm_up_frames=WARM_UP_FRAMES, stall_s=STALL_S, window_limit_s=WINDOW_LIMIT_S, child_limit_s=CHILD_LIMIT_S)
+              warm_up_frames=WARM_UP_FRAMES, stall_s=STALL_S, window_limit_s=WINDOW_LIMIT_S, child_silence_s=SILENCE_S,
+              child_total_s=TOTAL_S)
 FOURCC_MJPG, FOURCC_YUY2 = cv2.VideoWriter.fourcc(*"MJPG"), cv2.VideoWriter.fourcc(*"YUY2")
 # Q1076: (control, properties, the change from the read values, a read of 0 or less cannot be put back)
 PHONE_CONTROLS = (
@@ -124,11 +127,12 @@ def _p95(values):
     return round(values[min(len(values) - 1, len(values) * 95 // 100)] / 1e6, 1) if values else None
 
 
-def read_window(source, after_ns, first, last, bright_at, should_stop) -> tuple:
+def read_window(source, after_ns, first, last, bright_at, should_stop, tick=lambda: None) -> tuple:
     """Read the frames that arrived after `after_ns` (all with None), counted from 1, up to frame `last`, or to the
     first frame more than WINDOW_LIMIT_S after frame `first`. Returns (numbers, points): the rate from frame `first`,
     the brightness of frame `bright_at`, the longest interval and the p95 of the retrieve time of the window, and
-    (s, t) of frames 6 and `first`. No frame for STALL_S raises `Wedged("stalled")`."""
+    (s, t) of frames 6 and `first`. No frame for STALL_S raises `Wedged("stalled")`. `tick()` runs each TICK_FRAMES
+    frames, so that the caller sees a live probe."""
     n, points, bright, longest, retrieves, previous, end = 0, {}, None, 0, [], None, None
     while n < last:
         if should_stop():
@@ -139,6 +143,8 @@ def read_window(source, after_ns, first, last, bright_at, should_stop) -> tuple:
         if after_ns is not None and frame.arrival_ns <= after_ns:
             continue
         n += 1
+        if n % TICK_FRAMES == 0:
+            tick()
         mark = (frame.source_frame_number, frame.arrival_ns)
         if n == bright_at:
             bright = round(float(np.mean(frame.payload)), 1)
@@ -219,6 +225,10 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
         if getattr(error, "hung", False):
             raise Wedged("hung") from error
 
+    def tick():
+        send(("alive", None))
+
+    restore = None
     try:
         begin("open")
         try:
@@ -228,17 +238,17 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
             row(rows[0], "not-run", "open-failed")
             rest("prior-check-failed")
             return
+        set_manual, restore = exposure_calls(source, backend)
         mode_fps = opened.fps_num / opened.fps_den if opened.fps_num > 0 else None
         reference = mode_fps or request.framerate
         begin("auto")
         window, points = read_window(source, None, WARM_UP_FRAMES, WARM_UP_FRAMES + WINDOW_FRAMES, WARM_UP_FRAMES,
-                                     should_stop)
+                                     should_stop, tick)
         auto = dict(measured_fps=window["fps"],
                     startup_fps=round(rate_check.measured_rate(*points[STARTUP_FIRST], *points[WARM_UP_FRAMES]), 2),
                     brightness=window["brightness"], mode_fps=None if mode_fps is None else round(mode_fps, 2),
                     granted_w=opened.width, granted_h=opened.height, interval_max_ms=window["interval_max_ms"],
                     retrieve_ms_p95=window["retrieve_ms_p95"])
-        set_manual, restore = exposure_calls(source, backend)
         back = True
         if kind == "phone":
             begin("controls")
@@ -261,7 +271,7 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
                 if not done:  # skipped, as the search with no range (1.3 item 6)
                     continue
                 result, _ = read_window(source, t_set, SKIP_FRAMES, SKIP_FRAMES + WINDOW_FRAMES, BRIGHT_FRAME,
-                                        should_stop)
+                                        should_stop, tick)
                 numbers[f"fps_at_{key}"], numbers[f"brightness_at_{key}"] = result["fps"], result["brightness"]
                 trials.append(dict(value=value, brightness=result["brightness"], kept_rate=True))  # 1.3c
             where["value"] = None
@@ -291,5 +301,21 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
         send(("cleanup", "camera-wedged"))
     except Stopped:
         pass
+    except Exception as error:  # another error (a cv2.error, a bug): name its class; the camera is not wedged
+        running = stage_row(where["stage"], kind)
+        if running is not None and running not in sent:
+            row(running, "fail", type(error).__name__, stage=where["stage"])
+        rest("prior-check-failed")
+        if restore is not None:
+            try:
+                back = restore()
+            except Exception:
+                back = False
+            if not back:
+                send(("cleanup", "camera-not-restored"))
+            try:
+                source.close(restore=False)
+            except Exception:
+                pass
     finally:
         send(("end", None))

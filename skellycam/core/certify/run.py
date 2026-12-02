@@ -26,7 +26,6 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 import psutil
 
@@ -158,7 +157,8 @@ def plan(level, *, cameras=None, devices=None, checks_path=None, evidence_path=c
     opencv_units = []
     if block:
         _, found = _opencv_devices(backend, devices, opencv, _Stops(None, None))
-        opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms)
+        opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
+                                            _opencv_keep(cameras, context))
         checks += _opencv_planned(opencv_units)
     unchecked = [dict(label=m["units"][0]["label"], name=m["module"], device=m["device"])
                  for model, m in context.models.items()
@@ -683,7 +683,6 @@ def _recheck(unit: Unit, before: dict, source_factory, manager, limit_s: float) 
 # ---------------------------------------------------------------------------
 
 OPENCV_BASE = catalog.DEFAULT_BASE  # 10.8: the OpenCV detection reads no mode list
-AUTO_BEFORE = {"exposure": {"value": None, "auto": True}}  # Q1075: the re-check after a cancel turns it on again
 
 
 def opencv_on(level, backend, devices, seam) -> bool:
@@ -695,6 +694,33 @@ def opencv_on(level, backend, devices, seam) -> bool:
 
 def _opencv_planned(units) -> list:
     return [catalog.OPENCV_DETECT] + [name for unit in units for name in catalog.opencv_names(unit["label"], unit["kind"])]
+
+
+def _opencv_keep(cameras, context):
+    """2.4 [U Q627]: with `cameras`, the block takes a camera named by its label of the block, or the same device as
+    a native camera of the list; no other camera (also none that it cannot match for sure)."""
+    if cameras is None:
+        return None
+    named, native = set(cameras), {c["raw"].camera_id for c in context.units}
+    return lambda label, device: label in named or device.camera_id in native
+
+
+def opencv_skip(native_units, release):
+    """2.3: a camera that wedged in the session is never opened again. With a wedge in the session, an OpenCV camera
+    with no sure match (its `camera_id` is no camera of the session) is skipped too when it has the model of a wedged
+    camera or no USB ids."""
+    wedged = [u for u in native_units if release.get(u.label) == "camera-wedged"]
+    ids, models = {u.camera_id for u in wedged}, {catalog.device_key(u.device) for u in wedged}
+    known = {u.camera_id for u in native_units}
+
+    def skip(device):
+        if device.camera_id in ids:
+            return True
+        if not wedged or device.camera_id in known:
+            return False
+        key = catalog.device_key(device)
+        return key is None or key in models
+    return skip
 
 
 def _opencv_devices(backend, devices, seam, stops) -> tuple:
@@ -788,7 +814,7 @@ class _ThreadProbe:
 
     def stop(self):
         self.halt.set()
-        self.thread.join(EXIT_LIMIT_S)
+        self.thread.join(1.0)
 
     def finish(self):
         self.thread.join(EXIT_LIMIT_S)
@@ -809,8 +835,8 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
     by_suffix = {name.split(":", 1)[1]: name for name in names}
     probe = (_ThreadProbe if seam.get("thread") else _ChildProbe)(seam.get("factory"), config, request, unit["kind"],
                                                                   backend)
-    limit = seam.get("limit_s", opencv_rate.CHILD_LIMIT_S)
-    started, first_at, stage, codes, outcome = time.monotonic(), None, None, [], None
+    silence, total = seam.get("limit_s", opencv_rate.SILENCE_S), seam.get("total_s", opencv_rate.TOTAL_S)
+    started, last_at, stage, codes, outcome = time.monotonic(), None, None, [], None
     while outcome is None:
         if stops.cause() is not None:
             probe.stop()
@@ -818,14 +844,17 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
             break
         event = probe.get(0.2)
         now = time.monotonic()
+        # 9.3: a limit with no message (the probe sends one at least each 10 frames) and a limit in all
+        over = now - started > total or (now - last_at > silence if last_at is not None
+                                         else now - started > opencv_rate.START_LIMIT_S)
         if event is None:
-            if (now - first_at > limit) if first_at is not None else (now - started > opencv_rate.START_LIMIT_S):
+            if over:
                 probe.stop()
                 outcome = "timed-out"
             elif not probe.alive():
                 outcome = "crashed"
             continue
-        first_at = first_at or now
+        last_at = now
         if event[0] == "stage":
             stage = event[1]
             running = opencv_rate.stage_row(stage, unit["kind"])
@@ -838,7 +867,7 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
             codes.append(event[1])
         elif event[0] == "end":
             outcome = "ended"
-        if outcome is None and first_at is not None and time.monotonic() - first_at > limit:
+        if outcome is None and time.monotonic() - started > total:
             probe.stop()
             outcome = "timed-out"
     probe.finish()
@@ -856,40 +885,44 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
     return outcome, stage, codes
 
 
-def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, source_factory=None, manager=None) -> tuple:
+def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, source_factory=None, manager=None,
+                 skip=None, mapped=None, release=None) -> tuple:
     """10.8: each camera of the block alone, one after the other, after the session. Returns (cleanup rows,
-    notices). On Windows each camera then gets the re-check of 8.3 with Media Foundation and the first "before"
-    values of the session (`source_factory` and `manager` are the seams of the run); after a cancel, the re-check
-    with the OpenCV source turns the camera's own auto exposure on again (Q1075)."""
-    seam = seam or {}
+    notices). `skip(device)` names a camera that is not opened (2.3, `opencv_skip`). On Windows, after a probe that
+    ended, each camera gets the re-check of 8.3 with Media Foundation and the first "before" values of the session
+    (`source_factory` and `manager` are the seams of the run). A cancelled camera is not opened again (8.3 item 14,
+    X8XE q6): it is `camera-not-restored`. The code of a camera that the session also had (`mapped`: its
+    `camera_id` to its session label) goes into `release` (the facts of phase G), so that phase G gives its one row
+    and never opens it again; each other code gives a cleanup row of the block."""
+    seam, mapped = seam or {}, mapped or {}
+    release = release if release is not None else {}
     cleanup, notices = [], []
     for unit in units:
         names = catalog.opencv_names(unit["label"], unit["kind"])
+        device = unit["device"]
         if stops.cause() is not None:
             for name in names:
                 rows[name] = _row(name, "not-run", "cancelled")
             continue
-        outcome, stage, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
-        device = unit["device"]
-        target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
-                      module=unit["name"], device=device)
-        if "camera-wedged" not in codes:
-            before = before_by_id.get(device.camera_id)
-            if backend == "media-foundation" and before:
-                state = _recheck(target, before, source_factory, manager, RECHECK_LIMIT_S)
-            elif outcome == "cancelled" and stage not in (None, "open"):
-                factory = seam.get("factory")
-                if seam.get("thread"):
-                    state = _recheck(target, AUTO_BEFORE, None, SimpleNamespace(source_factory=factory), RECHECK_LIMIT_S)
-                else:
-                    from skellycam.core.camera.capture.opencv_source import OpenCVSource
-                    state = _recheck(target, AUTO_BEFORE, factory or OpenCVSource, None, RECHECK_LIMIT_S)
-            else:
-                state = "healthy"
-            if state in ("replug", "not-restored"):
+        if skip is not None and skip(device):
+            for name in names:
+                rows[name] = _row(name, "not-run", "prior-failure")
+            continue
+        outcome, _, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
+        before = before_by_id.get(device.camera_id)
+        if outcome == "cancelled":
+            codes.append("camera-not-restored")
+        elif outcome == "ended" and "camera-wedged" not in codes and backend == "media-foundation" and before:
+            target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
+                          module=unit["name"], device=device)
+            if _recheck(target, before, source_factory, manager, RECHECK_LIMIT_S) in ("replug", "not-restored"):
                 codes.append("camera-not-restored")
         code = "camera-wedged" if "camera-wedged" in codes else "camera-not-restored" if codes else None
-        if code is not None:
+        if code is None:
+            continue
+        if device.camera_id in mapped:
+            release.setdefault(mapped[device.camera_id], code)
+        else:
             cleanup.append(_row(f"release:{unit['label']}", "fail", code))
             notices.append({"code": code, "values": {"camera": unit["name"]}})
     return cleanup, notices
@@ -1090,7 +1123,8 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if block and not busy:
         reporter.send("running", out["rows"], step=catalog.OPENCV_DETECT)
         opencv_row, found = _opencv_devices(backend, devices, opencv, stops)
-        opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms)
+        opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
+                                            _opencv_keep(cameras, context))
         out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=catalog.device_key(u["device"]))
                                       for u in opencv_units],
                              exposure_unit=opencv_rate.UNITS.get(backend), limits=dict(opencv_rate.LIMITS))
@@ -1135,7 +1169,9 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if opencv_units and stop is None and stops.cause() is None:  # 10.8: after the session; a stopped run does not start it
         before = {unit.camera_id: facts["before"][unit.label] for unit in units if unit.label in facts["before"]}
         block_cleanup, block_notices = opencv_block(opencv_units, backend, opencv, stops, reporter, rows, before,
-                                                    source_factory, manager)
+                                                    source_factory, manager, skip=opencv_skip(units, facts["release"]),
+                                                    mapped={unit.camera_id: unit.label for unit in units},
+                                                    release=facts["release"])
         stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}

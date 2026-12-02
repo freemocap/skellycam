@@ -255,10 +255,11 @@ def apple_class(name: str) -> str | None:
     return next((text for word, text in APPLE_CLASSES if word in words), None)
 
 
-def opencv_units(devices, private_terms=()) -> list:
+def opencv_units(devices, private_terms=(), keep=None) -> list:
     """10.8 [U Q1074]: the cameras of the block in run order: the first unit of each model with USB ids and each unit
-    with no USB ids, no virtual camera, the Kiyo Pro last. Each is {label, device, name, kind}; `kind` is `phone`
-    for an iPhone or an iPad used as a camera (the controls row), else `rate`."""
+    with no USB ids, no virtual camera, the Kiyo Pro last. `keep(label, device)` (the option `cameras`, 2.4) leaves
+    out each other camera before that choice; the labels count each camera. Each is {label, device, name, kind};
+    `kind` is `phone` for an iPhone or an iPad used as a camera (the controls row), else `rate`."""
     out, counts, seen = [], {}, set()
     for device in devices:
         if device.virtual:
@@ -267,13 +268,19 @@ def opencv_units(devices, private_terms=()) -> list:
         n = counts.get(model, 0)
         counts[model] = n + 1
         key = device_key(device)
-        if key is not None and model in seen:
+        if (keep is not None and not keep(f"{model}.{n}", device)) or (key is not None and model in seen):
             continue
         seen.add(model)
         apple = apple_class(device.name)  # before "no USB ids": the OpenCV detection of macOS often gives none
         name = apple or ("Camera (no USB id)" if key is None else clean_name(device.name, key, private_terms))
         out.append(dict(label=f"{model}.{n}", device=device, name=name, kind="phone" if apple in PHONE_CLASSES else "rate"))
-    return sorted(out, key=lambda unit: device_key(unit["device"]) == KIYO_PRO)
+    return sorted(out, key=lambda unit: kiyo_pro(unit["device"]))
+
+
+def kiyo_pro(device) -> bool:
+    """8.1: the Kiyo Pro by its USB id, or with no USB ids by the words `Kiyo Pro` in its name."""
+    key = device_key(device)
+    return key == KIYO_PRO or (key is None and "kiyo pro" in " ".join((device.name or "").casefold().split()))
 
 
 def opencv_names(unit_label: str, kind: str) -> list:
