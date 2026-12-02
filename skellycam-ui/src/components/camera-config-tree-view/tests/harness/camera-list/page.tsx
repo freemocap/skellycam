@@ -101,33 +101,43 @@ const cameraList = {
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
     },
 
-    /** T-REQ-105, T-REQ-107, T-REQ-114: a live state with one group of the cameras `openIds`, each `ready`, except each
-     * camera of `failed`, which is `failed` (a ticked failed camera shows "Update Cameras", Q1052). `recording`: a take runs. */
-    group(openIds: string[], options: {failed?: string[]; recording?: boolean} = {}): void {
+    /** T-REQ-105, T-REQ-107, T-REQ-114, T-REQ-116, T-REQ-119: a live state with one group of the cameras `openIds`, each
+     * `ready`, except each camera of `failed` (`failed`) and of `dead` (`dead`, device removed); a ticked failed camera
+     * shows "Update Cameras" (Q1052). `recording`: a take runs. */
+    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean} = {}): void {
         const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
-        const failed = options.failed ?? [];
+        const failed = options.failed ?? [], dead = options.dead ?? [];
         const cameras = Object.fromEntries(cams.map(c => [c.id, {status: failed.includes(c.id)
             ? {state: 'failed', failure: {stage: 'open', reason: 'in use by another program'}, warnings: []}
+            : dead.includes(c.id) ? {state: 'dead', failure: {stage: 'streaming', reason: 'device removed'}, warnings: []}
             : {state: 'ready', warnings: []}}]));
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: Boolean(options.recording)};
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
     },
 
-    /** T-REQ-114: the apply route answers only when the test releases it. Each request body is kept, in order. */
+    /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is
+     * kept, in order. `leaveOut`: cameras that the answer leaves out (a group with no spare place). The close of all
+     * cameras is answered at once, and the answers after it start from no group. */
     applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]}; release: (status?: number) => void}[],
-    holdApplies(): void {
+    closedAll: false,
+    holdApplies(options: {leaveOut?: string[]} = {}): void {
         const real = window.fetch.bind(window);
         window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith('/skellycam/camera/group/close/all')) {
+                cameraList.closedAll = true;
+                return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}}));
+            }
             if (!String(input).endsWith('/skellycam/camera/group/apply')) return real(input, init);
             const body = JSON.parse(String(init?.body));
             return new Promise<Response>(resolve => cameraList.applies.push({body, release: (status = 200) => {
                 // The server answers with the configs of its group after the request: the live group, the opened
                 // cameras in, the closed ones out
-                const configs: Record<string, unknown> = Object.assign({}, ...store.getState().connection.cameraGroups.map(g => g.configs));
+                const live = cameraList.closedAll ? [] : store.getState().connection.cameraGroups.map(g => g.configs);
+                const configs: Record<string, unknown> = Object.assign({}, ...live);
                 for (const [id, config] of Object.entries(body.camera_configs as Record<string, {use_this_camera: boolean}>)) {
-                    if (config.use_this_camera) configs[id] = config;
+                    if (config.use_this_camera && !(cameraList.closedAll ? [] : options.leaveOut ?? []).includes(id)) configs[id] = config;
                     else delete configs[id];
                 }
                 const json = status === 200 ? {camera_configs: configs, camera_failures: {}, warnings: []} : {detail: `refused ${status}`};

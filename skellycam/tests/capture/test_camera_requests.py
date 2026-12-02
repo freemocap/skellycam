@@ -393,6 +393,33 @@ def test_t_req_43_an_added_camera_searches_alone(monkeypatch, tmp_path):
             assert statuses[camera_id].search_count.value == counts[camera_id]
 
 
+MODES_60 = ((640, 480, 30, 1, "MJPG"), (640, 480, 60, 1, "MJPG"))
+
+
+def test_t_req_118_a_rate_change_with_a_dead_camera_in_the_group(monkeypatch):
+    """T-REQ-118, 1.8 (Q1053) [ADR-6YX0, proposed], from the reviewer's probe: a group at 60 fps holds a `dead` camera.
+    A tick of a camera at 30 fps that sends only the live camera at 30 fps gets 422: the server counts the `dead`
+    camera at 60 fps. With the `dead` camera also at 30 fps: 200; it stays `dead` with no new open and its config
+    takes 30 fps; the new camera joins."""
+    scripts = [FakeScript(modes=MODES_60), FakeScript(modes=MODES_60, removed_after_frame=120), FakeScript()]
+    with capture_app(monkeypatch, scripts) as app:
+        good, dead, slow = app.factory.camera_ids
+        app.detect()
+        assert app.apply([app.config(good, framerate=60.0), app.config(dead, framerate=60.0)]).status_code == 200
+        app.wait_state(good, "ready")
+        app.wait_state(dead, "dead")
+        opens = app.factory.logs[dead].opens.value
+        refused = app.apply([app.config(slow, framerate=30.0), app.config(good, framerate=30.0)])
+        assert refused.status_code == 422, refused.text
+        response = app.apply([app.config(slow, framerate=30.0), app.config(good, framerate=30.0),
+                              app.config(dead, framerate=30.0)])
+        assert response.status_code == 200, response.text
+        assert [item["camera_ids"] for item in response.json()["warnings"] if item["kind"] == "camera_not_retried"] == [[dead]]
+        assert app.state(dead) == "dead" and app.factory.logs[dead].opens.value == opens
+        assert app.group.configs[dead].framerate == 30.0
+        app.wait_state(slow, "ready")
+
+
 def test_t_req_45_manual_never_searches(monkeypatch):
     """T-REQ-45, 1.3b [G1]: one fake in `MANUAL -6`: a connect and a reopen by a rate change. No search; one set
     of -6 at each open; the start-up rate check judges each open; `waiting`, then `ready`."""

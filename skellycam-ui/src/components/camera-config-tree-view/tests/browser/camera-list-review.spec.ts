@@ -116,6 +116,15 @@ test('T-REQ-107 each tooltip of the camera list shows in the layer, inside the w
 const gear = (page: Page, i: number): Locator => page.locator('.camera-item-row').nth(i).locator('button.icon-button');
 const click = (l: Locator) => l.dispatchEvent('click');
 
+test('T-REQ-108 the harness page waits for its web font before a test starts', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        // each FontFace of Inter is loaded, or failed with no network: none is still unloaded or loading
+        const faces = await page.evaluate(() => [...document.fonts].filter(face => /inter/i.test(face.family)).map(face => face.status));
+        expect(faces.filter(status => status === 'unloaded' || status === 'loading'), JSON.stringify(faces)).toEqual([]);
+    });
+});
+
 test('T-REQ-108 the drop-downs of the settings box are as wide as their widest option', async () => {
     test.setTimeout(120_000);
     await withPage(async page => {

@@ -186,3 +186,28 @@ test('T-REQ-110: the close-all fall back also runs for a tick that the server le
     assert.equal(closeAllAndConnect('select' as never, { n: { use_this_camera: true } }, {}), true);
     assert.equal(closeAllAndConnect('select' as never, { n: { use_this_camera: true } }, { n: {} }), false);
 });
+
+test('T-REQ-117: the last answer of an apply request decides the membership until a live state agrees; Q1053 with a failed camera', async () => {
+    const { selectionRequest } = await import('../../camera-updates.ts');
+    const group = { a: cfg('a', { exposure: -9 }), b: cfg('b', { exposure: -8 }) };
+    // B: the user unticked b, the close was answered, the live state still holds b; the user ticked b again
+    assert.deepEqual(selectionRequest([row('a'), row('b')], group, ['b'], false, { b: false }),
+        { b: cfg('b') }, 'an open with the desired config');
+    // A: the user ticked n, the open was answered, the live state lacks n; the user unticked n again
+    const unticked = [row('a'), row('b'), row('n', { selected: false, inGroup: false, connectionStatus: 'available' })];
+    assert.deepEqual(selectionRequest(unticked, group, ['n'], false, { n: true }), { n: cfg('n', { use_this_camera: false }) });
+    // Q1053: the group at 60 holds a failed camera; it goes at 30 too (the server leaves it closed)
+    const at60 = { a: cfg('a', { framerate: 60 }), d: cfg('d', { framerate: 60, exposure: -6 }) };
+    const cameras = [row('a'), row('d', { connectionStatus: 'error', failure: 'streaming: device removed' }),
+        row('slow', { inGroup: false, connectionStatus: 'available' })];
+    assert.deepEqual(selectionRequest(cameras, at60, ['slow'], false), {
+        slow: cfg('slow'), a: cfg('a'), d: cfg('d', { exposure: -6 }),
+    });
+});
+
+test('T-REQ-120: a reopen of all cameras (no spare place) never opens a failed or dead camera', async () => {
+    const { reopenConfigs } = await import('../../camera-updates.ts');
+    const selected = { a: cfg('a'), f: cfg('f'), d: cfg('d') };
+    const cameras = [row('a'), row('f', { connectionStatus: 'error', state: 'failed' }), row('d', { connectionStatus: 'error', state: 'dead' })];
+    assert.deepEqual(reopenConfigs(selected, cameras), { configs: { a: cfg('a') }, leftClosed: ['f', 'd'] });
+});
