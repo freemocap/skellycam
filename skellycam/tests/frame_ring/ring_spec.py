@@ -39,7 +39,7 @@ RING_HEADER_SIZE = 4096
 SLOT_HEADER_SIZE = 64
 TABLE_OFFSET = 4096
 MAGIC = b"SKR2"
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2  # 3.9: 2 since the field first_group_frame (ADR-241P item 16)
 
 RING_HEADER_FIELDS = (
     (0, "4s", "magic"),
@@ -63,6 +63,7 @@ RING_HEADER_FIELDS = (
     (104, "i", "utc_offset_s"),
     (108, "I", "closed"),
     (112, "I", "history_ms"),
+    (120, "q", "first_group_frame"),
     (128, "q", "head"),
     (192, "Q", "frames_committed"),
     (200, "Q", "oversize_count"),
@@ -73,7 +74,7 @@ RING_HEADER_FIELDS = (
     (240, "Q", "dht_inserted_count"),
     (248, "Q", "largest_payload_len"),
 )
-RING_HEADER_RESERVED = ((116, 128), (136, 192), (256, 4096))
+RING_HEADER_RESERVED = ((116, 120), (136, 192), (256, 4096))
 
 SLOT_HEADER_FIELDS = (
     (0, "q", "frame_number"),
@@ -198,7 +199,7 @@ class RawRing:
                       table_offset=TABLE_OFFSET, payload_offset=self.payload_offset,
                       total_size=self.total_size, width=width, height=height, fps_num=30, fps_den=1,
                       camera_key=b"raw-test", camera_index=0, creator_pid=os.getpid(), utc_ns=0,
-                      perf_ns=0, utc_offset_s=0, closed=0, history_ms=1000, head=-1)
+                      perf_ns=0, utc_offset_s=0, closed=0, history_ms=1000, first_group_frame=-1, head=-1)
         for offset, code, name in RING_HEADER_FIELDS:
             struct.pack_into("<" + code, buf, offset, values.get(name, 0))
         for slot in range(slot_count):
