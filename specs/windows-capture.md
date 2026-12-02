@@ -1183,6 +1183,15 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   of the kind `cameras_left_out`, with the IDs of those cameras and the text "Camera `<id>` cannot join a
   running group: close the cameras and open them again" ("Cameras `<id>`, `<id>`" for two or more). Only
   that response has the item [ADR-QJH6](../decisions/entries/QJH6-choices-of-the-fix-lane.md).
+- Carried failures [U Q1078] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the close of all groups keeps, for each camera of a closed group that is
+  `failed` or `dead`, its state and its failure, until the next group is made. An apply request that makes a
+  group with `carry_failures` true (the reopen of all cameras of `camera-requests.md` 1.8) puts each selected
+  camera of that memory, when `retry_camera_ids` does not name it, into the new group in its state, with its
+  failure and no camera process: it takes a spare status, so that a later retry joins the gate (5.2). The
+  memory decides, not the request: a camera that did not fail stays a plain open, and a request with no
+  `carry_failures` (Connect after a close of all cameras by the user) is a new start [U Q1080]. A later apply
+  treats the camera as each `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place.
+  The live state lists it with its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
 - The status (8.4) shows the same items in `warnings`, and `auto: true` for the control [agent 33].
 - The camera process also logs the text as a warning.
 - The capture info records it in `controls.<name>.auto` [D37].
@@ -1676,6 +1685,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-182 | 3a | fake | Six fakes; a group of the first; an apply for each of the other five, one after the other. | The first four join with no `cameras_left_out`; the fifth answers 200 with one `cameras_left_out` item, its ID and the text of 11.3, and stays out of the group; the next apply has no such item (11.3). |
 | T-CAP-184 | 3a | fake | PROCESS workers; A `ready`; B joins through a spare and is `ready`; then B stops delivering (a stall). | While B stalls and is still in the gate, the gate count of A goes up by at most 1 in 0.5 s (B is read after A); after B is `dead`, A takes frames again: A gates on the spare status that B took, so the spare is one status shared by the camera processes (5.2, 11.3). |
 | T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
+| T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; then a retry of B. Then the same with no `carry_failures`, and with `carry_failures` for A only after A was healthy. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the retry opens B one time, and it is `ready`. With no flag, B opens. A healthy camera is never carried as failed (11.3) [U Q1078]. |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
@@ -1690,7 +1700,7 @@ T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB]
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
 step is 3a, and the counts of 16.6 do not hold them.
-T-CAP-180 to T-CAP-185 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
+T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
@@ -1974,6 +1984,7 @@ Reasons:
 | T-CAP-183 | runs | runs | runs |
 | T-CAP-184 | runs | runs | runs |
 | T-CAP-185 | runs | runs | runs |
+| T-CAP-186 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests

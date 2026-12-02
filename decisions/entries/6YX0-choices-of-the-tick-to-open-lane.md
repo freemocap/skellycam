@@ -19,10 +19,12 @@ and 6, Q1052 to Q1056, Q1061), and the first choices of this lane in
    stay mounted.
 3. **The spare places.** A spare status has the state none, and the main process keys it to the new camera ID. A new
    camera gets its restore record and the identity of its restore file before it starts (`unix-capture.md` 4.7.1).
-4. **A failed camera at the reopen of all cameras (Q1078).** The UI keeps a list of the cameras that the reopen left
-   closed, until the user closes all cameras or the server is lost. Each stays ticked and failed, with its failure
-   text, else "failed"; "Update Cameras" retries it, and no other apply sends it. The warning line names it:
-   "Camera 3 · Razer Kiyo Pro had failed: it stays closed. Update Cameras opens it again."
+4. **A failed camera at the reopen of all cameras (Q1078).** The server holds the memory: the close of all groups
+   keeps the state and failure of each `failed` or `dead` camera, and the connect of the reopen sends the flag
+   `carry_failures`, so that the server puts those cameras into the new group in that state, with no process, each
+   in a spare status (`windows-capture.md` 11.3). One flag and the server memory, not one combined request: the
+   close and the connect of the UI stay. The warning line names each such camera: "Camera 3 · Razer Kiyo Pro had
+   failed: it stays closed. Update Cameras opens it again."
 5. **At Q1053** the request holds each camera of the group with its applied config at 30 fps, as a pick of the rate
    (2.8): an edit that the user did not apply does not go. A `failed` or `dead` camera of the group goes too, at
    30 fps; the server leaves it closed.
@@ -36,10 +38,13 @@ and 6, Q1052 to Q1056, Q1061), and the first choices of this lane in
 1. A live state can come after a response and still show the old group; an echo request would clear the group
    warnings and stop the watch of the fall back to 30 fps (`camera-requests.md` 2.4a items 5 and 7).
 3. Keys of other cameras cannot be moved in a camera process that runs.
-4. A close of all cameras ends the group and its failures; the server cannot remember them.
+4. A memory in the UI was lost at a late live state, a reload and a lost server (two reviews); the server keeps
+   the rest of the failure state. The flag lets Close All then Connect stay a new start (Q1080).
 5. The server counts a `failed` camera with its stored rate: without it the request mixes 30 and 60 fps (HTTP 422).
 
 ## Alternatives rejected
 
 1. A level diff of the list and the live group: it sends echoes and needs a guard against a loop after a failure.
-4. The failed camera unticked after the reopen, with a later tick as a new open: against Q1078.
+4. The failed camera unticked after the reopen, with a later tick as a new open: against Q1078. A list in the UI:
+   it leaked (see the reason). One server request for the close and the connect: larger, and the reopen logic of
+   the UI would move to the server.
