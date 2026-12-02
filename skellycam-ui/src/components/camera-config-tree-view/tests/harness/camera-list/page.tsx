@@ -182,8 +182,15 @@ const cameraList = {
                     }
                 }
                 retry.forEach(id => { delete failures[id]; });
-                if (made) cameraList.closedFailures = {};
-                if (status === 200) cameraList.server = {configs, failures};
+                if (status === 200) {
+                    if (made && body.carry_failures) {  // a camera of the memory that the request does not select stays failed
+                        for (const [id, failure] of Object.entries(cameraList.closedFailures)) {
+                            if (!(id in configs) && !retry.includes(id)) cameraList.unselectedFailures[id] = failure;
+                        }
+                    }
+                    if (made) cameraList.closedFailures = {};  // only a group that is made clears it, as on the server
+                    cameraList.server = {configs, failures};
+                }
                 const named = Object.fromEntries(Object.entries(failures).filter(([id]) => id in body.camera_configs));
                 const json = status === 200 ? {camera_configs: configs, camera_failures: named, warnings: []} : {detail: `refused ${status}`};
                 resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));

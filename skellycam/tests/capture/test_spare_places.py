@@ -321,3 +321,63 @@ def test_t_cap_186_a_carried_camera_has_the_identity_of_its_restore_file(monkeyp
         app.close()
 
 
+
+
+MODES_60 = ((640, 480, 30, 1, "MJPG"), (640, 480, 60, 1, "MJPG"))
+
+
+def test_t_cap_186_a_carried_camera_takes_no_part_in_the_fall_back_at_60_fps(monkeypatch):
+    """T-CAP-186, 11.3 [U Q1078] (the fifth review, R5-1): B failed at `set mode` (no wedge code) in a group at 60 fps;
+    a carry reopen at 60 fps keeps B failed: the fall back to 30 fps does not retry it, the group stays at 60 fps,
+    and the answer has no `rate_fallback` and no `start_failure` for B."""
+    b_script = FakeScript(modes=MODES_60, fail_opens=(2, 3), open_failure=("set mode", "no such mode"))
+    with capture_app(monkeypatch, [FakeScript(modes=MODES_60), b_script]) as app:
+        first, second = app.factory.camera_ids
+        app.detect()
+        assert app.apply([app.config(first), app.config(second)]).status_code == 200
+        app.wait_state(first, "ready")
+        app.wait_state(second, "ready")
+        assert app.apply([app.config(first, framerate=60.0), app.config(second, framerate=60.0)]).status_code == 200
+        app.wait_state(first, "ready")
+        app.wait_state(second, "failed")
+        assert app.apply([app.config(first, framerate=60.0), app.config(second, framerate=60.0)]).status_code == 200
+        app.wait_state(first, "ready")
+        assert app.group.configs[first].framerate == 60.0
+        assert app.client.delete(CLOSE).status_code == 200
+        before = opens(app, second)
+        response = app.apply([app.config(first, framerate=60.0), app.config(second, framerate=60.0)], carry=True)
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        app.wait_clock(1.0)
+        assert opens(app, second) == before, "the fall back opened the carried camera"
+        assert app.state(second) == "failed"
+        assert app.group.configs[first].framerate == 60.0, "the carried failure made the group fall back"
+        kinds = [item["kind"] for item in response.json()["warnings"]]
+        assert "rate_fallback" not in kinds and "start_failure" not in kinds, kinds
+
+
+def test_t_cap_186_a_start_that_raises_keeps_the_memory(monkeypatch):
+    """T-CAP-186, 11.3 (the fifth review, R5-4): the memory is cleared only when the group is made: after a start that
+    raises, the next carry still keeps B `dead`."""
+    from skellycam.core.camera_group import camera_group as group_module
+
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        app.factory.logs[second].armed.value = 0  # B would work if it were opened
+        assert app.client.delete(CLOSE).status_code == 200
+        real, calls = group_module.CameraGroup.start, []
+
+        async def start_raises_once(self):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("the start raises")
+            return await real(self)
+
+        monkeypatch.setattr(group_module.CameraGroup, "start", start_raises_once)
+        before = opens(app, second)
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 500
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 200
+        app.wait_state(first, "ready")
+        app.wait_clock(1.0)
+        assert opens(app, second) == before and app.state(second) == "dead"
