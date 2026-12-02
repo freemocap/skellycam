@@ -84,7 +84,6 @@ def run_camera_diagnostics(image_sizes: List[Tuple[int, int]], fourcc_codes: Lis
                         #     continue
                         #
                         # if not image.shape == (size[1], size[0], 3):
-                        #     print(f"Image shape mismatch! Expected: {size[1], size[0], 3}, got: {image.shape}... skipping!")
                         #     continue
 
                         latency_metrics = measure_latency(video_capture)

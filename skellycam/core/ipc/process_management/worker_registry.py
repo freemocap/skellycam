@@ -184,7 +184,7 @@ class WorkerRegistry:
 
         logger.info(f"WorkerRegistry: shutting down {len(alive)} alive worker(s)")
 
-        # Step 1: kill flag — THIS is the right place to set it (whole-app shutdown)
+        # Set the global kill flag only here during whole-app shutdown.
         self._global_kill_flag.value = True
         for worker in alive:
             worker.mark_stopping()
@@ -193,7 +193,6 @@ class WorkerRegistry:
             worker.wait_for_recording_save()
             worker.join(timeout=kill_flag_timeout)
 
-        # Step 2: terminate stragglers
         still_alive = [w for w in alive if w.is_alive()]
         if still_alive:
             logger.warning(
@@ -205,7 +204,6 @@ class WorkerRegistry:
             for worker in still_alive:
                 worker.join(timeout=sigterm_timeout)
 
-        # Step 3: force kill
         still_alive = [w for w in alive if w.is_alive()]
         if still_alive:
             logger.error(

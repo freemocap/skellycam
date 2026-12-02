@@ -155,7 +155,7 @@ class ManagedWorker(abc.ABC):
         # treat exit codes as crashes
         self._intentionally_terminated = True
 
-        # Step 1: wait — caller already signaled the worker to stop
+        # Caller already signaled the worker to stop.
         logger.debug(f"Waiting for {self.name} (PID: {self.pid}) to exit...")
         self.join(timeout=wait_timeout)
 
@@ -163,7 +163,6 @@ class ManagedWorker(abc.ABC):
             logger.debug(f"{self.name} exited cleanly")
             return
 
-        # Step 2: terminate
         logger.warning(f"{self.name} (PID: {self.pid}) didn't exit in time, sending terminate")
         self.terminate()
         self.join(timeout=sigterm_timeout)
@@ -172,7 +171,6 @@ class ManagedWorker(abc.ABC):
             logger.debug(f"{self.name} stopped after terminate")
             return
 
-        # Step 3: kill
         logger.error(f"{self.name} (PID: {self.pid}) didn't respond to terminate, sending kill")
         self.kill()
         self.join(timeout=2.0)

@@ -104,9 +104,7 @@ const childShouldRender =
 
     const VIEWPORT_PADDING = 12;
 
-    // const OFFSET_X = 0;
 
-    // const OFFSET_Y = 0;
 
     const Z_INDEX = 99;
 

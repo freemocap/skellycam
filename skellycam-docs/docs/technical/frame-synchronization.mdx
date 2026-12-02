@@ -9,7 +9,7 @@ import { AiGeneratedBanner, Tip } from '@freemocap/skellydocs';
 
 # Frame Synchronization Method
 
-This page is a technical deep-dive into SkellyCam's frame-count-gated capture protocol. For a higher-level overview, see [Frame Perfect Sync](/docs/core/frame-perfect-sync).
+This page is a technical deep-dive into SkellyCam's frame-count-gated capture protocol. For a higher-level overview, see [Frame Perfect Sync](../core/frame-perfect-sync.mdx).
 
 The entire frame synchronization system is a <Tip shortInfo="Operations where any delay directly degrades temporal fidelity." longInfo="SkellyCam classifies operations into hot loops (time-critical capture), hard loops (correctness-critical processing), and soft loops (best-effort UI/streaming)." href="/docs/technical/architecture#hot-hard-and-soft-loops">**hot loop**</Tip> — every operation in the capture cycle is time-critical, and any delay directly affects temporal fidelity.
 

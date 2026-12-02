@@ -96,7 +96,7 @@ SkellyCam's architecture is organized around a core principle: **protect the tim
 
 Operations where any delay directly degrades temporal fidelity. These are the camera capture loops: reading from the camera sensor, frame synchronization gating, and shared memory writes. Hot loops run in isolated processes with minimal dependencies. Nothing is allowed to block them.
 
-The entire [frame synchronization system](/docs/technical/frame-synchronization) is a hot loop.
+The entire [frame synchronization system](./frame-synchronization.mdx) is a hot loop.
 
 ### Hard loops — correctness-critical
 
@@ -145,7 +145,7 @@ Each camera gets its own `CameraWorker` running in a separate `multiprocessing.P
 3. **Shared Memory Write** — The raw frame data is written to a shared memory ring buffer, making it available to the main process without copying.
 4. **Video Recording** — When recording is active, frames are written to `cv2.VideoWriter` directly in the camera process, gated by the orchestrator's recording frame boundaries.
 
-For the full capture loop internals, see the [Frame Synchronization](/docs/technical/frame-synchronization) reference.
+For the full capture loop internals, see the [Frame Synchronization](./frame-synchronization.mdx) reference.
 
 ## Data Flow: Capture to Display
 

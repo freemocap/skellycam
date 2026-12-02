@@ -56,7 +56,7 @@ We're a small team, and as Nadia Eghbal describes in [*Working in Public*](https
 
 A few things that affect review priority:
 
-- **Contributions touching [hot or hard loops](/docs/technical/architecture#hot-hard-and-soft-loops)** — the frame capture pipeline, synchronization gate, shared memory, and timestamp logic — receive much higher scrutiny than changes to soft loops (UI, streaming, logging). We don't meant to gatekeep, but a subtle bug in these parts of the code can silently corrupt scientific data and downstream processing pipelines.
+- **Contributions touching [hot or hard loops](../technical/architecture.mdx#hot-hard-and-soft-loops)** — the frame capture pipeline, synchronization gate, shared memory, and timestamp logic — receive much higher scrutiny than changes to soft loops (UI, streaming, logging). We don't meant to gatekeep, but a subtle bug in these parts of the code can silently corrupt scientific data and downstream processing pipelines.
 - **First-time contributors**: consider reaching out on the [Discord server](https://discord.gg/SgdnzbHDTG) before investing significant time. We're happy to discuss approach and scope before you write the code and let you know where your proposed work fits in to our planned development roadmap.
 - **Smaller, focused PRs** are reviewed faster than large ones. When in doubt, split your work into multiple PRs.
 
