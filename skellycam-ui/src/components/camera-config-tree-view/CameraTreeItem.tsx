@@ -136,7 +136,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                 >
                     {/* Camera info row: the label "Camera <n> · <name>" */}
                     <div className="flex flex-row items-center gap-1">
-                        <p className="text sm text-gray text-nowrap" style={{ flexShrink: 0 }}>Camera {camera.index}</p>
+                        {/* a basis of 72 px lines the names up; it shrinks with an ellipsis in a tight row (1.8) [ADR-60YZ] */}
+                        <p className="text sm text-gray text-nowrap" style={{ flex: '0 1 72px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Camera {camera.index}</p>
                         <p className="text md text-white text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             · {camera.name}
                         </p>
@@ -153,6 +154,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 }}
                                 onMouseDown={e => e.stopPropagation()}
                                 title={t('cameraSettings')}
+                                style={{ margin: '-2px 0' }}  // the first line, and so the row, keeps its old height [ADR-60YZ]
                             >
                                 {/* the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG) */}
                                 <span className="icon icon-size-20 settings-icon" />
@@ -176,7 +178,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     {exposureRow.keys.map(key => key in warningOf ? (
                         <span key={key} className="camera-config-chip text-warning text-nowrap" title={tooltipOf(key)}>{t(key)}</span>
                     ) : (
-                        <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>{t(key)}</p>
+                        <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal' }}>{t(key)}</p>
                     ))}
 
                     {/* a live region that stays mounted: only its text changes (1.8) */}
@@ -185,7 +187,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     </p>
 
                     {failed && (
-                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>
+                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal' }}>
                             {t('cameraFailed', { reason: camera.failure ? labelText(camera.failure, cameras) : t('unknownReason') })}
                         </p>
                     )}

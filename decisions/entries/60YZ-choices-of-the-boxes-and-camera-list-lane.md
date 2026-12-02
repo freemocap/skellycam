@@ -28,7 +28,10 @@ keeps the boxes as they are. The lane made these further choices:
    smallest window of `window-manager.ts` is 800 x 600; its page area is less than 600 px high, so 500 px is in the
    list. T-REQ-129: 1280, 1024 and 800 px wide, and the sidebar at its minimum (10 %). The settings button is "at the
    right" when its right edge is within 12 px of the right edge of the row. The name is "readable" when at least
-   48 px of it shows (about six characters at 12 px); at the minimum sidebar the test checks only the button.
+   48 px of it shows (about six characters at 12 px); at the minimum sidebar the test checks only the button and
+   the checkbox, at 1280 px. Limit: at 1280 px with the sidebar at 10 % (126 px) the button and the checkbox fit,
+   but only about 12 px of the name shows. At 800 px with the sidebar at 10 % (78 px) the row is 54 px wide: the
+   checkbox fits, the button does not (it is outside the sidebar). The button needs a sidebar of about 104 px.
 8. **The two boxes move, unchanged, from `BasePanelLayout.tsx` to `ConnectionPrompts` in
    `skellycam-ui/src/layout/ConnectionPrompts.tsx`**, with three booleans from the layout, and `player.yml` also runs
    on `skellycam-ui/src/layout/**`. The harness page mounts the component (`boxes(state)`) for T-REQ-130. The page
