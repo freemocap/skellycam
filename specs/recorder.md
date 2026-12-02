@@ -1277,7 +1277,8 @@ The rules:
 2. **No output limit, nothing kept.** stdin stays a pipe, as with `exec`. stdout goes to the null device
    (`'ignore'`): nobody read it before, and a null device cannot fill or block, also when the main process is busy.
    stderr is a pipe that the main process reads at all times; it keeps only the last 4096 characters, for the
-   port-in-use rule of 9.2 item 2. No output size can stop, kill or detach the server.
+   port-in-use rule of 9.2 item 2. No output size can stop, kill or detach the server. The app keeps no copy of
+   stdout in its own log (Q973 of ADR-D6YZ).
 3. **The process.** The PID check, `isRunning`, the exit and close handlers, the shutdown (`/shutdown`, then a wait
    for the exit) and the "saving" box do not change. The app kills the server nowhere, also not at a quit (no
    `taskkill`, no tree kill, no `kill()`). What changes: on Windows the PID is that of the server, not that of
@@ -1293,7 +1294,8 @@ The rules:
    `big-output-child.mjs`) that writes 105 MiB to stdout, then 105 MiB to stderr, then the bind-error line. When
    the stderr tail ends with that line, the child must still run (no exit code, no signal, not killed), with a PID,
    and the tail is at most 4096 characters. The test then ends its own child. With the `exec` start, Node kills the
-   child at 100 MiB, and the test fails.
+   child at 100 MiB, and the test fails. It runs in `test:player:unit` (CI) and takes about one second
+   (ADR-YR3G item 7).
 5. [NV] The PyInstaller server on each system: one process for a onedir build, so its PID is the PID of the
    server; the console window of the server (`console=True` of `skellycam.spec`) shows as it showed under
    `cmd.exe`. Not tried; the user tries the packaged app by hand.

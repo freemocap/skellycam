@@ -1,6 +1,9 @@
 # EK5S — Choices of the Media Foundation default lane
 
-**Status:** accepted, 2026-12-01 (user, Q1085); proposed, 2026-12-01 (agent of `dom/mf-default`).
+**Status:** absorbed into
+[`specs/windows-capture.md#142-windows-the-temporary-setting-and-the-deletion-d8`](../../specs/windows-capture.md#142-windows-the-temporary-setting-and-the-deletion-d8),
+[`specs/windows-capture.md#161-kinds`](../../specs/windows-capture.md#161-kinds), 2026-12-02 (commit to dom/absorb-4; was
+accepted, 2026-12-01 (user, Q1085); proposed, 2026-12-01 (agent of `dom/mf-default`)).
 
 ## Decision
 

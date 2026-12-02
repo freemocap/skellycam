@@ -1377,11 +1377,18 @@ test list of the encode at capture (2026-11-25).
   Windows: `media_foundation` (the default) or `opencv` [D8] [agent 38]. Media Foundation is the default
   from 2026-12-01, before the comparison run of 16.4 (Q1042 of
   [ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)).
-  An empty value counts as no setting. A wrong value gives an error that names the allowed values.
+  An empty value counts as no setting
+  ([ADR-EK5S](../decisions/entries/EK5S-choices-of-the-media-foundation-default-lane.md) item 2). A wrong
+  value gives an error that names the allowed values.
 - `SKELLYCAM_WINDOWS_CAPTURE=opencv` is the way back to the OpenCV source on Windows. The packaged app
-  reads it too: the UI starts the server with its own environment.
+  reads it too: the UI starts the server with its own environment. The Media Foundation code is pure Python
+  (`ctypes`, `comtypes==1.5.0` and the system DLLs `mfplat.dll`, `mf.dll`, `mfreadwrite.dll` and `ole32.dll`),
+  and detection on Windows already imports it in the packaged app (7.1), so `skellycam.spec` gets no new
+  entry for the default [ADR-EK5S item 5] [NV: the packaged app with the new default].
 - No fallback: a camera that the Media Foundation source cannot open fails, with its stage and reason
-  (section 12). The server does not try the OpenCV source for it [P §3, D8].
+  (section 12). The server does not try the OpenCV source for it [P §3, D8]. The failure text does not
+  name the setting: this section names it [ADR-EK5S item 1].
+- Certify uses the native source whatever the setting ([`certify.md`](certify.md) 2.1) [ADR-EK5S item 6].
 - The comparison run of 16.4 is not a gate for the default. It stays the gate for the deletion: the last
   commit of phase 3 deletes the OpenCV source on Windows and the setting, after the comparison run
   passes [D8]. On Windows there is then no fallback [P §3, D8].
@@ -1529,10 +1536,14 @@ Systems [U18, U20, U21]:
   T-CAP-48 run on the Windows development machine and on the Windows CI job, and are skipped on
   other systems (a skip by platform). T-CAP-46 (the Media Foundation module) is Windows only too. The
   kinds of these tests do not change. T-CAP-179 (the setting of 14.2) replaces T-CAP-43 and runs on each
-  system: it sets the platform that `camera_worker` reads.
+  system: it sets the platform that `camera_worker` reads
+  ([ADR-EK5S](../decisions/entries/EK5S-choices-of-the-media-foundation-default-lane.md) item 3).
 - The other fake-source tests, the OpenCV-source tests and T-CAP-45 run on Windows, Linux and macOS
   [U20]. A test that runs the OpenCV source with no source factory (`ring_session.patch_fakes`) sets
-  `SKELLYCAM_WINDOWS_CAPTURE=opencv`, because Media Foundation is the default on Windows (14.2).
+  `SKELLYCAM_WINDOWS_CAPTURE=opencv`, because Media Foundation is the default on Windows (14.2). A manager
+  test with no source factory that does not test a source (`TestExposureClamp` of
+  `test_camera_group_manager.py`, `test_the_manager_adds_one_start_failure_warning`) does not set it: its
+  detection stubs give `capture_modes=None`, so it starts no Quick Sync check [ADR-EK5S item 4].
 - The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 are their
   counterparts with the OpenCV source on Linux and macOS [U21]. They are skipped on Windows, and they
   run in phase 0 on the word of the user. 16.7 gives the state of each test on each system [U22].
