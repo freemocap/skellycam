@@ -1,4 +1,4 @@
-# V54P — Decisions of the user on the certify block of the OpenCV rate, Q1065 to Q1076
+# V54P — Decisions of the user on the certify block of the OpenCV rate, Q1065 to Q1076 and Q1082 to Q1084
 
 **Status:** absorbed into [`specs/certify.md#1-purpose-and-the-start-question`](../../specs/certify.md#1-purpose-and-the-start-question), [`specs/certify.md#21-processes-a`](../../specs/certify.md#21-processes-a), [`specs/certify.md#22-the-product-path-a`](../../specs/certify.md#22-the-product-path-a), [`specs/certify.md#3610-two-verdicts-the-pipeline-and-each-camera-model-u-q611`](../../specs/certify.md#3610-two-verdicts-the-pipeline-and-each-camera-model-u-q611), [`specs/certify.md#108-the-rate-of-each-camera-alone-on-the-opencv-source-u-q1065-to-q1076`](../../specs/certify.md#108-the-rate-of-each-camera-alone-on-the-opencv-source-u-q1065-to-q1076), 2026-12-01 (commit to dom/certify-slow-exposure; was accepted, 2026-12-01 (user, Q1065 to Q1076, relayed by the supervisor)).
 
@@ -12,6 +12,7 @@ The words of the user, 2026-12-01:
 - "Explain Q1070 further, I'm not clear on the distinction" / "Q1074 - it would be good to know what controls we have
   over iPad/iPhone cameras when acting as virtual cameras on Mac" / "Otherwise agree to Q1066-Q1075".
 - "Q1070 yes, Q1076 yes".
+- "Agree to Q1077-Q1090" (of these, Q1082 to Q1084 are for this block).
 
 A "yes" accepts the recommendation of the question:
 
@@ -34,6 +35,13 @@ A "yes" accepts the recommendation of the question:
     auto exposure, and for each control (exposure, auto exposure mode, gain, brightness, frame rate, frame size,
     format) the value read and whether a change is accepted. Each change is put back. A change that cannot be undone
     is not tried. The open wakes the phone: a stated side effect.
+12. **Q1082.** Every OpenCV camera, not only an iPhone or an iPad, gets the `record-only` controls row (about 1 s for
+    each camera).
+13. **Q1083.** After a cancel during a measurement, the camera is not opened again to restore its auto exposure. The
+    report says "camera not restored". The camera can stay at manual exposure until a replug or the next open by the
+    app.
+14. **Q1084.** A camera that hung in the main certify session gets "not run" rows in the OpenCV block and is not
+    opened. If certify cannot tell whether an OpenCV camera is the wedged one, it skips that camera too.
 
 ## Reason
 

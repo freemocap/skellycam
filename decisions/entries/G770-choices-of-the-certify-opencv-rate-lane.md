@@ -27,7 +27,8 @@ The answers of the user are in
    Foundation and the session's "before" values after a probe that ended. After a cancel the camera is not opened
    again (8.3 item 14) and gets `camera-not-restored`. A code of a camera that the session also had goes to phase G.
 7. **iPhone and iPad.** A camera is one when the Apple word rule of 9.4 gives the class text from its name, also
-   with no USB ids (rule 2 before rule 1). Its one row replaces the three rate rows. The list of properties and changes is the table of 10.8. A read of -1, or
+   with no USB ids (rule 2 before rule 1). Its one row replaces the rate rows. For each other camera the controls
+   row (Q1082) comes after `chosen`, before the restore, with the controls only. The list of properties and changes is the table of 10.8. A read of -1, or
    of 0 or less for the frame rate, size and format, means "cannot be put back", so no change is tried.
 8. **Report.** The facts go in `details.opencv`. No new reason code. `chosen` repeats the rate of its value from the
    sweep, so that the failed row reads "X fps of Y" (a small exception to C 5.8 rule 6).

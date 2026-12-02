@@ -1184,7 +1184,8 @@ sections 6 and 7 are not built: their names are in `details.not_built`.
 
 **Full, the OpenCV block (10.8) [U Q1065 to Q1076].** On Linux and macOS, and on Windows with
 `SKELLYCAM_WINDOWS_CAPTURE=opencv`: `opencv:detect`, and for each camera of the block `<label>:opencv-rate:auto`,
-`:opencv-rate:sweep` and `:opencv-rate:chosen`, or `<label>:opencv-controls` for an iPhone or an iPad. 10.8 gives
+`:opencv-rate:sweep`, `:opencv-rate:chosen` and `<label>:opencv-controls`, or only `<label>:opencv-controls` for an
+iPhone or an iPad. 10.8 gives
 their rules and numbers. They are "no verdict" checks (3.6.10) with no `module`.
 
 **Full, the v1 player decoder: one check [U Q735, Q766, Q803] [ADR-2Z2D](../decisions/entries/2Z2D-answers-of-the-owner-q800-to-q803-and-acceptance-of-the-v1-playback-spec.md).** `player-legacy-decode`
@@ -3133,12 +3134,12 @@ source (2.1).
 run is open. A run that stopped (a cancel, a crash, the end of the time) does not start the block: its rows are
 `not-run` with `cancelled` or `over-budget`, else with `prior-check-failed`.
 
-**Cameras that the block does not open [U Q627; A, G770].**
+**Cameras that the block does not open [U Q627, Q1084; A, G770].**
 
 - A camera that hung, crashed or was removed in the session is never opened again in the run (2.3). The block
-  gives its rows `not-run` `prior-failure`. When a camera of the session wedged and the block cannot tell for sure
-  that an OpenCV camera is another device (the same `camera_id` decides; with no such match, the same model or no
-  USB ids counts as "not sure"), the block does not open it either.
+  gives its rows `not-run` `prior-failure`. When the block cannot tell whether an OpenCV camera is the wedged one,
+  it does not open it either [U Q1084]. The test of "cannot tell" is [A, G770]: the same `camera_id` decides; with no
+  such match, the same model as the wedged camera or no USB ids counts as "cannot tell".
 - With the option `cameras` (2.4), the block takes only a camera that the list names by its label of the block, or
   the same device (`camera_id`) as a native camera that the list names. It never activates another camera, and it
   opens no camera that it cannot match for sure [U Q627].
@@ -3194,12 +3195,14 @@ answer of the check [U Q1070]. The sweep is `record-only`. Its question: at whic
 when it runs alone on this system. Its answer is the evidence for the search on this OS. The block goes when a
 native source replaces OpenCV on that OS.
 
-**An iPhone or an iPad used as a camera [U Q1076; A].** A camera whose name gives the class text
+**The controls of each camera [U Q1076, Q1082; A].** Each camera of the block gets the `record-only` row
+`<label>:opencv-controls` [U Q1082]. For a camera of the rate rows it comes after `chosen` and before the restore, and
+it holds only the controls (the auto numbers are in the `auto` row). A camera whose name gives the class text
 `iPhone used as camera` or `iPad used as camera` (9.4 rule 2; on macOS the AVFoundation name through OpenCV is the
-only fact that tells it apart [NV]) gets one `record-only` row in place of the three rows: `<label>:opencv-controls`.
-The open of the camera wakes the phone or the tablet: this is a visible side effect of the run. The row holds the
-auto measurement above, and for each control of this list the value that the OpenCV capture reads, whether a change
-is accepted, and whether the old value is back:
+only fact that tells it apart [NV]) gets only this row, which then also holds the auto measurement above [U Q1076].
+The open of such a camera wakes the phone or the tablet: this is a visible side effect of the run. For each control
+of this list the row holds the value that the OpenCV capture reads, whether a change is accepted, and whether the old
+value is back:
 
 | Control | Property | The change |
 |---|---|---|
@@ -3223,8 +3226,10 @@ is [A, G770]. The probe uses the product call `set_controls` with `auto` true: t
 leaves on Linux and macOS (camera-requests.md 1.7). On Linux the probe also reads `CAP_PROP_AUTO_EXPOSURE` back
 (3). On Windows, after a probe that ended, the caller also runs the re-check of phase G with Media Foundation and
 the first "before" values of the session (8.3). A restore that fails gives `camera-not-restored` and its notice.
-After a cancel, the camera is not opened again: a cancelled probe always has a step running, and a camera with a
-step running at a stop is not opened again (8.3 item 14, X8XE q6). It gives `camera-not-restored` and its notice.
+After a cancel during a measurement, the camera is not opened again to restore its auto exposure, and the report
+gives `camera-not-restored` with its notice; the camera can stay at a manual exposure until a replug or the next
+open by the app [U Q1083]. A cancelled probe always has a step running, and a camera with a step running at a stop
+is not opened again (8.3 item 14, X8XE q6).
 
 **Wedge, time, error, cancel [A, G770].**
 
@@ -3255,7 +3260,7 @@ the table of the checks that did not pass [C 4.2 part 7].
 | `<label>:opencv-rate:auto` | the pass rule above; `not-run` `open-failed`, `prior-failure`, `cancelled` | `measured_fps`, `startup_fps`, `brightness`, `mode_fps`, `granted_w`, `granted_h`, `interval_max_ms`, `retrieve_ms_p95` |
 | `<label>:opencv-rate:sweep` | `record-only`; `fail` `stalled`, `hung`, `timed-out` | for each search value v (`m12` for -12): `fps_at_m12`, `brightness_at_m12` (only for a value that was set), `readback_at_m12`; `values_set` |
 | `<label>:opencv-rate:chosen` | the pass rule above at the value of `choose()`, with each set value counted as keeping the rate (1.3c); `not-run` `no-manual-exposure` when no value was set, `prior-check-failed`, `prior-failure` | `chosen`, `measured_fps` |
-| `<label>:opencv-controls` (iPhone, iPad) | `record-only`; the failures of `auto` | the numbers of `auto`; for each control `<c>_read`, `<c>_accepted`, `<c>_restored` (`frame_size` has `frame_w_read` and `frame_h_read`) |
+| `<label>:opencv-controls` (each camera) | `record-only`; the failures of a step (Wedge above); `not-run` `prior-check-failed`, `prior-failure`, `cancelled` | for each control `<c>_read`, `<c>_accepted`, `<c>_restored` (`frame_size` has `frame_w_read` and `frame_h_read`); for an iPhone or an iPad also the numbers of `auto` |
 
 `details.opencv` holds `cameras` (`label`, `name`, `device` of each camera of the block), `exposure_unit` and
 `limits` (`rate_tolerance` 0.03, `skip_frames` 15, `window_frames` 90, `warm_up_frames` 90, `stall_s` 2,
@@ -3263,8 +3268,8 @@ the table of the checks that did not pass [C 4.2 part 7].
 
 **Privacy.** The rows hold numbers and fixed words only. The probe keeps no frame; it reads only the brightness.
 
-**Time [A, NV].** About 40 s for each camera of the rate rows (open 1 to 2 s, auto 6 s, the values 28 to 35 s,
-restore and close 1 s), and about 10 s for an iPhone or an iPad. The plan adds 40 s for each camera of the block.
+**Time [A, NV].** About 40 s for each camera of the rate rows (open 1 to 2 s, auto 6 s, the values 28 to 35 s, the
+controls about 1 s, restore and close 1 s), and about 10 s for an iPhone or an iPad. The plan adds 40 s for each camera of the block.
 
 ## 11. Known systems and cameras, and the flow from a report to a release
 
@@ -3961,6 +3966,7 @@ tests only the self-check.
 | T-CERT-165 | 3 OS, fakes, the real clock. A camera that sends frames for longer than the silence limit but never stays silent; a total cap shorter than the run. | No `timed-out` with the silence limit; `timed-out` and `camera-wedged` with the total cap. |
 | T-CERT-166 | 3 OS, fakes. A plain error during the sweep. | `sweep` `fail` with the class name of the error and `stage`; `chosen` `not-run` `prior-check-failed`; the last set is the camera's own auto exposure; no cleanup row. |
 | T-CERT-167 | 3 OS. A Kiyo Pro with no USB ids, named `Razer Kiyo Pro`, listed first. | It runs last. |
+| T-CERT-168 | 3 OS, fakes [U Q1082]. A camera of the rate rows whose capture reads and accepts controls; a camera whose capture gives none; the plan. | Each has the four rows `auto`, `sweep`, `chosen`, `opencv-controls` in this order; the controls row is `record-only` with the control numbers and no auto numbers; each change is back; the last set is the camera's own auto exposure; an iPhone still has only its one row. |
 | T-CERT-162 | 3 OS, fakes [U Q1076]. A macOS run with a fake iPhone: one control that changes and comes back, one that refuses the change, one that cannot be read, one whose old value does not come back. | One `opencv-controls` row, `record-only`, with `measured_fps` and `brightness`; for each control `<c>_read`, `<c>_accepted`, `<c>_restored` as the fake gives them; `null` for the control that cannot be read and no set of it; each changed control was set back; the control that did not come back gives `release:<label>` `camera-not-restored`; the camera ends on its own auto exposure. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
