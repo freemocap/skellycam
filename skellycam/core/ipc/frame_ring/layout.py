@@ -17,7 +17,7 @@ if sys.byteorder != "little":
     raise ImportError("The frame ring needs a little-endian CPU (specs/frame-ring.md 3.2)")
 
 MAGIC = b"SKR2"
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2  # 3.9: 2 since `first_group_frame` (7.9)
 RING_HEADER_SIZE = 4096
 SLOT_HEADER_SIZE = 64
 TABLE_OFFSET = RING_HEADER_SIZE
@@ -50,7 +50,7 @@ _RING_HEADER_FIELDS = (
     ("width", "I", 48), ("height", "I", 52), ("fps_num", "I", 56), ("fps_den", "I", 60),
     ("camera_key", "16s", 64), ("camera_index", "I", 80), ("creator_pid", "I", 84),
     ("utc_ns", "q", 88), ("perf_ns", "q", 96), ("utc_offset_s", "i", 104), ("closed", "I", 108),
-    ("history_ms", "I", 112), ("head", "q", 128), ("frames_committed", "Q", 192),
+    ("history_ms", "I", 112), ("first_group_frame", "q", 120), ("head", "q", 128), ("frames_committed", "Q", 192),
     ("oversize_count", "Q", 200), ("capture_error_count", "Q", 208), ("cut_off_count", "Q", 216),
     ("decode_error_count", "Q", 224), ("skipped_count", "Q", 232), ("dht_inserted_count", "Q", 240),
     ("largest_payload_len", "Q", 248),
@@ -82,6 +82,7 @@ SLOT_HEADER_DTYPE, SLOT_HEADER_FORMAT = _layout(_SLOT_HEADER_FIELDS, SLOT_HEADER
 
 CLOSED_OFFSET = RING_HEADER_DTYPE.fields["closed"][1]
 HEAD_OFFSET = RING_HEADER_DTYPE.fields["head"][1]
+FIRST_GROUP_FRAME_OFFSET = RING_HEADER_DTYPE.fields["first_group_frame"][1]  # 7.9: -1 until the gate join
 COUNTERS_OFFSET = RING_HEADER_DTYPE.fields["frames_committed"][1]  # 8 u64, to largest_payload_len
 COUNTER_COUNT = 8
 NUMBER_STRIDE = SLOT_HEADER_SIZE // 8  # `q` items from the `frame_number` of one slot to the next

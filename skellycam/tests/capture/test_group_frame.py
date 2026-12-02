@@ -400,8 +400,8 @@ class HostStandIn:
                     self._close(camera_id)
                     continue
                 read = reader.read(last + 1) if check.result is ReadResult.NOT_YET_WRITTEN else reader.read_newest()
-                if read.result is ReadResult.LAPPED:
-                    continue
+                if read.result in (ReadResult.LAPPED, ReadResult.NOT_YET_WRITTEN, ReadResult.CLOSED):
+                    continue  # host-api.md 4: `last` changes on each other result
                 self.readers[camera_id] = (name, reader, max(last, read.frame_number))
                 first = reader.first_group_frame
                 if read.result is ReadResult.OK and first >= 0:
@@ -416,12 +416,19 @@ class HostStandIn:
             self._close(camera_id)
 
 
-def test_t_cap_217_a_host_reattaches_by_generation_and_pairs_by_group_frame(monkeypatch, tmp_path):
+def test_t_cap_217_a_host_reattaches_by_generation_and_pairs_by_group_frame(monkeypatch):
     """T-CAP-217, host-api.md 3 to 5: a host that never reads `ring_readers` follows each kind of restart by the
-    generation, and the group frame of each frame that it read during a take is the `frame_number` that the recorder
-    got for that frame."""
+    generation, and the group frame of each frame that it reads is the gate count that the loop gave that frame (a
+    spy on `CameraLoop._process`). So two frames that it pairs by group frame have the same gate count."""
+    loop_class = loop_module().CameraLoop
+    process, truth = loop_class._process, {}
+
+    def spy(loop, frame, *args, **kwargs):
+        process(loop, frame, *args, **kwargs)
+        truth[(loop.ring_writer.name, frame.source_frame_number)] = loop.gate_count
+
+    monkeypatch.setattr(loop_class, "_process", spy)
     with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove", modes=MODES), FakeScript()]) as app:
-        spies = Spies(monkeypatch, app)
         a, b, c = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(a), app.config(b)]).status_code == 200
@@ -435,21 +442,22 @@ def test_t_cap_217_a_host_reattaches_by_generation_and_pairs_by_group_frame(monk
             lambda: (members.append(c), app.apply([app.config(c)])),
             lambda: app.apply([app.config(b, width=1280, height=720)]),
         ]
+
+        def read_on_current_rings(camera_id):
+            name = app.ring_name(camera_id)
+            return [frame for frame in list(host.frames) if frame[0] == camera_id and frame[1] == name]
+
         try:
             for number, event in enumerate(events):
                 event()
                 for camera_id in members:
                     app.wait_state(camera_id, "ready")
-                since = take(app, tmp_path, spies, members, f"take{number}")
                 app.wait(lambda: all(host.readers.get(camera_id, ("",))[0] == app.ring_name(camera_id)
                                      for camera_id in members), "the host follows the new rings")
-                for camera_id in members:
-                    name = app.ring_name(camera_id)
-                    records = {e["sfn"]: e["frame_number"] for e in spies.of("record", camera_id) if e["seq"] > since}
-                    matched = [(g, records[sfn]) for cid, ring, _, sfn, g in list(host.frames)
-                               if cid == camera_id and ring == name and sfn in records]
-                    assert matched, f"event {number}: the host read no recorded frame of camera {camera_id}"
-                    assert all(g == recorded for g, recorded in matched), (number, camera_id, matched[:5])
+                app.wait(lambda: all(len(read_on_current_rings(camera_id)) >= 5 for camera_id in members),
+                         "the host reads frames of each new ring")
+            for camera_id, name, _, sfn, group_frame in list(host.frames):
+                assert truth[(name, sfn)] == group_frame, (camera_id, name, sfn, group_frame, truth[(name, sfn)])
         finally:
             host.stop()
         assert not host.read_after_close

@@ -132,6 +132,7 @@ class CameraLoop:
         self.decode_stage: DecodeStage | None = None
         self.old_ring_name: str | None = None
         self.ring_count = 0
+        self.first_group_frame = -1  # the group frame of ring frame 0 of this open (ring 7.9)
         self.reference_rate = 0.0
         self.last_arrival = 0
         self.last_number = -1
@@ -535,6 +536,8 @@ class CameraLoop:
             return
         count = max(int(self.status.frame_count.value), self.orchestrator.largest_gate_count())
         self.gate_count = count
+        self.first_group_frame = count + 1  # ring 7.9: stored before the state leaves `waiting` (host-api.md 5)
+        self.ring_writer.set_first_group_frame(self.first_group_frame)
         self.status.frame_count.value = count
         self.ring_count = 0
         self.status.connected.value = True
@@ -745,12 +748,12 @@ class CameraLoop:
             if self.decode_stage is not None:
                 # The one decode is in the decode stage; the recorder needs none (recorder.md 10 item 6, D9).
                 if image is not None:
-                    item = DecodeInput(payload=image, source="BGR", **fields)
+                    item = DecodeInput(payload=image, source="BGR", first_group_frame=self.first_group_frame, **fields)
                 elif jpeg is not None:  # ring 8.7: with Quick Sync, the raw frame, converted with the decided range
                     item = DecodeInput(payload=frame.payload, source=frame.format, full_range=bool(self.full_range),
-                                       **fields)
+                                       first_group_frame=self.first_group_frame, **fields)
                 else:
-                    item = DecodeInput(payload=payload, source="JPEG", **fields)
+                    item = DecodeInput(payload=payload, source="JPEG", first_group_frame=self.first_group_frame, **fields)
                 self.decode_stage.waiting_place.put(item)
         except Exception as error:  # a failing ring write does not stop capture or recording (ring 5.3)
             logger.exception(f"Frame ring write failed for camera {self.camera_id}: {error}")

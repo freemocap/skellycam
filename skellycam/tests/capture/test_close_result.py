@@ -20,6 +20,7 @@ from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
 from skellycam.core.camera_group.camera_status import CameraStatus
 from skellycam.core.ipc.process_management.managed_worker import ManagedProcess, ManagedWorker
+from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.ipc.pubsub.pubsub_manager import CAMERA_GROUP_PUB_SUB_MANAGERS, PubSubTopicManager
 from skellycam.core.types.type_overloads import TopicSubscriptionQueue
 from skellycam.tests.capture.capture_session import capture_app, ready_app_steps, ring_exists
@@ -77,7 +78,7 @@ def test_t_cap_218_each_camera_closed_gives_an_empty_result(monkeypatch):
 
     assert manager_module.close_camera_groups is manager_module.close_camera_groups_before_exit
     assert close_exit(None, monkeypatch) == {}
-    manager = CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False), worker_registry=Mock())
+    manager = CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False), worker_registry=Mock(spec=WorkerRegistry))
     assert close_exit(manager, monkeypatch) == {}
     manager.camera_groups.update(g1=stand_in_group("g1", ["a"]), g2=stand_in_group("g2", ["b"]))
     assert close_exit(manager, monkeypatch) == {}

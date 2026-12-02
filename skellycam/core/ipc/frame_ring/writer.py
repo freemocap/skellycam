@@ -11,6 +11,7 @@ from skellycam.core.ipc.frame_ring.layout import (
     COUNTER_COUNT,
     COUNTERS_OFFSET,
     ERROR_FLAGS,
+    FIRST_GROUP_FRAME_OFFSET,
     HEAD_OFFSET,
     NUMBER_STRIDE,
     SLOT_HEADER_FORMAT,
@@ -50,6 +51,7 @@ class FrameRingWriter:
         self._counters = list(_COUNTERS.unpack_from(self._buf, COUNTERS_OFFSET))
         # Typed views of the block: each item assignment is one store (5.4, item 69). close() releases them.
         self._head = field_view(self._buf, HEAD_OFFSET, "q")
+        self._first_group_frame = field_view(self._buf, FIRST_GROUP_FRAME_OFFSET, "q")
         self._numbers = field_view(self._buf, self._table_offset, "q", NUMBER_STRIDE * self._slot_count)
         self._counter_view = field_view(self._buf, COUNTERS_OFFSET, "Q", COUNTER_COUNT)
         self._header = bytearray(SLOT_HEADER_SIZE)
@@ -124,6 +126,11 @@ class FrameRingWriter:
         if published_ns - self._last_log_ns >= LARGEST_PAYLOAD_LOG_INTERVAL_NS:
             self.log_largest_payload()
 
+    def set_first_group_frame(self, value: int) -> None:
+        """Store the group frame of ring frame 0 (7.9): one store; the first value of 0 or more wins."""
+        if value >= 0 and self._first_group_frame[0] < 0:
+            self._first_group_frame[0] = value
+
     def set_skipped_count(self, count: int) -> None:
         """Copy the skips of the waiting place to `skipped_count` (8.3). The decode thread calls it."""
         if _U32.unpack_from(self._buf, CLOSED_OFFSET)[0]:
@@ -144,7 +151,7 @@ class FrameRingWriter:
             return
         if self._counters[_FRAMES_COMMITTED] and not self._bgr:
             self.log_largest_payload()
-        for view in (self._header_body, self._head, self._numbers, self._counter_view):
+        for view in (self._header_body, self._head, self._first_group_frame, self._numbers, self._counter_view):
             view.release()  # an open view makes `shm.close()` raise `BufferError`
         self._buf = None
         self._shm.close()
