@@ -609,14 +609,20 @@ def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeyp
         app.manager.source_factory = None
         block = dict(devices=factory.device_infos(), thread=True,
                      factory=lambda config: created.append("block") or factory(config))
+        rechecks = []  # the re-check of 8.3 after the block: Media Foundation in a child, which a test cannot open
+        monkeypatch.setattr(product(RUN), "_recheck", lambda unit, before, *args: rechecks.append(
+            (unit.camera_id, sorted(before))) or "healthy")
         report = run_with(app, tmp_path, level=level, opencv=block)  # quick: the seam is given, the level decides
     assert_valid(report)
     session = [c for c in created if c != "block"]
     assert session and set(session) == {"native"}, created
     if level == "full":
         assert "block" in created and "native" not in created[created.index("block"):], created
+        # the block re-checks each camera with the first "before" values of the session, and the report has its result
+        assert sorted(camera_id for camera_id, _ in rechecks) == sorted(factory.camera_ids), rechecks
+        assert all(names for _, names in rechecks) and report["cleanup"] == [], (rechecks, report["cleanup"])
     else:
-        assert "block" not in created, created
+        assert "block" not in created and not rechecks, (created, rechecks)
     assert os.environ["SKELLYCAM_WINDOWS_CAPTURE"] == "opencv", "the thread session did not put the setting back"
     first, _ = labels(factory.device_infos())
     assert by_name(report)[f"{first}:opens"]["result"] == "pass"

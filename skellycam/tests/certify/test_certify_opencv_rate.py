@@ -3,16 +3,19 @@ ADR-G770). Each test uses pull fakes (`PullFakeSource`) on the virtual clock in 
 picklable fake in a probe child; the backend is patched, so each test runs on the three systems. No test enumerates
 or opens a real camera: each run gives the seam `opencv` with its own devices and factory."""
 
+import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import cv2
 import psutil
 import pytest
 
+from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import assert_valid
-from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, paths, product
+from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, labels, paths, product, run_with
 
 RATE = "skellycam.core.certify.opencv_rate"
 MODE = ((1280, 720, 30, 1, "MJPG"),)
@@ -464,28 +467,256 @@ def test_t_cert_160_windows_also_runs_the_media_foundation_recheck(monkeypatch, 
 
 @pytest.mark.parametrize("stop", ["cancel", "abandon"])
 def test_t_cert_161_a_cancel_during_the_sweep(tmp_path, backend, stop):
-    """T-CERT-161, 9.3: the running row and the later rows are `not-run` `cancelled`; the camera gets one plain
-    open and close (the re-check with the OpenCV source); the run returns soon; no record row."""
+    """T-CERT-161, 9.3, 8.3 item 14 (X8XE q6): the running row and the later rows are `not-run` `cancelled`; the
+    camera is not opened again; `camera-not-restored` with its notice; the run returns within 2 s of the cancel
+    (with 2 s more for CI); no record row."""
     factory = fakes(c922_like(LINUX_UNITS))
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     label = opencv_label(devices[0])
-    flag = threading.Event()
+    flag, at = threading.Event(), []
 
     def progress(message):
         if (message.get("step") or {}).get("name") == f"{label}:opencv-rate:sweep":
+            at.append(time.monotonic())
             flag.set()
 
-    t0 = time.monotonic()
     report = block("full", tmp_path, factory, devices, progress=progress,
                    **({"cancel": flag} if stop == "cancel" else {"abandon": flag}))
-    assert time.monotonic() - t0 < 30
+    assert time.monotonic() - at[0] < 2.0 + 2.0
     checks = by_name(report)
     assert checks[f"{label}:opencv-rate:auto"]["result"] == "pass"
     for row in ROWS[1:]:
         assert (checks[f"{label}:{row}"]["result"], checks[f"{label}:{row}"]["reason"]) == ("not-run", "cancelled")
-    assert factory.logs[factory.camera_ids[0]].opens.value == 2
+    assert factory.logs[factory.camera_ids[0]].opens.value == 1
+    assert report["cleanup"] == [{"name": f"release:{label}", "result": "fail", "reason": "camera-not-restored"}]
+    assert report["notices"] == [{"code": "camera-not-restored", "values": {"camera": "Cam"}}]
     assert "cancelled" in report["evidence"]["reasons"]
     assert not (tmp_path / "camera_checks.json").exists()
+
+
+class StallsInRealTime(PullFakeSource):
+    """After 400 reads, one read blocks 3 s of real time (a stall not yet declared) and sets CANCEL (review r1)."""
+    CANCEL = threading.Event()
+
+    def read_frame(self, timeout_s):
+        self._n = getattr(self, "_n", 0) + 1
+        if self._n == 400:
+            StallsInRealTime.CANCEL.set()
+            time.sleep(3)
+        return super().read_frame(timeout_s)
+
+
+def test_t_cert_161_a_cancel_during_a_stall_that_is_not_declared(tmp_path, backend):
+    """T-CERT-161, review r1: a cancel while a read hangs: the camera is never created again."""
+    StallsInRealTime.CANCEL.clear()
+    factory = fakes(c922_like(LINUX_UNITS), source_class=StallsInRealTime)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    calls = []
+    seam = dict(factory=lambda config: calls.append(config.camera_id) or factory(config))
+    report = block("full", tmp_path, factory, devices, cancel=StallsInRealTime.CANCEL, seam=seam)
+    assert len(calls) == 1, calls
+    assert [c["reason"] for c in report["cleanup"]] == ["camera-not-restored"]
+
+
+def test_t_cert_161_windows_runs_no_recheck_after_a_cancel(monkeypatch, tmp_path, backend):
+    """T-CERT-161: on Windows a cancelled camera with "before" values gets no re-check of 8.3."""
+    run = product(RUN)
+    calls = []
+    monkeypatch.setattr(run, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
+    factory = fakes(c922_like())
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    label = opencv_label(devices[0])
+    cancel = threading.Event()
+
+    def progress(message):
+        if (message.get("step") or {}).get("name") == f"{label}:opencv-rate:sweep":
+            cancel.set()
+    rows = {}
+    cleanup, notices = run.opencv_block([dict(label=label, device=devices[0], name="Cam", kind="rate")],
+                                        "media-foundation", dict(factory=factory, thread=True), run._Stops(cancel, None),
+                                        run._Progress(progress, "full"), rows,
+                                        {devices[0].camera_id: {"exposure": {"value": -5, "auto": False}}})
+    assert not calls
+    assert rows[f"{label}:opencv-rate:sweep"]["reason"] == "cancelled"
+    assert [c["reason"] for c in cleanup] == ["camera-not-restored"]
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-163: the option `cameras` (2.4, Q627)
+# ---------------------------------------------------------------------------
+
+def test_t_cert_163_the_plan_and_the_run_take_only_the_named_cameras(tmp_path, backend):
+    """T-CERT-163: a named label of the block; a native label of the same device; nothing else is planned or
+    created."""
+    factory = fakes(c922_like(LINUX_UNITS), c922_like(LINUX_UNITS), c922_like(LINUX_UNITS))
+    devices = devices_of(factory, (0xFEED, 1, "A"), (0xFEED, 2, "B"), (0xFEED, 3, "C"))
+    catalog = product(CATALOG)
+    native = [label for label, _ in catalog.camera_labels(devices, "v4l2")]
+    block_labels = [opencv_label(d) for d in devices]
+    options = dict(checks_path=tmp_path / "camera_checks.json", opencv=dict(devices=devices, factory=factory))
+    plan = product(RUN).plan("full", devices=devices, cameras=[native[0], block_labels[2]], **options)
+    names = [n for n in plan["details"]["checks"] if n.startswith("cam.opencv.")]
+    assert {n.split(":", 1)[0] for n in names} == {block_labels[0], block_labels[2]}, names
+    report = block("full", tmp_path, factory, devices, cameras=[block_labels[1]])
+    assert [c["label"] for c in report["details"]["opencv"]["cameras"]] == [block_labels[1]]
+    assert list(factory.sources) == [devices[1].camera_id]
+
+
+def test_t_cert_163_an_unknown_label_opens_nothing(tmp_path, backend):
+    """T-CERT-163: a list that names no camera of the block opens none (review r3)."""
+    factory = fakes(c922_like(LINUX_UNITS))
+    devices = devices_of(factory, (0xFEED, 1, "A"))
+    report = block("full", tmp_path, factory, devices, cameras=["cam.opencv.1532-0e05.0"])
+    assert not factory.sources and report["details"]["opencv"]["cameras"] == []
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-164: wedged cameras and a stopped run (2.3)
+# ---------------------------------------------------------------------------
+
+def test_t_cert_164_the_cameras_that_the_block_does_not_open():
+    """T-CERT-164: the device of a wedged session camera; with no sure match, the same model or no USB ids; a
+    device of another model with no match is taken; with no wedge in the session, each device is taken."""
+    run = product(RUN)
+    factory = fakes(*(c922_like() for _ in range(5)))
+    devices = devices_of(factory, (0xFEED, 1, "A"), (0xFEED, 2, "B"), (0xFEED, 1, "A2"), (None, None, "N"),
+                         (0xFEED, 9, "Z"))
+    native = [SimpleNamespace(label="cam.x.feed-0001.0", camera_id=devices[0].camera_id, device=devices[0]),
+              SimpleNamespace(label="cam.x.feed-0002.0", camera_id=devices[1].camera_id, device=devices[1])]
+    skip = run.opencv_skip(native, {"cam.x.feed-0001.0": "camera-wedged"})
+    assert skip(devices[0]) and not skip(devices[1]) and skip(devices[2]) and skip(devices[3])
+    assert not skip(devices[4])
+    assert not any(run.opencv_skip(native, {})(d) for d in devices)
+
+
+def test_t_cert_164_a_skipped_camera_is_never_created(tmp_path, backend):
+    """T-CERT-164: the block gives a skipped camera `not-run` `prior-failure` and never creates its source."""
+    run = product(RUN)
+    factory = fakes(c922_like())
+    devices = devices_of(factory, (0xFEED, 1, "A"))
+    label = opencv_label(devices[0])
+    rows = {}
+    run.opencv_block([dict(label=label, device=devices[0], name="A", kind="rate")], "v4l2",
+                     dict(factory=factory, thread=True), run._Stops(None, None), run._Progress(None, "full"), rows, {},
+                     skip=lambda device: True)
+    assert {n: (r["result"], r["reason"]) for n, r in rows.items()} == {
+        f"{label}:{row}": ("not-run", "prior-failure") for row in ROWS}
+    assert not factory.sources
+
+
+def test_t_cert_164_the_block_wedge_goes_to_phase_g_and_gets_no_recheck(monkeypatch, tmp_path, backend):
+    """T-CERT-164, review M1: a camera that the block wedges gets no re-check of 8.3, also on Windows with "before"
+    values; its code goes to phase G with the session label, and the block gives no row of its own."""
+    run = product(RUN)
+    calls = []
+    monkeypatch.setattr(run, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
+    factory = fakes(script(tuple((v, 30) for v in VALUES), stop_at_s=21.5))
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    label, release = opencv_label(devices[0]), {}
+    cleanup, notices = run.opencv_block(
+        [dict(label=label, device=devices[0], name="Cam", kind="rate")], "media-foundation",
+        dict(factory=factory, thread=True), run._Stops(None, None), run._Progress(None, "full"), {},
+        {devices[0].camera_id: {"exposure": {"value": -5, "auto": False}}},
+        mapped={devices[0].camera_id: "cam.media-foundation.feed-0001.0"}, release=release)
+    assert not calls
+    assert release == {"cam.media-foundation.feed-0001.0": "camera-wedged"}
+    assert (cleanup, notices) == ([], [])
+
+
+def test_t_cert_164_a_stopped_run_starts_no_probe(monkeypatch, tmp_path, backend):
+    """T-CERT-164, review M4: a run that stopped in the session (the end of the time) starts no probe; the rows of
+    the block are `not-run`."""
+    created = []
+    with capture_app(monkeypatch, [good()]) as app:
+        devices = app.factory.device_infos()
+        seam = dict(devices=devices, thread=True, factory=lambda config: created.append(config) or app.factory(config))
+        report = run_with(app, tmp_path, level="full", budget_s=0.0, opencv=seam)
+    assert not created
+    rows = [c for c in report["checks"] if c["name"].startswith("cam.opencv.")]
+    assert rows and all(c["result"] == "not-run" for c in rows), rows
+
+
+@pytest.mark.capture_timing
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows session with PROCESS workers")
+def test_t_cert_164_a_camera_wedged_in_the_session_is_not_opened(monkeypatch, tmp_path, backend):
+    """T-CERT-164, review r5, 2.3: a camera that hung in the session is never opened again by the block."""
+    backend("media-foundation")
+    monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
+    with capture_app(monkeypatch, [good(hang_at="set_controls"), good()], workers="process") as app:
+        hung, fine = labels(app.factory.device_infos())
+        log = app.factory.logs[app.factory.camera_ids[0]]
+        block_opens = []
+
+        def progress(message):
+            if (message.get("step") or {}).get("name") == f"{hung}:settings-stick:readback":
+                log.arm_hang()
+        seam = dict(devices=app.factory.device_infos(), thread=True, limit_s=3.0,
+                    factory=lambda config: block_opens.append(config.camera_id) or app.factory(config))
+        report = run_with(app, tmp_path, level="full", progress=progress, opencv=seam)
+    assert app.factory.camera_ids[0] not in block_opens, block_opens
+    rows = by_name(report)
+    hung_block = next(c["label"] for c in report["details"]["opencv"]["cameras"] if c["device"] == "feed:0000")
+    assert rows[f"{hung_block}:opencv-rate:auto"]["reason"] == "prior-failure"
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-165: the silence limit and the total cap
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("limits, timed_out", [(dict(limit_s=1.0), False), (dict(limit_s=1.0, total_s=1.0), True)])
+def test_t_cert_165_a_camera_that_keeps_sending_frames(tmp_path, backend, limits, timed_out):
+    """T-CERT-165: a probe that runs for longer than the silence limit but sends a message at least each 10 frames
+    is not killed; the total cap still ends it."""
+    factory = fakes(script(rate=300.0), clock=False)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices, seam=limits)
+    rows = [c for c in report["checks"] if c["name"].startswith("cam.opencv.")]
+    assert any(c["reason"] == "timed-out" for c in rows) is timed_out, rows
+    assert ([c["reason"] for c in report["cleanup"]] == ["camera-wedged"]) is timed_out, report["cleanup"]
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-166: another error in the probe
+# ---------------------------------------------------------------------------
+
+class RaisesInSweep(PullFakeSource):
+    """A read that raises a plain error during the sweep (review r2)."""
+
+    def read_frame(self, timeout_s):
+        self._n = getattr(self, "_n", 0) + 1
+        if self._n == 400:
+            raise RuntimeError("decode")
+        return super().read_frame(timeout_s)
+
+
+def test_t_cert_166_a_plain_error_names_its_class_and_still_restores(tmp_path, backend):
+    """T-CERT-166: `sweep` `fail` `RuntimeError` with `stage`; `chosen` `not-run` `prior-check-failed`; the last set
+    is the camera's own auto exposure; no cleanup row."""
+    factory = fakes(c922_like(LINUX_UNITS), source_class=RaisesInSweep)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices)
+    assert_valid(report)
+    checks = by_name(report)
+    label = opencv_label(devices[0])
+    sweep = checks[f"{label}:opencv-rate:sweep"]
+    assert (sweep["result"], sweep["reason"], sweep["numbers"]["stage"]) == ("fail", "RuntimeError", "sweep"), sweep
+    chosen = checks[f"{label}:opencv-rate:chosen"]
+    assert (chosen["result"], chosen["reason"]) == ("not-run", "prior-check-failed")
+    settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
+    assert settings[-1]["exposure"].auto is True
+    assert report["cleanup"] == []
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-167: the Kiyo Pro with no USB ids
+# ---------------------------------------------------------------------------
+
+def test_t_cert_167_a_kiyo_pro_with_no_usb_ids_runs_last():
+    """T-CERT-167, 8.1: with no USB ids, the name `Kiyo Pro` puts the camera last."""
+    factory = fakes(c922_like(), c922_like())
+    devices = devices_of(factory, (None, None, "Razer Kiyo Pro"), (None, None, "USB Camera"))
+    units = product(CATALOG).opencv_units(devices)
+    assert [u["device"].name for u in units] == ["USB Camera", "Razer Kiyo Pro"]
 
 
 # ---------------------------------------------------------------------------
