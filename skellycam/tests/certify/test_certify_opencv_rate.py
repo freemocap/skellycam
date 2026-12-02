@@ -669,7 +669,13 @@ def test_t_cert_165_a_camera_that_keeps_sending_frames(tmp_path, backend, limits
     is not killed; the total cap still ends it."""
     factory = fakes(script(rate=300.0), clock=False)
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
-    report = block("full", tmp_path, factory, devices, seam=limits)
+    try:
+        report = block("full", tmp_path, factory, devices, seam=limits)
+    finally:  # a wedged camera is never closed: stop the delivery thread of the fake, else it runs on in later tests
+        for source in factory.sources.values():
+            source._stop.set()
+            if source._thread is not None:
+                source._thread.join(timeout=2.0)
     rows = [c for c in report["checks"] if c["name"].startswith("cam.opencv.")]
     assert any(c["reason"] == "timed-out" for c in rows) is timed_out, rows
     assert ([c["reason"] for c in report["cleanup"]] == ["camera-wedged"]) is timed_out, report["cleanup"]
