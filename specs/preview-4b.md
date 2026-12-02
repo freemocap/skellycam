@@ -34,7 +34,8 @@ Marks:
   code [ADR-BPP8](../decisions/entries/BPP8-answers-of-the-user-q864-to-q873-on-the-step-4b-code.md).
 - **[Q964]**: the answer of the user of 2026-11-27 on the place of T-PRV-25 and its tool
   [ADR-93K1](../decisions/entries/93K1-decision-of-the-user-on-the-place-of-t-prv-25.md). It replaces
-  the part of Q836 that kept T-PRV-25 in `tools/tests/`.
+  the part of Q836 that kept T-PRV-25 in `tools/tests/`. It also answers Q930, the question why T-PRV-25 moves
+  ([ADR-6MMJ](../decisions/entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) item 8).
 - **[Q824]** to **[Q836]**: the answers of the user of 2026-11-25 on the 4b tests (global numbers)
   [ADR-NA1N](../decisions/entries/NA1N-answers-of-the-user-to-the-questions-of-the-step-4b-tests.md).
 - **[Q1]** to **[Q9]**: the answer of the user of 2026-11-20 to question n of revision 2
@@ -749,7 +750,7 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
 - **capture-fake**: a Python test with the real `CameraGroup` and the fake sources of
   `skellycam/tests/capture/` (`fake_source.py`, `capture_session.py`).
 - **tool**: the test of the fixture tool of 7.2. It is in `skellycam/tests/preview/`, because it imports
-  `skellycam`. No file in `tools/` imports `skellycam` [Q964].
+  `skellycam`. No file in `tools/` imports `skellycam` [Q964] (ADR-6MMJ item 3).
 - **search**, **doc**: Python tests in `skellycam/tests/preview/` that read files. A search test is
   allowed here because the rule is a deletion [P5]. The doc test checks a deliverable.
 - **unit**: TypeScript under `node --test --experimental-strip-types`, as the player unit tests
@@ -762,7 +763,8 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
 
 - **The logging prerequisites.** The fixture `logging_runtime` of `skellycam/tests/conftest.py` gives them
   (3.2). 4b adds no session fixture [Q872].
-- **The shared fixture.** `skellycam/tests/preview/write_camera_message_fixture.py` writes
+- **The shared fixture.** `skellycam/tests/preview/write_camera_message_fixture.py` (it imports `skellycam` at
+  the top of the file; the field `source` of the JSON file gives this path; ADR-6MMJ item 2) writes
   `skellycam-ui/src/services/server/preview/tests/fixtures/camera-messages.json` with `pack_camera_frame`.
   `--check` compares the tracked file with a new output, and writes nothing. Each case has its input
   fields (64-bit values as decimal strings) and the message as hex. Cases: the example of [4a 3.2];
@@ -1199,7 +1201,7 @@ test falls back to a pixel read-back.
   of the viewer, not a tile.
 - Must not: check the exact Displayed value (it depends on the runner).
 
-**T-PRV-55** (component). The overlay of a tile (5.6) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md).
+**T-PRV-55** (component). The overlay of a tile (5.6) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). Its ID is 55 because `preview.md` has T-PRV-54 ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13).
 
 - File: `skellycam-ui/src/components/camera-views/tests/browser/tile-overlay.spec.ts`.
 - Set-up: the page `preview` with fake rings; cameras A and B stream.
@@ -1324,6 +1326,15 @@ The test writer checks each name and path on `dom/integration` first [S].
 - T-PRV-25 imports `skellycam`, and `doc-checks.yml` syncs only the dev group. So T-PRV-25 and its tool
   are in `skellycam/tests/preview/`, not in `tools/` [Q964]. No file in `tools/` imports `skellycam`.
   The test `tools/tests/test_tools_import_no_product.py` checks this rule. `doc-checks.yml` does not change.
+  The test names no package: it finds each folder with an `__init__.py` in the root or in `src/`, except
+  `tools`, and parses each `.py` file of `tools/` with `ast`. It does not find a dynamic import
+  (`importlib.import_module`, `__import__`, `spec_from_file_location`) or a `python -m <package>` call, and it
+  checks only the packages of the repository, not the third-party dependencies of the product. It does not find
+  a namespace package with no `__init__.py`, a package in `src/<org>/<pkg>`, or a product that is one module
+  file. It finds `import x`, `import x.y as z` and `from x.y import z`, also in a function, and it ignores a
+  relative import; a second test checks these forms on a fixed text (ADR-6MMJ items 1, 9). `capture.yml`
+  has no `tools/` path and no `tools/` test in its selections; `player.yml` does not change
+  ([ADR-6MMJ](../decisions/entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) items 1, 4, 9).
 
 ## 8. The interface note for the FreeMoCap session [P5]
 

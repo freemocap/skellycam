@@ -62,11 +62,23 @@ this spec and the existing `camera-labels.test.ts`, which runs nowhere today. Th
 `"src/components/ui-components/tests/unit/**/*.test.ts"` (T-REQ-106) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). Step 1 also adds a CI
 step `npm run test:cameras` to each job of `.github/workflows/player.yml` that runs
 `npm run test:player:unit`, and adds `skellycam-ui/src/store/slices/**` and
-`specs/camera-requests.md` to the paths of its `push` and `pull_request` triggers [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). **ui-manual** is a check that a person makes
+`specs/camera-requests.md` to the paths of its `push` and `pull_request` triggers [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). Its paths
+also hold `skellycam-ui/src/components/camera-config-tree-view/**`, `ui-components/**`, `recording-info-panel/**`,
+`framerate-viewer/**` (each under `skellycam-ui/src/components/`), `skellycam-ui/src/assets/icons/**`,
+`skellycam-ui/src/styles/**` and `specs/player-legacy.md`, so that a change to a component of the ui-browser and
+ui-unit tests runs them ([ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) item 4,
+[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 14). The root
+`tsconfig.json` excludes the test folders `src/components/camera-config-tree-view/tests` and
+`src/components/ui-components/tests`, as the other test folders; `tsconfig.tests.json` checks them [ADR-A716 item 5,
+ADR-B4CD item 13]. **ui-manual** is a check that a person makes
 in the running app. **ui-browser** is a Playwright test of a component in a page of the player harness
 (`playwright.player.config.ts`, `npm run test:player:browser`). Its file is in `tests/browser/` of the
 folder of the component. It uses fake cameras in the store and no server
-[ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+[ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). The harness page
+`camera-list` copies the sidebar of the app: it mounts the real `CameraConfigSidebarPanel` in the panel group of
+`BasePanelLayout.tsx` (panel sizes 24 and 60, the same classes) and the wrappers of `LeftSidePanelContent.tsx`, not
+the whole app. A change of the panel sizes or of the wrappers in the app must also be made in the page. A test sets the
+window size with `setViewportSize`, not with a window resize [ADR-A716 items 1, 2].
 
 In the UI, each text that names a camera uses the form `Camera <list number> · <name>`
 [UI 11-20]. The texts of the server name a camera by its ID, as today. Section 1.8 gives the rule
@@ -696,33 +708,54 @@ What the OpenCV source can do:
   `exposure_found_at_fps: null` [G1].
 - The camera list (`CameraConfigSidebarPanel.tsx`): an icon button "Auto-set exposure (all cameras)"
   in the header, next to the stream buttons. Its icon is a sun with a small "A" (`autoexposure-icon` of
-  `icons.css`). The text "Auto-set exposure (all cameras)" is its tooltip and its accessible name
+  `icons.css`): `autoexposure_icon.svg` is 16 px with strokes of 1.155 px in #9B9B9B, as the other icons, with a
+  sun of 7 rays at the top left and an "A" at the bottom right ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 12). The text "Auto-set exposure (all cameras)" is its tooltip and its accessible name
   [E4, Q1048 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)]. It is enabled when at least one selected camera streams
   and no recording runs, as the "Update Cameras" button is disabled during a recording [UI 11-20].
   Else its tooltip says why (`stopRecordingFirst`, or "Connect the cameras first"). While it runs, it
   shows the loader icon, and its tooltip says "Setting exposure…".
 - The buttons of the header are right-justified: the button group aligns to the right edge of the
-  header [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). It wraps onto a new line inside it [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. No button of the header is outside the box of the sidebar
+  header [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). It wraps onto a new line inside it ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 16). No button of the header is outside the box of the sidebar
   at any window width [ADR-H6MG].
 - Tooltips, for the whole app [Q1049, Q1051 of ADR-H6MG]: each tooltip shows inside the window, at least
-  8 px from its edges (the 8 px: [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]). A hover tooltip (the `.tooltip-container` of a button or a cell) shows in one
+  8 px from its edges (the 8 px: [ADR-B4CD item 16]). A hover tooltip (the `.tooltip-container` of a button or a cell) shows in one
   layer at the end of the document body (`tooltip-layer.ts`), not in place, so that no panel cuts it. The
   layer puts it on the side that its `tooltipPosition` names. When that side has no room, it uses the
-  other side [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. Then it moves the tooltip along the edge into the window (`placeTooltip` of
-  `tooltip-place.ts`). It shows at a pointer hover and at a focus of its host (`focusin`) [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. A long
-  tooltip wraps at `min(400px, 100vw - 16px)` [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]. It hides when
-  the pointer leaves, when the focus goes and at Escape. At a scroll and at a resize, the layer places it
-  again. The layer copies the
-  DOM nodes of the tooltip (`cloneNode`). It never parses a text as HTML. The interactive
-  `PromptTooltip` stays in place, and moves itself into the window when it shows and at a resize.
-- `IconButton` gives its button an accessible name: its `label`, else its tooltip text.
+  other side [ADR-B4CD item 16]. Then it moves the tooltip along the edge into the window (`placeTooltip` of
+  `tooltip-place.ts`). It shows at a pointer hover and at a focus of its host (`focusin`) [ADR-B4CD item 16]. A long
+  tooltip wraps at `min(400px, 100vw - 16px)` [ADR-B4CD items 3, 16]. It hides when
+  the pointer leaves, when the focus goes, at Escape and when its host leaves the page. At a scroll and at a
+  resize, the layer places it again, so a keyboard focus that scrolls its button into view keeps its tooltip
+  [ADR-B4CD item 4]. The layer copies the
+  DOM nodes of the tooltip (`cloneNode`). It never parses a text as HTML. When the text changes while the
+  tooltip shows, a `MutationObserver` copies it again [ADR-B4CD item 2]. The in-place tooltip never shows
+  (`display: none !important` in `tooltips.css`). The layer copies its visual classes and draws the arrow from
+  `data-side` and `--tooltip-arrow` [ADR-B4CD item 3]. A disabled button cannot take the focus, so its reason
+  tooltip shows only at a hover [ADR-B4CD item 5]. Each component that renders a `.tooltip-container` (for
+  example `IconButton`, `ButtonSm`, `StartStopRecordingButton` and `FramerateStatisticsView`) calls
+  `installTooltipLayer()` when its module loads; a later call does nothing. Thus the app and each harness page
+  get the same layer, with no mount in `App` [ADR-B4CD item 1]. The interactive
+  `PromptTooltip` stays in place, and moves itself into the window when it shows and at a resize, with the
+  CSS property `translate` (`shiftInside` of `tooltip-place.ts`) [ADR-B4CD item 6].
+- `IconButton` gives its button an accessible name: its `label`, else its tooltip text. Its prop
+  `ariaExpanded` sets `aria-expanded` [ADR-B4CD item 11].
 - The settings button of a camera (two sliders, `settings-icon`), in the row and on a tile, keeps its
   icon while its box is open. While the box is open, the button has the pressed shade (`activated`)
   and `aria-expanded="true"`. Both go when the box closes. One camera settings box is open at a time,
-  from a row or from a tile (`openCameraSettingsId` of the UI slice) [Q1050 of ADR-H6MG].
+  from a row or from a tile (`openCameraSettingsId` of the UI slice) [Q1050 of ADR-H6MG]. The slice also
+  keeps `openCameraSettingsFrom` (`row` or `tile`). A box that a tile opened belongs to the tile: the row of
+  the same camera opens no second box, and its button has no shade [ADR-B4CD item 8]. The pressed shade is
+  `--color-border-primary` (#4f4f4f), only on `.camera-settings-toggle.activated`; the global
+  `.button.activated` does not change [ADR-B4CD item 7]. The tile button keeps its English text "Camera
+  settings" in the code. The key `cameraSettings` is only in `en-english.json`; the other locale files fall
+  back to English (Q948 of ADR-318R) [ADR-B4CD items 10, 15].
 - The drop-downs of the camera settings box (`NameDropdownSelector.tsx`): the button and the open
   list are as wide as the widest option, whatever option is selected. No option text is cut
-  [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md).
+  [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). Only these
+  two drop-downs set `fitWidest`. Each other `NameDropdownSelector` (microphone, connection, server
+  executable, `CameraConfigResolution`) is not widened to its widest option, so a long device name does not widen its panel; its
+  trigger wraps its text in an inline-grid span, and in a narrow parent the text ends in an ellipsis
+  [ADR-B4CD items 9, 17].
 - Each camera row (`CameraTreeItem.tsx`):
   - the chip `E:-8` for `MANUAL` as today, and `E:-8 auto` for `AUTO`;
   - "Auto: no value found yet" for `AUTO` with no held value [B9], only when the camera is in the group
@@ -824,7 +857,7 @@ What the OpenCV source can do:
   - The request also holds each camera of the group whose number or name of the current detection
     differs from its applied config, with its applied config and the new number and name (8.1): a live
     change, no reopen. After a detection while cameras are open, the UI sends such a camera at once
-    [U Q1079]. The same request closes a camera of the group that the detection no longer lists
+    [U Q1079] [ADR-B4CD item 18]. The same request closes a camera of the group that the detection no longer lists
     [U Q1079]. The user also said that such a camera is "shown unticked"; today the list drops its row,
     so it is not shown. That part is an open question to the user (open-work.md).
   - During a recording, each camera checkbox is disabled, with the tooltip "Stop the recording first"
@@ -1050,7 +1083,7 @@ the text of a slow camera.
 | T-REQ-27 | ui-unit | `exposureRowText`: `MANUAL -8`; `AUTO -8` found at 30 with mode rate 30; `AUTO` with no held value after a failed search (`exposure_search` `failed`, count 1); a camera in `adjusting`; `too_slow` in `MANUAL` and in `AUTO`; an `add_light` warning; an `exposure_clamped` warning in `MANUAL` and in `AUTO`; `MANUAL` step 2 and `AUTO` step 5 on a route with `exposure_unit` `ev`; `too_slow` with `measuredFps` 31.42 at mode rate 30. | `E:-8`; `E:-8 auto`; "Auto: no value found yet"; "Setting exposure…"; `Camera is slow. Try adding more light` for both `too_slow` cases, to the character [G3]; "Add light"; "The longest manual exposure is -5. The camera uses -5." in `MANUAL` only; `E:3/8` and "Auto: step 6 of 8", with no time label; `The camera delivers more frames than its mode rate` for the fast camera. No case gives a "Found at" text [B9]. |
 | T-REQ-105 | ui-browser | The harness page `camera-list` with four fake cameras in a group: three `ready` and one ticked and `failed` (so "Update Cameras" shows, Q1052); then each camera `ready` (no "Update Cameras"). Windows 560, 800, 1280 and 1600 px wide, 900 px high. | Each button of the header is inside the box of the sidebar panel, and `elementFromPoint` at its centre gives that button; the right edge of the last button is within 8 px of the inner right edge of the header; the auto-set exposure button shows no text, has the icon `autoexposure-icon` and the accessible name "Auto-set exposure (all cameras)" (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-REQ-106 | ui-unit | `placeTooltip(anchor, size, viewport, position)` of `tooltip-place.ts`: each `TooltipPosition` with room; the Detect case (anchor 17 to 45 px from the left, `pos-bottom`, a tooltip 140 px wide); an anchor at the right edge with `pos-bottom-left`; `pos-top` at the top edge; `pos-bottom` at the bottom edge; `pos-left` at the left edge; a tooltip wider than the window. | The box is at least 8 px inside the window, or 8 px from the left edge when it is wider than the window; the side is the named side when it has room, else the other side; the arrow points at the centre of the anchor and is at least 12 px from each end of the box (1.8). |
-| T-REQ-107 | ui-browser | The page `camera-list` (three cameras open, one `failed`, so "Update Cameras" shows, Q1052) at 560, 800 and 1280 px wide, and the host view of the player with a take of 2 cameras at 800 and 1280 px (`skellycam-ui/src/components/playback/tests/browser/`; it hides the sync info, so it has 7 controls with a tooltip). Each button and cell with a tooltip: a pointer hover; each one that takes the focus: a focus (`focus()`). Then a `PromptTooltip` 20 px from the left edge of the page `camera-list`, on its left side. | One tooltip shows, in the layer, with the text of the in-place tooltip of that host; its box is at least 8 px inside the window; `elementFromPoint` at its centre is inside it; it hides when the pointer leaves or the focus goes; no in-place copy shows; each host of the page shows its tooltip. The prompt is at least 8 px inside the window, and its close button removes it (1.8). |
+| T-REQ-107 | ui-browser | The page `camera-list` (three cameras open, one `failed`, so "Update Cameras" shows, Q1052) at 560, 800 and 1280 px wide, and the host view of the player with a take of 2 cameras at 800 and 1280 px (`skellycam-ui/src/components/playback/tests/browser/`; it hides the sync info, so it has 7 controls with a tooltip). Each button and cell with a tooltip: a pointer hover; each one that takes the focus: a focus (`focus()`). Then a `PromptTooltip` 20 px from the left edge of the page `camera-list`, on its left side. The shared walk is `src/components/ui-components/tests/harness/tooltip-walk.ts` ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13). | One tooltip shows, in the layer, with the text of the in-place tooltip of that host; its box is at least 8 px inside the window; `elementFromPoint` at its centre is inside it; it hides when the pointer leaves or the focus goes; no in-place copy shows; each host of the page shows its tooltip. The prompt is at least 8 px inside the window, and its close button removes it (1.8). |
 | T-REQ-108 | ui-browser | The page `camera-list`; the settings box of camera 0; each drop-down with each of its options selected; each list open. | The button of a drop-down is at least as wide as its widest option text and keeps its width when the selection changes; in the open list, each option text shows in full (`scrollWidth` not more than `clientWidth`) inside the list (1.8). The harness page waits for its web font before a test starts: no FontFace of the family Inter is still unloaded when `launch` returns (each loaded, or failed with no network). |
 | T-REQ-109 | ui-browser | The page `camera-list`: the settings button of camera 0 closed, open, then closed; then the settings button of camera 1 while the box of camera 0 is open. | Closed: the icon `settings-icon` and `aria-expanded="false"`. Open: the same icon (never `close-icon`), `aria-expanded="true"`, and a background colour that differs from the closed one by a contrast of at least 1.5:1. The second button closes the first box and opens its own: one box at a time (1.8) [Q1050]. |
 | T-REQ-110 | ui-unit | `selectionRequest(cameras, groupConfigs, pending, blocked)`: no group; `blocked`; a pending tick of a camera not in the group; a pending untick of a camera of the group; a pending tick then untick of a camera not in the group; a pending virtual camera; a pending ticked `failed` camera of the group; a pending camera of the group with a new number; a pending ID of the group with no row; a pending tick of a camera at 30 fps while the group runs at 60 fps; a camera with no pending change. | null; null; that camera with `use_this_camera` true and its desired config; that camera with false; null; null; null (no retry); its applied config with the new number, true; its group config with false; each camera of the group with its applied config at 30 fps and true, and the new camera; nothing for it (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
@@ -1310,10 +1343,11 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
 - The selector is in the flow of the header row. It is never drawn over another item. The selector uses
   the small size `segmented-control-sm` [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
   When the header is too narrow for one row, its items wrap to the next row. The selector stays fully
-  visible inside the sidebar at each window size [ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) (proposed).
+  visible inside the sidebar at each window size ([ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) item 7).
 - `SegmentedControl` is in the flow of its parent by default. Only the Cameras/Playback tab switch of
   `MainTabPanel.tsx` has the fixed place: it passes the class `main-segmented-control` (position
-  absolute) [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md).
+  absolute) [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). No other
+  caller passes `main-segmented-control` [ADR-A716 item 6].
 - The store slice gets one action that sets `framerate` of each camera config (desired) to the
   choice. The default choice is 30. `createDefaultCameraConfig` sets `framerate: 30` [A15].
 - A pure function `rateChoice(cameras)` in a new file `skellycam-ui/src/store/slices/cameras/rate-choice.ts`
@@ -1422,7 +1456,7 @@ Change to section 16.2, T-CAP-20 item (3): "apply a request that gives all three
 | T-REQ-98 | ui-unit | `replacesDesired` for the response of a pick, of a settings request and for a camera that the request did not send. | false, true, false: the response of a pick keeps the unapplied edits of the list (2.8). |
 | T-REQ-96 | fake | Two fakes `ready` at 30 in `MANUAL -7`; B delivers 29.66 fps. A request at 60 for both; its apply waits after it returned. During the wait: a request at 30 with `exposure` -9, a press of the button and "Search again" for A. | Each gets 409 with the reason of 2.4a item 7. Then the first request falls back: both cameras run at 30 with -7; B has one `rate_fallback` item (2.4a item 7). Also: two apply requests while no group exists, the detection of the first one slow: the second gets the same 409 (the flag `creating`), and one group is made [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). |
 | T-REQ-97 | fake | As T-REQ-96, but with no wait in the product code: the reopen of A at 60 waits in its open (`hold_opens`), so B fails at 60 while A is `starting`. Then a request for B alone at 30 with -9. | That request gets 409. After the release of A, the first request falls back: A and B run at 30 and are `ready`; no camera is `dead` (2.4a item 7). |
-| T-REQ-101 | ui-browser | The harness page `camera-list`: `CameraConfigSidebarPanel` with four fake detected cameras in the store and no server. Two cases: no camera has a 60 fps mode (the reason text shows), and the reason text is absent. Windows 560, 800, 1280 and 1600 px wide, each 500 and 900 px high. | The box of the selector overlaps no other item of the header (the count, each button), no reason or note line and no camera row; it is inside the box of the sidebar panel; at the centre of each option, `elementFromPoint` gives that option, or the selector itself for a disabled option, which takes no pointer events (2.8). |
+| T-REQ-101 | ui-browser | The harness page `camera-list`: `CameraConfigSidebarPanel` with four fake detected cameras in the store and no server. Two cases: no camera has a 60 fps mode (the reason text shows), and the reason text is absent. Windows 560, 800, 1280 and 1600 px wide, each 500 and 900 px high. | The box of the selector overlaps no other item of the header (the count, each button), no reason or note line and no camera row; it is inside the box of the sidebar panel; at the centre of each option, `elementFromPoint` gives that option, or the selector itself for a disabled option, which takes no pointer events (`.disabled` of `components.css`) (2.8) ([ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) item 3). |
 | T-REQ-95 | ui-unit | `pendingCameraChanges` with a group camera whose desired rate is 30 and applied rate 60, one at 30 and 29.97, and one ticked camera not in the group; `withChosenRate` with an old list at 60 and a new list at 30, and with an empty old list. | The first camera is in `renumber`, the second is not, the third is in `add`; each new camera gets 60, then the rate of the first selected camera of the new list (2.8). |
 
 ## 3. Part 3: USB link label
@@ -1539,7 +1573,7 @@ each camera:
   contrast of at least 4.5:1 against the row, also on hover
   [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). The one
   exception is the row of a virtual camera: it is drawn at opacity 0.5 on purpose (3.5, [G9]), so its
-  quieter texts have about 2.5:1 [ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) (proposed).
+  quieter texts have about 2.5:1 ([ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) item 8).
 
 ### 3.7 Changes to windows-capture.md
 

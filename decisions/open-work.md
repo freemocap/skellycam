@@ -193,7 +193,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   after the merge (Q975).
   Q990 (ADR-XJA8), a later lane, test first: a second close of the same camera group does nothing (today `ValueError`).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10), a later docs lane: the front matter `description` of the streaming page and the
-  feature text of `content.config` (`preview-4b.md` 5.9).
+  feature text of `content.config` (`preview-4b.md` 5.9). `docs/core/generic-usb-cameras.mdx` and the technical
+  pages of skellycam-docs still describe OpenCV; Media Foundation is the Windows default, with the translations (ADR-EK5S item 7).
 - **Recently opened folders** (`player.md` 5.10): by hand, not done: the dialog start folder, the `api.ts` wiring, the
   section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
 - **Dead close buttons** ([ADR-66VD](entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md), Q1040): the X of the

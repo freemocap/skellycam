@@ -1,7 +1,13 @@
 # 6MMJ — Choices of the move of T-PRV-25 and of the kit proposal
 
-**Status:** accepted, 2026-11-30 (user: [ADR-JT9R](JT9R-decisions-of-the-user-on-q979-to-q982.md), Q981; commit to
-dom/kit-rule-answers; was proposed, 2026-11-27 (agent; waits for the user)).
+**Status:** absorbed into
+[`specs/preview-4b.md#0-how-to-read-this-spec`](../../specs/preview-4b.md#0-how-to-read-this-spec),
+[`specs/preview-4b.md#71-kinds`](../../specs/preview-4b.md#71-kinds),
+[`specs/preview-4b.md#72-helpers-agent-11-agent-27-agent-28`](../../specs/preview-4b.md#72-helpers-agent-11-agent-27-agent-28),
+[`specs/preview-4b.md#78-counts-and-ci-agent-12`](../../specs/preview-4b.md#78-counts-and-ci-agent-12),
+[`AGENTS.md#5-decision-log`](../../AGENTS.md#5-decision-log), 2026-12-02 (commit to dom/absorb-4; was
+accepted, 2026-11-30 (user: [ADR-JT9R](JT9R-decisions-of-the-user-on-q979-to-q982.md), Q981; commit to
+dom/kit-rule-answers; was proposed, 2026-11-27 (agent; waits for the user))).
 
 ## Decision
 

@@ -1,6 +1,8 @@
 # D6YZ — Decisions of the user on the server spawn lane, Q961 and Q973 to Q975
 
-**Status:** accepted, 2026-11-27 (user, Q961, Q973 to Q975).
+**Status:** absorbed into
+[`specs/recorder.md#93-the-start-of-the-server-process-by-the-electron-app`](../../specs/recorder.md#93-the-start-of-the-server-process-by-the-electron-app), 2026-12-02 (commit to dom/absorb-4; was
+accepted, 2026-11-27 (user, Q961, Q973 to Q975)).
 
 ## Decision
 
