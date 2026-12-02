@@ -21,13 +21,16 @@ Marks:
   except U3.
 - **[En]**: an earlier decision of the user that the decision list of 2026-11-19 cites (section 18.5).
   This spec numbers them for reference only.
-- **[SFF-nnn]**: a requirement of the format spec `../skellyfileformat/spec/SPEC.md`, draft v2, read
-  at commit 24949df (`24949df6c22093336c30b279c396ef593648de1e`) of that repository. This spec cites
-  it. It does not repeat it. Before 2026-11-21, this spec read commit d67679a, and then commit
+- **[SFF-nnn]**: a requirement of the format spec `../skellyspecs/recording-files/SPEC.md`, draft v2, read
+  at commit cf6dcc2 (`cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd`) of that repository. This spec cites
+  it. It does not repeat it. Before 2026-12-02, this spec read commit 24949df of the same repository
+  under its old name `skellyfileformat`
+  ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)).
+  Before 2026-11-21, it read commit d67679a, and then commit
   c1028ef ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 - **[F-list]**: the list F-1 to F-10 of format changes, section 13 of `specs/recorder.md`. The format
-  holds these changes since commit c1028ef (skellyfileformat ADR-6AT7). The user accepted the details
-  of skellyfileformat ADR-5B03 and ADR-76NN.
+  holds these changes since commit c1028ef (skellyspecs ADR-6AT7). The user accepted the details
+  of skellyspecs ADR-5B03 and ADR-76NN.
 - **[M file]**: measured; the file holds the result. Each research file is on branch `dom/research`
   at commit fc95be447 of this repository. It is not on this branch. Short names:
   - `RT` = `research/skellycam_recording/recording_upgrade/results/range_transport/FINDINGS.md`;
@@ -87,7 +90,7 @@ recorder step 5a opens, so the two can land together [Y1].
 
 ### 1.4 Non-goals
 
-- A change in skellyfileformat. The merged list of the recorder spec holds the proposals (section 13).
+- A change in skellyspecs. The merged list of the recorder spec holds the proposals (section 13).
 - Any feature beyond the features of today (section 3), unless a decision names it. Examples: zoom,
   pan, full screen, frame export, an A-B loop, a camera offset, a seek to a time.
 - A change of the player of today [L5], except the one optional prop of `PlaybackControls` [U3]
@@ -101,7 +104,7 @@ recorder step 5a opens, so the two can land together [Y1].
 
 | Subject | Where | This spec |
 |---|---|---|
-| The take folder, the files, the reader rules | `../skellyfileformat/spec/SPEC.md` draft v2 | Section 6 applies the reader rules for the scope `player` [SFF-892]. |
+| The take folder, the files, the reader rules | `../skellyspecs/recording-files/SPEC.md` draft v2 | Section 6 applies the reader rules for the scope `player` [SFF-892]. |
 | Missing frames: placeholders, the flag `missing`, `camera_dead`, the short file of a killed process | M1 to M10; the recorder spec and its F-list | Sections 6.7, 7.3, 8.3. |
 | The camera states | [`windows-capture.md`](windows-capture.md) section 8.1 | The tile shows each of the eight states (8.3) [L6]. |
 | What phase 4 needs from the tile | `specs/preview.md` on branch `dom/preview`, section 11 | Section 8 agrees with it (8.6). |
@@ -731,7 +734,7 @@ The rebuild needs `<rec>` only to find the folder files [SFF-868]. The player re
 ### 6.4 Device pairs, takes and counts
 
 - A device pair is a `.csv` file of the media folder whose first line is
-  `# skellyfileformat=video_timing`, with the `.mkv` file of the same stem, whose first bytes are
+  `# skellyspecs=video_timing`, with the `.mkv` file of the same stem, whose first bytes are
   `1A 45 DF A3` [SFF-864]. The reader does not read an audio pair in 6a [Y1] [agent 14].
 - A camera file with no sidecar is not in the take. A sidecar with no camera file is `invalid` with
   `missing_media`, and it does not count as a camera file [SFF-865].
@@ -789,7 +792,7 @@ The rebuild needs `<rec>` only to find the folder files [SFF-868]. The player re
   other file is `unfinished` [SFF-747, SFF-795]. When two states apply, the reader gives the first of
   SFF-886. The reader ignores the keys of the `# end` line that it does not need, also `missing=`
   [SFF-709, M3]. SFF-729 makes a reader compare `missing` of the summary with the `# end` line when
-  both hold it (skellyfileformat ADR-76NN item 11). The player does not make
+  both hold it (skellyspecs ADR-76NN item 11). The player does not make
   this comparison: it never reads `summary` (6.2) and it gives no `summary_stale` for any member
   (6.13, L2). The full result of 6c makes it ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 - The flags: bit 0 `gap`, bit 1 `filled`, bit 2 `encode_skip`, bit 3 `repeat` and the flag
@@ -812,7 +815,7 @@ The rebuild needs `<rec>` only to find the folder files [SFF-868]. The player re
 - The reader refuses the file (`invalid`, `bad_metadata`) when a row has one empty byte field and
   one that is not empty, when a row has empty byte fields and no flag `missing`, or when a row with
   byte fields follows a row with empty byte fields (SFF-759;
-  skellyfileformat ADR-76NN item 10) ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
+  skellyspecs ADR-76NN item 10) ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 - The player never shows a placeholder [M9]. It never decodes the block of a `missing` row. It reads
   the bytes of a placeholder only as part of a range that it checks (6.10).
 - A `missing` row keeps its times and `source_frame_number` for a damaged frame that had them, and has
@@ -905,7 +908,7 @@ The rebuild needs `<rec>` only to find the folder files [SFF-868]. The player re
   A block is complete when the end of its payload is not past the snapshot size [agent 12]. The reader
   uses no row after the first row with byte fields whose block is not complete, also no `missing`
   row with empty byte fields, and no block after the last usable row (SFF-740;
-  skellyfileformat ADR-76NN item 1). A `missing` row with empty byte fields before that row needs no block, and it is
+  skellyspecs ADR-76NN item 1). A `missing` row with empty byte fields before that row needs no block, and it is
   a usable frame [SFF-740, SFF-754].
 - `torn_bytes` of the pair is the bytes of a torn last line of the sidecar, plus the bytes of the
   camera file after its last complete block when the sidecar has no `# end` line [SFF-791].
@@ -1200,7 +1203,7 @@ overlay [SFF-737].
     `<recording_name>_info.json` is an entry of the snapshot at the root of the take folder. Else it reads
     no capture info, and each camera shows `camera_label`. A change of the file after the open changes no
     label.
-  - **The file.** The reader uses the file only when it is a JSON object with `skellyfileformat`
+  - **The file.** The reader uses the file only when it is a JSON object with `skellyspecs`
     `capture_info`, the `take_uuid` of the take and an object `camera_configs`. A file that is missing, that
     is larger than 16 MiB, whose read fails, that does not parse or that fails this check gives
     `camera_label` on each camera. The reader checks no other member: the checks of SFF-803 belong to the
@@ -1307,6 +1310,14 @@ refreshes, at the current rate. It skips the rows between them. The cost at 8 ti
 - The backend playback list of the recorder spec shows a new-format take with `needs_new_player: true`,
   and its video endpoints give HTTP 409 [recorder spec 10, item 13]. The recording browser shows the
   mark as information only. The mark never stops the UI from opening the take in the new player.
+- A take with the old in-file name `skellyfileformat` (recorder spec 6.10) is not a take folder for
+  the reader: the reader does not accept the old name [SFF-864]. `readManifest` gives null for its
+  manifest, `readSidecar` refuses a header with no `skellyspecs` (`missing_metadata`), no label comes
+  from its capture info, and `isTakeFolder` gives false. So the route sends it to the player of today,
+  and the backend gives HTTP 409 with the text "This take was recorded before the format was renamed
+  to skellyspecs. Convert it with ..." of recorder spec 10 item 14. The recording browser shows that
+  text as the error of the open. T-PLAY-99
+  ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)).
 - The loading message (F18) counts the cameras whose first image is drawn, and each camera whose tile
   got a mark or black (a refused file, no real row at t, no frame) ([ADR-5FBS](../decisions/entries/5FBS-fixes-of-the-6a-code-review.md)).
 - A take of the new format in a folder that the handler refuses (L7) does not go to the player of
@@ -1556,9 +1567,9 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-79 | electron | A GET with no `Range` of a sparse file of 512 MiB. | 200 with all bytes; the main process grows by less than 200 MB ([ADR-5FBS](../decisions/entries/5FBS-fixes-of-the-6a-code-review.md)). |
 | T-PLAY-80 | component | Host view on `counts_refused`. | The loading message goes away ([ADR-5FBS](../decisions/entries/5FBS-fixes-of-the-6a-code-review.md)). |
 | T-PLAY-81 | unit | The route with a bridge double that refuses the folder, and with an old folder. | `not_allowed` for the first (`chooseTakePlayer` still gives `video`); `video` for the second, and the files close ([ADR-5FBS](../decisions/entries/5FBS-fixes-of-the-6a-code-review.md)). |
-| T-PLAY-82 | unit | Copies of `dead_short` whose camera 3 has: row 100 with one empty byte field; row 100 with empty byte fields and no flag `missing`; row 78 with empty byte fields and no block, so that row 79 has byte fields after it. Also a copy whose camera 3 has no block. | The first three: camera 3 is `invalid` with `bad_metadata` (SFF-759; skellyfileformat ADR-76NN item 10). No block: camera 3 is `repaired` and not refused, 120 rows, `deadFrom` 0, K = 120, the mark "camera lost at frame 0" (SFF-754) ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)). |
+| T-PLAY-82 | unit | Copies of `dead_short` whose camera 3 has: row 100 with one empty byte field; row 100 with empty byte fields and no flag `missing`; row 78 with empty byte fields and no block, so that row 79 has byte fields after it. Also a copy whose camera 3 has no block. | The first three: camera 3 is `invalid` with `bad_metadata` (SFF-759; skellyspecs ADR-76NN item 10). No block: camera 3 is `repaired` and not refused, 120 rows, `deadFrom` 0, K = 120, the mark "camera lost at frame 0" (SFF-754) ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)). |
 | T-PLAY-83 | unit | `normal` with a capture info `<rec>_info.json` whose members give camera 0 `os_index` 0 and `os_name` "USB Camera"; camera 1 `os_name` null; camera 2 no member; camera 3 `os_index` "3" (a string). A copy whose cameras 2 and 3 get `os_index` 7, `os_name` "Same Cam"; a copy whose camera 1 gets `os_name` "  " and camera 2 `os_index` −1. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | Camera 0: `Camera 0 · USB Camera` in the state and in the tile label; each other camera of the first take: its `camera_label`; the copy: cameras 2 and 3 both `Camera 7 · Same Cam`, no added text, no `duplicate_label`; the second copy: cameras 1 and 2 `camera_label`; the camera order, the take warnings and K equal those of the take with no capture info; no `error` event (8.4). |
-| T-PLAY-84 | unit | `normal` with a usable capture info, then copies: the capture info missing; not JSON; another `take_uuid`; `skellyfileformat` another value; `camera_configs` not an object; a read of the file that fails; `recording_name` of the manifest with a `/`, and with a `\`; no manifest. A spy records the path and the limit of each whole read. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | The usable file: the labels of the capture info, read once with the limit 16 MiB; each copy: `camera_label` on each camera, no `error` event, the take warnings of the take with no capture info, and the take opens; with the capture info missing, with the `/`, with the `\` and with no manifest, no read of a capture info (5.8, 8.4). |
+| T-PLAY-84 | unit | `normal` with a usable capture info, then copies: the capture info missing; not JSON; another `take_uuid`; `skellyspecs` another value; `camera_configs` not an object; a read of the file that fails; `recording_name` of the manifest with a `/`, and with a `\`; no manifest. A spy records the path and the limit of each whole read. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | The usable file: the labels of the capture info, read once with the limit 16 MiB; each copy: `camera_label` on each camera, no `error` event, the take warnings of the take with no capture info, and the take opens; with the capture info missing, with the `/`, with the `\` and with no manifest, no read of a capture info (5.8, 8.4). |
 | T-PLAY-85 | electron | Record a dialog pick of a folder outside the test `recordingsFolder`; open it and a folder below it in the first window; reload that window and open it again; open it in a second window; open it through a link outside every allowed folder that points to it. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | Each open gives a token; the pick adds or changes no file below the temporary folder of the test outside the user data folder, and no file there holds the path of the pick (5.3). |
 | T-PLAY-86 | electron | Record a dialog pick of a folder P outside the test `recordingsFolder` and open it; replace P by a link to a folder S outside every allowed folder; open P, S and a folder below S; make a real folder P again with a link inside it to S, and open that link. ([ADR-WP77](../decisions/entries/WP77-choices-of-the-player-label-and-picked-folders-lane.md)) | The first open gives a token; after the swap P, S and the folder below S are refused with "folder not allowed"; the link inside P to S is refused (5.3). |
 | T-PLAY-87 | unit | The list and the file of 5.10 in `main/recent-folders.ts`: picks of A, B, A again; 6 picks; a pick with another case; a relative and a UNC pick; the text of a list and of an empty list; the read of: no file, a folder in place of the file, a FIFO in its place (not on Windows), a file larger than 1 MiB, not JSON, an array, `version` 2 and "1", `folders` not an array, items that are not strings, empty, too long, with a NUL, relative, UNC, device, repeated, and 7 valid items. | [A], [B, A], [A, B]; 5 entries, the first pick dropped; another case is the same entry on Windows only; the relative and the UNC pick add no entry; the text is `{"version": 1, "folders": [...]}` with a 2-space indent and a final LF, and it reads back the same list; each wrong file gives an empty list; each wrong item is left out; the first 5 of the 7 stay. |
@@ -1573,6 +1584,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-96 | unit | Windows: a listed folder with an `icacls` deny of full access for the user, removed in a `finally`; the store opens it, then again after the deny is removed. | The check gives "cannot open"; the store keeps the entry, writes nothing and fails with "folder cannot be opened"; after the removal the open passes. Skipped, with the reason, when `icacls` cannot set the deny. |
 | T-PLAY-98 | component | Host view (`host.spec.ts` set-up) with a take of 2 cameras whose `nominal_rate` is `25033/1000` (the player state holds 25.033), then a take of 2 cameras at `30/1`. | The frame counter reads "Rec: 25.03 fps", then "Rec: 30 fps" (8.4) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). 30000/1001 reads 29.97 with 3 and with 2 decimals, so it cannot test the rounding ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13). |
 | T-PLAY-97 | unit | `recentOpenMessage` of `take-route.ts` with the errors "folder gone", "drive not connected", "folder cannot be opened", "drive cannot be read", "folder not allowed" and another error, each as the text of an IPC error. | The keys `recentFolderGone`, `recentDriveNotConnected`, `recentFolderCannotOpen` and `recentDriveUnreadable` with their English texts, the entry kept for the second to the fourth; no message for the last two. |
+| T-PLAY-99 | unit | A take of the fixture `normal`; the same take with `skellyfileformat` in place of `skellyspecs` in each file (the manifest, the capture info, the first line of each sidecar). | The first is a take folder and opens; for the second, `isTakeFolder` gives false, `readManifest` gives null, `readSidecar` of a sidecar gives `invalid` with `missing_metadata`, `readLabels` gives no label, and `readTake` has no camera (10, SFF-864). |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1605,6 +1617,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | E5, SFF-751 | T-PLAY-08, T-PLAY-41 |
 | E6 | T-PLAY-37, T-PLAY-44 |
 | The label of 8.4 (Q11 of ADR-VYS7, Q919), SFF-803 | T-PLAY-83, T-PLAY-84 |
+| The old in-file name ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)), SFF-864 | T-PLAY-99 |
 | The recently opened folders of 5.10 (ADR-8J08, ADR-MA1J, ADR-Y6HZ) | T-PLAY-62, T-PLAY-87 to T-PLAY-97 |
 | E7, SFF-706 | T-PLAY-10 |
 | E8, SFF-781 | T-PLAY-14, T-PLAY-15, T-PLAY-20 |
@@ -1637,7 +1650,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | SFF-890 | T-PLAY-02 |
 | F1 to F21 | T-PLAY-31, T-PLAY-37, T-PLAY-44, T-PLAY-50 to T-PLAY-53 |
 
-Counts: 48 unit, 17 component, 15 electron, 6 benchmark: 86 tests.
+Counts: 49 unit, 17 component, 15 electron, 6 benchmark: 87 tests.
 
 ### 12.5 Parity of the systems [Y7]
 
@@ -1683,9 +1696,9 @@ A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workfl
 ## 13. Format changes that the player contributes
 
 The one merged list of format changes is section 13 of `specs/recorder.md` (the F-list). It also
-holds the rules of M1 to M10. This spec does not repeat that list and does not edit skellyfileformat.
+holds the rules of M1 to M10. This spec does not repeat that list and does not edit skellyspecs.
 The player contributed three items to it [agent 39]. Since commit c1028ef, the format holds them: item
-1 is F-8 and item 3 is F-10 in SFF-783, and item 2 is F-9 in SFF-759 (skellyfileformat ADR-6AT7)
+1 is F-8 and item 3 is F-10 in SFF-783, and item 2 is F-9 in SFF-759 (skellyspecs ADR-6AT7)
 ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)). The text of the format applies. The items as the player proposed them:
 
 1. **Equal player times** (addition to SFF-783): when two or more frames of a camera have the same
@@ -1721,10 +1734,10 @@ Section 14.2 lists the cases that the format still leaves open.
 
 ### 14.2 Open points
 
-1. **The F-list of the recorder spec** is in the format since commit c1028ef (skellyfileformat
+1. **The F-list of the recorder spec** is in the format since commit c1028ef (skellyspecs
    ADR-6AT7). This spec follows the format text: the bit 4 of `missing` and `missing=` before the last
    key of `# end` (F-1), the short file (F-2), and the `detail` forms of `camera_dead` and
-   `camera_file_short` (F-5). The user accepted the details of skellyfileformat ADR-76NN ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
+   `camera_file_short` (F-5). The user accepted the details of skellyspecs ADR-76NN ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 2. **Cases that the format leaves open**: a missing column that a reader needs; a `frame` value that
    is not the position; a player time that decreases; a camera file whose track is not `V_MJPEG`.
    None of the four is in the merged list F-1 to F-10 of the recorder spec. They stay open. The
@@ -1735,8 +1748,8 @@ Section 14.2 lists the cases that the format still leaves open.
 4. A page from `http://` (Vite dev server) that reads the custom scheme was not tested [M `RT` §4].
 5. Node 26.13.1 [NV].
 6. That no other page can learn a token (5.4) [NV].
-7. The golden folders of skellyfileformat: G1 to G16 and G18 exist, each case with a `.player.json`
-   result (`../skellyfileformat/golden/README.md`). The conformance run against them comes with 6c
+7. The golden folders of skellyspecs: G1 to G16 and G18 exist, each case with a `.player.json`
+   result (`../skellyspecs/recording-files/golden/README.md`). The conformance run against them comes with 6c
    [L2]. G18 holds `missing` rows, placeholders, short files and a camera file with no block (the case
    `no_block`). G1 to G16 hold no placeholder.
 

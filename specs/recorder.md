@@ -26,15 +26,17 @@ Marks:
   recorder (C) (section 18,
   [ADR-J3QP](../decisions/entries/J3QP-missing-frames-as-black-placeholders-and-the-end-of-a-take.md)).
   M1 to M5 replace the "row with no image" reading of R2, R3 and R4.
-- **[SFF-n]**: requirement n of the skellyfileformat specification, draft v2, `spec/SPEC.md` of the
-  repository `../skellyfileformat`, branch `main`, commit
-  `24949df6c22093336c30b279c396ef593648de1e`. **[SFT-n]**: test n of `spec/conformance.md` of the
-  same commit. A skellyfileformat entry is cited as "skellyfileformat ADR-XXXX". Before 2026-11-21,
-  this spec cited commit `d67679ada704caf55c64c2e279081d317205f354`, and then commit `c1028ef`
+- **[SFF-n]**: requirement n of the skellyspecs recording format specification, draft v2,
+  `recording-files/SPEC.md` of the repository `../skellyspecs` (`domisjustanumber/skellyspecs`),
+  branch `main`, commit `cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd`. **[SFT-n]**: test n of
+  `recording-files/conformance.md` of the same commit. An entry of the format is cited as
+  "skellyspecs ADR-XXXX". Before 2026-12-02, this spec cited commit
+  `24949df6c22093336c30b279c396ef593648de1e` of the same repository under its old name
+  `skellyfileformat` ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)).
+  Before 2026-11-21, it cited commit `d67679ada704caf55c64c2e279081d317205f354`, and then commit `c1028ef`
   ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 - **[F-n]**: format change n of section 13. The format holds F-1 to F-10 since commit `c1028ef`
-  (skellyfileformat ADR-6AT7). Commit `24949df` adds only the acceptance of the details of
-  skellyfileformat ADR-76NN. Section 13 gives the SFF number of each change.
+  (skellyspecs ADR-6AT7). Section 13 gives the SFF number of each change.
 - **[ring x.y]**: section x.y of [`frame-ring.md`](frame-ring.md)
   ([ADR-50G8](../decisions/entries/50G8-phase-2-frame-ring-spec.md)).
 - **[cap x.y]**, **[Dn]**, **[Un]**: section x.y, decision Dn and answer Un of
@@ -60,7 +62,7 @@ This spec uses British spelling. Code names come from branch `dom/recorder` at c
 ### 1.1 Purpose
 
 Step 5a replaces the old recorder (decoded image in, H.264 MP4 out) with a writer of the
-skellyfileformat take folder [R1]. Each camera gets one MKV file with one JPEG block for each group
+skellyspecs take folder [R1]. Each camera gets one MKV file with one JPEG block for each group
 frame, and one CSV timing sidecar. The take gets a manifest and a capture info JSON [SFF-716]. A
 missing frame is a black placeholder block on a row with the flag `missing` [M1, M3]. The files
 survive a hard stop of a camera process. Thus the three interim rules U4, U5 and U12 of phase 3 go
@@ -94,7 +96,7 @@ survive a hard stop of a camera process. Thus the three interim rules U4, U5 and
 
 | Subject | Where | This spec |
 |---|---|---|
-| The format: one MKV with `V_MJPEG` per camera, one CSV per camera with a CRC and a flush per row, the manifest, the capture info, the folder layout | skellyfileformat SPEC draft v2; earlier decisions of section 18 | Sections 6 and 7 cite each rule. Section 13 lists the changes. |
+| The format: one MKV with `V_MJPEG` per camera, one CSV per camera with a CRC and a flush per row, the manifest, the capture info, the folder layout | skellyspecs `recording-files/SPEC.md` draft v2; earlier decisions of section 18 | Sections 6 and 7 cite each rule. Section 13 lists the changes. |
 | One writer thread per camera process; a bounded queue of about 3 s; a full queue slows capture and never drops a frame; a stall over the limit ends the take with an error; a write error finishes the sidecars and the manifest for the frames written | [P §6], section 18 | Section 5. |
 | PyAV 19.0.2 for the MKV | [P §6], `pyproject.toml` (`av==19.0.2`) | Section 6.3. |
 | What the writer receives per frame | [ring 5.1], [R10] | Section 4.1. |
@@ -157,8 +159,9 @@ level in the main process and the camera level in each camera process [agent 2]:
 | `skellycam/core/take_recorder/placeholder.py` | The SOF parse (`parse_sof`) and the hand-built placeholder (6.4). |
 | `skellycam/core/take_recorder/sidecar.py` | Header, row, footer and CRC of the CSV; the strict read of a CSV (6.5, 8.1). |
 | `skellycam/core/take_recorder/completion.py` | The completion of a short file (7.4). |
-| `skellycam/core/take_recorder/folder_files.py` | Manifest, capture info, the whole-file write and the lock (6.6 to 6.8). |
+| `skellycam/core/take_recorder/folder_files.py` | Manifest, capture info, the whole-file write and the lock (6.6 to 6.8); `FORMAT_FIELD`, the first member name `skellyspecs` (6.5 to 6.7). |
 | `skellycam/core/take_recorder/stop_stats.py` | The fields of the stop response, from the CSVs (8.2). |
+| `skellycam/core/take_recorder/convert_old_name.py` | The converter of a take with the old in-file name (6.10). |
 | `skellycam/tests/take_recorder/` | The tests of section 12, the synthetic JPEG source, the child-process writer of the kill and stall tests (`child_writer.py`) and the conformance adapter (12.3). |
 
 Dependencies: only what `pyproject.toml` pins today. `av==19.0.2` writes the MKV.
@@ -562,7 +565,7 @@ lines at `end` (or at the completion of 7.4).
 Header lines, in the order of SFF-742 and section 8 of the format:
 
 ```
-# skellyfileformat=video_timing
+# skellyspecs=video_timing
 # format_version=2.0
 # format_prerelease=1
 # writer=skellycam 2.0.0
@@ -648,7 +651,7 @@ Footer lines [SFF-745]:
 
 | Member | 5a value |
 |---|---|
-| `skellyfileformat` | `"recording_manifest"` |
+| `skellyspecs` | `"recording_manifest"` |
 | `format_version`, `format_prerelease`, `writer` | As in 6.5 [SFF-707, SFF-712]. |
 | `take_uuid`, `recording_name` | As in 6.5; `<rec>`. |
 | `purpose` | `"motion_capture"` [agent 17]. |
@@ -659,7 +662,7 @@ Footer lines [SFF-745]:
 | `files` | One item: `{"path": "<rec>_info.json", "role": "capture_info", "owner": "skellycam", "sha256": <SHA-256 of the file>}` [SFF-723]. |
 | `warnings` | `[]` at the start. At the end: `camera_gap` for each camera with `gaps` > 0 [SFF-727], with the `detail` `row=<k> from=<a> to=<b>` of its first gap row k, where a and b are the `source_frame_number` of rows k − 1 and k (F of [ADR-JMS0](../decisions/entries/JMS0-review-decisions.md); SFF-727 allows a text for people, so no format change; a reader does not parse it); `camera_dead` for each camera that stopped during the take, with `last_frame` [M8, F-5]; `camera_file_short` for each short file, with the block and row counts [M5, F-5]; `take_error` when an error ended the take [C5, F-5]. `source` is `"skellycam"`. |
 | `privacy` | `fields`: `/camera_configs/<key>/device/os_name` of the capture info when not null, `utc_offset_min` of each timing sidecar, `/recording_name` of the manifest; sorted [SFF-881, SFF-882]. `media_shows_people`: `true`. |
-| `summary` | SFF-728, with `missing` for each camera, after `filled`: the `missing` count of its `# end` line [M3, F-1]. In the state `recording`: each `duration_s`, `stored_px`, `gaps`, `filled` and `missing` is null. At the end: computed from the CSVs; `stored_px` is the size of the first block that is not a placeholder, from its SOF, or the mode size when there is no such block (SFF-728; skellyfileformat ADR-76NN item 12; [ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)); `user_name` and `model` are null (5d); `exposure_us` from the capture info (6.7). F-1 gives `duration_s` when the last rows have no time. |
+| `summary` | SFF-728, with `missing` for each camera, after `filled`: the `missing` count of its `# end` line [M3, F-1]. In the state `recording`: each `duration_s`, `stored_px`, `gaps`, `filled` and `missing` is null. At the end: computed from the CSVs; `stored_px` is the size of the first block that is not a placeholder, from its SOF, or the mode size when there is no such block (SFF-728; skellyspecs ADR-76NN item 12; [ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)); `user_name` and `model` are null (5d); `exposure_us` from the capture info (6.7). F-1 gives `duration_s` when the last rows have no time. |
 
 - Written by `start_take` before the first frame, and by `finish` after the last media file is
   closed [SFF-724]. Each write reads the file when it exists, changes it, and writes it whole, under
@@ -676,7 +679,7 @@ manifest, with the same content [SFF-801].
 
 | Member | 5a value | Waits for |
 |---|---|---|
-| `skellyfileformat`, versions, `writer`, `take_uuid` | As in 6.6. | — |
+| `skellyspecs`, versions, `writer`, `take_uuid` | As in 6.6. | — |
 | `camera_configs` | One member for each camera, the key is `camera_key`, in order of `group_position` [SFF-800]. | — |
 | `audio` | null [R5]. | 5b |
 | config `camera_label` | 6.2. | 5d |
@@ -732,6 +735,41 @@ The content of the recording info of phase 3 [cap 11.6] goes to these places:
     after its last block are flagged `missing` and have empty byte fields, and the manifest warning
     `camera_file_short` names it.
   - A program that ignores the flag sees a black image [M9].
+
+### 6.10 A take with the old in-file name: the converter
+
+Before 2026-12-02 the writer wrote `skellyfileformat` in place of `skellyspecs` in each file of a
+take (skellyspecs ADR-6PNN). A reader does not accept the old name [SFF-864]. The owner's takes with
+the old name are converted, not read as they are (Q1124,
+[ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)).
+
+- The command: `python -m skellycam.core.take_recorder.convert_old_name [--dry-run] <take folder> ...`.
+- A take with the old name is a folder whose `recording_manifest.json` is a JSON object with the first
+  member `skellyfileformat` and the value `recording_manifest`. A folder whose manifest has the first
+  member `skellyspecs` with that value is a converted take. The converter refuses each other folder:
+  no folder, no manifest, a manifest that does not parse, another first member.
+- These changes, and no other change:
+  - Each JSON file at the root of the take whose first member is `skellyfileformat`: that member name
+    becomes `skellyspecs`, in its place. No other byte changes.
+  - Each `.csv` file of `synchronized_videos/` whose first line starts with `# skellyfileformat=`:
+    the line starts with `# skellyspecs=`. A row CRC covers only its data row [SFF-744], so each CRC
+    stays correct.
+  - In the manifest, the `sha256` of each `files` item whose file changed, when it was the SHA-256 of
+    the file before the change: the SHA-256 of the new file [SFF-723]. A `sha256` that did not match
+    stays, and the report names it.
+- The converter does not read or change a camera file or an audio file (`.mkv`, `.m4a`). The format
+  writes no name in the media: no golden camera file changed in the rename of the format. The
+  converter ignores `.processing.lock` and each `.tmp` file [SFF-790].
+- When another file of the take holds the bytes `skellyfileformat` (for example a Parquet or a
+  journal), the converter refuses the take before any write, and names the file.
+- Each change is a whole-file write (6.8), under the lock of 6.8. After a crash, each file is old or
+  new. The manifest is written last, so the take keeps the old name until the last write, and a new
+  run completes it. When `.processing.lock` is missing, the converter makes the empty file.
+- `--dry-run` lists the changes and writes nothing.
+- The report has a block for each take: the folder and `converted`, `would convert`,
+  `already converted` or `refused: <reason>`, then a line for each file with its change. The exit
+  code is 0 when no take is refused, else 1.
+- A run on a converted take changes nothing.
 
 ## 7. Row rules
 
@@ -805,7 +843,7 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
      needs no Cues [SFF-794]. It writes no fit lines: they come with step 5b [R1, review S11].
 - A camera file with no block (the process ended before its first block reached the file) keeps only
   the header of 6.3: it holds no Cluster, only the elements before the first Cluster (SFF-754;
-  skellyfileformat ADR-76NN item 9). Its sidecar holds
+  skellyspecs ADR-76NN item 9). Its sidecar holds
   only `missing` rows with empty byte fields [F-2].
 - The manifest gets the warnings `camera_dead` (reason "hang", "disk stall", the reason of the stall watch of
   [`unix-capture.md`](unix-capture.md) 4.10, or the exit code) and
@@ -1358,12 +1396,17 @@ commit, with the connection tests of 12.2, does these steps:
     refuses it with the text "camera <camera_id>: the take ended before its writer started". Thus
     `finish` never completes the files of a live writer (8.1 step 4).
 14. **Playback list.** `list_recordings` shows a folder whose `recording_manifest.json` has
-    `"skellyfileformat": "recording_manifest"` with the mark "needs the new player" [C7]: the entry
+    `"skellyspecs": "recording_manifest"` with the mark "needs the new player" [C7]: the entry
     gets `needs_new_player: true`, `video_count` from the manifest `cameras`, and null statistics.
     Only the old video endpoints (the video list and the stream of today's player) give HTTP 409 with
     the same text for such a take. The mark never blocks opening: when the new player exists, the UI
     sends a new-format folder to it before any call to the old video endpoints [agent 33]. Old
-    recordings do not change.
+    recordings do not change. A folder whose manifest has `"skellyfileformat": "recording_manifest"`
+    is a take with the old in-file name (6.10). It gets the same list entry. The two old video
+    endpoints give HTTP 409 with the text "This take was recorded before the format was renamed to
+    skellyspecs. Convert it with `python -m skellycam.core.take_recorder.convert_old_name <take
+    folder>`, then open it again." The UI shows the text as the error of the open
+    (`specs/player.md` 10).
 15. **Deletions** of 8.3, after a search for each caller.
 
 The tests of `windows-capture.md` that change are in section 14.
@@ -1509,14 +1552,20 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 | T-REC-50 | connection | Two fakes record; the writer of one is held past the stall limit; read the live state each 0.5 s, then send a stop request, then start and stop a new take. | `take_state` is `"recording"`, then `"ended_with_error"` within 1.5 s after `Take.finish` returns, with `recording_in_progress` false and `ended_take_summary` holding `take_error` "disk stall on camera <id>", the camera ID and the fields of 8.2; the stop request returns that summary and the state becomes `"none"` with `ended_take_summary` null; the new take gives `"recording"`, then `"none"` (8.4). |
 | T-REC-51 | connection | A take ends with a write error; no stop request; then a record start. | `take_state` stays `"ended_with_error"` until the record start, which gives `"recording"` and `ended_take_summary` null; a stop request after that ends the new take normally; a record start that gets 409 before it, or that fails after `start_take` (HTTP 500), keeps `"ended_with_error"` and the summary (8.4). |
 | T-REC-49 | connection | List the playback recordings with one old recording and one new take; ask for the videos of the new take. | Both are listed; the new take has `needs_new_player: true`; the old video list endpoint gives HTTP 409 with the mark text for it; no endpoint of the take folder itself is blocked [C7]. |
+| T-REC-52 | unit | Write a take with two cameras. | The first member of the manifest and of the capture info is `skellyspecs`; the first line of each sidecar is `# skellyspecs=video_timing`; no file of the take holds the bytes `skellyfileformat` [SFF-702, SFF-742, CY2V]. |
+| T-REC-53 | unit | List the playback recordings with a take whose manifest has `skellyfileformat`; ask for its video list and a stream. | The take is listed with `needs_new_player: true`; both endpoints give HTTP 409 with the text of 10 item 14 (6.10). |
+| T-REC-54 | unit | Write a take through the old code path (the field `skellyfileformat`), then convert it. | Each JSON and CSV file differs only in the name, and the manifest also in the `sha256` of the capture info, which is the SHA-256 of the new file; the camera files are unchanged; the take passes the checks of T-REC-14, T-REC-17, T-REC-52 and of the strict sidecar read; the report says `converted` (6.10). |
+| T-REC-55 | unit | Convert an old take with `--dry-run`; convert it; convert it again; convert a take whose sidecars and capture info are new and whose manifest is old (a crash). | The dry run lists the files and changes no byte; the second run says `already converted` and changes nothing; the crash case ends as a full conversion, with the `sha256` of the new capture info (6.10). |
+| T-REC-56 | unit | Convert: a missing folder; a folder with no manifest; a manifest that does not parse; a manifest of another kind; an old take that also holds a Parquet file with the bytes `skellyfileformat`; an old take with a `sha256` that did not match. | Each of the first five is refused with its reason, exit code 1, and no file changes; the last converts and keeps that `sha256`, and the report names it (6.10). |
 
-### 12.3 Conformance check against skellyfileformat
+### 12.3 Conformance check against skellyspecs
 
-- skellyfileformat has runnable conformance tests in `tests/conformance/`. They reach a program
+- The format has runnable conformance tests in `recording-files/tests/conformance/`. They reach a program
   through a test adapter. The Python adapter exposes `TakeWriter` with `write_frame`, `write_audio`,
   `add_warning` and `close`, `repair_take`, `release_check`, the reader `read_folder` and the detail
-  functions (`spec/conformance.md`, "The test adapter"; `tests/conformance/INTERFACE_NOTES_capture.md`).
-  The environment variable `SKELLYFILEFORMAT_ADAPTER` names the module.
+  functions (`recording-files/conformance.md`, "The test adapter";
+  `recording-files/tests/conformance/INTERFACE_NOTES_capture.md`).
+  The environment variable `SKELLYSPECS_ADAPTER` names the module (skellyspecs ADR-6PNN item 4).
 - Step 5a adds `skellycam/tests/take_recorder/sff_adapter.py` [agent 28]. It exposes only
   `TakeWriter` on top of `start_take`, `CameraTakeWriter` and `finish`, in one process. It has no
   `write_audio` (5b), no `repair_take` (5c), no reader (phase 6) and no `release_check` (5b). It
@@ -1525,10 +1574,14 @@ Each test of the kinds unit and process uses at least two cameras unless it says
   inserts the standard DHT [F-3, ring 5.2]; `data` None gives a frame with `CAPTURE_ERROR` (7.2);
   `camera_stopped(index, reason)` marks a dead camera for `finish` (7.3). The reader functions
   `camera_lost_at` and `short_file_counts` are not in the adapter: it has no reader.
-- T-REC-37 checks out skellyfileformat at commit `24949df6c22093336c30b279c396ef593648de1e` next to
-  the repository (`../skellyfileformat`) or in CI, and runs only the test functions that use the
-  fixture `writer` and not `reader`. Before 2026-11-21, the commit was
-  `d67679ada704caf55c64c2e279081d317205f354`; from 2026-11-21 to 2026-11-23, it was `c1028ef`.
+- T-REC-37 checks out skellyspecs at commit `cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd` next to
+  the repository (`../skellyspecs`, or the folder in `SKELLYSPECS_DIR`) or in CI, exports
+  `pyproject.toml` and `recording-files/tests/conformance/`, and runs only the test functions that
+  use the fixture `writer` and not `reader`. It also checks that each checkout of `recorder.yml` is
+  `domisjustanumber/skellyspecs` at the same commit. Before 2026-11-21, the commit was
+  `d67679ada704caf55c64c2e279081d317205f354`; from 2026-11-21 to 2026-11-23, it was `c1028ef`; from
+  2026-11-23 to 2026-12-02, it was `24949df6c22093336c30b279c396ef593648de1e` of the repository under
+  its old name `skellyfileformat`.
 - The expected results are written by hand here, each with its reason [review S9]. They are not taken
   from a run. A result that differs is a failure of T-REC-37:
 
@@ -1546,6 +1599,7 @@ Each test of the kinds unit and process uses at least two cameras unless it says
   | `test_sft_708_manifest` | fail | it records audio (5b); `add_warning` has no call in 5a |
   | `test_sft_711_camera_file[two_cameras]` | fail | it records audio (5b) |
   | `test_sft_712_jpeg_bytes[raw_source]` | fail | raw YUYV input; the recorder takes JPEG only (3b encodes in the loop) |
+  | `test_sft_712_jpeg_bytes[raw_source_nv12]` | fail | raw NV12 input (skellyspecs ADR-KJ91); the recorder takes JPEG only (3b encodes in the loop) |
   | `test_sft_715_common_csv_rules[mono_as_g1]`, `[stereo_as_g2]` | fail | they record audio (5b) |
   | `test_sft_717_filled_bit_provisional` | skip | provisional in the format |
   | `test_sft_720_*`, `test_sft_721_*`, `test_sft_722_*` | fail | audio (5b) |
@@ -1590,20 +1644,21 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 | C4 | The workflow of 12.1 |
 | C5 | T-REC-21, T-REC-22, T-REC-48 |
 | C6 | T-REC-21, T-REC-22, T-REC-48 |
-| C7 | T-REC-49 |
+| C7 | T-REC-49, T-REC-53 |
+| Q1123, Q1124 ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)) | T-REC-37, T-REC-52 to T-REC-56 |
 | 8.4 ([ADR-H0BQ](../decisions/entries/H0BQ-user-rulings-of-the-spec-integration.md)) | T-REC-50, T-REC-51 |
 
 ### 12.5 Format rules to tests
 
 | Rules | Tests | Note |
 |---|---|---|
-| SFF-700, 701, 702, 703, 704 | T-REC-07, 08, 14 | |
+| SFF-700, 701, 702, 703, 704 | T-REC-07, 08, 14, 52 | |
 | SFF-707, 710, 712 | T-REC-07, 14, 17 | |
 | SFF-715, 716, 717, 719, 722 | T-REC-01, 02 | SFF-717: no rename call exists. |
 | SFF-720, 752, 753 | T-REC-03 | 6.2 and F-6 until 5d [C3]. |
 | SFF-723, 724, 726, 727, 728 | T-REC-14, 15, 23 | F-1 and F-5 add a summary member and codes. |
 | SFF-732 to 737 | T-REC-04, 05, 28, 31, 33 | F-3 for SFF-734. |
-| SFF-741 to 745, 749, 750, 751, 754 to 758 | T-REC-07 to 13, 23, 30 | F-1, F-2. SFF-757 is provisional (DT5). |
+| SFF-741 to 745, 749, 750, 751, 754 to 758 | T-REC-07 to 13, 23, 30, 52 | F-1, F-2. SFF-757 is provisional (DT5). |
 | SFF-772, 774 | T-REC-07, 18 | SFF-773 provisional. |
 | SFF-786, 787, 788, 789 | T-REC-13, 15, 16, 29 | SFF-788 provisional; T-REC-FSYNC. F-7. |
 | SFF-794, 795, 894 (the completion only) | T-REC-21, 22, 24 | F-4. |
@@ -1619,23 +1674,23 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 
 | Kind | Tests |
 |---|---|
-| unit | 33 (T-REC-01 to T-REC-15, T-REC-17 to T-REC-20, T-REC-22, T-REC-23, T-REC-25 to T-REC-29, T-REC-31 to T-REC-37) |
+| unit | 38 (T-REC-01 to T-REC-15, T-REC-17 to T-REC-20, T-REC-22, T-REC-23, T-REC-25 to T-REC-29, T-REC-31 to T-REC-37, T-REC-52 to T-REC-56) |
 | process | 5 (T-REC-16, T-REC-21, T-REC-24, T-REC-30, T-REC-KILL) |
 | benchmark | 3 (T-REC-STALL, T-REC-FSYNC, T-REC-GIL) |
 | connection | 12 (T-REC-40 to T-REC-51) |
-| All | 53 |
+| All | 58 |
 
 The short pass parts of T-REC-STALL also run in CI (12.1). T-REC-38 and T-REC-39 are not used, so
 that the connection tests keep their numbers.
 
 ## 13. Proposed format changes (one list for the recorder and the player)
 
-Status of 2026-11-23: the format holds F-1 to F-10 since commit `c1028ef` of `../skellyfileformat`
-(skellyfileformat ADR-6AT7). This spec cites commit `24949df6c22093336c30b279c396ef593648de1e`. The
-user decided the ten changes [R6]. skellyfileformat ADR-5B03 and ADR-76NN (both accepted by the
+Status of 2026-12-02: the format holds F-1 to F-10 since commit `c1028ef` of `../skellyspecs`
+(skellyspecs ADR-6AT7). This spec cites commit `cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd`. The
+user decided the ten changes [R6]. skellyspecs ADR-5B03 and ADR-76NN (both accepted by the
 user) give the details that the list did not fix. Before, this section
 held the proposed rule text of each change. That text is in the git history of this file and in
-skellyfileformat ADR-6AT7. Now the format text applies, and the names F-1 to F-10 stay as references
+skellyspecs ADR-6AT7. Now the format text applies, and the names F-1 to F-10 stay as references
 ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 
 | Change | Format requirements | Details |
@@ -1717,7 +1772,7 @@ VPF8 and J3QP record that R1 to R5, M1 to M5 and C5, C6 replace their effect.
    fit of step 5b counts frames by `source_frame_number` [SFF-777]. A frame that the camera dropped
    then shifts the fit by one period. Step 5b decides.
 5. The format changes F-1 to F-10 are in the format since commit `c1028ef` (section 13). The user
-   accepted the details of skellyfileformat ADR-76NN ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
+   accepted the details of skellyspecs ADR-76NN ([ADR-3B97](../decisions/entries/3B97-format-sync-to-the-format-commit-with-f1-to-f10.md)).
 6. The connection tests run the shared loop on macOS, where the capture spec runs no fake-source
    test [D47]. A macOS failure of the shared loop itself goes to the user.
 
