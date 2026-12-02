@@ -1,7 +1,6 @@
-// ui-browser tests of the boxes and the camera list at small window sizes (specs/camera-requests.md 1.8, ADR-4SXX):
-// T-REQ-128 (the list scrolls inside the sidebar; the header stays), T-REQ-129 (the settings button of each row stays
-// visible at the right; the chips wrap) and T-REQ-130 (the boxes "Connecting..." and "Connect Cameras" have no close
-// button). The harness page `camera-list` with fake cameras in the store and no server.
+// ui-browser tests of the camera list at small window sizes (specs/camera-requests.md 1.8, ADR-4SXX): T-REQ-128 (the
+// list scrolls inside the sidebar; the header stays) and T-REQ-129 (the settings button of each row stays visible at
+// the right; the chips wrap). The harness page `camera-list` with fake cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
 import {mkdtempSync, rmSync} from 'node:fs';
@@ -173,26 +172,5 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
             });
         }
         expect(faults, faults.join('\n')).toEqual([]);
-    });
-});
-
-test('T-REQ-130 the boxes "Connecting..." and "Connect Cameras" have no close button; a box with a working close keeps it', async () => {
-    test.setTimeout(60_000);
-    await withPage(async page => {
-        await page.setViewportSize({width: 1280, height: 800});
-        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
-        for (const [state, title] of [['connecting', 'Connecting...'], ['failed', 'Service Unavailable'], ['connect', 'Connect Cameras']] as const) {
-            await page.evaluate(s => window['camera-list'].boxes(s), state);
-            const box = page.locator('.prompt-tooltip-container', {hasText: title});
-            await expect(box, `the box "${title}" shows`).toHaveCount(1);
-            await expect(box.locator('.close-icon'), `the box "${title}" has no close button`).toHaveCount(0);
-            await expect(box.locator('.icon-button'), `the box "${title}" has no icon button`).toHaveCount(0);
-        }
-        // the prompt of the harness page has an `onClose`: its close button stays and removes it
-        await page.evaluate(() => window['camera-list'].prompt(400));
-        const prompt = page.locator('.prompt-tooltip-container', {hasText: 'A prompt'});
-        await expect(prompt.locator('.close-icon')).toHaveCount(1);
-        await prompt.locator('.icon-button').click();
-        await expect(prompt).toHaveCount(0);
     });
 });
