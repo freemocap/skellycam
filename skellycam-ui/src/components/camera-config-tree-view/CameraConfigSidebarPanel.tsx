@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import ButtonSm from '@/components/ui-components/ButtonSm';
 import IconButton from "@/components/ui-components/IconButton";
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
-import { pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
+import { autoRescanDue, pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
 import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
 import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
@@ -80,6 +80,18 @@ export const CameraConfigSidebarPanel: React.FC = () => {
         else if (!blocked && selectionPending.length > 0 && Object.keys(groupConfigs).length > 0) dispatch(selectionSettled());
     });
 
+    // A camera was plugged in or out (windows-capture.md 7.6): the Detect path, with the modes of new cameras only. It
+    // waits for a detection, an apply and a recording (Q1062). After the selection effect, and it reads the store,
+    // so that an apply that this render started blocks it (camera-requests.md 1.8) [ADR-13D4].
+    const store = useStore<RootState>();
+    const deviceChanges = useAppSelector((state) => state.cameras.deviceChanges);
+    useEffect(() => {
+        const now = store.getState();
+        if (autoRescanDue(now.cameras.deviceChanges, now.cameras.deviceChangesSeen, now.cameras.loading > 0 || now.recording.isRecording)) {
+            dispatch(detectCameras({ filterVirtual: true, newOnly: true, deviceChanges: now.cameras.deviceChanges! }));
+        }
+    }, [deviceChanges, isLoading, isRecording, store, dispatch]);
+
     // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
     // name, so open cameras are not closed or reopened. Disabled during a recording (ADR-F2KY), so no recording guard.
     const handleUpdateCameras = async () => {
@@ -113,7 +125,6 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const rateNote = useAppSelector((state) => state.cameras.rateNote);
     const rateChecking = useAppSelector((state) => state.cameras.rateChecking);
     const rateReasonId = useId();
-    const store = useStore<RootState>();
     const rate = chosenRate(cameras);
     const { can60, reasons } = rateChoice(cameras);
     const rateDisabledText = isRecording ? t('stopRecordingFirst') : searchBlocked(groups) ? t('settingExposure') : undefined;

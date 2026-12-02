@@ -112,13 +112,16 @@ class StopRecordingResponse(BaseModel):
 def cameras_detect_endpoint(
         request: Request,
         filter_virtual: bool = True,
-        backend_id: CameraBackendInt | None = None
+        backend_id: CameraBackendInt | None = None,
+        new_only: bool = False,
 ) -> DetectedCamerasResponse:
     try:
-        cameras = detect_available_cameras(backend_id=backend_id, filter_virtual=filter_virtual)
+        manager = get_or_create_camera_group_manager(app=request.app)
+        # windows-capture.md 7.6 item 6 (Q1060): the automatic rescan reads the modes only of new cameras
+        cameras = detect_available_cameras(backend_id=backend_id, filter_virtual=filter_virtual,
+                                           known=manager.detected_cameras if new_only else None)
         # The last detection result, for the whole-request check of the apply request (7.1, U17)
-        get_or_create_camera_group_manager(app=request.app).detected_cameras = {
-            camera.camera_id: camera for camera in cameras}
+        manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
         return DetectedCamerasResponse(cameras=cameras)
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)

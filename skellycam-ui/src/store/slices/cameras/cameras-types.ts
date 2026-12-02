@@ -113,11 +113,16 @@ export interface CamerasState {
     loading: number;  // the apply requests and detections that run; isLoading is loading > 0
     closeCount: number;  // one more at each close of all cameras
     applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
+    // camera-requests.md 1.8 automatic rescan: `device_changes` of the last live state, and the count of the last rescan
+    deviceChanges: number | null;
+    deviceChangesSeen: number | null;
 }
 
 // ==================== API Types ====================
 export interface DetectCamerasRequest {
     filterVirtual?: boolean;
+    newOnly?: boolean;  // the automatic rescan: the server reads the modes only of new cameras (windows-capture.md 7.6)
+    deviceChanges?: number;  // the count of device changes that this rescan answers
 }
 
 export interface DetectCamerasResponse {

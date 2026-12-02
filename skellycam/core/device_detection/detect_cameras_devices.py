@@ -106,7 +106,7 @@ def _add_usb_links(cameras: list[CameraDeviceInfo]) -> list[CameraDeviceInfo]:
 
 
 def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virtual:bool=True,
-                             modes: bool = True) -> list[CameraDeviceInfo]:
+                             modes: bool = True, known: dict | None = None) -> list[CameraDeviceInfo]:
     """
     Detects available cameras using the cv2_enumerate_cameras package.
     Returns a list of CameraInfo objects for each detected camera.
@@ -114,13 +114,14 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
     On Windows, detection uses Media Foundation, also while the OpenCV source is chosen (7.1, D11). With `modes`
     False it lists the devices only and activates none; elsewhere detection activates no camera in any case. With
     `modes` False no USB link is looked up either: the caller (the check after a failed start) uses the links of the
-    detection before.
+    detection before. `known` (the last detection result, by `camera_id`): on Windows, a camera of it whose modes were
+    read is not activated again; its modes come from it (windows-capture.md 7.6 item 6, Q1060).
     """
     if platform.system() == "Windows":
         # Windows only, and it can load comtypes (U18): import it only here.
         from skellycam.core.camera.capture.media_foundation.detect import detect_media_foundation_cameras
         from skellycam.core.camera.capture.camera_checks import mark_devices
-        cameras = detect_media_foundation_cameras(modes=modes)
+        cameras = detect_media_foundation_cameras(modes=modes, known=known) if known else detect_media_foundation_cameras(modes=modes)
         return mark_devices(_add_usb_links(cameras) if modes else cameras)
     if backend_id is None:
         backend = determine_opencv_camera_backend()

@@ -26,6 +26,7 @@ export interface CameraGroupSnapshot extends GroupTakeState {
 /** The `state` payload of an APP_STATE message. */
 export interface AppStateSnapshot {
     camera_groups: Record<string, CameraGroupSnapshot>;
+    device_changes?: number;  // windows-capture.md 7.6: device notifications so far (absent on an older server)
 }
 
 /** Full APP_STATE websocket message: the server's authoritative observed state,

@@ -75,6 +75,7 @@ class CameraGroupManager:
     _quick_sync_lock: object = field(default_factory=threading.Lock)  # 22.7 item 8: one check at a time
     encoder_failed: set = field(default_factory=set)  # 22.2 [U Q886]: cameras that fell back from Quick Sync
     _last_statuses: dict = field(default_factory=dict)  # camera_id -> its status of the newest group (Q886)
+    device_changes: int = 0  # windows-capture.md 7.6: the device notifications so far; the UI rescans at a new count
 
     @property
     def log_capture_times(self) -> bool:
@@ -537,12 +538,17 @@ class CameraGroupManager:
                 for camera_id in group.camera_ids}
         return {**self.closed_diagnostics, **live}
 
+    def device_changed(self) -> None:
+        """A camera was plugged in or out (windows-capture.md 7.6 item 5): only the count changes, no camera opens."""
+        self.device_changes += 1
+
     def to_state_dict(self) -> dict[CameraGroupIdString, dict]:
         """Convert the CameraGroupManager to a serializable state dictionary."""
         return {
             "camera_groups": {
                 cg_id: cg.to_state().model_dump() for cg_id, cg in self.camera_groups.items()
-            }
+            },
+            "device_changes": self.device_changes,
         }
 
 

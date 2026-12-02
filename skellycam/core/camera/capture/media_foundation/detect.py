@@ -17,6 +17,7 @@ from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S, CaptureFa
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo
 
 STEP_LIMIT_S = BOUNDED_CALL_LIMIT_S + 2.0  # the main process waits this long for each message of the child
+KNOWN = "known"  # the child read no modes for this link: the main process has them (7.6 item 6)
 
 
 def camera_id_of(link: str) -> str:
@@ -88,9 +89,10 @@ def _usb_id(link: str, key: str) -> int | None:
     return int(found.group(1), 16) if found else None
 
 
-def _detect_in_child(backend, modes, sender) -> None:
+def _detect_in_child(backend, modes, skip, sender) -> None:
     """The detection child: each call bounded, one message after each step; after a hang, report and end hard.
-    With `modes` False it lists the devices only and activates none."""
+    With `modes` False it lists the devices only and activates none. A link in `skip` (lower case) is not activated:
+    the main process has its modes (7.6 item 6)."""
     from skellycam.core.camera.capture.media_foundation import bounded, com
 
     try:
@@ -101,8 +103,8 @@ def _detect_in_child(backend, modes, sender) -> None:
         found = []
         for name, link in bounded.call("detection", "the device list", backend.devices):
             sender.send(("alive", None))
-            if not modes:
-                found.append((name, link, None))
+            if not modes or link.lower() in skip:
+                found.append((name, link, KNOWN if modes else None))
                 continue
             try:
                 native = bounded.call("detection", f"the mode list of {link}", lambda: backend.native_modes(link))
@@ -122,22 +124,29 @@ def _detect_in_child(backend, modes, sender) -> None:
         com.shutdown()
 
 
-def detect_media_foundation_cameras(*, backend=None, modes: bool = True) -> list[CameraDeviceInfo]:
+def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: dict | None = None) -> list[CameraDeviceInfo]:
     """7.1: the Media Foundation cameras. A virtual camera is listed with `virtual=True`. With `modes` False,
-    the device list only: no camera is activated, and no mode list is read (`modes_read` False).
+    the device list only: no camera is activated, and no mode list is read (`modes_read` False). `known` (the last
+    detection result): a camera of it with `modes_read` keeps its modes and is not activated (7.6 item 6, Q1060).
     Raises `CaptureFailure` (stage `detection`) after a hang, and `ValueError` when two devices have
     one `camera_id`."""
-    kind, result = capture_bounded.in_child("detection", "the detection process", _detect_in_child, (backend, modes),
-                                            limit_s=STEP_LIMIT_S, name="skellycam detection")
+    read = {camera.path.lower(): camera for camera in (known or {}).values() if camera.modes_read and camera.path}
+    kind, result = capture_bounded.in_child("detection", "the detection process", _detect_in_child,
+                                            (backend, modes, frozenset(read)), limit_s=STEP_LIMIT_S,
+                                            name="skellycam detection")
     if kind == "failed":
         raise result
     cameras, links = [], {}
     for index, (name, link, native) in enumerate(result):
-        camera = MediaFoundationDeviceInfo(index=index, name=name, path=link, vendor_id=_usb_id(link, "vid"),
-                                           product_id=_usb_id(link, "pid"), supported_modes=supported_modes(native or []),
-                                           capture_modes=capture_modes(native or []),
-                                           modes_read=native is not None,
-                                           virtual=is_virtual(name, link))
+        if native == KNOWN:  # 7.6 item 6: the modes of the last detection; the device was not activated
+            camera = read[link.lower()].model_copy(update={"index": index, "name": name, "path": link})
+        else:
+            camera = MediaFoundationDeviceInfo(index=index, name=name, path=link, vendor_id=_usb_id(link, "vid"),
+                                               product_id=_usb_id(link, "pid"),
+                                               supported_modes=supported_modes(native or []),
+                                               capture_modes=capture_modes(native or []),
+                                               modes_read=native is not None,
+                                               virtual=is_virtual(name, link))
         if camera.camera_id in links:
             raise ValueError(f"Detected devices have colliding camera IDs: {camera.camera_id}. "
                              f"Device paths: {links[camera.camera_id]} and {link}")
