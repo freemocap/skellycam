@@ -95,9 +95,7 @@ class DeviceNotifier:
         return True
 
     def stop(self) -> None:
-        """Unregister once, on the loop thread, never in the callback (7.6 item 7)."""
-        if self._stopping:
-            return
+        """Unregister once, on the loop thread, never in the callback (7.6 item 7). A second call finds no handle."""
         self._stopping = True
         if self._timer is not None:
             self._timer.cancel()
