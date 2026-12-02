@@ -3140,9 +3140,11 @@ run is open. A run that stopped (a cancel, a crash, the end of the time) does no
   gives its rows `not-run` `prior-failure`. When the block cannot tell whether an OpenCV camera is the wedged one,
   it does not open it either [U Q1084]. The test of "cannot tell" is [A, G770]: the same `camera_id` decides; with no
   such match, the same model as the wedged camera or no USB ids counts as "cannot tell".
+- A camera that stalled in the session (`stalled`: no frame for 2 s) counts as wedged here too, with the same
+  matching [A, G770]: a wedge of a Kiyo Pro often shows as a stall, and the block treats its own stall as a wedge.
 - With the option `cameras` (2.4), the block takes only a camera that the list names by its label of the block, or
-  the same device (`camera_id`) as a native camera that the list names. It never activates another camera, and it
-  opens no camera that it cannot match for sure [U Q627].
+  the same device (`camera_id`) as a native camera that the list names. It never activates a camera that the list
+  leaves out [U Q627]. That it also opens no camera that it cannot match for sure is [A, G770].
 
 **The cameras [U Q1074; A].** Linux and macOS: `detect_available_cameras(modes=False)` of the product, in a thread
 with the limit of 20 s of the detection (9.3). Windows: the detection of the run. The row `opencv:detect` records
@@ -3235,20 +3237,27 @@ is not opened again (8.3 item 14, X8XE q6).
 
 - The probe child sends a message at each step and at least each 10 frames. Its limits: 30 s with no message, 300
   s in all, and 60 s for its start (its imports). A slow camera that keeps sending frames is thus not killed.
-- No frame for 2 s gives `fail` `stalled`; a call that the source reports as hung gives `fail` `hung`; a child over
-  a limit is killed with its process tree and gives `fail` `timed-out`. Each is a wedge (2.3, 10.7 rule 5): the
+- The probe opens the camera one time, with no retry: it sets `open_retries` of the product `OpenCVSource` to 0
+  (the default of the product stays 5 retries). A camera that opens but gives no first frame gives `fail`
+  `first-frame-timeout`: a wedge.
+- No frame for 2 s gives `fail` `stalled`; a call that the source reports as hung gives `fail` `hung`, also in the
+  restore after another error; a child over a limit is killed with its process tree and gives `fail` `timed-out`.
+  After the controls row, the probe reads one frame within 2 s: no frame is a stall of the controls row, because
+  a change of the frame size or the format can break the stream with no hang. Each is a wedge (2.3, 10.7 rule 5): the
   running row gets the failure with `stage` and the search value in `numbers`, the later rows of the camera are
   `not-run` `prior-failure`, the camera gets `camera-wedged` with its notice, it is never opened again, and no
   restore is tried.
 - Another error in the probe (for example a `cv2.error`) gives the running row `fail` with the class name of the
   error and `stage` in `numbers`, and the later rows `not-run` `prior-check-failed`. The camera is not wedged, so the
-  probe still restores its own auto exposure and closes it.
+  probe still restores its own auto exposure and closes it, one time: when the close of the normal path raises, the
+  restore does not run again, and `camera-not-restored` comes at most one time.
 - An open that fails for another cause gives `auto` (or `opencv-controls`) `not-run` `open-failed`, and the other
   rows `not-run` `prior-check-failed`.
 - A cancel kills the child at once: the running row and the rows after it are `not-run` `cancelled` (Restore above).
 - The cleanup row of a camera is `release:<label>` with the label of the block. When the session also had that
   device, the code goes to phase G instead (8.3), which gives one row and one notice with the label of the session
-  and never opens the camera again.
+  and never opens the camera again. `camera-wedged` wins over an earlier `camera-not-restored` of that camera, and
+  a re-check of 8.3 that gives `replug` gives `camera-wedged`, as in phase G.
 
 **The rows.** Each row has no `module`. Its kind is "no verdict" (3.6.10): it changes no summary item and no gate,
 and it writes no row to `camera_checks.json` [U Q1071]; it gives no evidence [C 7.4] [A]. A `fail` row still stands in
@@ -3966,6 +3975,12 @@ tests only the self-check.
 | T-CERT-165 | 3 OS, fakes, the real clock. A camera that sends frames for longer than the silence limit but never stays silent; a total cap shorter than the run. | No `timed-out` with the silence limit; `timed-out` and `camera-wedged` with the total cap. |
 | T-CERT-166 | 3 OS, fakes. A plain error during the sweep. | `sweep` `fail` with the class name of the error and `stage`; `chosen` `not-run` `prior-check-failed`; the last set is the camera's own auto exposure; no cleanup row. |
 | T-CERT-167 | 3 OS. A Kiyo Pro with no USB ids, named `Razer Kiyo Pro`, listed first. | It runs last. |
+| T-CERT-169 | 3 OS, fakes. A session camera with `camera-not-restored` that the block then stalls; a re-check that gives `replug`. | Phase G gets `camera-wedged` for the first; the block gives `camera-wedged` for the second. |
+| T-CERT-170 | 3 OS, a stand-in of `cv2.VideoCapture` that opens and gives no frame, behind the product `OpenCVSource`. | The block opens it one time; `auto` `fail` `first-frame-timeout` with `stage` `open`; no re-check; `camera-wedged` with its notice. The product source alone keeps its 6 opens (5 retries). |
+| T-CERT-171 | 3 OS, fakes. A plain error, then a restore that reports a hung call. | `camera-wedged`, no re-check. |
+| T-CERT-172 | 3 OS, fakes. A camera that stalled in the session (a stand-in session that gives the `fail` `stalled` row); the matching of `opencv_skip`. | The block does not create that camera, and its rows are `not-run` `prior-failure`. |
+| T-CERT-173 | 3 OS, fakes. A change of the frame size that stops the stream. | The controls row is `fail` `stalled` with `stage` `controls`; `camera-wedged`; no restore set. |
+| T-CERT-174 | 3 OS, fakes. The order of the controls and the restore; a control of a camera of the rate rows that does not come back; a control whose set returns true and does not change; a close that raises. | Each control change comes before the restore; `camera-not-restored` for the control that is not back; `_accepted` false for the set with no change; one restore and at most one `camera-not-restored` when the close raises. |
 | T-CERT-168 | 3 OS, fakes [U Q1082]. A camera of the rate rows whose capture reads and accepts controls; a camera whose capture gives none; the plan. | Each has the four rows `auto`, `sweep`, `chosen`, `opencv-controls` in this order; the controls row is `record-only` with the control numbers and no auto numbers; each change is back; the last set is the camera's own auto exposure; an iPhone still has only its one row. |
 | T-CERT-162 | 3 OS, fakes [U Q1076]. A macOS run with a fake iPhone: one control that changes and comes back, one that refuses the change, one that cannot be read, one whose old value does not come back. | One `opencv-controls` row, `record-only`, with `measured_fps` and `brightness`; for each control `<c>_read`, `<c>_accepted`, `<c>_restored` as the fake gives them; `null` for the control that cannot be read and no set of it; each changed control was set back; the control that did not come back gives `release:<label>` `camera-not-restored`; the camera ends on its own auto exposure. |
 

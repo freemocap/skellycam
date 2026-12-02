@@ -13,19 +13,24 @@ The answers of the user are in
    the words `Kiyo Pro` in its name.
 2. **Place.** The block runs after the session child ended, so no other stream is open. A run that stopped does not
    start it. Linux and macOS find the cameras with `detect_available_cameras(modes=False)`; Windows uses the run's
-   detection. A camera that wedged in the session is not opened; with no sure `camera_id` match, a camera of the
-   same model or with no USB ids is not opened either. With `cameras`, only a named label of the block or the same
-   `camera_id` as a named native camera is taken. No evidence comes from the block.
+   detection. For Q1084 of [ADR-V54P](V54P-opencv-block-decisions.md): "cannot tell" is no sure `camera_id` match
+   with a camera of the same model or with no USB ids. A camera that stalled in the session counts as wedged too.
+   With `cameras` (Q627), only a named label of the block or the same `camera_id` as a named native camera is
+   taken; a camera that cannot be matched for sure is not opened. No evidence comes from the block.
 3. **The probe child.** One spawn child for each camera, with the product `OpenCVSource`. It sends a message at
    each step and at least each 10 frames. Its limits: 30 s with no message, 300 s in all, 60 s for its start. No
    frame for 2 s is a stall. A window ends 8 s after its first frame. A wedge follows the wedge rule. Another error
-   names its class in the running row, and the probe still restores the camera.
+   names its class in the running row, and the probe still restores the camera, one time; a hung call in that
+   restore is a wedge. The probe opens with no retry (a new optional `open_retries` of the product source, default
+   5, set to 0 here), and an open with no first frame is a wedge. After the controls row, one frame within 2 s,
+   else a wedge.
 4. **The values.** Linux: the units of ux A-18. macOS: the value v, with the read-back as the judge. A value that
    is refused, raises or reads back another value is skipped.
 5. **The auto brightness.** The mean of frame 90, the first frame of the auto window.
 6. **The restore.** Linux also reads `CAP_PROP_AUTO_EXPOSURE` back. Windows also runs the re-check with Media
-   Foundation and the session's "before" values after a probe that ended. After a cancel the camera is not opened
-   again (8.3 item 14) and gets `camera-not-restored`. A code of a camera that the session also had goes to phase G.
+   Foundation and the session's "before" values after a probe that ended. After a cancel: Q1083 of ADR-V54P. A
+   code of a camera that the session also had goes to phase G; `camera-wedged` wins over an earlier code, and a
+   re-check that gives `replug` gives `camera-wedged`.
 7. **iPhone and iPad.** A camera is one when the Apple word rule of 9.4 gives the class text from its name, also
    with no USB ids (rule 2 before rule 1). Its one row replaces the rate rows. For each other camera the controls
    row (Q1082) comes after `chosen`, before the restore, with the controls only. The list of properties and changes is the table of 10.8. A read of -1, or
