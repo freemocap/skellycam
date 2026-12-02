@@ -811,7 +811,8 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   rate. The answer names each such camera: its failure is in `camera_failures`, and one warning
   `camera_not_retried` (`camera_ids`, and the text `Camera <id> failed and did not open again: name it
   in retry_camera_ids to open it again`) lists them. Such a camera does not start the fall back of
-  [req 2.4] and gets no `start_failure` text. An ID in `retry_camera_ids` that is unknown, that is not
+  [req 2.4] and gets no `start_failure` text. The field `carry_failures` of a request that makes a group keeps
+  the failed cameras of the last closed group failed (11.3). An ID in `retry_camera_ids` that is unknown, that is not
   `failed` or `dead`, or that is not in `camera_configs` is ignored, with no 422. A camera that is not in the group, and a camera that the request selects again after
   an unselect, need no retry list [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). One exception: a camera that was `failed` or `dead`
   when it was unselected comes back to the group in that state, with its failure and no new process,
@@ -1184,14 +1185,20 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   running group: close the cameras and open them again" ("Cameras `<id>`, `<id>`" for two or more). Only
   that response has the item [ADR-QJH6](../decisions/entries/QJH6-choices-of-the-fix-lane.md).
 - Carried failures [U Q1078] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the close of all groups keeps, for each camera of a closed group that is
-  `failed` or `dead`, its state and its failure, until the next group is made. An apply request that makes a
-  group with `carry_failures` true (the reopen of all cameras of `camera-requests.md` 1.8) puts each selected
-  camera of that memory, when `retry_camera_ids` does not name it, into the new group in its state, with its
-  failure and no camera process: it takes a spare status, so that a later retry joins the gate (5.2). The
-  memory decides, not the request: a camera that did not fail stays a plain open, and a request with no
-  `carry_failures` (Connect after a close of all cameras by the user) is a new start [U Q1080]. A later apply
-  treats the camera as each `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place.
-  The live state lists it with its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+  `failed` or `dead`, its state and its failure, until the next group is made; this holds also for a camera that
+  was unselected while `failed` or `dead` (8.3). The camera manager writes this memory at its close, as it writes
+  the restore records. An apply request that makes a group with `carry_failures` true (the reopen of all cameras
+  of `camera-requests.md` 1.8) puts each camera of that memory that `retry_camera_ids` does not name into the
+  new group in its state, with its failure and no camera process: a camera that the request selects is in the
+  group; any other camera is in the state of an unselected failed camera, so that a later select keeps it failed
+  (8.3). Each takes a spare status, so that a later retry joins the gate (5.2), and the group makes one spare
+  status more for each, so that 4 places stay for new cameras [U Q1080] and no carried camera is left out. Each
+  gets the identity of its restore file (`unix-capture.md` 4.7.1). The memory decides, not the request: a camera
+  that did not fail stays a plain open. A request with no `carry_failures` (Connect after a close of all cameras
+  by the user) is a new start, as before this lane: it opens a camera that had failed [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. The memory is
+  cleared when the group is made, not before: a start that fails keeps it. A later apply treats the camera as each
+  `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place. The live state lists it with
+  its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
 - The status (8.4) shows the same items in `warnings`, and `auto: true` for the control [agent 33].
 - The camera process also logs the text as a warning.
 - The capture info records it in `controls.<name>.auto` [D37].
@@ -1685,7 +1692,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-182 | 3a | fake | Six fakes; a group of the first; an apply for each of the other five, one after the other. | The first four join with no `cameras_left_out`; the fifth answers 200 with one `cameras_left_out` item, its ID and the text of 11.3, and stays out of the group; the next apply has no such item (11.3). |
 | T-CAP-184 | 3a | fake | PROCESS workers; A `ready`; B joins through a spare and is `ready`; then B stops delivering (a stall). | While B stalls and is still in the gate, the gate count of A goes up by at most 1 in 0.5 s (B is read after A); after B is `dead`, A takes frames again: A gates on the spare status that B took, so the spare is one status shared by the camera processes (5.2, 11.3). |
 | T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
-| T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; then a retry of B. Then the same with no `carry_failures`, and with `carry_failures` for A only after A was healthy. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the retry opens B one time, and it is `ready`. With no flag, B opens. A healthy camera is never carried as failed (11.3) [U Q1078]. |
+| T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; an untick and a tick of B; then a retry of B. Then: with no `carry_failures`; with `carry_failures` and B in `retry_camera_ids`; a plain connect between two closes; B unticked while `dead` before the close and not in the request; one carried camera, then 4 new cameras; 5 `dead` cameras carried; the restore folder. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the untick and the tick keep it `dead`; the retry opens B exactly once, and it is `ready`. With no flag, B opens. With B in the retry list, B opens. After a plain connect the memory is gone, and B opens at a carry. The unticked B is in the unselect state, and a later select keeps it `dead`. The 4 new cameras join with no `cameras_left_out`. Each of the 5 is in the group, `dead`, with no `cameras_left_out`. The carried camera has the identity of its restore file (11.3) [U Q1078]. |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to

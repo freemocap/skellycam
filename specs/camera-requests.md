@@ -813,8 +813,9 @@ What the OpenCV source can do:
     its failure and no process [cap 11.3]. Thus the camera is in the live state after the reopen, also after
     a reload of the UI or a lost and found server; it stays ticked and shows as failed with its failure; a
     tick does not open it (the rules above); "Update Cameras" sends it in `retry_camera_ids`, and the server
-    starts it in the place that it holds. A close of all cameras by the user, then Connect, is a new start
-    [U Q1080]. The line adds "Camera 3 · Razer Kiyo Pro had failed: it stays closed. Update Cameras opens it
+    starts it in the place that it holds. A close of all cameras by the user, then Connect, is a new start,
+    as before this lane: that Connect sends no `carry_failures`, so it opens a camera that had failed [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+    The line adds "Camera 3 · Razer Kiyo Pro had failed: it stays closed. Update Cameras opens it
     again." for each such camera, in the label form [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
   - At 60 fps, a tick of a camera with no 60 fps mode at its size sets 30 fps for each camera and puts
     the reason under the selector (2.5). Each camera reopens and searches again (1.2 (b)) (Q1053). The

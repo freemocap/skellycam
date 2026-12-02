@@ -23,14 +23,17 @@ and 6, Q1052 to Q1056, Q1061), and the first choices of this lane in
    keeps the state and failure of each `failed` or `dead` camera, and the connect of the reopen sends the flag
    `carry_failures`, so that the server puts those cameras into the new group in that state, with no process, each
    in a spare status (`windows-capture.md` 11.3). One flag and the server memory, not one combined request: the
-   close and the connect of the UI stay. The warning line names each such camera: "Camera 3 · Razer Kiyo Pro had
+   close and the connect of the UI stay. The camera manager writes the memory at its close, also for a camera that
+   was unselected while failed, which the new group keeps in the unselect state; the group makes one spare status
+   more for each carried camera. Close All then Connect stays a new start, as before this lane. The warning line
+   names each such camera: "Camera 3 · Razer Kiyo Pro had
    failed: it stays closed. Update Cameras opens it again."
 5. **At Q1053** the request holds each camera of the group with its applied config at 30 fps, as a pick of the rate
    (2.8): an edit that the user did not apply does not go. A `failed` or `dead` camera of the group goes too, at
    30 fps; the server leaves it closed.
 6. **The checkbox during a recording** has the reason "Stop the recording first" as a hover tooltip of the layer,
    named by `aria-describedby`.
-7. **Test IDs.** T-REQ-110 to T-REQ-125 and T-CAP-180 to T-CAP-185. T-REQ-115 mounts a `CameraGridCell` in the page
+7. **Test IDs.** T-REQ-110 to T-REQ-127 and T-CAP-180 to T-CAP-186. T-REQ-115 mounts a `CameraGridCell` in the page
    `camera-list`. The fake source counts its set calls in a shared value, so a test in camera processes sees them.
 
 ## Reason
