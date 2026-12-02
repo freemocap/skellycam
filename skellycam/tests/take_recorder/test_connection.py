@@ -281,7 +281,7 @@ def test_t_rec_43_dead_camera_runs_to_the_end_of_the_take(monkeypatch, tmp_path)
     assert sorted(p.name for p in folder.iterdir()) == [".processing.lock", "recording_manifest.json",
                                                         "synchronized_videos", "take_info.json"]
     info = (folder / "take_info.json").read_text(encoding="utf-8")
-    assert '"skellyfileformat": "capture_info"' in info and "dead_cameras" not in info, "a recording info JSON"
+    assert '"skellyspecs": "capture_info"' in info and "dead_cameras" not in info, "a recording info JSON"
 
 
 @pytest.mark.capture_timing

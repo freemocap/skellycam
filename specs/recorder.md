@@ -767,8 +767,9 @@ the old name are converted, not read as they are (Q1124,
   run completes it. When `.processing.lock` is missing, the converter makes the empty file.
 - `--dry-run` lists the changes and writes nothing.
 - The report has a block for each take: the folder and `converted`, `would convert`,
-  `already converted` or `refused: <reason>`, then a line for each file with its change. The exit
-  code is 0 when no take is refused, else 1.
+  `already converted`, `refused: <reason>` or `failed: <error>` (an error of the operating system
+  during the writes), then a line for each file with its change. The exit code is 0 when no take is
+  refused or failed, else 1.
 - A run on a converted take changes nothing.
 
 ## 7. Row rules

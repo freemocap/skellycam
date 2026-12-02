@@ -1,8 +1,8 @@
-"""The skellyfileformat test adapter of step 5a (specs/recorder.md, section 12.3, agent 28).
+"""The skellyspecs test adapter of step 5a (specs/recorder.md, section 12.3, agent 28).
 
-`SKELLYFILEFORMAT_ADAPTER=skellycam.tests.take_recorder.sff_adapter` names this module for the
-conformance tests of skellyfileformat (`spec/conformance.md`, "The test adapter";
-`tests/conformance/INTERFACE_NOTES_capture.md`). It exposes only `TakeWriter`, on top of
+`SKELLYSPECS_ADAPTER=skellycam.tests.take_recorder.sff_adapter` names this module for the
+conformance tests of skellyspecs (`recording-files/conformance.md`, "The test adapter";
+`recording-files/tests/conformance/INTERFACE_NOTES_capture.md`). It exposes only `TakeWriter`, on top of
 `start_take`, `CameraTakeWriter` and `Take.finish`, in one process. It has no `write_audio` (5b), no
 `repair_take` (5c), no reader (phase 6) and no `release_check` (5b).
 
