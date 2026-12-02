@@ -18,6 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.fake_source import FakeDetectionBackend, fake_link
 
 NOTIFY_MODULE = "skellycam.core.device_detection.device_notifications"
@@ -81,6 +82,17 @@ class FakeCfgmgr32:
 def windows(monkeypatch):
     """The platform read as Windows by the module, on each OS."""
     monkeypatch.setattr(notify_module().platform, "system", lambda: "Windows")
+
+
+def real_manager():
+    """A `CameraGroupManager` with a kill flag and a mock worker registry, as in test_camera_group_manager.py."""
+    import multiprocessing
+
+    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
+
+    registry = MagicMock(spec=WorkerRegistry)
+    registry.heartbeat_timestamp = multiprocessing.Value("d", 0.0)
+    return CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False), worker_registry=registry)
 
 
 def make(api, changes: list, debounce_s: float = QUIET_S):
@@ -158,9 +170,7 @@ async def test_t_cap_191_the_callback_returns_at_once_and_the_change_runs_on_the
 async def test_t_cap_192_a_failed_registration_turns_the_feature_off_with_one_line(windows, caplog, monkeypatch):
     """T-CAP-192, 7.6 item 8 [U Q1064]: a CONFIGRET other than 0, then a load error. `start` is false, one WARNING
     line names the reason, `stop` unregisters nothing, and the server state still reads."""
-    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-
-    manager = CameraGroupManager(global_kill_flag=MagicMock(value=False), worker_registry=MagicMock())
+    manager = real_manager()
     api = FakeCfgmgr32(register_code=3)
     notifier = notify_module().DeviceNotifier(manager.device_changed, api=api, debounce_s=QUIET_S)
     with caplog.at_level(logging.WARNING, logger=NOTIFY_MODULE):
@@ -240,57 +250,39 @@ async def test_t_cap_194_off_windows_nothing_is_registered(monkeypatch, caplog, 
 # T-CAP-195: the rescan reads the modes only of new cameras (Q1060)
 # ---------------------------------------------------------------------------
 
-class CountingBackend(FakeDetectionBackend):
-    """`FakeDetectionBackend` that records each link whose native modes are read (main process only)."""
-
-    def __init__(self, devices_and_modes):
-        super().__init__(devices_and_modes)
-        self.reads = []
-
-    def native_modes(self, link):
-        self.reads.append(link)
-        return super().native_modes(link)
+def _reads(log) -> list[str]:
+    """The links whose native modes the detection child read, then a fresh log."""
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    log.unlink(missing_ok=True)
+    return sorted(lines)
 
 
-def _inline_child(stage, what, target, args=(), **_):
-    """`bounded.in_child` in the main process, so that the fake backend can count its calls."""
-    messages = []
-
-    class Sender:
-        send = staticmethod(messages.append)
-
-    target(*args, Sender())
-    return next(message for message in messages if message[0] != "alive")
-
-
+@pytest.mark.capture_timing  # a spawned detection child must answer within the 5 s limit; slow under load
 @WINDOWS_ONLY
-def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(monkeypatch):
+def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(tmp_path):
     """T-CAP-195, 7.1 and 7.6 item 6 [U Q1060]: with `known` (A and B read, C not read), only C and the new D are
-    read; A and B keep their modes. With no `known`, each camera is read (Detect keeps the full scan)."""
+    read; A and B keep their modes. With no `known`, each camera is read (Detect keeps the full scan). The detection
+    runs in its child, as in the product (the test process never imports comtypes); the fake logs each read."""
     import importlib
 
     detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
-    monkeypatch.setattr(detect.capture_bounded, "in_child", _inline_child)
+    log = tmp_path / "reads.txt"
     links = [fake_link(k) for k in range(4)]
     modes = {0: ((1280, 720, 30, 1, "MJPG"),), 1: ((1920, 1080, 30, 1, "MJPG"),), 2: ((640, 480, 30, 1, "MJPG"),),
              3: ((1280, 720, 60, 1, "MJPG"),)}
-    devices = tuple((f"Camera {k}", links[k], modes[k]) for k in range(4))
+    backend = FakeDetectionBackend(tuple((f"Camera {k}", links[k], modes[k]) for k in range(4)), read_log=str(log))
 
-    full = detect.detect_media_foundation_cameras(backend=CountingBackend(devices))
+    full = detect.detect_media_foundation_cameras(backend=backend)
+    assert _reads(log) == sorted(links), "with no known result, each camera is read"
     known = {camera.camera_id: camera for camera in full[:3]}
     known[full[2].camera_id] = full[2].model_copy(update={"modes_read": False, "supported_modes": []})
 
-    backend = CountingBackend(devices)
     found = detect.detect_media_foundation_cameras(backend=backend, known=known)
-    assert sorted(backend.reads) == sorted([links[2], links[3]]), "only the camera not read and the new camera"
+    assert _reads(log) == sorted([links[2], links[3]]), "only the camera not read and the new camera"
     by_id = {camera.camera_id: camera for camera in found}
     for camera in full:
         assert by_id[camera.camera_id].supported_modes == camera.supported_modes
         assert by_id[camera.camera_id].modes_read
-
-    backend = CountingBackend(devices)
-    detect.detect_media_foundation_cameras(backend=backend)
-    assert sorted(backend.reads) == sorted(links), "with no known result, each camera is read"
 
 
 # ---------------------------------------------------------------------------
@@ -300,8 +292,6 @@ def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(monkeypatch):
 def test_t_cap_196_new_only_passes_the_last_result_and_the_state_counts_changes(client, mock_camera_group_manager):
     """T-CAP-196, 7.6 items 5 and 6: `POST /camera/detect?new_only=true` gives the last detection result as
     `known`; with no flag `known` is None. `to_state_dict()` holds `device_changes`."""
-    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-
     last = {"a1b2": MagicMock()}
     mock_camera_group_manager.detected_cameras = last
     with patch("skellycam.api.http.cameras.camera_router.detect_available_cameras", return_value=[]) as detect:
@@ -310,7 +300,7 @@ def test_t_cap_196_new_only_passes_the_last_result_and_the_state_counts_changes(
         assert client.post("/skellycam/camera/detect").status_code == 200
         assert detect.call_args.kwargs.get("known") is None
 
-    manager = CameraGroupManager(global_kill_flag=MagicMock(value=False), worker_registry=MagicMock())
+    manager = real_manager()
     assert manager.to_state_dict()["device_changes"] == 0
     manager.device_changed()
     manager.device_changed()
@@ -324,9 +314,7 @@ def test_t_cap_196_new_only_passes_the_last_result_and_the_state_counts_changes(
 async def test_t_cap_197_an_arrival_opens_no_camera(windows):
     """T-CAP-197, 7.6 item 5 [U Q1078]: a notification only counts. No method that makes, changes or closes a group
     runs, so no camera opens, also not a failed or dead one."""
-    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-
-    manager = CameraGroupManager(global_kill_flag=MagicMock(value=False), worker_registry=MagicMock())
+    manager = real_manager()
     spies = {name: AsyncMock() for name in ("create_or_update_camera_group", "create_and_start_camera_group",
                                              "close_all_camera_groups", "search_exposure")}
     for name, spy in spies.items():

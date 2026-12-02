@@ -969,14 +969,19 @@ class PullFakeSource(FakeSource):
 class FakeDetectionBackend:
     """The `backend` of `detect_media_foundation_cameras` (ADR-HP7D). It can be pickled for the
     detection child. `devices()` gives (friendly name, symbolic link) pairs; `native_modes(link)`
-    gives the native types of a link. The call for `hang_link` does not return."""
+    gives the native types of a link. The call for `hang_link` does not return. `read_log`: a file that gets one
+    line with the link at each call of `native_modes`, also in the detection child (T-CAP-195)."""
     devices_and_modes: tuple  # ((name, link, modes), ...) with modes as in FakeScript.modes
     hang_link: str | None = None
+    read_log: str | None = None
 
     def devices(self):
         return [(name, link) for name, link, _ in self.devices_and_modes]
 
     def native_modes(self, link):
+        if self.read_log is not None:
+            with open(self.read_log, "a", encoding="utf-8") as log:
+                log.write(link + "\n")
         if link == self.hang_link:
             threading.Event().wait()
         modes = importlib.import_module("skellycam.core.camera.capture.modes")
