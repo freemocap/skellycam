@@ -199,7 +199,7 @@ of the creator at the end. The writer also stores `first_group_frame` one time (
 | 108 | 4 | u32 | `closed` | 0 = open, 1 = closed (section 7.4) | creator, at close |
 | 112 | 4 | u32 | `history_ms` | the history setting used | creator, at creation |
 | 116 | 4 | | reserved | zero | |
-| 120 | 8 | i64 | `first_group_frame` | the group frame of ring frame 0; -1 until the camera joins the gate (7.9) | creator: -1 at creation; writer: one store before the commit of its first frame |
+| 120 | 8 | i64 | `first_group_frame` | the group frame of ring frame 0; -1 until the camera joins the gate (7.9) | creator: -1 at creation; writer: one store at the gate join (JPEG) or before its first commit (BGR) |
 | 128 | 8 | i64 | `head` | newest committed frame number; -1 before the first | writer, last step of each commit |
 | 136 | 56 | | reserved | zero; `head` is alone on its 64-byte line | |
 | 192 | 8 | u64 | `frames_committed` | slots committed, flagged ones included | writer, each commit |
@@ -678,18 +678,24 @@ as they are. The rest of this section is the design of the lane
 - The creator writes -1 in the header that it copies at creation. -1 means "not yet known". A valid
   value is 0 or more. A camera in the group since its start that joined the gate in the first round
   has 0.
-- The writer of the ring stores the value with one 8-byte store through a typed view (item 69), one
-  time, before the commit (W6) of the first frame that it writes. It never stores it again in the
-  life of the ring. The JPEG writer is the capture thread. The BGR writer is the decode thread: it
-  gets the value with each frame from the waiting place, as it gets the frame number (8.6).
-- `FrameRingWriter.write` takes the value as the keyword `first_group_frame` (default -1). The writer
-  stores it at the first call that gives 0 or more, and ignores it at each later call.
+- `FrameRingWriter.set_first_group_frame(value)` stores the value with one 8-byte store through a
+  typed view (item 69). The first value of 0 or more wins: the method ignores a negative value and
+  each later call. The writer releases the view in `close()` (T-RING-51).
+- The JPEG writer is the capture thread. It calls the method in `_wait_pass`, right after it sets the
+  gate count of the join and before it sets the state that leaves `waiting`. Thus the JPEG ring has
+  the value before its first commit, and before the state of the camera leaves `waiting`.
+- The BGR writer is the decode thread. `DecodeInput` carries the value with each frame from the
+  waiting place, as it carries the frame number (8.6). The decode thread calls the method before its
+  write. Thus the BGR value equals the JPEG value, and it can stay -1 until the first decoded frame. A
+  reader can use the value of the JPEG ring for the BGR ring.
+- A host that makes its own ring for a test or a stand-in camera calls
+  `set_first_group_frame(0)` before its first write ([`host-api.md`](host-api.md) 5).
 - `FrameRingReader.first_group_frame` is a read-only property: one 8-byte load of the field at each
   call (as `oversize_count`). The reader does not keep a copy, so a reader that attached before the
   join sees the value after it.
 - Before the join, a reader gets -1. The ring exists then: from the open of the ring until the camera
   leaves `waiting` ([`windows-capture.md`](windows-capture.md) 9.4). A ring whose camera never joins
-  keeps -1 until it closes.
+  keeps -1 until it closes: [`host-api.md`](host-api.md) 5 gives the end and the limits.
 - No torn value: the field has two values in its life, -1 and then the value, and each is one store
   and one load (item 69, 10). A `struct.pack_into` into the field would be wrong: its zeros read as
   the valid value 0.
@@ -988,9 +994,9 @@ are written.
 | T-RING-50 | 2a | One store for each field (item 69) | Unthrottled writer process with 2 kB frames on a ring of 2 slots; the reader loads one field in a loop for 2 s: `head`, the `frame_number` of slot 0, `frames_committed`. | `head` and `frames_committed` never go back; the `frame_number` of slot 0 is never 0 after the writer passed frame 2. One wrong load fails it: no tolerance, no time bound. Markers `ring_portable` (the arm64 job) and `ring_slow` (an unthrottled writer, as T-RING-08), not `pace`: it blocks in the backend job. |
 | T-RING-51 | 2a | No zero-fill store, views released (item 69) | Parse the ring package; open a JPEG ring and a BGR ring, write a frame, a flagged frame, a skip and the skip count, then close and unlink them with no cleanup fixture (the fixture ignores errors, so it would hide the `BufferError` of a view that is not released). | No `struct.pack_into` into the block (only into a private buffer: `self._header` or a local `header`); `close()` of the writer and of the creator raise nothing. |
 | T-RING-52 | host 1 | Layout version 2 (7.9) | Parse a new JPEG ring and a new BGR ring with the test parser of `ring_spec.py`. | `layout_version` is 2; `first_group_frame` is an i64 at offset 120 that holds -1; bytes 116 to 119 are zero; `head` is still at 128. Catches: the field at another offset, 0 at creation, no version change. |
-| T-RING-53 | host 1 | An old reader (3.9) | A check with the rule of version 1 (the `attach_ring` check of the 2a code, kept in the test) attaches a new ring; the new reader attaches a block whose header says version 1. | Each refuses with `ValueError`, and the text names the magic and both versions; nothing attaches. Catches: a reader that accepts each version. |
-| T-RING-54 | host 1 | One store, one time (7.9) | A reader attaches. The writer writes four frames with `first_group_frame` -1, -1, V and W (V = 2^32 + 7, W = V + 1). | The property gives -1 after the first two writes and V after the third and the fourth; the field holds V. Catches: a store at each write, W stored, a reader that keeps the value of its attach. |
-| T-RING-55 | host 1 | The BGR ring (7.9, 8.6) | A decode stage with a BGR ring; items with the value V; the waiting place replaces the first item. A spy records the thread of each store into the BGR block. | The BGR property gives V; BGR frame k and JPEG frame k give the same group frame; each store into the BGR block is on the decode thread. Catches: a BGR ring that stays -1, a store from the capture thread. |
+| T-RING-53 | host 1 | An old ring (3.9) | The new reader attaches a block whose header says version 1. | It refuses with `ValueError`, and the text names the magic and both versions; nothing attaches. Catches: a reader that accepts each version. |
+| T-RING-54 | host 1 | One store, one time (7.9) | A reader attaches. The writer calls `set_first_group_frame` with -1, then V (V = 2^32 + 7), then W = V + 1, then writes a frame; a second ring gets `set_first_group_frame(0)` (a stand-in camera). The writer closes with no cleanup fixture. | The property gives -1 after the first call and V after the second, the third and the write; the field holds V; the second ring gives 0; `close()` raises nothing (the new view is released). Catches: W stored, a negative value stored, a reader that keeps the value of its attach, a view that is not released. |
+| T-RING-55 | host 1 | The BGR ring (7.9, 8.6) | A decode stage with a BGR ring; items with the value V; the waiting place replaces the first item. A spy records the thread of each store into the BGR block. | Before the first decoded frame the BGR property gives -1; then V; BGR frame k and JPEG frame k give the same group frame; each store into the BGR block is on the decode thread. Catches: a BGR ring that stays -1, a store from the capture thread. |
 | T-RING-56 | host 1 | No torn value (7.9, item 69) | A test writer process stores -1 and V (2^32 + 1) in turn through `field_view`, unthrottled, for 2 s; a reader loads `first_group_frame` in a loop. | Each load is -1 or V: never 0, 1 or 2^32. One wrong load fails it. Markers `ring_portable` and `ring_slow`, as T-RING-50. Catches: a `struct.pack_into` store (its zeros read as the valid value 0), two 4-byte stores. |
 | T-RING-57 | host 1 | The probe pattern ([`host-api.md`](host-api.md) 4) | Frames 0 to 9 committed; a test host runs the steps of host-api.md 4 with `last` = 9 under `tracemalloc`; then one write; then a lap; then the creator closes the ring. | No new frame: no allocation of 1 KiB or more, and no frame; after the write: frame 10, one copy; after the lap: the newest frame through `read_newest`; after the close: `CLOSED`, no copy. Catches: a probe that copies when nothing is new, a probe that misses the newest frame. |
 | T-RING-49 | 2a | Four-camera smoke (optional; needs cameras and the user) | Four cameras at 720p30, 10 min, UI open. | Oversize 0; cut-off count logged; UI shows all four; no traceback. |

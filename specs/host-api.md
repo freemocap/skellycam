@@ -3,9 +3,10 @@
 Status: draft of the first public-API lane (`dom/host-api-1`), 2026-12-02. The user decided its subject
 (Q1129 to Q1133, Q1106 to Q1108,
 [ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)). The design of
-sections 3 to 6 is proposed
-([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md)). No code is built
-yet. An independent review reads this design before the build. Sections 2 and 7 are for the later lanes (Q1133).
+sections 2 to 6 is proposed
+([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md)). An independent
+review read the first draft; this revision applies its findings and the comments of the host FreeMoCap. Section 7
+lists the later lanes (Q1133).
 
 ## 0. How to read this spec
 
@@ -20,34 +21,46 @@ yet. An independent review reads this design before the build. Sections 2 and 7 
   the first host. skellycam stays usable alone, and it never imports a host (AGENTS.md section 4).
 - skellycam declares a public Python API for a host: a spec section and an export list [U Q1106]. This file is
   that spec.
-- This lane writes sections 3 to 6: how a host finds the rings and learns that a ring was made again [U Q1107,
-  Q1131], how it reads a ring [U Q1132], how it pairs the frames of the cameras of a group [U Q1130], and the result
-  of the close at exit [U Q1129].
-- A name that this file does not declare is not public. A host that uses it can break at any change.
+- This lane writes sections 2 to 6: the names that it declares, how a host finds the rings and learns that a ring
+  was made again [U Q1107, Q1131], how it reads a ring [U Q1132], how it pairs the frames of the cameras of a group
+  [U Q1130], and the result of the close at exit [U Q1129].
+- A name that this file does not declare is not public. A host that uses it can break at any change. The full list
+  is a later lane (section 7).
 
-## 2. Declared names (later lane)
+## 2. Declared names of this lane [P14]
 
-The lane of the full list of Q1106 writes this section and the export list. Until then, the names of sections 3
-to 6 are the declared names [P14].
+| Name | Section |
+|---|---|
+| `CameraGroup.ring_generation` and `CameraGroupState.ring_generation` | 3 |
+| `CameraGroup.ring_snapshot()` | 3 |
+| `FrameRingReader.first_group_frame` | 5 |
+| `FrameRingWriter.set_first_group_frame(value)` | 5 |
+| `close_camera_groups` (`skellycam.core.camera_group.camera_group_manager`) | 6 |
+| `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
+
+`CameraGroup.ring_readers` is not for hosts: skellycam closes those readers on its event loop [P12].
 
 ## 3. Find the rings of a group [U Q1107, Q1131]
 
 - `CameraGroup.ring_generation` is an `int` [U Q1131]. It is 0 when the group is made [P8].
-- It increases by one at each call of `_open_rings` or `_close_rings` that changes `ring_infos` [P8]. Thus it
-  changes at each of these events:
+- It increases by one at each call of `_open_rings` or `_close_rings` that adds or removes at least one key of
+  `ring_infos`, or changes the info under a key. It increases also when that call raises after the change (a
+  `finally`) [P8]. Thus it changes at each of these events:
 
   | Event | `ring_infos` | Generation |
   |---|---|---|
   | The group starts | each camera that opened gets its key | + 1 |
-  | "Apply again" of a `failed` or `dead` camera [cap 8.3] | the key goes at the restart, and comes back when the camera reports its config | + 1, then + 1 |
+  | The process of a camera ends [cap 8.2] | the watch closes the ring: the key goes | + 1 |
+  | "Apply again" of a `failed` or `dead` camera [cap 8.3] | the key goes before the restart, if it is still listed; it comes back when the camera reports its config | + 1 if it was listed, then + 1 |
   | Unselect (untick) | the key goes | + 1 |
   | Select again (tick) | the key comes back when the camera reports its config | + 1 |
   | A camera joins through a spare place [cap 11.3] | a new key | + 1 |
-  | A mode change reopens a camera [ring 7.5] | the name changes under the same key, in one hold of the ring lock | + 2 |
-  | The process of a camera ends [cap 8.2] | the key goes | + 1 |
+  | A mode change reopens a camera [ring 7.5] | no key is missing: the name changes under the same key, in one hold of the ring lock | + 2 at once |
   | The group closes | each key goes; then the group leaves `camera_groups` | + 1 |
   | A live change, or an apply with no effect | no change | no change |
 
+- The generation starts at 0 for each new group. A host keys its readers on the group id and the generation
+  [P8].
 - `CameraGroup.ring_snapshot()` returns `(generation, infos)`: the generation and a copy of `ring_infos`
   (`dict[camera_id, CameraRingInfo]`), both read under the ring lock of the group [P9]. Thus the two are from one
   moment, on any thread. A host never reads `ring_generation` and `ring_infos` one after the other on a thread
@@ -56,13 +69,17 @@ to 6 are the declared names [P14].
   `CameraGroupManager.to_state_dict()`, the `app_state` websocket message and `GET /camera/group/state` [P10]. The
   websocket server reads the state about once a second. The live state does not carry ring names [P11]: a name is
   of use only on the same machine, and a host there uses `ring_snapshot()`.
-- During a restart, the key of the camera is missing from `ring_infos` for some seconds: from the close of its
-  old ring to the open of its new ring. In that time, the generation is the value that the close set, and the
-  live state lists the camera as `starting`. A camera that joins through a spare place has no old ring, so no
-  read gives `CLOSED`: only the generation tells the host [U Q1131].
+- What the live state shows while a ring changes [P8]:
+  - "Apply again": the key is missing from the close of the old ring until the new process reports its config. The
+    state stays `failed` or `dead` while skellycam joins the old process and starts the new one. It becomes
+    `starting` only when the new process starts.
+  - Untick: the key goes, and the camera leaves the cameras of the group state.
+  - Mode change: no key is missing. For some seconds while the camera opens again, the old ring stays listed and
+    gets no frame: a read gives neither `CLOSED` nor a new frame. Then the name changes, with + 2.
+  - Spare place: the camera has no old ring, so no read gives `CLOSED`. Only the generation tells the host
+    [U Q1131].
 - The host attaches its own reader to each ring by name: `FrameRingReader.attach(info.jpeg_ring_name)`, and
-  `info.bgr_ring_name` when it is not `None` [ring 6.1]. It does not use `CameraGroup.ring_readers`: skellycam
-  closes those readers on its event loop [P12].
+  `info.bgr_ring_name` when it is not `None` [ring 6.1] [P12].
 - The host closes each reader that it attached when the read gives `CLOSED`, or when a snapshot no longer lists
   that ring name. On Windows, an open handle keeps the block in memory after the unlink [ring 7.7] [P12].
 
@@ -90,27 +107,52 @@ the sender does. `CLOSED` means: close the reader and take a new snapshot (secti
 
 ## 5. Pair the frames of the cameras of a group [U Q1130]
 
-This section is the one place of the pairing contract. [cap 5.3] states the gate rule that it comes from.
+This section is the one place of the pairing contract. [cap 5.2] and [cap 5.3] state the gate rules that it comes
+from.
 
 - The ring frame number stays as it is: a new ring starts at 0 [U Q1130] [ring 7.5, A17].
 - The group frame of a frame is its gate count, the `frame_number` that the recorder gets [cap 5.3] [P2].
 - Each ring publishes the group frame of its first frame [U Q1130]: `FrameRingReader.first_group_frame`, from the
   ring header field of that name [ring 3.3, 7.9] [P1]. It is -1 until the camera joins the gate [P3].
 - The group frame of ring frame `k` is `first_group_frame + k`, when `first_group_frame` is 0 or more [P2].
-- Contract: two frames of two rings of one group, both open at the same time, with the same group frame, were
-  taken in the same gate round [P4]. The gate pairs by count, so the two frames can be up to about one frame
-  period apart in time ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md),
-  Q719).
+- Contract: two frames of two rings of one group, both open at the same time, with the same group frame, have the
+  same gate count [P4]. The gate pairs by count, not by time. Thus the two frames can be up to about one frame
+  period apart in time
+  ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719), and up to
+  about two frame periods for a camera whose JPEG encoder holds a frame (the Quick Sync encoder of a YUY2 or NV12
+  camera [cap 13.2]: its group frame n is the frame that the loop read at gate count n - 1) [P4].
 - To read the frame of camera B that pairs with frame `k` of camera A, when both values are 0 or more:
   `g = a.first_group_frame + k`, then `b.read(g - b.first_group_frame)`. A negative frame number means that the
-  ring of B starts after that round: B has no frame for it.
+  ring of B starts after that group frame: B has no frame for it.
+- A ring can start before its partners. When each camera of a group starts again at one time, each joins with its
+  own count. The camera with the lower count then takes frames alone up to the higher count [cap 5.2]. Its first
+  frames have no partner [P4].
 - A camera whose ring was made at the start of the group and that joined the gate in the first round has
   `first_group_frame` 0. Its ring frame numbers are its group frames, as before this lane [P5].
 - The ring frame numbers of two cameras are equal only while both rings have the same `first_group_frame`.
   After a retry, an untick and a tick, a mode change, or a join through a spare place, they differ [P4].
 - A host never pairs by ring frame number and never pairs by arrival time to find the round [P13].
+- When -1 changes [P3]:
+  - The capture thread stores the value at the gate join, before the camera leaves `waiting`
+    [ring 7.9]. Thus, when the camera state has gone from `waiting` to a state of the gate (`adjusting`,
+    `checking`, `too_slow`, `ready`), its JPEG ring has the value [NV on ARM: the order in which another process
+    sees the two stores]. A host can show "waiting for the other cameras" while the state is `waiting`.
+  - A ring at -1 always ends with a value or with `CLOSED`. A camera in `waiting` still has the stall rule of 2 s
+    [cap 9.5]: a stall makes it `dead`, and the watch closes its ring. It joins when no camera of the group is
+    `starting`. Each start has the limit of 15 s [cap 9.3] and the limit of the main process (30 s,
+    `PARENT_WAIT_LIMIT_S`). No limit holds while other cameras keep starting, for example while a user starts one
+    camera after another.
+  - A BGR ring has the value of its JPEG ring. It can stay -1 until the first decoded frame [ring 7.9]. A host can
+    use the value of the JPEG ring for the BGR ring.
+- The group frame is not the `frame` column of a take: that column is the row index of the timing sidecar. Row k
+  of each camera of a take has the group frame `first_recording_frame_number + k`. The first number is the largest
+  gate count plus 3 at the start of the take. It is the same for each camera of a take, because a restart is
+  refused during a take (D36). skellycam does not publish it yet: the typed result of the stop of a take
+  (section 7) is to give it [P2].
 - This contract holds while the gate exists. The removal of the gate in phase 8 must state it again
   ([U Q1108] asks for a contract also after that removal) [P15].
+- A host that makes its own rings for a test or a stand-in camera (`create_session_rings`, `FrameRingWriter`) sets
+  the value with `FrameRingWriter.set_first_group_frame(0)` before its first write [ring 7.9] [P17].
 
 ## 6. Close at exit [U Q1129]
 
@@ -123,45 +165,61 @@ This section is the one place of the pairing contract. [cap 5.3] states the gate
 
   | Case | Text |
   |---|---|
-  | Its process still runs after the kill (a zombie) | `the camera process still runs after a kill` |
-  | Its JPEG ring or BGR ring did not close or unlink (the reader close or `close_and_unlink` raised) | `<exception type>: <message>` |
+  | Its process still runs after the kill (a zombie): a process of the group, an unticked camera's process (under the id of that camera), or an old process that a retry could not kill and left behind | `the camera process still runs after a kill` |
+  | Its JPEG ring or BGR ring did not close or unlink (the reader close or `close_and_unlink` raised), at the group close or earlier: at the close by the watch after its process ended, at an untick, at a restart | `<exception type>: <message>` |
   | The close of its group raised with an error that names no camera | `<exception type>: <message>`, for each camera of that group |
 
   Two texts of one camera are joined with `; `.
 - These are not failures to close [P6]: a camera that was `failed` or `dead` before the close and whose process
-  ended (its failure stays in its status); a process that ended only after the terminate or the kill.
-- Each failure is logged one time, at the error level, as before this lane [P7].
+  ended, with each of its rings closed (its failure stays in its status); a process that ended only after the
+  terminate or the kill. A `failed` or `dead` camera whose process still runs, or whose ring did not close, is a
+  failure to close.
+- `_close_rings` keeps each ring failure, from any caller, in the group. It goes on with the next camera, and the
+  apply or the watch that called it goes on. `CameraGroup.close` merges these failures into its result [P7].
+- `CameraManager.close` raises `CamerasNotClosed` (a `RuntimeError`) with the camera ids of the processes that
+  still run after the kill. It keeps the old processes that a retry could not kill, and checks them at the close
+  [P7].
 - `CameraGroup.close` closes and unlinks the rings of each camera also when the close of the camera processes
-  raised for a process that cannot be killed. A zombie keeps its own mapping [ring 7.5, A62]. The queues of that
-  group stay open, as [cap 5.9] says [P7].
-- `CameraGroupManager.close_all_camera_groups` closes each group, then raises one exception that carries the same
-  dict when the dict is not empty [P7]. Thus its other callers keep their behaviour: `DELETE /camera/group/close/all`
-  answers 500, and the close step of certify sees a raise. A group whose close raised stays in `camera_groups`, so
-  that a later close tries it again (sfn26 43e2b968a).
-- The lifespan end of the app and the background close of `/shutdown` ignore the result, as before. A second
-  Ctrl-C does not call the close (recorder.md 9.1 item 9).
+  raised. A zombie keeps its own mapping [ring 7.5, A62]. The queues of that group then stay open, as [cap 5.9]
+  says. When only a ring failed, the queues close. Then `CameraGroup.close` raises `CamerasNotClosed` [P7].
+- `CameraGroupManager.close_all_camera_groups` closes each group, then raises one `CamerasNotClosed` that carries the
+  dict of all groups when the close of a group raised [P7]. Thus its other callers keep their behaviour:
+  `DELETE /camera/group/close/all` answers 500, and the close step of certify sees a raise. A group whose close
+  raised stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a).
+- Each failure is logged at the error level [P7].
+- Time: the joins of `CameraManager.close` run one camera after the other. A camera that does not end takes up to
+  3 s (its own end), 3 s (after the terminate) and 2 s (after the kill), after the wait for a save of a take
+  [P7].
+- skellycam's own lifespan end and the background close of `/shutdown` log the failures and go on to the kill flag.
+  A host decides what it does with the result. A second Ctrl-C does not call the close (recorder.md 9.1 item 9).
 
 ## 7. Later lanes
 
 These lanes come after this one [U Q1133]. Each writes its own section here:
 
-- The full declared API list and the export list [U Q1106].
+- The full declared API list and the export list [U Q1106]. The host FreeMoCap listed the names that it uses
+  (`CameraRingInfo.mode` and `.camera_index`, the fields of `FrameRead`, `ReadResult`, `FrameRingReader.close`,
+  names of `CameraGroup` and `CameraGroupManager`, `SharedValue`, the stop result).
 - The Python reader of the new take [U Q1125].
-- `CameraGroup.create_without_cameras` with a public ring writer, and `is_model_checked` [U Q1109].
-- A typed result of the stop of a take.
+- `CameraGroup.create_without_cameras` with a public ring writer, and `is_model_checked` [U Q1109]. A host object
+  that gives `ring_snapshot()` without a subclass of `CameraGroup` belongs there.
+- A typed result of the stop of a take, with the first group frame of the take (section 5).
+- The camera states, or the set of cameras that open again, in `ring_snapshot()` (not in this lane).
 
 ## 8. Tests
 
 The test rows are in the tables of the specs that own the code:
 
-- [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the reader property, the BGR ring, the
-  store rule, the probe pattern).
-- [cap 16.2]: T-CAP-210 to T-CAP-223 (the pairing for a camera in the group since its start and after each kind
-  of restart, checked against the rows of a take; a join in the middle of a round; the value before the join;
-  the generation; the snapshot; the live state; a host-style reader; the close result).
+- [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
+  rule, the probe pattern).
+- [cap 16.2]: T-CAP-210 to T-CAP-232 (the pairing for a camera in the group since its start and after each kind of
+  restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
+  generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
+  camera restarted at one time; Quick Sync; a ring at -1 that ends `CLOSED`; the mode change).
 
 ## 9. Open points
 
 - Not verified on ARM: the order in which a reader sees the store of `first_group_frame` and the commit of the
-  first frame. The design does not depend on it: a reader that sees -1 asks again [ring 7.9].
+  first frame, or the state of the camera. The design does not depend on it: a reader that sees -1 asks again
+  [ring 7.9].
 - The text of each exception in the close result comes from the code that raised it. It is not translated.

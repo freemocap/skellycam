@@ -1,6 +1,7 @@
 # Evidence and rejected alternatives of ADR-241P (design of the first public-API lane)
 
-Code facts read at commit 580920d40, 2026-12-02. No code ran. The entry is
+Code facts read at commit 580920d40, 2026-12-02. Facts 3, 10 to 14 were corrected or added after the design
+review of the same day. The entry is
 [ADR-241P](../entries/241P-choices-of-the-design-of-the-first-public-api-lane.md).
 
 ## Code facts
@@ -13,11 +14,14 @@ Code facts read at commit 580920d40, 2026-12-02. No code ran. The entry is
    `frame_number = ring_count`, then `ring_count += 1`, before the write. So ring frame k has gate count
    `count + 1 + k` for each k from 0. A ring write that raises keeps the numbering. An exception between the two
    increments ends the loop (`run` fails the camera), so no later frame has a wrong number.
-3. `camera_orchestrator.py` `should_grab_by_id`: a camera grabs only when its count is not above any count in the
-   gate, and no camera grabs while one is `waiting` and none is `starting`. A camera that joins with the largest
-   count L waits until each camera reaches L, so its frame L + 1 is in the round of their L + 1. A camera that
-   raises its count after the joiner read the largest only makes the joiner one lower; the counts still name the
-   rounds.
+3. `camera_orchestrator.py` `should_grab_by_id` (lines 156 to 164): a camera grabs only when its count is not above
+   any count in the gate, and no camera grabs while one is `waiting` and none is `starting` (the freeze).
+   `windows-capture.md` 5.2 said that a `waiting` camera does not hold the gate back: that holds only for the count
+   rule. The join relies on the freeze. A camera that joins with the largest count L waits until each camera
+   reaches L, so its frame L + 1 has the gate count of their frame L + 1. A camera that raised its count after the
+   joiner read the largest (a frame in hand before the freeze) only makes the joiner one lower; equal gate counts
+   still pair. When no camera is in the gate (each camera restarted at one time), each joins with its own count,
+   and the lower one runs alone up to the higher one.
 4. `frame-ring.md` 8.6 and `DecodeInput` (`decode.py`): a BGR frame has the number of its JPEG frame, so the BGR
    ring has the same mapping.
 5. The gate count reaches no host today: `CameraStatus.frame_count` is a moving shared value of the main process,
@@ -36,6 +40,21 @@ Code facts read at commit 580920d40, 2026-12-02. No code ran. The entry is
    `close_camera_groups_before_exit` and ignore its result; `DELETE /camera/group/close/all`, the certify close step
    (`certify/session.py` `close_step`) and `certify/run.py` call `close_all_camera_groups` and rely on its raise.
    The second Ctrl-C (`__main__.py` `abort_on_a_second_ctrl_c`) calls no close.
+10. Quick Sync (`encoder.py` line 27 `ASYNC_DEPTH = 2`, lines 201 to 210; T-CAP-158): the encoder holds one frame,
+   so the loop processes, at gate count n, the frame that it read at gate count n - 1. The formula stays exact; the
+   time between frames with the same group frame grows to about two frame periods. The recorder has the same skew.
+11. The close: the watch closes the ring of a camera whose process ended (`camera_group.py` `_watch_camera`,
+   `_close_ended_ring`), and `_close_rings` pops `rings` and `ring_infos` before `close_and_unlink`, so a raise
+   there was lost. `restart_camera` (`camera_manager.py` lines 120 to 133) drops an old process that it cannot
+   kill. An unticked camera's worker stays in `removed_workers` until the close. The zombie `RuntimeError` of
+   `CameraManager.close` (lines 281 to 286) names the ids only in its text.
+12. The joins of `CameraManager.close` run one camera after the other: 3 s, then 3 s after the terminate, then 2 s
+   after the kill, for each camera that does not end.
+13. The `frame` column of a take is the row index (`camera_writer.py` line 310). Row k has the group frame
+   `first_recording_frame_number + k`, set to the largest gate count plus 3 at the take start (`camera_group.py`
+   line 678). A restart during a take is refused, so the offset is the same for each camera of a take.
+14. A `waiting` camera keeps the stall rule of 2 s (8.2: `waiting` to `dead`), and the watch closes its ring. Each
+   start has the limit of 15 s (`READY_LIMIT_NS`) and the parent limit of 30 s (`PARENT_WAIT_LIMIT_S`).
 
 ## Alternatives rejected
 
@@ -52,6 +71,8 @@ Code facts read at commit 580920d40, 2026-12-02. No code ran. The entry is
   meaning increases the version, and no reader outside this package exists (fact 8).
 - A writer method that the capture thread calls for both rings: a store into the BGR block from the capture thread
   breaks one writer thread per ring (`frame-ring.md` 10).
+- The value as a keyword of each `write` (the first draft): one compare in each frame, and no rule for a host. The
+  method at the join gives the rule "the state left `waiting`, so the JPEG ring has the value".
 - A generation for each camera: the user chose one for each group (Q1131), and a host compares names anyway.
 - The generation inside `ring_infos`: the dict is by camera, so a removed camera takes its value with it.
 - `close_all_camera_groups` returns the dict and never raises: the route would answer 200 for a zombie, and the
