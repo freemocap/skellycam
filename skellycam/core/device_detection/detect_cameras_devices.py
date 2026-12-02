@@ -108,7 +108,7 @@ def _add_usb_links(cameras: list[CameraDeviceInfo]) -> list[CameraDeviceInfo]:
 
 def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virtual:bool=True,
                              modes: bool = True, known: dict | None = None,
-                             hold: frozenset = frozenset()) -> list[CameraDeviceInfo]:
+                             hold: frozenset | set = frozenset()) -> list[CameraDeviceInfo]:
     """
     Detects available cameras using the cv2_enumerate_cameras package.
     Returns a list of CameraInfo objects for each detected camera.

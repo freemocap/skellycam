@@ -110,6 +110,7 @@ def in_child(stage: str, what: str, target, args=(), *, limit_s: float, name: st
             if kind != "alive":
                 times["answer"] = time.perf_counter()
                 return kind, value
+            times["alive"] = value  # windows-capture.md 7.6 item 16: what the child works on now, or None
     finally:
         receiver.close()
         # pid None: the start failed. On Windows the process exists before the pickling of the target fails; it has

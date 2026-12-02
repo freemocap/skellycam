@@ -1,5 +1,4 @@
 import asyncio
-import asyncio
 import logging
 import multiprocessing
 import threading
@@ -79,6 +78,7 @@ class CameraGroupManager:
     device_changes: int = 0  # windows-capture.md 7.6 item 5: the device notifications so far
     detected_changes: int | None = None  # 7.6 item 5: device_changes at the start of the last detection
     detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
+    hung_camera_ids: set = field(default_factory=set)  # 7.6 item 16: a mode read hung; for the life of the server
 
     @property
     def log_capture_times(self) -> bool:
@@ -546,12 +546,11 @@ class CameraGroupManager:
         self.device_changes += 1
 
     def held_camera_ids(self) -> set:
-        """7.6 item 13: the cameras that this session holds as failed or dead; a rescan does not activate them."""
-        held = set(self.closed_failures)
+        """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
+        or dead camera that the session keeps, and each camera whose mode read hung (item 16)."""
+        held = set(self.closed_failures) | self.hung_camera_ids
         for group in list(self.camera_groups.values()):
-            held |= set(group.cameras.removed_failed)
-            held |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
-                     if status.state in ("failed", "dead")}
+            held |= set(group.cameras.removed_failed) | set(group.cameras.orchestrator.camera_statuses)
         return held
 
     def recording(self) -> bool:

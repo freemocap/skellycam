@@ -143,9 +143,13 @@ async def cameras_detect_endpoint(
                 options = {"backend_id": backend_id, "filter_virtual": filter_virtual}
                 cameras = await (_rescan(manager, **options) if new_only
                                  else run_in_threadpool(detect_available_cameras, **options))
-            except BaseException:
+            except BaseException as error:
                 manager.detected_changes = before
+                if hung := getattr(error, "hung_camera_id", None):  # 7.6 item 16: never activated again by a rescan
+                    manager.hung_camera_ids.add(hung)
                 raise
+            if not new_only:  # 7.6 item 16: a Detect that reads a hung camera clears its hold
+                manager.hung_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
             # The last detection result, for the whole-request check of the apply request (7.1, U17)
             manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
             return DetectedCamerasResponse(cameras=cameras)

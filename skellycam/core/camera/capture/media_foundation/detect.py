@@ -106,12 +106,13 @@ def _detect_in_child(backend, modes, skip, hold, sender) -> None:
         found = []
         for name, link in bounded.call("detection", "the device list", backend.devices):
             sender.send(("alive", None))
-            if modes and camera_id_of(link) in hold:  # held first: its old modes may be of another port
-                found.append((name, link, HELD))
-                continue
-            if not modes or link.lower() in skip:
+            if not modes or link.lower() in skip:  # a copy of stored modes activates nothing (7.6 item 13)
                 found.append((name, link, KNOWN if modes else None))
                 continue
+            if camera_id_of(link) in hold:
+                found.append((name, link, HELD))
+                continue
+            sender.send(("alive", link))  # 7.6 item 16: a hang from here on is this camera's
             try:
                 native = bounded.call("detection", f"the mode list of {link}", lambda: backend.native_modes(link))
             except Exception as error:
@@ -130,6 +131,13 @@ def _detect_in_child(backend, modes, skip, hold, sender) -> None:
         com.shutdown()
 
 
+def _hung_camera(failure: CaptureFailure, link: str | None) -> CaptureFailure:
+    """7.6 item 16: a child that hung or ended during a mode read names that camera in `hung_camera_id`."""
+    if link and (failure.hung or failure.code in ("hung", "process-ended")):
+        failure.hung_camera_id = camera_id_of(link)
+    return failure
+
+
 def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: dict | None = None,
                                     hold=frozenset()) -> list[CameraDeviceInfo]:
     """7.1: the Media Foundation cameras. A virtual camera is listed with `virtual=True`. With `modes` False,
@@ -142,12 +150,16 @@ def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: 
     # 7.6 item 6, review R1: a camera with a serial number has one link on each port; its speed tells a move
     read = {camera.path.lower(): camera for camera in (known or {}).values()
             if camera.modes_read and camera.path and usb_link(camera.path) == camera.usb_link}
-    kind, result = capture_bounded.in_child("detection", "the detection process", _detect_in_child,
-                                            (backend, modes, frozenset(read), frozenset(hold) if known is not None
-                                             else frozenset()), limit_s=STEP_LIMIT_S,
-                                            name="skellycam detection")
+    progress = {}
+    try:
+        kind, result = capture_bounded.in_child("detection", "the detection process", _detect_in_child,
+                                                (backend, modes, frozenset(read), frozenset(hold) if known is not None
+                                                 else frozenset()), limit_s=STEP_LIMIT_S,
+                                                name="skellycam detection", times=progress)
+    except CaptureFailure as failure:
+        raise _hung_camera(failure, progress.get("alive"))
     if kind == "failed":
-        raise result
+        raise _hung_camera(result, progress.get("alive"))
     cameras, links = [], {}
     for index, (name, link, native) in enumerate(result):
         if native == KNOWN:  # 7.6 item 6: the modes of the last detection; the device was not activated
