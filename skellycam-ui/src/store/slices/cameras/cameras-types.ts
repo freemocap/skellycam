@@ -103,6 +103,16 @@ export interface CamerasState {
     rateNote: string | null;        // the text under the rate selector: a fall back to 30 fps, or why 60 fps went (2.4, 2.5)
     rateFallbackSeen: string | null;  // the rate_fallback text of the last live state: only a new one changes the rate
     rateChecking: boolean;          // "Checking 60 fps…" (rate-choice.ts nextRateChecking)
+    // camera-requests.md 1.8 [ADR-6YX0]: the ticks while cameras are open that wait to be sent, the cameras of the
+    // selection request that runs, a 409 that waits for the next live state, and the line of a group with no spare place
+    selectionPending: string[];
+    selectionSending: string[];
+    selectionWaitsForState: boolean;
+    selectionAnswered: Record<string, boolean>;  // the last answer for each camera, until a live state agrees
+    noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
+    loading: number;  // the apply requests and detections that run; isLoading is loading > 0
+    closeCount: number;  // one more at each close of all cameras
+    applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
 }
 
 // ==================== API Types ====================
@@ -126,6 +136,7 @@ export interface DetectCamerasResponse {
 export interface CamerasConnectOrUpdateRequest {
     camera_configs: Record<string, CameraConfig>;
     retry_camera_ids: string[];  // the failed or dead cameras that this request opens again (windows-capture.md 8.3)
+    carry_failures?: boolean;  // the reopen of all cameras: the server keeps the failed cameras failed (11.3, Q1078)
 }
 
 export interface ConnectCamerasResponse {

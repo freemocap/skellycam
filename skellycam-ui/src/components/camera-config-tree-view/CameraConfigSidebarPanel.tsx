@@ -1,7 +1,7 @@
 import React, { useEffect, useCallback, useId, useState } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
 import { camerasConnectOrUpdate, closeCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
-import { savedSettingsCleared, displayPauseToggled, cameraErrorCleared, frameRateChosen } from '@/store/slices/cameras/cameras-slice';
+import { savedSettingsCleared, displayPauseToggled, cameraErrorCleared, frameRateChosen, selectionSettled } from '@/store/slices/cameras/cameras-slice';
 import { selectError, selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
 import { CameraTreeItem } from './CameraTreeItem';
 import { NoCamerasPlaceholder } from './NoCamerasPlaceholder';
@@ -10,14 +10,17 @@ import { useTranslation } from 'react-i18next';
 import ButtonSm from '@/components/ui-components/ButtonSm';
 import IconButton from "@/components/ui-components/IconButton";
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
-import { pendingCameraChanges, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
-import { labelText } from '@/store/slices/cameras/camera-labels';
+import { pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
+import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
 import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
 import { useStore } from 'react-redux';
 import type { RootState } from '@/store/types';
 import SegmentedControl from '@/components/ui-components/SegmentedControl';
 
+
+// An empty live region stays mounted but out of the layout (1.8)
+const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 export const CameraConfigSidebarPanel: React.FC = () => {
     const [isStoppingCameras, setIsStoppingCameras] = useState(false);
@@ -59,16 +62,30 @@ export const CameraConfigSidebarPanel: React.FC = () => {
         requestGuardedAction('Stop Recording & Update Camera Config', () => dispatch(camerasConnectOrUpdate({ kind: 'connect' })));
     }, [dispatch, requestGuardedAction]);
 
+    // "Update Cameras" only retries a ticked failed camera while cameras are open (camera-requests.md 1.8, Q1052)
     const changes = pendingCameraChanges(cameras, Object.keys(groupConfigs), groupConfigs);
-    const hasChanges = Object.values(changes).some(ids => ids.length > 0);
+    const hasChanges = changes.retry.length > 0;
 
-    // Send only the differences (specs/windows-capture.md 8.3): the server keeps each camera that a request does
-    // not name, so open unchanged cameras are not closed or reopened. The thunk runs the close-all fall back.
-    // Disabled during a recording (ADR-F2KY), so no recording guard.
+    // While cameras are open, a tick opens and an untick closes at once: one request at a time, with the ticks that
+    // wait (camera-requests.md 1.8, must 1 of ADR-H6MG) [ADR-6YX0]. Ticks are disabled during a recording (Q1054).
+    const selectionPending = useAppSelector((state) => state.cameras.selectionPending);
+    const selectionWaits = useAppSelector((state) => state.cameras.selectionWaitsForState);
+    const selectionAnswered = useAppSelector((state) => state.cameras.selectionAnswered);
+    const noSpareNote = useAppSelector((state) => state.cameras.noSpareNote);
+    useEffect(() => {
+        const blocked = isLoading || isRecording || selectionWaits;
+        const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked, selectionAnswered);
+        if (configs) dispatch(camerasConnectOrUpdate({ configs, kind: 'select' }));  // the store keeps an error
+        // nothing to send (a tick and an untick of one camera); with no live group yet, the ticks wait for it
+        else if (!blocked && selectionPending.length > 0 && Object.keys(groupConfigs).length > 0) dispatch(selectionSettled());
+    });
+
+    // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
+    // name, so open cameras are not closed or reopened. Disabled during a recording (ADR-F2KY), so no recording guard.
     const handleUpdateCameras = async () => {
         setIsUpdating(true);
         try {
-            const configs = updateRequestConfigs(cameras, changes, groupConfigs);
+            const configs = updateRequestConfigs(cameras, { ...changes, close: [], add: [], renumber: [] }, groupConfigs);
             await dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry: changes.retry })).unwrap();
         } catch {
             // the store keeps the error; the error line shows it
@@ -243,6 +260,11 @@ export const CameraConfigSidebarPanel: React.FC = () => {
             {rateReason && (
                 <p id={rateReasonId} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{rateReason}</p>
             )}
+            {/* a live region that stays mounted: only its text changes (1.8) */}
+            <p role="status" className="text sm text-warning p-1" style={noSpareNote ? { whiteSpace: 'normal' } : EMPTY_LIVE_REGION}>
+                {noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+                    .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))].join(' ') : ''}
+            </p>
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>
             )}

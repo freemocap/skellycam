@@ -57,10 +57,7 @@ These entries are `accepted`.
 | [C47T](entries/C47T-choices-of-the-ci-lane.md) | Choices of the CI lane: uv from `doc-checks.yml`, `test_workflows.py`, `tsconfig.tests.json`, one type fix, uv steps in `player.yml`, D: drive try | accepted |
 | [6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) | Q929 to Q941: merge and push rule; Q931 pace split; Q934 a second Ctrl-C; Q938 Quick Sync hang; VTW3, KXQ9, 4W3H accepted; 8CP7 absorbed | accepted |
 | [318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) | Q942 to Q955: SKZ8, W3VD, FP47, CM9S, C47T and WP77 (in part) accepted; three locales; Q950 marks; later lanes; Q946 open | accepted |
-| [D6YZ](entries/D6YZ-decisions-of-the-user-on-the-server-spawn-lane-q961-q973-to-q975.md) | Q961, Q973 to Q975: `dom/server-spawn` merges; stdout stays dropped; YR3G accepted once safe; the packaged app tried after the merge | accepted |
-| [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
-| [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
-| [A716](entries/A716-choices-of-the-first-ui-review-lane.md) | Choices of the first UI review lane: the harness page copies the sidebar, `setViewportSize`, a disabled option, `player.yml` paths, `tsconfig.json` | accepted |
+| [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 
@@ -95,9 +92,8 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls | none | proposed |
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
-| [EK5S](entries/EK5S-choices-of-the-media-foundation-default-lane.md) | Choices of the Media Foundation default lane: no fallback, no new hint, T-CAP-179 on each OS, OpenCV test sessions ask for OpenCV, no packaging or docs change | `capture` | proposed |
-| [B4CD](entries/B4CD-choices-of-the-second-ui-review-lane-a.md) | Choices of lane A of the second UI review: the layer installs itself, DOM copies, shade on the settings toggle only, `openCameraSettingsFrom`, `fitWidest` | `skellycam_ui` | proposed |
 | [G770](entries/G770-choices-of-the-certify-opencv-rate-lane.md) | Certify OpenCV block choices | `certify` | proposed |
+| [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, carried failures at a reopen, Q1053 configs | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

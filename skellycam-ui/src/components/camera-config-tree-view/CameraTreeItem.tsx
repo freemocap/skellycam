@@ -12,6 +12,13 @@ import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
 import { cameraLabel, labelText, linkChip } from "@/store/slices/cameras/camera-labels";
 import { useServer } from "@/services/server";
 import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
+import { selectionRowKey } from "@/store/slices/cameras/camera-updates";
+import { installTooltipLayer } from "@/components/ui-components/tooltip-layer";
+
+installTooltipLayer();  // the reason of a disabled checkbox shows in the one layer (camera-requests.md 1.8)
+
+// An empty live region stays mounted but out of the layout (1.8)
+const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 interface CameraTreeItemProps {
     camera: Camera;
@@ -43,6 +50,9 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const cameras = useAppSelector(selectCameras);
     const isRecording = useAppSelector(state => state.recording.isRecording);
     const groups = useAppSelector(state => state.connection.cameraGroups);
+    // "Opening…" and "Closing…" while a tick waits or its request runs (camera-requests.md 1.8) [ADR-6YX0]
+    const inTransit = useAppSelector(state => state.cameras.selectionPending.includes(camera.id)
+        || state.cameras.selectionSending.includes(camera.id));
 
     const isStreaming = connectedCameraIds.includes(camera.id);
     const isVirtual = Boolean(camera.deviceInfo.virtual);
@@ -79,7 +89,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const warnings = server?.warnings ?? [];
     const modeRate = serverModeRate(groups, camera.id, camera.desiredConfig.framerate);  // the rate-high text compares with it
     const exposureRow = exposureRowText(camera.desiredConfig, modeRate, camera.state, warnings,
-                                        server?.measured_fps);
+                                        server?.measured_fps, server?.exposure_search);
+    const selectionKey = selectionRowKey(camera, groups.some(group => Object.keys(group.configs).length > 0), inTransit);
     const configSummary = [...getConfigSummary(camera.desiredConfig), ...(exposureRow.chip ? [exposureRow.chip] : [])];
     // The chips "Add light" and "Exposure search failed" show the text of their warning as the tooltip (1.8)
     const warningOf: Record<string, string> = { addLight: 'add_light', exposureSearchFailed: 'exposure_search_failed' };
@@ -92,19 +103,27 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
         <div className="camera-item-row br-1 flex flex-col gap-1 m-1">
             {/* Row 1 — selection, name, settings */}
             <div className="camera-row-group flex flex-row gap-0 items-center">
-                {/* Left group — checkbox (a disabled checkbox greys itself) */}
-                <div className="flex flex-row checkbox-group">
+                {/* Left group — checkbox (a disabled checkbox greys itself); no tick during a recording (1.8, Q1054) */}
+                <div className={clsx("flex flex-row checkbox-group", isRecording && "tooltip-wrapper pos-rel")}>
                     <DesignerCheckbox
                         label=""
                         checked={camera.selected}
                         onChange={handleToggleSelection}
-                        disabled={isVirtual}
+                        disabled={isVirtual || isRecording}
                         inputClassName={isStreaming ? "streaming" : ""}
                         inputProps={{
                             "aria-label": t('useThisCamera', { label: cameraLabel(camera) }),
-                            "aria-describedby": failed ? `${rowId}-failure${showRetryHint ? ` ${rowId}-hint` : ''}` : undefined,
+                            "aria-describedby": [isRecording && `${rowId}-recording`, failed && `${rowId}-failure`,
+                                                 showRetryHint && `${rowId}-hint`].filter(Boolean).join(' ') || undefined,
                         }}
                     />
+                    {isRecording && (
+                        <div id={`${rowId}-recording`} className="tooltip-container elevated-sharp pos-right p-01 br-2 bg-dark">
+                            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
+                                <p className="text-white text md">{t('stopRecordingFirst')}</p>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
@@ -160,6 +179,11 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     ) : (
                         <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>{t(key)}</p>
                     ))}
+
+                    {/* a live region that stays mounted: only its text changes (1.8) */}
+                    <p role="status" className="text sm text-gray" style={selectionKey ? undefined : EMPTY_LIVE_REGION}>
+                        {selectionKey ? t(selectionKey) : ''}
+                    </p>
 
                     {failed && (
                         <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>

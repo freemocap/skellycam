@@ -22,7 +22,7 @@ export interface ServerCameraStatus {
     mode?: { fps_num: number; fps_den: number } | null;
     warnings?: WarningItem[];
     measured_fps?: number | null;
-    exposure_search?: { state?: string } | null;
+    exposure_search?: { state?: string; count?: number } | null;
 }
 
 interface GroupState {
@@ -40,6 +40,7 @@ export function exposureRowText(
     state: string | undefined | null,
     warnings: WarningItem[],
     measuredFps: number | undefined | null,
+    search?: { state?: string; count?: number } | null,  // `exposure_search` of the live status; undefined: in no group
 ): { chip: string | null; keys: string[] } {
     const kinds = warnings.map(item => item.kind);
     const keys: string[] = [];
@@ -47,7 +48,9 @@ export function exposureRowText(
     if (kinds.includes('no_manual_exposure')) {
         keys.push('noManualExposure');
     } else if (config.exposure_mode === 'AUTO' && config.exposure_found_at_fps == null) {
-        keys.push('exposureAutoNoValue');
+        // Q1056: the warning only after a search of the group started on the camera or failed; before, "E: auto"
+        if (search?.state === 'failed' || (search?.count ?? 0) >= 1) keys.push('exposureAutoNoValue');
+        else chip = 'E: auto';
     } else {
         chip = `E:${config.exposure}${config.exposure_mode === 'AUTO' ? ' auto' : ''}`;
     }

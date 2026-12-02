@@ -60,6 +60,9 @@ class CameraGroupManager:
     searching: bool = False  # an exposure search of the endpoint runs (camera-requests.md 1.5)
     creating: bool = False  # an apply request makes a group: no second one may (camera-requests.md 2.4a item 7) [Z7F3]
     closes: int = 0  # the count of close requests: a close ends a request that makes a group (2.4a item 7) [Z7F3]
+    # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera of the groups
+    # that the last close ended, until the next group is made
+    closed_failures: dict = field(default_factory=dict)
     restore_records: dict = field(default_factory=dict)  # unix-capture.md 4.7 [NYT6]: from a group to the next
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files. None (certify, the tests): no file is read or written.
     restore_store: object = None
@@ -120,15 +123,21 @@ class CameraGroupManager:
         camera_group.request_runs = False
         return camera_group
 
-    async def _create_and_start(self, camera_configs: CameraConfigs) -> tuple:
-        identities = {}
-        if self.restore_store is not None:  # 4.7.1: a camera with no record in memory takes the entry of its file
-            salt = restore_files.salt_of(self.restore_store)  # the main process only: a camera process gets its key
-            identities = {camera_id: restore_files.identity(self.detected_cameras.get(camera_id), salt=salt)
-                          for camera_id in camera_configs}
-            missing = [camera_id for camera_id in camera_configs if not self.restore_records.get(camera_id)]
-            self.restore_records.update(restore_files.read_entries(self.restore_store, missing, self.detected_cameras,
-                                                                   identities))
+    def _restore_identities(self, camera_ids) -> dict:
+        """4.7.1: the identity of the restore file of each camera; a camera with no record in memory takes the entry
+        of its file. For a new group and for a camera that joins a running group (windows-capture.md 11.3)."""
+        if self.restore_store is None:
+            return {}
+        salt = restore_files.salt_of(self.restore_store)  # the main process only: a camera process gets its key
+        identities = {camera_id: restore_files.identity(self.detected_cameras.get(camera_id), salt=salt)
+                      for camera_id in camera_ids}
+        missing = [camera_id for camera_id in camera_ids if not self.restore_records.get(camera_id)]
+        self.restore_records.update(restore_files.read_entries(self.restore_store, missing, self.detected_cameras,
+                                                               identities))
+        return identities
+
+    async def _create_and_start(self, camera_configs: CameraConfigs, extra_spares: int = 0) -> tuple:
+        identities = self._restore_identities(list(camera_configs))
         camera_group = CameraGroup.create(
             camera_configs=camera_configs,
             heartbeat_timestamp=self.worker_registry.heartbeat_timestamp,
@@ -138,6 +147,8 @@ class CameraGroupManager:
             restore_records=self.restore_records,
             restore_store=self.restore_store,
             restore_identities=identities,
+            closed_failures=self.closed_failures,  # the group writes its failed cameras here at its close (11.3)
+            extra_spares=extra_spares,
         )
         self._write_switch(camera_group)  # before the camera processes start (capture-timings.md 2 item 2)
         self.camera_group_framerate_subscriptions[camera_group.id] = (
@@ -166,13 +177,13 @@ class CameraGroupManager:
         return camera_group, failures
 
     async def create_or_update_camera_group(self, camera_configs: CameraConfigs,
-                                            retry=()) -> tuple[CameraGroup, dict, list]:
+                                            retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
         """One change of the cameras at a time (camera-requests.md 2.4a item 7) [ADR-1T0S]: the request sets
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
         `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3)."""
         flagged = []
         try:
-            return await self._create_or_update(camera_configs, flagged, retry)
+            return await self._create_or_update(camera_configs, flagged, retry, carry)
         finally:
             for camera_group in flagged:
                 if camera_group is self:
@@ -181,7 +192,7 @@ class CameraGroupManager:
                     camera_group.request_runs = False
 
     async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list,
-                                retry=()) -> tuple[CameraGroup, dict, list]:
+                                retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
 
         Return the group, the failure object of each camera that failed (8.4) and the warnings (11.3).
@@ -230,17 +241,32 @@ class CameraGroupManager:
             counts = {camera_id: status.search_count.value for camera_id, status in {
                 **camera_group.cameras.orchestrator.camera_statuses, **camera_group.cameras.removed_statuses}.items()}
         started = datetime.now(timezone.utc)
+        carried = {}  # 11.3 [U Q1078]: the cameras that a carry puts into the new group, failed, never started
         if camera_group is None:
             if self.closes != closes:  # a close came during the detection: it ends this change (2.4a item 7)
                 raise RequestRefused(409, CLOSED_DURING_REQUEST)
             selected = {camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
-            camera_group, failures = await self._create_and_start(selected)
+            # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
+            # A camera of the memory that the request does not select is carried in the unselect state (8.3).
+            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in self.closed_failures.items()
+                       if carry and camera_id not in retry}
+            camera_group, failures = await self._create_and_start(
+                {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
+                extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
+            self.closed_failures.clear()  # after the group is made: a start that raised keeps it
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
+            if carried:
+                camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
+                failures.update(camera_group.carry_failed(carried))
         else:
+            new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
+                   and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
+            camera_group.cameras.restore_identities.update(self._restore_identities(new))
             failures, change_warnings = await camera_group.apply(camera_configs, retry)
             warnings += change_warnings
         # [Z7F3]: a failed camera that the request left alone is in the answer, but it is no failure of this request
         kept = {camera_id for item in warnings if item["kind"] == "camera_not_retried" for camera_id in item["camera_ids"]}
+        kept |= set(carried)  # a carried camera takes no part in the fall back or the start_failure text [U Q1078]
         for item in clamped:  # the main process owns it (camera-requests.md 1.5)
             logger.warning(item["text"])
             warnings.append(item)

@@ -25,6 +25,11 @@ class CameraGroupCreateRequest(BaseModel):
         "The failed or dead cameras of camera_configs that this request opens again. No other apply restarts a "
         "failed camera; the answer names each one that it left alone (warning camera_not_retried). An ID that is "
         "unknown, not failed or dead, or not in camera_configs is ignored."))
+    # windows-capture.md 11.3 [U Q1078]
+    carry_failures: bool = Field(default=False, description=(
+        "For a request that makes a group: each selected camera that was failed or dead in the group that the last "
+        "close ended joins the new group in that state, with its failure and no process, unless retry_camera_ids "
+        "names it. The server decides from its own memory of that group."))
 
     @classmethod
     def example(cls) -> "CameraGroupCreateRequest":
@@ -142,7 +147,8 @@ async def camera_group_apply_post_endpoint(
         configs = request_body.camera_configs
         camera_group, failures, warnings = await get_or_create_camera_group_manager(
             app=request.app).create_or_update_camera_group(camera_configs=configs,
-                                                           retry=request_body.retry_camera_ids)
+                                                           retry=request_body.retry_camera_ids,
+                                                           carry=request_body.carry_failures)
 
         return CreateCameraGroupResponse(
             group_id=camera_group.id,
