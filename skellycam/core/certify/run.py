@@ -844,32 +844,28 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
             break
         event = probe.get(0.2)
         now = time.monotonic()
+        if event is not None:
+            last_at = now
+            if event[0] == "stage":
+                stage = event[1]
+                running = opencv_rate.stage_row(stage, unit["kind"])
+                if running is not None and rows.get(by_suffix[running]) is None:
+                    reporter.send("running", rows, step=by_suffix[running])  # 9.6
+            elif event[0] == "row":
+                name = by_suffix[event[1]]
+                rows[name] = _row(name, event[2], event[3], None, **event[4])
+            elif event[0] == "cleanup":
+                codes.append(event[1])
+            elif event[0] == "end":
+                outcome = "ended"
+                break
         # 9.3: a limit with no message (the probe sends one at least each 10 frames) and a limit in all
-        over = now - started > total or (now - last_at > silence if last_at is not None
-                                         else now - started > opencv_rate.START_LIMIT_S)
-        if event is None:
-            if over:
-                probe.stop()
-                outcome = "timed-out"
-            elif not probe.alive():
-                outcome = "crashed"
-            continue
-        last_at = now
-        if event[0] == "stage":
-            stage = event[1]
-            running = opencv_rate.stage_row(stage, unit["kind"])
-            if running is not None and rows.get(by_suffix[running]) is None:
-                reporter.send("running", rows, step=by_suffix[running])  # 9.6
-        elif event[0] == "row":
-            name = by_suffix[event[1]]
-            rows[name] = _row(name, event[2], event[3], None, **event[4])
-        elif event[0] == "cleanup":
-            codes.append(event[1])
-        elif event[0] == "end":
-            outcome = "ended"
-        if outcome is None and time.monotonic() - started > total:
+        if now - started > total or (now - last_at > silence if last_at is not None
+                                     else now - started > opencv_rate.START_LIMIT_S):
             probe.stop()
             outcome = "timed-out"
+        elif event is None and not probe.alive():
+            outcome = "crashed"
     probe.finish()
     running = by_suffix.get(opencv_rate.stage_row(stage, unit["kind"])) if stage else None
     for name in names:
