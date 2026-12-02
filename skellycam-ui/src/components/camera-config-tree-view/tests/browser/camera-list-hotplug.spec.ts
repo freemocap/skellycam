@@ -1,0 +1,122 @@
+// ui-browser tests of the automatic rescan (specs/camera-requests.md 1.8 "Automatic rescan", windows-capture.md 7.6,
+// Q1061, Q1062 of ADR-H6MG, choices of ADR-13D4): T-REQ-142 (one rescan for each new count, new cameras unticked while
+// cameras are open, a gone camera closed), T-REQ-143 (no rescan during a recording, one after it) and T-REQ-144 (the
+// rescan waits for a Detect and an apply that run). The harness page `camera-list`: the live state carries
+// `device_changes`; the detect and apply routes answer only when the test releases them.
+import {expect, test} from '@playwright/test';
+import type {ElectronApplication, Locator, Page} from '@playwright/test';
+import {mkdtempSync, rmSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {launch} from '../../../../player/tests/browser/harness.ts';
+
+async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'skellycam-camera-list-'));
+    let app: ElectronApplication | null = null;
+    try {
+        const launched = await launch(path.join(root, 'recordings'), 'camera-list');
+        app = launched.app;
+        await launched.page.setViewportSize({width: 1280, height: 900});
+        await run(launched.page);
+    } finally {
+        await app?.close();
+        rmSync(root, {recursive: true, force: true});
+    }
+}
+
+const row = (page: Page, i: number): Locator => page.locator('.camera-item-row').nth(i);
+const box = (page: Page, i: number): Locator => row(page, i).locator('input[type="checkbox"]');
+const sent = (page: Page) => page.evaluate(() => window['camera-list'].sentApplies());
+const detects = (page: Page) => page.evaluate(() => window['camera-list'].detectUrls);
+const opens = (body: {camera_configs: Record<string, {use_this_camera: boolean}>}) =>
+    Object.fromEntries(Object.entries(body.camera_configs).map(([id, config]) => [id, config.use_this_camera]));
+const OPEN = ['cam0', 'cam1', 'cam2'];
+
+test('T-REQ-142 one rescan for each new count: a new camera unticked while cameras are open, a gone camera closed', async () => {
+    test.setTimeout(90_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 0}), OPEN);
+        await page.waitForTimeout(400);
+        expect(await detects(page), 'the first live state only sets the count').toEqual([]);
+
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        expect((await detects(page))[0]).toContain('new_only=true');
+        await page.evaluate(() => window['camera-list'].releaseDetect(0, {add: [{id: 'cam4', index: 4, name: 'New Camera'}]}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(5);
+        await expect(box(page, 4), 'Q1061: unticked while cameras are open').not.toBeChecked();
+        await page.waitForTimeout(400);
+        expect(await sent(page), 'an arrival opens nothing').toEqual([]);
+        expect((await detects(page)).length, 'one rescan for one count').toBe(1);
+
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseDetect(1, {drop: ['cam1']}));
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect(opens((await sent(page))[0]), 'Q1079: the gone camera closes, nothing opens').toEqual({cam1: false});
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+
+        await page.evaluate(() => window['camera-list'].noGroup(3));
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await page.evaluate(() => window['camera-list'].releaseDetect(2, {add: [{id: 'cam5', index: 5, name: 'Other Camera'}]}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(5);
+        await expect(box(page, 4), 'Q1061: ticked with no camera open').toBeChecked();
+        await page.waitForTimeout(400);
+        expect((await sent(page)).length, 'with no group nothing opens until Connect').toBe(1);
+    });
+});
+
+test('T-REQ-143 no rescan during a recording; one rescan after it ends', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 0, recording: true}), OPEN);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, recording: true}), OPEN);
+        await page.waitForTimeout(400);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2, recording: true}), OPEN);
+        await page.waitForTimeout(400);
+        expect(await detects(page), 'Q1062: the rescan waits during a recording').toEqual([]);
+
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0));
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'one rescan for two notifications').toBe(1);
+    });
+});
+
+test('T-REQ-144 the rescan waits for a Detect and for an apply that run, then runs once', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await box(page, 3).click();  // no group: the untick only changes the list
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 0}), OPEN);
+        await page.getByRole('button', {name: 'Detect new cameras'}).click();
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1}), OPEN);
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'no second detection while Detect runs').toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0));
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        expect((await detects(page))[1]).toContain('new_only=true');
+        await page.evaluate(() => window['camera-list'].releaseDetect(1));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect(opens((await sent(page))[0])).toEqual({cam3: true});
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2}), OPEN);
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'no detection while the open runs').toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await page.evaluate(() => window['camera-list'].releaseDetect(2));
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length).toBe(3);
+    });
+});
