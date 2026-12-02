@@ -33,7 +33,7 @@ lists the later lanes (Q1133).
 |---|---|
 | `CameraGroup.ring_generation` and `CameraGroupState.ring_generation` | 3 |
 | `CameraGroup.ring_snapshot()` | 3 |
-| `FrameRingReader.first_group_frame` | 5 |
+| `FrameRingReader.first_group_frame` [U Q1142] | 5 |
 | `FrameRingWriter.set_first_group_frame(value)` | 5 |
 | `close_camera_groups` (`skellycam.core.camera_group.camera_group_manager`) | 6 |
 | `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
@@ -112,15 +112,17 @@ from.
 
 - The ring frame number stays as it is: a new ring starts at 0 [U Q1130] [ring 7.5, A17].
 - The group frame of a frame is its gate count, the `frame_number` that the recorder gets [cap 5.3] [P2].
-- Each ring publishes the group frame of its first frame [U Q1130]: `FrameRingReader.first_group_frame`, from the
-  ring header field of that name [ring 3.3, 7.9] [P1]. It is -1 until the camera joins the gate [P3].
+- Each ring publishes the group frame of its first frame [U Q1130]: `FrameRingReader.first_group_frame`, a new
+  read-only property of the reader [U Q1142], from the ring header field of that name [ring 3.3, 7.9] [P1]. It is -1 until the camera joins the gate [P3].
 - The group frame of ring frame `k` is `first_group_frame + k`, when `first_group_frame` is 0 or more [P2].
 - Contract: two frames of two rings of one group, both open at the same time, with the same group frame, have the
   same gate count [P4]. The gate pairs by count, not by time. Thus the two frames can be up to about one frame
   period apart in time
   ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719), and up to
   about two frame periods for a camera whose JPEG encoder holds a frame (the Quick Sync encoder of a YUY2 or NV12
-  camera [cap 13.2]: its group frame n is the frame that the loop read at gate count n - 1) [P4].
+  camera [cap 13.2]: its group frame n is the frame that the loop read at gate count n - 1) [P4]. The user has
+  decided to take the Quick Sync path out of live capture until the removal of the gate [U Q1140]; another lane
+  does it, and after it the second bound no longer applies.
 - To read the frame of camera B that pairs with frame `k` of camera A, when both values are 0 or more:
   `g = a.first_group_frame + k`, then `b.read(g - b.first_group_frame)`. A negative frame number means that the
   ring of B starts after that group frame: B has no frame for it.
@@ -147,8 +149,8 @@ from.
 - The group frame is not the `frame` column of a take: that column is the row index of the timing sidecar. Row k
   of each camera of a take has the group frame `first_recording_frame_number + k`. The first number is the largest
   gate count plus 3 at the start of the take. It is the same for each camera of a take, because a restart is
-  refused during a take (D36). skellycam does not publish it yet: the typed result of the stop of a take
-  (section 7) is to give it [P2].
+  refused during a take (D36). skellycam does not publish it yet: the later lane that gives the stop of a take
+  a typed result publishes it [U Q1141].
 - This contract holds while the gate exists. The removal of the gate in phase 8 must state it again
   ([U Q1108] asks for a contract also after that removal) [P15].
 - A host that makes its own rings for a test or a stand-in camera (`create_session_rings`, `FrameRingWriter`) sets
@@ -203,7 +205,7 @@ These lanes come after this one [U Q1133]. Each writes its own section here:
 - The Python reader of the new take [U Q1125].
 - `CameraGroup.create_without_cameras` with a public ring writer, and `is_model_checked` [U Q1109]. A host object
   that gives `ring_snapshot()` without a subclass of `CameraGroup` belongs there.
-- A typed result of the stop of a take, with the first group frame of the take (section 5).
+- A typed result of the stop of a take, with the first group frame of the take (section 5) [U Q1141].
 - The camera states, or the set of cameras that open again, in `ring_snapshot()` (not in this lane).
 
 ## 8. Tests

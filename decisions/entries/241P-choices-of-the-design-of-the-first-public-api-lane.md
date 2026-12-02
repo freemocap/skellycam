@@ -10,13 +10,14 @@ The user decided Q1129 to Q1133 and Q1106 to Q1108
 choices with [Pn] or "ADR-241P item n":
 
 1. A ring header field `first_group_frame` (i64 at offset 120, reserved before) and a read-only property
-   `FrameRingReader.first_group_frame`. This amends item 4 of
-   [ADR-9G2W](9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) ("No other public call exists").
+   `FrameRingReader.first_group_frame`. The property amends item 4 of
+   [ADR-9G2W](9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md); the user decided it (Q1142).
 2. The group frame is the gate count, the `frame_number` of the recorder. Ring frame k has the group frame
    `first_group_frame + k`, exactly. It is not the `frame` column of a take (the row index).
 3. The creator writes -1 ("not yet known"). A ring at -1 ends with a value or `CLOSED`.
 4. Frames of two rings of a group, open at one time, with the same group frame have the same gate count: about
-   one frame period apart, about two for a camera whose JPEG encoder holds a frame. The join relies on the freeze
+   one frame period apart, about two for a camera whose JPEG encoder holds a frame (until the Quick Sync path
+   leaves live capture, Q1140). The join relies on the freeze
    of the gate while a camera is `waiting` (5.2 states it; no new rule). A ring can start before its partners.
 5. A camera in the group since its start has 0.
 6. `close_camera_groups` returns `dict[camera_id, text]`, `{}` when all closed or with no group. Failures: a
@@ -60,8 +61,8 @@ choices with [Pn] or "ADR-241P item n":
   `camera_group_manager.py` and the ring tests that assert version 1. The hot-plug lane also changes
   `camera_group_manager.py` and `windows-capture.md`.
 - An apply or a watch whose ring close fails now goes on; the failure waits for the close result.
-- Question to the user: do the revised Q1130 and Q1132 replace the two parts of Q1108? This entry reads them so;
-  the user has not said it.
+- Q1139 is open: do the revised Q1130 and Q1132 replace the two parts of Q1108? This entry reads them so; the
+  user asked for an explanation.
 
 ## Evidence
 

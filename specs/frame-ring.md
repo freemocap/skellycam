@@ -690,8 +690,10 @@ as they are. The rest of this section is the design of the lane
   reader can use the value of the JPEG ring for the BGR ring.
 - A host that makes its own ring for a test or a stand-in camera calls
   `set_first_group_frame(0)` before its first write ([`host-api.md`](host-api.md) 5).
-- `FrameRingReader.first_group_frame` is a read-only property: one 8-byte load of the field at each
-  call (as `oversize_count`). The reader does not keep a copy, so a reader that attached before the
+- `FrameRingReader.first_group_frame` is a read-only property [U Q1142]: one 8-byte load of the
+  field at each call (as `oversize_count`). It amends item 4 of
+  [ADR-9G2W](../decisions/entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md)
+  by decision of the user. The reader does not keep a copy, so a reader that attached before the
   join sees the value after it.
 - Before the join, a reader gets -1. The ring exists then: from the open of the ring until the camera
   leaves `waiting` ([`windows-capture.md`](windows-capture.md) 9.4). A ring whose camera never joins

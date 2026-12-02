@@ -344,7 +344,8 @@ A failing ring write does not stop capture or recording, as in the 2a loop [ring
   [ring 7.9] [U Q1130] ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)). Ring frame k has the group frame `first_group_frame + k` of its ring
   ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 2, proposed). Frames of the cameras of a group with the same group frame have the same
   gate count. A camera whose JPEG encoder holds a frame (Quick Sync, 13.2) gives its gate count n to the frame that
-  it read at gate count n - 1. The ring frame numbers of two cameras are equal only while their
+  it read at gate count n - 1. The user has decided to take the Quick Sync path out of live capture until the
+  removal of the gate [U Q1140] (ADR-7YBD); another lane does it. The ring frame numbers of two cameras are equal only while their
   rings have the same `first_group_frame`, for example the rings made at the start of the group while no ring was
   made again. After a retry, an untick and a tick, a mode change or a join through a spare place, they differ.
   Before 2026-12-02, this item said that the frame numbers stay equal under the gate; that was true only while no

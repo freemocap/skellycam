@@ -61,7 +61,7 @@ These entries are `accepted`.
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 | [3M79](entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md) | Q1098 to Q1104: merge upstream `development` to our side; port PortAudio on demand; no Rust; only the `close_camera_groups` alias; the import rule | accepted |
-| [7YBD](entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md) | Q1129 to Q1133, Q1106 to Q1108: close result, group frame of the first frame of a ring, ring generation, probe pattern, first public-API lane | accepted |
+| [7YBD](entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md) | Q1129 to Q1133, Q1140 to Q1142, Q1106 to Q1108: close result, group frame of the first frame of a ring, ring generation, probe pattern | accepted |
 
 ### Proposed
 
