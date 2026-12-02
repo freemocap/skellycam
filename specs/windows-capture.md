@@ -586,6 +586,8 @@ Measured: stop to released took 272 to 1,122 ms on the four test cameras
 - The main process keeps the last detection result, by `camera_id`, for the whole-request check of
   8.3 and 7.5 [U17]. When that result does not hold each selected camera of a request, the apply
   request runs the detection first [agent 79].
+- The automatic rescan after a device notification reads the modes only of the cameras that this result
+  does not hold (7.6 item 6) [U Q1060].
 
 ### 7.2 `camera_id` [D11]
 
@@ -725,6 +727,116 @@ fields of `CameraMode` [ring 9] plus the rounded rate:
   cameras run at 30 fps, and a request asks one of them for 60. The one-rate rule refuses the
   request, and all three cameras keep running at 30 [U10].
 - **H.264** [D4]: never chosen and never opened.
+
+### 7.6 Device notifications: a rescan when a camera arrives or leaves
+
+Marks of this section: **[U Qn]** is answer Qn of the user of 2026-12-01
+([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
+**[13D4 n]** is item n of [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md), a choice of
+the agent that the user did not decide (proposed). The UI side is in
+[`camera-requests.md`](camera-requests.md) 1.8 ("Automatic rescan").
+
+Rules of the user:
+
+- On Windows, the server learns that a camera is plugged in or out through `CM_Register_Notification`.
+  No periodic check of the device list runs [U Q1064] (it replaces the check each 2 s of Q1059).
+- When the registration fails at the start, the server logs it, and Detect is the only way to rescan
+  [U Q1064].
+- An automatic rescan reads the modes only of a camera that was plugged in. Detect keeps the full scan of
+  7.1 [U Q1060].
+- On Linux and macOS this section adds nothing: the feature is absent there, and Detect stays the only way
+  to rescan (Q1059 put Linux and macOS later).
+
+Rules of this spec:
+
+1. The module `skellycam/core/device_detection/device_notifications.py` has the class
+   `DeviceNotifier(on_change, *, api=None, debounce_s=DEBOUNCE_S)`. `api` is an object with the two
+   functions `CM_Register_Notification` and `CM_Unregister_Notification`. With `api` None, `start` loads
+   them from `cfgmgr32.dll` with `ctypes`. No new dependency comes. The tests give a fake `api` and call
+   the callback directly, on each OS [13D4 1].
+2. The filter: one registration, `CM_NOTIFY_FILTER` with `FilterType` `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE`,
+   `Flags` 0, `Reserved` 0 and the interface class `KSCATEGORY_VIDEO_CAMERA`
+   `{E5323777-F976-4F5B-9B55-B94699C46E44}`. Each Media Foundation link of the four test cameras ends with
+   that class [M `research/frame_ring_buffer/yuy2_range/results/*.json`]. The product reads that class in
+   the link too (`create_cv2_video_capture.py`). `KSCATEGORY_CAPTURE` and `KSCATEGORY_VIDEO` are not
+   registered: a camera driver registers its camera interface under `KSCATEGORY_VIDEO_CAMERA`, and the two
+   others only for DirectShow [13D4 2].
+3. The callback is small. It does not read the event data. It schedules one call on the event loop of the
+   server (`loop.call_soon_threadsafe`) and returns `ERROR_SUCCESS` (0). It does not block, it never calls
+   `CM_Unregister_Notification`, and it catches each exception. After `stop` starts, it does nothing
+   [13D4 3].
+4. On the event loop, each notification starts the quiet time of `DEBOUNCE_S` (1.0 s) again. When the quiet
+   time ends, `on_change()` runs one time. Thus a burst (one camera with more than one interface, or a
+   removal and an arrival of one re-plug) gives one rescan [13D4 4].
+5. `on_change` is `CameraGroupManager.device_changed`: it adds 1 to `device_changes`. `to_state_dict()` holds
+   `device_changes` (an integer, 0 at the start of the server), so the `app_state` message of each websocket
+   carries the new count (the state sender sends a state that changed). At a notification the server opens,
+   closes and detects no camera. The UI runs its Detect path ([`camera-requests.md`](camera-requests.md) 1.8)
+   [13D4 5].
+6. `POST /camera/detect?new_only=true`: the detection takes the last detection result of 7.1 as `known`. A
+   camera whose link (in lower case) is in `known` with `modes_read` true keeps `supported_modes`,
+   `capture_modes` and `modes_read` of `known`, and its device is not activated. Each other camera is read as
+   in 7.1. With no flag, the full scan of 7.1 runs [U Q1060]. The result replaces the last detection result,
+   as for Detect. The USB link is looked up for each camera, as today (3.4 of `camera-requests.md`); the
+   lookup activates no camera [13D4 6].
+7. Start and stop: the lifespan of the app starts the registration after the start-up, before it serves,
+   and stops it first at the shutdown, before the close of the camera groups. `stop` sets the stop flag,
+   cancels a quiet time that runs, then calls `CM_Unregister_Notification` one time, on the thread of the
+   event loop, never in the callback. The `ctypes` callback object stays referenced from the registration
+   until `CM_Unregister_Notification` returns. A second `stop` does nothing. No Python thread is made
+   [13D4 7].
+8. Failure: when `cfgmgr32.dll` or a function cannot load, or `CM_Register_Notification` returns a code other
+   than `CR_SUCCESS` (0), the feature is off for the run: one log line at WARNING, "Device notifications
+   are off (<reason>): use Detect to find a camera that is plugged in or out.", and no retry. The server
+   runs on [U Q1064] [13D4 8].
+9. Off Windows, `start` registers nothing, loads nothing, writes no WARNING line and returns false [13D4 9].
+10. A camera that is open and is unplugged: the server does nothing more than for an arrival. The camera
+    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. The UI
+    rescan then closes it, as a Detect does (Q1079 of
+    [ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)) [13D4 10].
+11. A camera that is plugged in again is the camera of its link (7.2): the same link gives the same
+    `camera_id`. The link holds the device instance ID. A USB device with a serial number keeps one instance
+    ID on each port; with no serial number, the PnP manager adds information about the parent, so the ID
+    depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras].
+
+Evidence notes (read on learn.microsoft.com on 2026-12-02):
+
+- `CM_Register_Notification(PCM_NOTIFY_FILTER pFilter, PVOID pContext, PCM_NOTIFY_CALLBACK pCallback,
+  PHCMNOTIFICATION pNotifyContext)` returns `CR_SUCCESS` or a `CR_` error code. Minimum client: Windows 8.
+  DLL: `CfgMgr32.dll`. The callback is `DWORD CALLBACK (HCMNOTIFICATION hNotify, PVOID Context,
+  CM_NOTIFY_ACTION Action, PCM_NOTIFY_EVENT_DATA EventData, DWORD EventDataSize)`. It returns
+  `ERROR_SUCCESS`, except `ERROR_CANCELLED` for a query remove, and no other value. "Be sure to handle Plug
+  and Play device events as quickly as possible." A blocking operation goes to another thread. The function
+  does not notify existing interfaces. A handle is closed with `CM_Unregister_Notification`.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_register_notification>
+- `CM_Unregister_Notification(HCMNOTIFICATION NotifyContext)`: "Do not call CM_Unregister_Notification from a
+  notification callback. Doing so may cause a deadlock because CM_Unregister_Notification waits for pending
+  callbacks to finish." Notifications can still come until it is called.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_unregister_notification>
+- `CM_NOTIFY_FILTER`: `cbSize`, `Flags`, `FilterType`, `Reserved` (set to 0), then a union of
+  `DeviceInterface.ClassGuid` (a `GUID`), `DeviceHandle.hTarget` (a `HANDLE`) and
+  `DeviceInstance.InstanceId[MAX_DEVICE_ID_LEN]` (`WCHAR`). For `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE`,
+  `ClassGuid` is the interface class.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/ns-cfgmgr32-cm_notify_filter>
+- `CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL` is 0 (an interface of the filter is enabled), and
+  `CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL` is the next value, 1 (it is disabled).
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/ne-cfgmgr32-cm_notify_action>
+- `MAX_DEVICE_ID_LEN` is 200 in `cfgmgr32.h`, and an instance ID with no unique ID of the bus gets the
+  information of the parent. <https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/irp-mn-query-id>
+- `KSCATEGORY_VIDEO_CAMERA` is `{E5323777-F976-4f5b-9B55-B94699C46E44}`.
+  <https://learn.microsoft.com/en-us/windows-hardware/drivers/install/kscategory-video-camera>. A camera
+  driver registers under `KSCATEGORY_VIDEO_CAMERA` "so it can be enumerated", and under `KSCATEGORY_VIDEO`
+  (`{6994AD05-93EF-11D0-A3CC-00A0C9223196}`) and `KSCATEGORY_CAPTURE` (`{65E8773D-8F56-11D0-A3B9-00A0C9223196}`)
+  for DirectShow applications.
+  <https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source>
+- The registration takes no window handle (the signature above), unlike `RegisterDeviceNotification`.
+- [NV] Not stated on these pages: the thread of the callback (a thread of the system thread pool), the
+  numeric values of `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE` (0) and of `CR_SUCCESS` (0) (the page of
+  `CM_NOTIFY_FILTER_TYPE` gave 404), the delivery of a notification to a console process with no message
+  loop, and the behaviour in a PyInstaller build (`cfgmgr32.dll` is a system DLL, not bundled). T-CAP-198
+  checks the registration and its codes in a console process; the manual plug check of the user checks the
+  delivery. [NV] The category that `MFEnumDeviceSources` enumerates is not named on its pages; the links of
+  the test cameras show `KSCATEGORY_VIDEO_CAMERA`.
 
 ## 8. Camera states
 
@@ -1706,6 +1818,15 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
 | T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; an untick and a tick of B; then a retry of B. Then: with no `carry_failures`; with `carry_failures` and B in `retry_camera_ids`; a plain connect between two closes; B unticked while `dead` before the close and not in the request; one carried camera, then 4 new cameras; 5 `dead` cameras carried; the restore folder. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the untick and the tick keep it `dead`; the retry opens B exactly once, and it is `ready`. With no flag, B opens. With B in the retry list, B opens. After a plain connect the memory is gone, and B opens at a carry. The unticked B is in the unselect state, and a later select keeps it `dead`. The 4 new cameras join with no `cameras_left_out`. Each of the 5 is in the group, `dead`, with no `cameras_left_out`. The carried camera has the identity of its restore file (11.3) [U Q1078]. |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
+| T-CAP-190 | 3a | fake | `DeviceNotifier` with a fake `api` and a quiet time of 0.2 s, on each OS with the platform read as Windows. One arrival; then a burst of 3 arrivals and 2 removals 20 ms apart; then one removal; then two arrivals 0.4 s apart. | `on_change` runs once 0.2 s after the one arrival, not before; once for the burst; once for the removal; twice for the two arrivals (7.6 item 4). |
+| T-CAP-191 | 3a | fake | As T-CAP-190; the callback is called from another thread while the event loop runs. | Each call returns 0 at once; `on_change` runs on the thread of the event loop, never on the thread of the callback (7.6 item 3). |
+| T-CAP-192 | 3a | fake | As T-CAP-190; the fake `CM_Register_Notification` returns 3; then an `api` whose load raises `OSError`. | `start` returns false; one WARNING line that starts "Device notifications are off" and names the code or the error; `stop` calls no `CM_Unregister_Notification`; the server state still reads (`to_state_dict`), with `device_changes` 0 (7.6 item 8) [U Q1064]. |
+| T-CAP-193 | 3a | fake | As T-CAP-190: one arrival, then `stop` before the quiet time ends; the fake `CM_Unregister_Notification` calls the callback while it runs; a callback after `stop`; a second `stop`; the count of Python threads before `start` and after `stop`. | No `on_change`; `CM_Unregister_Notification` is called once, with the handle of the registration, on the thread of the event loop, not on a callback thread; the callback object given to the registration is still held while it runs; the callbacks during and after `stop` return 0 and schedule nothing; the thread count is the same (7.6 items 3, 7). |
+| T-CAP-194 | 3a | fake | `DeviceNotifier` with a fake `api`, with the platform read as Linux, then as macOS. | `start` returns false; the fake gets no call; no WARNING line (7.6 item 9). |
+| T-CAP-195 | 3a | fake | Windows only (the package `media_foundation/`, [U18]): the detection of 7.1 with a `FakeDetectionBackend` that counts its calls of `native_modes`, run in the main process. `known`: cameras A and B with `modes_read` true, camera C with `modes_read` false; the devices are A, B, C and a new camera D. Then no `known`. | With `known`: `native_modes` runs for C and D only; A and B keep their modes from `known`, and D has its own modes. With no `known`: it runs for A, B, C and D (7.6 item 6) [U Q1060]. |
+| T-CAP-196 | 3a | fake | The test app with the mock manager: `POST /camera/detect?new_only=true`, then `POST /camera/detect`; a `CameraGroupManager` after two calls of `device_changed`. | The first detection gets the last detection result as `known`, the second gets none; `to_state_dict()` has `device_changes` 2 (7.6 items 5, 6). |
+| T-CAP-197 | 3a | fake | A `CameraGroupManager` (mock worker registry) whose methods that make, change or close a group are spies; `DeviceNotifier` with `on_change` set to `device_changed`; arrivals and removals. | `device_changes` goes up once for each quiet time; no spy is called, so no camera opens, also not a failed or dead camera (7.6 item 5) [U Q1078]. |
+| T-CAP-198 | 3a | fake | Windows only: `DeviceNotifier` with the real `cfgmgr32.dll`; `start`, then `stop`. No device event is made, and no camera is opened, so the test is safe on a CI runner with no camera. | `CM_Register_Notification` returns 0 and a handle that is not null; `CM_Unregister_Notification` returns 0; `start` returns true; no WARNING line (7.6 items 2, 7). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1721,6 +1842,9 @@ T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
+T-CAP-190 to T-CAP-198 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
+[ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
+`skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
 replaces T-CAP-43; its step is 3a, and the counts of 16.6 do not hold it.
@@ -1876,6 +2000,8 @@ Reasons:
 - (f) The DirectShow device path exists on Windows only (U1).
 - (g) On Linux and macOS, the limit of libjpeg warnings already works in the camera process; T-RING-46
   runs there in the ring tests.
+- (h) The device notifications of 7.6 and the detection that reads only new cameras exist on Windows only;
+  on Linux and macOS, Detect is the only rescan (7.6).
 
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
@@ -2004,6 +2130,15 @@ Reasons:
 | T-CAP-184 | runs | runs | runs |
 | T-CAP-185 | runs | runs | runs |
 | T-CAP-186 | runs | runs | runs |
+| T-CAP-190 | runs | runs | runs |
+| T-CAP-191 | runs | runs | runs |
+| T-CAP-192 | runs | runs | runs |
+| T-CAP-193 | runs | runs | runs |
+| T-CAP-194 | runs | runs | runs |
+| T-CAP-195 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-196 | runs | runs | runs |
+| T-CAP-197 | runs | runs | runs |
+| T-CAP-198 | runs | not applicable (h) | not applicable (h) |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests

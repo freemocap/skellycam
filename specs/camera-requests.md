@@ -868,6 +868,34 @@ What the OpenCV source can do:
   - A camera that a detection finds while cameras are open is listed unticked, also when the stored
     settings have it ticked. With no camera open, it is ticked as before (Q1061).
   - With no group, a tick only changes the list, and Connect opens the selected cameras, as before.
+- Automatic rescan (Windows; lane C of Q1063, the last of the three lanes A, B and C of
+  [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)). The server
+  counts the device notifications of [cap 7.6] in `device_changes` of the live state. The marks [13D4 n] are the
+  items of [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md), proposed.
+  - The cameras slice keeps `deviceChanges`, the last `device_changes` of the live state, and
+    `deviceChangesSeen`, the count of the last rescan. The first live state of a connection sets both and starts
+    no rescan. A lost server sets both to null [13D4 5].
+  - When `deviceChanges` differs from `deviceChangesSeen` and nothing blocks, the panel runs the Detect path
+    with `newOnly` (`POST /camera/detect?new_only=true`, which reads the modes only of new cameras [cap 7.6]
+    (Q1060)) and sets `deviceChangesSeen` to that count. The pure function
+    `autoRescanDue(changes, seen, blocked)` of `camera-updates.ts` decides it [13D4 5].
+  - During a recording the rescan waits. When the recording ends, one rescan runs, also after more than one
+    notification (Q1062).
+  - While a detection or an apply request runs (`loading` is not 0), the rescan waits, and one rescan runs
+    after the last one ends. A tick made while the rescan runs stays (`keepTicks`), and its request goes after
+    it, as at Detect [13D4 12].
+  - With no group: the new camera is ticked as at Detect (its stored tick, else ticked), and nothing opens until
+    Connect (Q1061).
+  - While cameras are open: the new camera is listed unticked, and no request opens it (Q1061). The rescan then
+    does what Detect does while cameras are open: a camera of the group with a new number or name goes as a
+    live change, and a camera of the group that the rescan no longer finds is closed [U Q1079]. A rescan never
+    opens a camera, also not a `failed` or `dead` one [U Q1078].
+  - A camera that leaves and comes back is a new row: its row went at the removal (Q1079). While cameras are
+    open it comes back unticked (Q1061). It has the default settings, because its stored settings went with
+    its row [13D4 11].
+  - The rescan shows no dialog of the recording guard (it waits instead), and a failed rescan shows its error
+    in the error line, as Detect does [13D4 12].
+  - On Linux and macOS the server sends no new count, so no rescan runs: Detect stays manual [cap 7.6].
 - A camera on the OpenCV source of Windows: the server sends no `too_slow` state and no `add_light`
   warning after the start-up (1.3c). The UI needs no change for this: `exposureRowText` shows no such text
   when the state and the warnings do not have them.
@@ -1116,6 +1144,11 @@ the text of a slow camera.
 | T-REQ-100 | fake | As T-REQ-99 with no wait in the first 8 sets, but the last set waits 7 s, longer than the 6 s limit of its answer; the fake keeps 30 fps until that set lands, then 20 fps; press the button. | The search fails with `set-failed` ("gave no answer in 6 s"); the anchor of the check is the time-out, at least 5.9 s after the start of the last set (6 s less 0.1 s for a step of the virtual clock), so no frame of the last trial counts; the check gives `too_slow`, not `ready` [cap 10.2] [ADR-0R76](../decisions/entries/0R76-choices-of-the-exact-skip-after-a-live-change.md). |
 | T-REQ-103 | fake | Two push fakes `ready` in `MANUAL -7`, brightness (-12, 3), (-11, 5), (-10, 8), (-9, 12), (-8, 18), (-7, 25), (-6, 40), (-5, 60): A at 30 fps; B at 30 fps at -7 and 28.5 fps at each other value; press the button. | A: each trial reads 30.00 fps (within 0.05) and keeps the rate; result -6 with `add_light`; `ready`. B: only -7 keeps the rate; result -7 with `add_light`; `ready`. The verdicts of 1.3 still run on a push source [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md). |
 | T-REQ-104 | fake | As T-REQ-103 with two fake pull sources (`counts_delivered_frames` false: the count of taken frames, the arrival stamped at the read, BGR frames, no exposure range). | Under the gate the rate of A falls under the limit at the values where B is slow. Each trial of A and B keeps the rate with `first_fps` null; no `add_light`; result -6 for both; both end `ready`, never `too_slow`; for each camera, the log has the line of 1.3c for each of the 8 values and the line `the rate check measures ... no rate verdict on this source` of [cap 10.6] (1.3c) [ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md). |
+| T-REQ-140 | ui-unit | `autoRescanDue(changes, seen, blocked)`: (null, null, false); (3, null, false); (3, 3, false); (4, 3, false); (4, 3, true); (null, 3, false). | false; false (the first live state only sets the count); false; true; false; false (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
+| T-REQ-141 | ui-unit | A rescan while cameras are open: `selectedAfterDetect` for a new camera with a stored tick; `pendingAfterDetect` and then `selectionRequest` for a group of a `ready` camera and a `failed` camera, both with a new number, and a new camera unticked. | The new camera is unticked (Q1061); the request holds the `ready` camera as a live change only; it holds no open, not the new camera and not the `failed` one (Q1078) (1.8, automatic rescan). |
+| T-REQ-142 | ui-browser | The page `camera-list` with four fake cameras, three in a group (no recording), `device_changes` 0; the apply and detect routes answered by the test. Then `device_changes` 1, and the detection answers with a fifth camera; then `device_changes` 2, and the detection answers without camera 1. Then the same with no group: `device_changes` 3 and a sixth camera. | Exactly one detection for each new count, each with `new_only=true`; the first state starts none. The fifth camera is listed unticked, and no request opens it. After the second, one request closes camera 1 and opens nothing. With no group the sixth camera is ticked and no apply goes (1.8, automatic rescan) (Q1061) [U Q1079]. |
+| T-REQ-143 | ui-browser | As T-REQ-142, during a recording: `device_changes` 1, then 2; then the recording stops. | No detection while the recording runs; exactly one detection after the stop, and no second one when it is answered (1.8, automatic rescan) (Q1062). |
+| T-REQ-144 | ui-browser | As T-REQ-142: Detect is pressed and held; `device_changes` 1 comes; Detect is answered. Then a tick of camera 3 whose open is held; `device_changes` 2 comes; the open is answered. | No second detection while Detect runs; exactly one detection with `new_only=true` after it. No detection while the open runs; exactly one after it (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 
 ## 2. Part 2: one frame rate for all cameras
 
