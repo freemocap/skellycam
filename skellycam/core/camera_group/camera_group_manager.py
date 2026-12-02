@@ -498,15 +498,19 @@ class CameraGroupManager:
                     continue
                 try:
                     await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
-                    await group.close()
+                    rings = await group.close()
                 except Exception as error:
                     texts.append(f"camera group {camera_group_id}: {error}")
                     logger.error(f"Camera group {camera_group_id} did not close: {error}")
                     named = error.failures if isinstance(error, CamerasNotClosed) else {
                         camera_id: f"{type(error).__name__}: {error}" for camera_id in group.camera_ids}
-                    for camera_id, text in named.items():
+                    for camera_id, text in (named or {f"group:{camera_group_id}": f"{type(error).__name__}: {error}"}).items():
                         add_failure(failures, camera_id, text)
                     continue
+                if isinstance(rings, dict) and rings:  # the processes ended: the group goes; the result names its rings
+                    texts.append(f"camera group {camera_group_id}: rings did not close: {rings}")
+                    for camera_id, text in rings.items():
+                        add_failure(failures, camera_id, text)
                 self.closed_diagnostics.update({camera_id: group.diagnostics(camera_id) for camera_id in group.camera_ids})
                 self.camera_groups.pop(camera_group_id, None)
                 self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
@@ -577,14 +581,15 @@ async def close_camera_groups_before_exit() -> dict[str, str]:
     not close, `{}` when each closed; never raise partway (host-api.md 6, Q1129)."""
     if _CAMERA_GROUP_MANAGER is None or not _CAMERA_GROUP_MANAGER.camera_groups:
         return {}
+    groups = list(_CAMERA_GROUP_MANAGER.camera_groups.values())
     try:
         await _CAMERA_GROUP_MANAGER.close_all_camera_groups()
     except CamerasNotClosed as error:  # each failure is logged where it happened
         return error.failures
-    except Exception as error:
+    except Exception as error:  # host-api.md 6: never an empty result for a failed close
         logger.exception(f"The camera groups could not close before the exit: {error!r}")
         return {camera_id: f"{type(error).__name__}: {error}"
-                for group in list(_CAMERA_GROUP_MANAGER.camera_groups.values()) for camera_id in group.camera_ids}
+                for group in groups for camera_id in group.camera_ids or [f"group:{group.id}"]}
     return {}
 
 

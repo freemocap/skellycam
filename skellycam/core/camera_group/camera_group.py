@@ -257,6 +257,7 @@ class CameraGroup:
         way (11.3). With no spare left it is left out: the warnings then have one `cameras_left_out` item.
         """
         statuses = self.cameras.orchestrator.camera_statuses
+        failed_rings = dict(self.close_failures)  # host-api.md 6: a ring failure of this apply gets a warning item
         restart, changed, removed, left_out, left = [], {}, [], [], []
         for camera_id, config in requested.items():
             if camera_id not in self.configs:
@@ -319,6 +320,10 @@ class CameraGroup:
                     f"name {'it' if len(left) == 1 else 'them'} in retry_camera_ids to open {'it' if len(left) == 1 else 'them'} again")
             warnings.append(dict(kind="camera_not_retried", camera_ids=left, text=text))
             logger.warning(text)
+        new = {camera_id: text for camera_id, text in self.close_failures.items() if failed_rings.get(camera_id) != text}
+        if new:  # host-api.md 6 [ADR-241P item 19, proposed]: the apply goes on; the UI shows the failure now
+            warnings.append(dict(kind="ring_not_closed", camera_ids=sorted(new), text="; ".join(
+                f"The frame ring of camera {camera_id} did not close: {text}" for camera_id, text in sorted(new.items()))))
         logger.info(f"Applied camera configs - {list(requested.keys())}")
         return self._failures(reopened + left), warnings
 
@@ -952,7 +957,9 @@ class CameraGroup:
         logger.error(f"Camera {camera_id} failed during recording: disk stall")
         return ended
 
-    async def close(self) -> None:
+    async def close(self) -> dict:
+        """Close the group. Return {camera_id: text} of each ring that did not close, after the processes ended
+        and the queues closed; raise `CamerasNotClosed` when a camera process did not close (host-api.md 6)."""
         logger.debug("Closing camera group")
 
         if self.take is not None:  # the take, not the status flags: a hard-ended process leaves its flag set
@@ -980,7 +987,7 @@ class CameraGroup:
         except Exception as error:  # an error that names no camera: each camera of the group has its text
             camera_error = error
             logger.exception(f"Camera group {self.id}: the close of the cameras failed: {error!r}")
-            for camera_id in self.camera_ids:
+            for camera_id in self._failure_keys():
                 add_failure(failures, camera_id, f"{type(error).__name__}: {error}")
         finally:
             self._stop_watch.set()
@@ -1003,9 +1010,17 @@ class CameraGroup:
             self.ipc.setup_failures.close()
         else:
             logger.error(f"Camera group {self.id}: the watch did not end in 2 s; its queues stay open")
-        if failures:  # only rings failed: the queues closed, and the result names the cameras (host-api.md 6)
-            raise CamerasNotClosed(failures)
+        if failures:  # only rings failed: the processes ended and the queues closed (host-api.md 6)
+            logger.error(f"Camera group {self.id} closed; rings did not close: {failures}")
+            return failures
         logger.success("Camera group closed successfully.")
+        return {}
+
+    def _failure_keys(self) -> list:
+        """host-api.md 6: the keys of an error that names no camera: the cameras of the group, else the unticked
+        and the left processes, else `group:<group id>`, so that a failed close never reads as all closed."""
+        return (list(self.camera_ids) or list(self.cameras.removed_workers)
+                + [worker.camera_id for worker in self.cameras.lost_workers] or [f"group:{self.id}"])
 
     def add_group_warning(self, item: dict) -> None:
         """An item of the main process (`start_failure`; `rate_fallback` of step 4) in the status of each camera that
