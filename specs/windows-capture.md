@@ -768,23 +768,29 @@ Rules of this spec:
 4. On the event loop, each notification starts the quiet time of `DEBOUNCE_S` (1.0 s) again. When the quiet
    time ends, `on_change()` runs one time. Thus a burst (one camera with more than one interface, or a
    removal and an arrival of one re-plug) gives one rescan [13D4 4].
-5. `on_change` is `CameraGroupManager.device_changed`: it adds 1 to `device_changes`. `to_state_dict()` holds
-   `device_changes` (an integer, 0 at the start of the server), so the `app_state` message of each websocket
-   carries the new count (the state sender sends a state that changed). At a notification the server opens,
-   closes and detects no camera. The UI runs its Detect path ([`camera-requests.md`](camera-requests.md) 1.8)
-   [13D4 5].
+5. The signal is a state, not an event. `on_change` is `CameraGroupManager.device_changed`: it adds 1 to
+   `device_changes`. `detected_changes` is the value of `device_changes` at the start of the last detection that
+   succeeded (of Detect or of the rescan; the detection inside an apply request does not count); it is null
+   before the first one. `to_state_dict()` holds both, so the `app_state` message of each websocket carries
+   them. When they differ, a camera came or went since the last detection: a UI that connects later, or after a
+   lost connection, sees that and rescans ([`camera-requests.md`](camera-requests.md) 1.8). At a notification
+   the server opens, closes and detects no camera [13D4 5].
 6. `POST /camera/detect?new_only=true`: the detection takes the last detection result of 7.1 as `known`. A
-   camera whose link (in lower case) is in `known` with `modes_read` true keeps `supported_modes`,
-   `capture_modes` and `modes_read` of `known`, and its device is not activated. Each other camera is read as
-   in 7.1. With no flag, the full scan of 7.1 runs [U Q1060]. The result replaces the last detection result,
-   as for Detect. The USB link is looked up for each camera, as today (3.4 of `camera-requests.md`); the
-   lookup activates no camera [13D4 6].
+   camera whose link (in lower case) is in `known` with `modes_read` true, and whose USB link now
+   (`usb_link(path)`) is the `usb_link` recorded at that read, keeps `supported_modes`, `capture_modes` and
+   `modes_read` of `known`, and its device is not activated. Each other camera is read as in 7.1, except the
+   cameras of item 13. With no flag, the full scan of 7.1 runs [U Q1060]. The result replaces the last
+   detection result, as for Detect [13D4 6]. The USB link check matters because the link of a camera with a
+   USB serial number is the same on each port: a camera moved from a USB 3 port to a USB 2 port (also inside
+   the quiet time) has other modes. Other facts can change across a re-plug of one link and are not checked: a
+   firmware update can change the mode list, and only Detect reads it again. The number and the name come from
+   the enumeration at each detection [13D4 15].
 7. Start and stop: the lifespan of the app starts the registration after the start-up, before it serves,
-   and stops it first at the shutdown, before the close of the camera groups. `stop` sets the stop flag,
-   cancels a quiet time that runs, then calls `CM_Unregister_Notification` one time, on the thread of the
-   event loop, never in the callback. The `ctypes` callback object stays referenced from the registration
-   until `CM_Unregister_Notification` returns. A second `stop` does nothing. No Python thread is made
-   [13D4 7].
+   and stops it first at the shutdown, before the close of the camera groups, also when the lifespan ends with
+   an exception (`try`/`finally`). `stop` sets the stop flag, cancels a quiet time that runs, then calls
+   `CM_Unregister_Notification` one time, on the thread of the event loop, never in the callback. The `ctypes`
+   callback object stays referenced from the registration until `CM_Unregister_Notification` returns. A second
+   `stop` finds no handle and does nothing. No Python thread is made [13D4 7].
 8. Failure: when `cfgmgr32.dll` or a function cannot load, or `CM_Register_Notification` returns a code other
    than `CR_SUCCESS` (0), the feature is off for the run: one log line at WARNING, "Device notifications
    are off (<reason>): use Detect to find a camera that is plugged in or out.", and no retry. The server
@@ -797,7 +803,30 @@ Rules of this spec:
 11. A camera that is plugged in again is the camera of its link (7.2): the same link gives the same
     `camera_id`. The link holds the device instance ID. A USB device with a serial number keeps one instance
     ID on each port; with no serial number, the PnP manager adds information about the parent, so the ID
-    depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras].
+    depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras]. A `dead` camera that is
+    plugged in again with the same link is the case of 8.3: its row went at the rescan that closed it, so it
+    comes back as a new row, unticked while cameras are open; a tick does not open it while the group lives,
+    because the group holds it in `removed_failed` (the answer names it in `camera_not_retried`); only "Update
+    Cameras" (`retry_camera_ids`) opens it; after Close All and Connect it is a plain new open (T-CAP-183,
+    T-REQ-145).
+12. One detection at a time: the endpoint takes `detect_lock` of the manager for each detection. A
+    `new_only` request that finds `detected_changes` equal to `device_changes` (another client started a
+    detection for this change) runs no detection and answers the last detection result. Thus two UIs that see
+    one change send two requests, and one detection runs: the second request waits for the first and gets its
+    result. A detection that fails puts `detected_changes` back to its value before [13D4 12].
+13. Hardware safety: a `new_only` rescan does not activate a camera that this server session holds as failed
+    or `dead`: a `failed` or `dead` camera of a group, a camera in `removed_failed` of a group, and a camera of
+    `closed_failures`. It is listed with `modes_read` false and `needs_detect` true. Its modes are read only
+    by a Detect or by "Update Cameras". Thus a wedged Kiyo Pro that drops off USB and comes back is not
+    activated with no action of the user [13D4 13].
+14. A new camera whose mode read fails in a `new_only` rescan: the same request reads it one more time after
+    `RETRY_AFTER_S` (2 s), with the result of the first pass as `known`, so only the cameras that still have no
+    modes are read. One retry for each request, never more; no timer stays. If the second read also fails, the
+    camera has `needs_detect` true, and its row says that Detect is needed (`camera-requests.md` 1.8)
+    [13D4 14].
+15. During a recording, `POST /camera/detect?new_only=true` answers HTTP 409 "A recording runs: the rescan
+    waits until it ends" (Q1062). The UI already waits; this rule keeps another client, or a UI with a late
+    state, from reading modes during a take. Detect with no flag is not changed [13D4 16].
 
 Evidence notes (read on learn.microsoft.com on 2026-12-02):
 
@@ -1818,16 +1847,21 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
 | T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; an untick and a tick of B; then a retry of B. Then: with no `carry_failures`; with `carry_failures` and B in `retry_camera_ids`; a plain connect between two closes; B unticked while `dead` before the close and not in the request; one carried camera, then 4 new cameras; 5 `dead` cameras carried; the restore folder. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the untick and the tick keep it `dead`; the retry opens B exactly once, and it is `ready`. With no flag, B opens. With B in the retry list, B opens. After a plain connect the memory is gone, and B opens at a carry. The unticked B is in the unselect state, and a later select keeps it `dead`. The 4 new cameras join with no `cameras_left_out`. Each of the 5 is in the group, `dead`, with no `cameras_left_out`. The carried camera has the identity of its restore file (11.3) [U Q1078]. |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
-| T-CAP-190 | 3a | fake | `DeviceNotifier` with a fake `api` and a quiet time of 0.2 s, on each OS with the platform read as Windows. One arrival; then a burst of 3 arrivals and 2 removals 20 ms apart; then one removal; then two arrivals 0.4 s apart. | The filter has `cbSize`, `FilterType` 0, `Flags` 0, `Reserved` 0 and the class `KSCATEGORY_VIDEO_CAMERA`; `on_change` runs once 0.2 s after the one arrival, not before; once for the burst; once for the removal; twice for the two arrivals (7.6 items 2, 4). |
-| T-CAP-191 | 3a | fake | As T-CAP-190; the callback is called from another thread while the event loop runs. | Each call returns 0 at once; `on_change` runs on the thread of the event loop, never on the thread of the callback (7.6 item 3). |
+| T-CAP-190 | 3a | fake | `DeviceNotifier` with a fake `api` and a fake event loop with its own clock (no sleep, no wall clock), quiet time 0.2 s, on each OS with the platform read as Windows. One arrival; the clock at 0.1 s, then 0.2 s; a burst of 3 arrivals and 2 removals 20 ms apart on the fake clock; one removal; two arrivals 0.4 s apart. | The filter has `cbSize`, `FilterType` 0, `Flags` 0, `Reserved` 0 and the class `KSCATEGORY_VIDEO_CAMERA`; no `on_change` at 0.1 s, one at 0.2 s; one for the burst, due 0.2 s after its last notification; one for the removal; two for the two arrivals (7.6 items 2, 4). |
+| T-CAP-191 | 3a | fake | As T-CAP-190; the callback is called from another thread. | Each call returns 0; the callback thread only hands one call to the loop (`call_soon_threadsafe`); `on_change` runs only when the loop runs, on the thread of the loop, never on the thread of the callback (7.6 item 3). |
 | T-CAP-192 | 3a | fake | As T-CAP-190; the fake `CM_Register_Notification` returns 3; then an `api` whose load raises `OSError`. | `start` returns false; one WARNING line that starts "Device notifications are off" and names the code or the error; `stop` calls no `CM_Unregister_Notification`; the server state still reads (`to_state_dict`), with `device_changes` 0 (7.6 item 8) [U Q1064]. |
-| T-CAP-193 | 3a | fake | As T-CAP-190: one arrival, then `stop` before the quiet time ends; the fake `CM_Unregister_Notification` calls the callback while it runs; a callback after `stop`; a second `stop`; the count of Python threads before `start` and after `stop`. | No `on_change`; `CM_Unregister_Notification` is called once, with the handle of the registration, on the thread of the event loop, not on a callback thread; the callback object given to the registration is still held while it runs; the callbacks during and after `stop` return 0 and schedule nothing; the thread count is the same (7.6 items 3, 7). |
+| T-CAP-193 | 3a | fake | As T-CAP-190: one arrival, then `stop` before the quiet time ends; the fake `CM_Unregister_Notification` calls the callback while it runs; a callback after `stop`; a second `stop`; the fake clock past the quiet time; the count of Python threads before `start` and after `stop`. | No `on_change`; the quiet time is cancelled; `CM_Unregister_Notification` is called once, with the handle of the registration, on the thread of the loop, not on a callback thread; the callback object given to the registration is still held while it runs; the callbacks during and after `stop` return 0 and hand nothing to the loop; the thread count is the same (7.6 items 3, 7). |
 | T-CAP-194 | 3a | fake | `DeviceNotifier` with a fake `api`, with the platform read as Linux, then as macOS. | `start` returns false; the fake gets no call; no WARNING line (7.6 item 9). |
-| T-CAP-195 | 3a | fake | Windows only (the package `media_foundation/`, [U18]): the detection of 7.1 with a `FakeDetectionBackend` that counts its calls of `native_modes`, run in the main process. `known`: cameras A and B with `modes_read` true, camera C with `modes_read` false; the devices are A, B, C and a new camera D. Then no `known`. | With `known`: `native_modes` runs for C and D only; A and B keep their modes from `known`, and D has its own modes. With no `known`: it runs for A, B, C and D (7.6 item 6) [U Q1060]. |
-| T-CAP-196 | 3a | fake | The test app with the mock manager: `POST /camera/detect?new_only=true`, then `POST /camera/detect`; a `CameraGroupManager` after two calls of `device_changed`. | The first detection gets the last detection result as `known`, the second gets none; `to_state_dict()` has `device_changes` 2 (7.6 items 5, 6). |
-| T-CAP-197 | 3a | fake | A `CameraGroupManager` (mock worker registry) whose methods that make, change or close a group are spies; `DeviceNotifier` with `on_change` set to `device_changed`; arrivals and removals. | `device_changes` goes up once for each quiet time; no spy is called, so no camera opens, also not a failed or dead camera (7.6 item 5) [U Q1078]. |
+| T-CAP-195 | 3a | fake | Windows only (the package `media_foundation/`, [U18]): the detection of 7.1 in its child, with a `FakeDetectionBackend` that logs each `native_modes` call to a file. `known`: cameras A and B with `modes_read` true, camera C with `modes_read` false; the devices are A, B, C and a new camera D. Then no `known`. Then `known` again, with the USB link of A now different from the link recorded at its read (A moved to a USB 2 port). | With `known`: `native_modes` runs for C and D only; A and B keep their modes from `known`, and D has its own modes. With no `known`: it runs for A, B, C and D [U Q1060]. With the changed USB link: A is read again, B is not (7.6 item 6) [13D4 15]. |
+| T-CAP-196 | 3a | fake | The test app with the mock manager: `POST /camera/detect?new_only=true`, then `POST /camera/detect`. | The first detection gets the last detection result as `known` and the held cameras as `hold`; the second gets neither (7.6 item 6). |
+| T-CAP-197 | 3a | fake | A real `CameraGroupManager` behind the camera router, with a fake detection: the start; two `device_changed` with no client; a Detect; a rescan whose detection raises; one more `device_changed`. | `device_changes` 0 and `detected_changes` null at the start, so a UI that connects rescans; 2 and null after the changes; 2 and 2 after the Detect; the failed rescan puts back 2; 3 and 2 after the last change, in `to_state_dict()` (7.6 items 5, 12). |
 | T-CAP-198 | 3a | fake | Windows only: `DeviceNotifier` with the real `cfgmgr32.dll`; `start`, then `stop`. No device event is made, and no camera is opened, so the test is safe on a CI runner with no camera. | `CM_Register_Notification` returns 0 and a handle that is not null; `CM_Unregister_Notification` returns 0; `start` returns true; no WARNING line (7.6 items 2, 7). |
-| T-CAP-199 | 3a | fake | `app_lifespan` with the set-up of `test_shutdown.py` and a fake `DeviceNotifier` that records its calls; the close of the camera groups records too. | The notifier is made and started before the app serves; at the shutdown it stops first, before the close of the camera groups (7.6 item 7). Added after the code: a mutation check of item 7 found no test. |
+| T-CAP-199 | 3a | fake | `app_lifespan` with the set-up of `test_shutdown.py` and a fake `DeviceNotifier` that records its calls; the close of the camera groups records too; then a lifespan whose body raises. | The notifier is made and started before the app serves; at the shutdown it stops first, before the close of the camera groups, also when the body raises (7.6 item 7). Added after the code: a mutation check of item 7 found no test. |
+| T-CAP-200 | 3a | fake | A real `CameraGroupManager` behind the camera router; a fake detection that waits until the test releases it; after one `device_changed`, two `new_only` requests at the same time (two UIs). | One detection runs; the second request answers after the first, with the same cameras; `detected_changes` equals `device_changes` (7.6 item 12). |
+| T-CAP-201 | 3a | fake | As T-CAP-200 while a recording runs: a `new_only` request, then a Detect with no flag. | The `new_only` request gets HTTP 409 with the text of 7.6 item 15 and runs no detection; the Detect runs (7.6 item 15) (Q1062). |
+| T-CAP-202 | 3a | fake | Windows only: the detection of 7.1 in its child with the read log of T-CAP-195; `known` holds A and B, read; A is in `hold` (a `dead` camera that left and came back). Then a Detect with no `known`. | With `hold`: no read of A; A has `modes_read` false and `needs_detect` true; B keeps its modes. The Detect reads A (7.6 item 13). |
+| T-CAP-203 | 3a | fake | As T-CAP-200, with `RETRY_AFTER_S` 0: a rescan whose first pass gives a new camera C with `needs_detect` and whose second pass reads it; then a camera D that fails both passes; then a held camera E with `needs_detect`. | C: two passes, the second with the first result as `known`; C ends with its modes. D: exactly two passes, and D keeps `needs_detect`. E: one pass, no retry for a held camera (7.6 item 14). |
+| T-CAP-204 | 3a | fake | A `CameraGroupManager` with a stand-in group: statuses `ready`, `failed` and `dead`, one camera in `removed_failed`, one in `closed_failures`; then a take that runs. | `held_camera_ids()` gives the `failed`, `dead`, `removed_failed` and `closed_failures` cameras, not the `ready` one; `recording()` is false, then true (7.6 items 13, 15). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1843,7 +1877,7 @@ T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
-T-CAP-190 to T-CAP-199 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
+T-CAP-190 to T-CAP-204 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
 [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
 `skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
@@ -2001,7 +2035,8 @@ Reasons:
 - (f) The DirectShow device path exists on Windows only (U1).
 - (g) On Linux and macOS, the limit of libjpeg warnings already works in the camera process; T-RING-46
   runs there in the ring tests.
-- (h) The device notifications of 7.6 and the detection that reads only new cameras exist on Windows only;
+- (h) The device notifications of 7.6, the detection that reads only new cameras and its hold of failed
+  cameras exist on Windows only;
   on Linux and macOS, Detect is the only rescan (7.6).
 
 | ID | Windows | Linux | macOS |
@@ -2141,6 +2176,11 @@ Reasons:
 | T-CAP-197 | runs | runs | runs |
 | T-CAP-198 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-199 | runs | runs | runs |
+| T-CAP-200 | runs | runs | runs |
+| T-CAP-201 | runs | runs | runs |
+| T-CAP-202 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-203 | runs | runs | runs |
+| T-CAP-204 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
