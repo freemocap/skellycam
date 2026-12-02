@@ -23,8 +23,8 @@ A "yes" accepts the recommendation of the question:
    No capture code changes.
 4. **Q1069.** `auto` and `chosen` pass or fail by the 3 % limit of the start-up check. The sweep is `record-only`.
 5. **Q1070.** A slow camera in a dim room is `fail` `rate-low`, with the brightness in the same row.
-6. **Q1071.** The rows count toward no summary item, no gate, no local record and no evidence. The labels have the
-   backend word `opencv`.
+6. **Q1071.** The rows count toward no summary item, no gate and no local record. The labels have the backend word
+   `opencv`.
 7. **Q1072.** Auto: 90 intervals after 90 warm-up frames. Each value: 15 frames skipped, the brightness of the 10th,
    90 intervals. About 40 s for each model.
 8. **Q1073.** On Windows the block runs in `full` when `SKELLYCAM_WINDOWS_CAPTURE=opencv` is set (validation).
