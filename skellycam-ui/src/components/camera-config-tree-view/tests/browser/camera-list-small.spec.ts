@@ -230,3 +230,57 @@ test('T-REQ-130 the boxes "Connecting...", "Service Unavailable" and "Connect Ca
         }
     });
 });
+
+/** What of the number and the name of rows 0 to 3 shows: the characters before the ellipsis, inside the sidebar. */
+const shownTexts = (page: Page) => page.evaluate(() => {
+    const panel = document.querySelector('.camera-config-sidebar-panel')!.getBoundingClientRect();
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const shown = (el: Element) => {
+        const text = (el.textContent ?? '').trim();
+        const c = getComputedStyle(el);
+        ctx.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+        const r = el.getBoundingClientRect();
+        const w = Math.min(r.right, panel.right) - r.left;
+        let chars = text.length;
+        if (ctx.measureText(text).width > w + 0.5) {
+            chars = 0;
+            while (chars < text.length && ctx.measureText(text.slice(0, chars + 1) + '…').width <= w + 0.5) chars++;
+        }
+        return {text, chars, width: w, left: r.left, cut: el.scrollWidth > el.clientWidth, title: el.getAttribute('title')};
+    };
+    return [...document.querySelectorAll('.camera-item-row')].slice(0, 4).map(row => {
+        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child > p')].map(shown);
+        return {number, name};
+    });
+});
+
+// The characters of the name ("· " and the name) that showed with the sidebar at 24 % at 800 x 600 at 045dc9c67
+const BASE_800 = [8, 8, 8, 7];
+
+test('T-REQ-129 at the default sidebar (24 %) the name wins over the number; its full text is its tooltip', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await seed(page);
+        const faults: string[] = [];
+        for (const [width, height] of [[1280, 900], [800, 600]]) {
+            await page.setViewportSize({width, height});
+            await page.evaluate(() => window['camera-list'].sidebar(24));
+            await page.waitForTimeout(150);
+            const rows = await shownTexts(page);
+            rows.forEach((r, i) => {
+                const at = `${width}x${height}, sidebar 24 %, row ${i} "${r.name.text}"`;
+                if (r.name.title !== r.name.text.replace(/^·\s*/, '')) faults.push(`${at}: the name has the title ${JSON.stringify(r.name.title)}, not the full name`);
+                if (width === 1280 && r.name.cut) faults.push(`${at}: the name is cut`);
+                if (width === 800) {
+                    if (r.name.chars < BASE_800[i]) faults.push(`${at}: ${r.name.chars} characters of the name show, fewer than ${BASE_800[i]} at the base`);
+                    if (!(r.name.width > r.number.width)) faults.push(`${at}: the number shows ${Math.round(r.number.width)} px, the name only ${Math.round(r.name.width)} px`);
+                }
+            });
+            if (width === 1280) {
+                const lefts = rows.map(r => r.name.left);
+                if (Math.max(...lefts) - Math.min(...lefts) > 0.5) faults.push(`1280 px, sidebar 24 %: the names do not start at one x: ${lefts.join(', ')}`);
+            }
+        }
+        expect(faults, faults.join('\n')).toEqual([]);
+    });
+});

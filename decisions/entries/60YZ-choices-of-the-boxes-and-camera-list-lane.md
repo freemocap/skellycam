@@ -18,9 +18,12 @@ keeps the boxes as they are. The lane made these further choices:
    above and below keeps the first line, and so the row, at its old height.
 4. **The USB chip moves from the first line to the line of the other chips.** On the first line it was what pushed
    the button out of the sidebar. No cheap way keeps it there at normal widths.
-5. **The number "Camera <n>" has a basis of 72 px and shrinks with an ellipsis** (`flex: 0 1 72px`, `min-width: 0`).
-   At normal widths the names line up in a column, as before. When the row is tight, the number and the name shrink.
-   The name ends with an ellipsis when it does not fit. The Tab order stays: the checkbox, then the settings button.
+5. **The number "Camera <n>" has a basis of 72 px and shrinks first** (`flex: 0 1000 72px`, `min-width: 0`, an
+   ellipsis). At normal widths the names line up in a column, as before. When the row is tight, the number gives way
+   first, down to nothing, and the name keeps its width until then (the user: the name is the main information).
+   The name has its full text as its `title`, so a hover shows it; the checkbox keeps it in its accessible name. The
+   empty spacer between the name and the button goes (the button has `margin-left: auto`), which gives the name 4 px
+   more. The Tab order stays: the checkbox, then the settings button.
 6. **The `paddingRight: 24` of the exposure texts and the failure line goes.** It kept them clear of the old
    absolute button.
 7. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
