@@ -123,6 +123,9 @@ test('T-REQ-116 (B) a tick while the close of the camera is sent goes in the nex
     });
 });
 
+/** Wait until each answer of the fake server has arrived and the store took it. */
+const idle = (page: Page) => expect.poll(() => page.evaluate(() => window['camera-list'].loading()), 'the answers arrived').toBe(0);
+
 test('T-REQ-119 with no spare place left, the reopen of all cameras never opens a dead camera', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
@@ -139,50 +142,15 @@ test('T-REQ-119 with no spare place left, the reopen of all cameras never opens 
         expect(second.carry_failures, 'the server keeps camera 2 dead (Q1078)').toBe(true);
         expect(second.retry_camera_ids).toEqual([]);
         await page.evaluate(() => window['camera-list'].releaseApply(1));
-        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2', 'cam3'], {dead: ['cam2']}));
+        await idle(page);
         await expect(box(page, 2)).toBeChecked();
-        await expect(row(page, 2)).toContainText('device removed');
+        await expect(row(page, 2), 'the answer of the server carries the failure').toContainText('device removed');
         const note = page.locator('.camera-config-sidebar-panel p[role="status"]', {hasText: 'No spare camera place'});
         await expect(note).toContainText('Camera 2 · HD Pro Webcam C920 had failed: it stays closed. Update Cameras opens it again.');
     });
 });
 
-test('T-REQ-121 a camera that the reopen left closed stays failed; a tick never opens it; Update Cameras retries it (Q1078)', async () => {
-    test.setTimeout(60_000);
-    await withPage(async page => {
-        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
-        await page.evaluate(() => window['camera-list'].holdApplies({leaveOut: ['cam3']}));
-        await box(page, 3).click();
-        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2'], {dead: ['cam2']}));
-        await box(page, 3).click();
-        await expect.poll(async () => (await sent(page)).length).toBe(1);
-        await page.evaluate(() => window['camera-list'].releaseApply(0));
-        await expect.poll(async () => (await sent(page)).length).toBe(2);
-        await page.evaluate(() => window['camera-list'].releaseApply(1));
-        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2', 'cam3'], {dead: ['cam2']}));  // the new group
-        await page.waitForTimeout(300);
-        await expect(box(page, 2)).toBeChecked();
-        await expect(row(page, 2)).toContainText('device removed');
-        // a settings apply names it with no retry list: the server leaves a dead camera of the group alone
-        await row(page, 0).locator('button.camera-settings-toggle').dispatchEvent('click');
-        await page.getByText('Update Settings', {exact: true}).click();
-        await expect.poll(async () => (await sent(page)).length).toBe(3);
-        expect((await sent(page))[2].retry_camera_ids, 'no retry in a settings apply').toEqual([]);
-        await page.evaluate(() => window['camera-list'].releaseApply(2));
-        await page.waitForTimeout(300);  // the answer first, then the live state
-        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2', 'cam3'], {dead: ['cam2']}));
-        await page.waitForTimeout(300);
-        const update = page.getByText('Update Cameras', {exact: true});
-        await expect(update).toHaveCount(1);
-        await update.click();
-        await expect.poll(async () => (await sent(page)).length).toBe(4);
-        const retry = (await sent(page))[3];
-        expect(opens(retry)).toEqual({cam2: true});
-        expect(retry.retry_camera_ids).toEqual(['cam2']);
-    });
-});
-
-/** As T-REQ-121, up to the live state of the new group, which holds camera 2 `dead` (the server carries it). */
+/** As T-REQ-119, up to the answer of the reopen; `staleOld`: then a live state of the old group comes late. */
 async function carriedSetup(page: Page, staleOld: boolean): Promise<void> {
     await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
     await page.evaluate(() => window['camera-list'].holdApplies({leaveOut: ['cam3']}));
@@ -194,29 +162,51 @@ async function carriedSetup(page: Page, staleOld: boolean): Promise<void> {
     await expect.poll(async () => (await sent(page)).length).toBe(2);
     expect((await sent(page))[1].carry_failures, 'the reopen asks the server to carry the failed camera').toBe(true);
     await page.evaluate(() => window['camera-list'].releaseApply(1));
-    await page.waitForTimeout(200);
+    await idle(page);
     if (staleOld) {  // a live state of the old group that was in flight
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2'], {dead: ['cam2']}));
-        await page.waitForTimeout(200);
     }
     await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2', 'cam3'], {dead: ['cam2']}));
-    await page.waitForTimeout(300);
+    await expect(row(page, 2)).toContainText('device removed');
 }
 
-/** An untick and a tick of the carried camera send a close and an open of it, never with a retry list: the server
- * then brings it back `dead` with no process (8.3, T-CAP-186), so no tick reopens it (Q1078). */
+test('T-REQ-121 a camera that the reopen left closed stays failed; a tick never opens it; Update Cameras retries it (Q1078)', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await carriedSetup(page, false);
+        await expect(box(page, 2)).toBeChecked();
+        // a settings apply names it with no retry list: the server leaves a dead camera of the group alone
+        await row(page, 0).locator('button.camera-settings-toggle').dispatchEvent('click');
+        await page.getByText('Update Settings', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(3);
+        expect((await sent(page))[2].retry_camera_ids, 'no retry in a settings apply').toEqual([]);
+        await page.evaluate(() => window['camera-list'].releaseApply(2));
+        await idle(page);
+        const update = page.getByText('Update Cameras', {exact: true});
+        await expect(update).toHaveCount(1);
+        await update.click();
+        await expect.poll(async () => (await sent(page)).length).toBe(4);
+        const retry = (await sent(page))[3];
+        expect(opens(retry)).toEqual({cam2: true});
+        expect(retry.retry_camera_ids).toEqual(['cam2']);
+    });
+});
+
+/** An untick and a tick of the carried camera send a close and an open of it, never with a retry list; the server then
+ * brings it back `dead` with no process (8.3, T-CAP-186), so no tick reopens it (Q1078). */
 async function untickTickSendsNoRetry(page: Page): Promise<void> {
     await box(page, 2).click();
     await expect.poll(async () => (await sent(page)).length).toBe(3);
     await page.evaluate(() => window['camera-list'].releaseApply(2));
-    await page.waitForTimeout(300);  // the answer first, then the live state
-    await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam3']));
-    await page.waitForTimeout(300);
+    await idle(page);
     await box(page, 2).click();
-    await expect.poll(async () => (await sent(page)).length, `the tick goes; cam2 ticked ${await box(page, 2).isChecked()}, row ${await row(page, 2).innerText()}`).toBe(4);
+    await expect.poll(async () => (await sent(page)).length, 'the tick goes').toBe(4);
+    await page.evaluate(() => window['camera-list'].releaseApply(3));
+    await idle(page);
     const later = (await sent(page)).slice(2);
     expect(later.map(opens)).toEqual([{cam2: false}, {cam2: true}]);
     expect(later.map(body => body.retry_camera_ids), 'no retry: the server keeps it dead').toEqual([[], []]);
+    await expect(row(page, 2), 'the answer keeps it failed').toContainText('device removed');
 }
 
 test('T-REQ-126 (A) after the server is lost and found again, a tick never opens the carried camera (Q1078)', async () => {
@@ -224,9 +214,7 @@ test('T-REQ-126 (A) after the server is lost and found again, a tick never opens
     await withPage(async page => {
         await carriedSetup(page, false);
         await page.evaluate(() => window['camera-list'].disconnect());
-        await page.waitForTimeout(200);
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2', 'cam3'], {dead: ['cam2']}));
-        await page.waitForTimeout(300);
         await expect(row(page, 2)).toContainText('device removed');
         await untickTickSendsNoRetry(page);
     });
@@ -236,7 +224,6 @@ test('T-REQ-126 (B) a late live state of the old group, then a tick never opens 
     test.setTimeout(60_000);
     await withPage(async page => {
         await carriedSetup(page, true);
-        await expect(row(page, 2)).toContainText('device removed');
         await untickTickSendsNoRetry(page);
     });
 });

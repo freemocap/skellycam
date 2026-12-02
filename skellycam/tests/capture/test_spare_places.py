@@ -157,42 +157,167 @@ def test_t_cap_185_a_joining_camera_writes_its_restore_file(monkeypatch, tmp_pat
         app.close()
 
 
+CLOSE = "/skellycam/camera/group/close/all"
+
+
+def dead_group(app, ids, dead):
+    """Open `ids`; each camera of `dead` (a fake with `on_arm="remove"`) is then removed: `dead`, device-removed."""
+    app.detect()
+    assert app.apply([app.config(camera_id) for camera_id in ids]).status_code == 200
+    for camera_id in ids:
+        app.wait_state(camera_id, "ready")
+    for camera_id in dead:
+        app.factory.logs[camera_id].arm()
+    for camera_id in dead:
+        app.wait_state(camera_id, "dead")
+
+
+def left_out(response):
+    return [i for item in response.json()["warnings"] if item["kind"] == "cameras_left_out" for i in item["camera_ids"]]
+
+
+def opens(app, camera_id):
+    return app.factory.logs[camera_id].opens.value
+
+
 def test_t_cap_186_the_failed_cameras_of_a_closed_group_are_carried_into_the_reopen(monkeypatch):
     """T-CAP-186, 11.3 [U Q1078]: after a close of all groups, an apply with `carry_failures` puts the camera that was
-    `dead` into the new group as `dead`, with its failure, no camera process and no open; a healthy camera opens; a
-    retry opens the carried camera in its place. With no flag (Close All, then Connect) the camera opens."""
-    scripts = [FakeScript(), FakeScript(removed_after_frame=120)]
-    with capture_app(monkeypatch, scripts) as app:
+    `dead` into the new group as `dead`, with its failure, no camera process and no open; a healthy camera opens; an
+    untick and a tick keep it `dead`; the retry opens it exactly once, and it reaches `ready`."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
         first, second = app.factory.camera_ids
-        ready_app_steps_until_dead(app, first, second)
-        opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (first, second)}
-        assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
+        dead_group(app, [first, second], [second])
+        before = {camera_id: opens(app, camera_id) for camera_id in (first, second)}
+        assert app.client.delete(CLOSE).status_code == 200
         response = app.apply([app.config(first), app.config(second)], carry=True)
         assert response.status_code == 200, response.text
         app.wait_state(first, "ready")
-        assert app.factory.logs[first].opens.value == opens[first] + 1, "a healthy camera is a plain open"
+        assert opens(app, first) == before[first] + 1, "a healthy camera is a plain open"
         assert app.state(second) == "dead" and app.status(second)["failure"]["code"] == "device-removed"
         assert second not in app.group.cameras.camera_workers, "no camera process"
-        assert app.factory.logs[second].opens.value == opens[second], "no open"
+        assert opens(app, second) == before[second], "no open"
         state = app.manager.to_state_dict()
-        assert any(group["cameras"].get(second, {}).get("status", {}).get("state") == "dead" for group in state["camera_groups"].values())
+        assert any(group["cameras"].get(second, {}).get("status", {}).get("state") == "dead"
+                   for group in state["camera_groups"].values())
         assert app.apply([app.config(second, use_this_camera=False)]).status_code == 200  # an untick, then a tick
         assert app.apply([app.config(second)]).status_code == 200
-        assert app.state(second) == "dead" and app.factory.logs[second].opens.value == opens[second]
+        assert app.state(second) == "dead" and opens(app, second) == before[second]
+        app.factory.logs[second].armed.value = 0  # the camera works again
         response = app.apply([app.config(second)], retry=[second])
         assert response.status_code == 200, response.text
-        app.wait(lambda: app.factory.logs[second].opens.value == opens[second] + 1, "the retry opens it")
-    with capture_app(monkeypatch, scripts) as app:
+        app.wait_state(second, "ready")
+        app.wait_clock(1.0)
+        assert opens(app, second) == before[second] + 1, "the retry opens it exactly once"
+        assert app.state(second) == "ready"
+
+
+def test_t_cap_186_a_connect_with_no_flag_is_a_new_start(monkeypatch):
+    """T-CAP-186, 11.3: Close All, then Connect with no `carry_failures`, opens the camera that had failed."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
         first, second = app.factory.camera_ids
-        ready_app_steps_until_dead(app, first, second)
-        opens = app.factory.logs[second].opens.value
-        assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
+        dead_group(app, [first, second], [second])
+        app.factory.logs[second].armed.value = 0
+        before = opens(app, second)
+        assert app.client.delete(CLOSE).status_code == 200
         assert app.apply([app.config(first), app.config(second)]).status_code == 200
-        app.wait(lambda: app.factory.logs[second].opens.value == opens + 1, "no flag: a new start")
+        app.wait(lambda: opens(app, second) == before + 1, "no flag: a new start")
 
 
-def ready_app_steps_until_dead(app, first, second):
-    app.detect()
-    assert app.apply([app.config(first), app.config(second)]).status_code == 200
-    app.wait_state(first, "ready")
-    app.wait_state(second, "dead")
+def test_t_cap_186_a_carried_camera_in_the_retry_list_opens(monkeypatch):
+    """T-CAP-186, 11.3: a camera of the memory that `retry_camera_ids` names is not carried: it opens."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        app.factory.logs[second].armed.value = 0
+        before = opens(app, second)
+        assert app.client.delete(CLOSE).status_code == 200
+        response = app.apply([app.config(first), app.config(second)], retry=[second], carry=True)
+        assert response.status_code == 200, response.text
+        app.wait_state(second, "ready")
+        assert opens(app, second) == before + 1
+
+
+def test_t_cap_186_a_plain_connect_clears_the_memory(monkeypatch):
+    """T-CAP-186, 11.3: the memory of a close goes at the next group: after a plain connect of A and a second close
+    (A healthy), a carry opens B."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        app.factory.logs[second].armed.value = 0
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.apply([app.config(first)]).status_code == 200
+        app.wait_state(first, "ready")
+        assert app.client.delete(CLOSE).status_code == 200
+        before = opens(app, second)
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 200
+        app.wait(lambda: opens(app, second) == before + 1, "B opens: no memory from before the plain connect")
+
+
+def test_t_cap_186_an_unselected_dead_camera_stays_dead_across_the_reopen(monkeypatch):
+    """T-CAP-186, 11.3, 8.3 [U Q1078] (the fourth review, P2): B dies, B is unticked, the reopen carries with B not in
+    the request; a later select of B with no retry keeps it `dead`, with no open."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove"), FakeScript()]) as app:
+        first, second, third = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.apply([app.config(second, use_this_camera=False)]).status_code == 200
+        before = opens(app, second)
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.apply([app.config(first), app.config(third)], carry=True).status_code == 200
+        app.wait_state(first, "ready")
+        response = app.apply([app.config(second)])
+        assert response.status_code == 200, response.text
+        app.wait_clock(1.0)
+        assert app.state(second) == "dead" and opens(app, second) == before, "a tick opened the dead camera"
+        assert [item["camera_ids"] for item in response.json()["warnings"] if item["kind"] == "camera_not_retried"] == [[second]]
+
+
+def test_t_cap_186_a_carried_camera_leaves_4_places_for_new_cameras(monkeypatch):
+    """T-CAP-186, 11.3 [U Q1080] (the fourth review, P1): with one carried camera, 4 new cameras still join."""
+    scripts = [FakeScript(), FakeScript(on_arm="remove")] + [FakeScript() for _ in range(4)]
+    with capture_app(monkeypatch, scripts) as app:
+        first, second, *new = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 200
+        app.wait_state(first, "ready")
+        for camera_id in new:
+            response = app.apply([app.config(camera_id)])
+            assert response.status_code == 200, response.text
+            assert left_out(response) == [], camera_id
+            app.wait_state(camera_id, "ready")
+
+
+def test_t_cap_186_each_carried_camera_gets_a_place(monkeypatch):
+    """T-CAP-186, 11.3 [U Q1078] (the fourth review, P6): 5 `dead` cameras are each carried, with no `cameras_left_out`,
+    and none opens at a second reopen."""
+    scripts = [FakeScript()] + [FakeScript(on_arm="remove") for _ in range(5)]
+    with capture_app(monkeypatch, scripts) as app:
+        first, *dead = app.factory.camera_ids
+        dead_group(app, [first, *dead], dead)
+        before = {camera_id: opens(app, camera_id) for camera_id in dead}
+        for attempt in range(2):
+            assert app.client.delete(CLOSE).status_code == 200
+            response = app.apply([app.config(camera_id) for camera_id in [first, *dead]], carry=True)
+            assert response.status_code == 200, response.text
+            assert left_out(response) == []
+            app.wait_state(first, "ready")
+            assert [app.state(camera_id) for camera_id in dead] == ["dead"] * 5, attempt
+        assert {camera_id: opens(app, camera_id) for camera_id in dead} == before
+
+
+def test_t_cap_186_a_carried_camera_has_the_identity_of_its_restore_file(monkeypatch, tmp_path):
+    """T-CAP-186, 11.3 (unix-capture.md 4.7.1) (the fourth review, P9): the carried camera gets its restore identity,
+    so a retry writes and removes its restore file."""
+    factory = FakeSourceFactory([FakeScript(), FakeScript(on_arm="remove")], clock=VirtualClock())
+    first, second = factory.camera_ids
+    app = CaptureApp(monkeypatch, factory, restore_store=tmp_path)
+    try:
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 200
+        identities = app.group.cameras.restore_identities
+        assert identities.get(second), "the carried camera has no restore identity"
+    finally:
+        app.close()
+
+

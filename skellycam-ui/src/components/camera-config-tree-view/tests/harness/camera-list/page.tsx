@@ -115,13 +115,26 @@ const cameraList = {
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: Boolean(options.recording)};
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+        // the group of the fake server is the group of this live state
+        cameraList.server = {configs: {...configs}, failures: Object.fromEntries(Object.entries(cameras)
+            .filter(([, camera]) => 'failure' in camera.status).map(([id, camera]) => [id, (camera.status as {failure: unknown}).failure]))};
+    },
+
+    /** The apply requests and detections that run (the store's count): 0 when each answer has arrived. */
+    loading(): number {
+        return store.getState().cameras.loading;
     },
 
     /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is
-     * kept, in order. `leaveOut`: cameras that the answer leaves out (a group with no spare place). The close of all
-     * cameras is answered at once, and the answers after it start from no group. */
+     * kept, in order. `leaveOut`: cameras that the answer leaves out (a group with no spare place) until the first
+     * close of all cameras. The answers follow the rules of the server (windows-capture.md 8.3, 11.3): the group of the
+     * last live state or answer, each failed camera with its failure while no retry names it, an unselected failed camera
+     * failed again at a select, and the failed cameras of a closed group carried by `carry_failures`. */
     applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}; release: (status?: number) => void}[],
     closedAll: false,
+    server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
+    unselectedFailures: {} as Record<string, unknown>,
+    closedFailures: {} as Record<string, unknown>,
     detects: [] as (() => void)[],
     releaseDetect(i: number): void {
         cameraList.detects[i]();
@@ -141,20 +154,38 @@ const cameraList = {
             }
             if (String(input).endsWith('/skellycam/camera/group/close/all')) {
                 cameraList.closedAll = true;
+                cameraList.closedFailures = {...(cameraList.server?.failures ?? {}), ...cameraList.unselectedFailures};
+                cameraList.server = {configs: {}, failures: {}};
+                cameraList.unselectedFailures = {};
                 return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}}));
             }
             if (!String(input).endsWith('/skellycam/camera/group/apply')) return real(input, init);
             const body = JSON.parse(String(init?.body));
             return new Promise<Response>(resolve => cameraList.applies.push({body, release: (status = 200) => {
-                // The server answers with the configs of its group after the request: the live group, the opened
-                // cameras in, the closed ones out
-                const live = cameraList.closedAll ? [] : store.getState().connection.cameraGroups.map(g => g.configs);
-                const configs: Record<string, unknown> = Object.assign({}, ...live);
+                // The server answers with the configs of its group after the request: the group, the opened cameras
+                // in, the closed ones out, and the failure of each failed camera that the request names
+                const now = cameraList.server ?? {configs: Object.assign({}, ...store.getState().connection.cameraGroups.map(g => g.configs)), failures: {}};
+                const configs: Record<string, unknown> = {...now.configs};
+                const failures: Record<string, unknown> = {...now.failures};
+                const retry: string[] = body.retry_camera_ids ?? [];
+                const made = Object.keys(now.configs).length === 0;  // this request makes the group
                 for (const [id, config] of Object.entries(body.camera_configs as Record<string, {use_this_camera: boolean}>)) {
-                    if (config.use_this_camera && !(cameraList.closedAll ? [] : options.leaveOut ?? []).includes(id)) configs[id] = config;
-                    else delete configs[id];
+                    if (config.use_this_camera && !(cameraList.closedAll ? [] : options.leaveOut ?? []).includes(id)) {
+                        configs[id] = config;
+                        if (id in cameraList.unselectedFailures && !retry.includes(id)) failures[id] = cameraList.unselectedFailures[id];
+                        if (made && body.carry_failures && id in cameraList.closedFailures && !retry.includes(id)) failures[id] = cameraList.closedFailures[id];
+                        delete cameraList.unselectedFailures[id];
+                    } else {
+                        if (id in failures) cameraList.unselectedFailures[id] = failures[id];
+                        delete configs[id];
+                        delete failures[id];
+                    }
                 }
-                const json = status === 200 ? {camera_configs: configs, camera_failures: {}, warnings: []} : {detail: `refused ${status}`};
+                retry.forEach(id => { delete failures[id]; });
+                if (made) cameraList.closedFailures = {};
+                if (status === 200) cameraList.server = {configs, failures};
+                const named = Object.fromEntries(Object.entries(failures).filter(([id]) => id in body.camera_configs));
+                const json = status === 200 ? {camera_configs: configs, camera_failures: named, warnings: []} : {detail: `refused ${status}`};
                 resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));
             }}));
         };
