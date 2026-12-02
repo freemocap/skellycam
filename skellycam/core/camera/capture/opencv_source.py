@@ -42,6 +42,7 @@ class OpenCVSource:
     counts_delivered_frames = False  # windows-capture.md 10.6: a pull source; the loop gives no rate verdict after start-up
     timing_steps = OPENCV_STEPS  # capture-timings.md 5.4; the loop writes `jpeg_encode`
     timing_set = OFF_SET  # the loop gives each open source its own set (5.1)
+    open_retries = 5  # the retries of a failed open or first read; certify.md 10.8 sets 0 on its own source
 
     def __init__(self, config: CameraConfig):
         self.config = config
@@ -58,7 +59,7 @@ class OpenCVSource:
             resolution=ImageResolution(width=request.width, height=request.height),
             framerate=request.framerate, capture_fourcc=request.capture_fourcc))
         try:
-            self._capture, opened = create_cv2_video_capture(config)
+            self._capture, opened = create_cv2_video_capture(config, retry_count=self.open_retries)
         except Exception as error:
             raise CaptureFailure("open", f"{type(error).__name__}: {error}") from error
         self._grabs = 0

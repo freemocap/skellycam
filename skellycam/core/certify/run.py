@@ -705,11 +705,11 @@ def _opencv_keep(cameras, context):
     return lambda label, device: label in named or device.camera_id in native
 
 
-def opencv_skip(native_units, release):
-    """2.3: a camera that wedged in the session is never opened again. With a wedge in the session, an OpenCV camera
-    with no sure match (its `camera_id` is no camera of the session) is skipped too when it has the model of a wedged
-    camera or no USB ids."""
-    wedged = [u for u in native_units if release.get(u.label) == "camera-wedged"]
+def opencv_skip(native_units, release, stalled=()):
+    """2.3: a camera that wedged in the session is never opened again (Q1084); a camera that stalled in the session
+    (`stalled`, its labels) counts as wedged too (G770). With such a camera, an OpenCV camera with no sure match (its
+    `camera_id` is no camera of the session) is skipped too when it has the model of that camera or no USB ids."""
+    wedged = [u for u in native_units if release.get(u.label) == "camera-wedged" or u.label in stalled]
     ids, models = {u.camera_id for u in wedged}, {catalog.device_key(u.device) for u in wedged}
     known = {u.camera_id for u in native_units}
 
@@ -721,6 +721,12 @@ def opencv_skip(native_units, release):
         key = catalog.device_key(device)
         return key is None or key in models
     return skip
+
+
+def _stalled(rows, units) -> set:
+    """The labels of the session cameras with a row `fail` `stalled` (G770: a stall counts as a wedge for the block)."""
+    return {unit.label for unit in units for name, row in rows.items() if row is not None
+            and name.startswith(unit.label + ":") and row["result"] == "fail" and row["reason"] == "stalled"}
 
 
 def _opencv_devices(backend, devices, seam, stops) -> tuple:
@@ -911,13 +917,17 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
         elif outcome == "ended" and "camera-wedged" not in codes and backend == "media-foundation" and before:
             target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
                           module=unit["name"], device=device)
-            if _recheck(target, before, source_factory, manager, RECHECK_LIMIT_S) in ("replug", "not-restored"):
-                codes.append("camera-not-restored")
+            state = _recheck(target, before, source_factory, manager, RECHECK_LIMIT_S)
+            if state in ("replug", "not-restored"):  # as phase G: `replug` is a wedge
+                codes.append("camera-wedged" if state == "replug" else "camera-not-restored")
         code = "camera-wedged" if "camera-wedged" in codes else "camera-not-restored" if codes else None
         if code is None:
             continue
-        if device.camera_id in mapped:
-            release.setdefault(mapped[device.camera_id], code)
+        if device.camera_id in mapped:  # the wedge wins over an earlier code of that camera
+            if code == "camera-wedged":
+                release[mapped[device.camera_id]] = code
+            else:
+                release.setdefault(mapped[device.camera_id], code)
         else:
             cleanup.append(_row(f"release:{unit['label']}", "fail", code))
             notices.append({"code": code, "values": {"camera": unit["name"]}})
@@ -1165,7 +1175,8 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if opencv_units and stop is None and stops.cause() is None:  # 10.8: after the session; a stopped run does not start it
         before = {unit.camera_id: facts["before"][unit.label] for unit in units if unit.label in facts["before"]}
         block_cleanup, block_notices = opencv_block(opencv_units, backend, opencv, stops, reporter, rows, before,
-                                                    source_factory, manager, skip=opencv_skip(units, facts["release"]),
+                                                    source_factory, manager,
+                                                    skip=opencv_skip(units, facts["release"], _stalled(rows, units)),
                                                     mapped={unit.camera_id: unit.label for unit in units},
                                                     release=facts["release"])
         stop = stops.cause()

@@ -15,6 +15,7 @@ import numpy as np
 
 from skellycam.core.camera.capture import exposure_search, rate_check
 from skellycam.core.camera.capture.source import ControlSetting
+from skellycam.core.camera.opencv.opencv_helpers.create_cv2_video_capture import FailedToReadFrameFromCameraException
 from skellycam.core.camera.opencv.opencv_helpers.opencv_apply_config import (
     AUTO_EXPOSURE_SETTING,
     MANUAL_EXPOSURE_SETTING,
@@ -228,13 +229,34 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
     def tick():
         send(("alive", None))
 
-    restore = None
+    sent_codes = set()
+
+    def cleanup(code):
+        """Each cleanup code one time."""
+        if code not in sent_codes:
+            sent_codes.add(code)
+            send(("cleanup", code))
+
+    def controls_step():
+        """Q1082, Q1076: the controls, then one frame within STALL_S: a change of the frame size or the format can
+        break the stream with no hang (G770)."""
+        begin("controls")
+        values, done = try_controls(source)
+        if source.read_frame(STALL_S) is None:
+            raise Wedged("stalled")
+        return values, done
+
+    restore, restored = None, False
     try:
         begin("open")
+        if hasattr(source, "open_retries"):
+            source.open_retries = 0  # G770: one open, no retry of a camera that gives no first frame
         try:
             opened = source.open(request)
         except Exception as error:
             hung(error)
+            if isinstance(error.__cause__, FailedToReadFrameFromCameraException):
+                raise Wedged("first-frame-timeout") from error  # G770: it opened and gave no frame: a wedge
             row(rows[0], "not-run", "open-failed")
             rest("prior-check-failed")
             return
@@ -249,10 +271,8 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
                     brightness=window["brightness"], mode_fps=None if mode_fps is None else round(mode_fps, 2),
                     granted_w=opened.width, granted_h=opened.height, interval_max_ms=window["interval_max_ms"],
                     retrieve_ms_p95=window["retrieve_ms_p95"])
-        back = True
         if kind == "phone":
-            begin("controls")
-            controls, back = try_controls(source)
+            controls, back = controls_step()
             row(CONTROLS, "record-only", None, **auto, **controls)
         else:
             row(AUTO, *rate_result(window["fps"], reference), **auto)
@@ -283,17 +303,17 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
             else:
                 fps = numbers[f"fps_at_m{-chosen}"]
                 row(CHOSEN, *rate_result(fps, reference), chosen=chosen, measured_fps=fps)
-            begin("controls")  # Q1082: the controls only; the auto numbers are in the auto row
-            controls, back = try_controls(source)
+            controls, back = controls_step()  # Q1082: the controls only; the auto numbers are in the auto row
             row(CONTROLS, "record-only", None, **controls)
         begin("restore")
+        restored = True
         try:
             back = restore() and back
         except Exception as error:
             hung(error)
             back = False
         if not back:
-            send(("cleanup", "camera-not-restored"))
+            cleanup("camera-not-restored")
         source.close(restore=False)
     except Wedged as wedge:  # 2.3: record, mark dead, never revive: no restore and no close
         running = stage_row(where["stage"], kind)
@@ -301,7 +321,7 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
             facts = dict(stage=where["stage"], **({"value": where["value"]} if where["value"] is not None else {}))
             row(running, "fail", wedge.reason, **facts)
         rest("prior-failure")
-        send(("cleanup", "camera-wedged"))
+        cleanup("camera-wedged")
     except Stopped:
         pass
     except Exception as error:  # another error (a cv2.error, a bug): name its class; the camera is not wedged
@@ -309,13 +329,16 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
         if running is not None and running not in sent:
             row(running, "fail", type(error).__name__, stage=where["stage"])
         rest("prior-check-failed")
-        if restore is not None:
+        if restore is not None and not restored:  # one restore: the close of the normal path can raise after it
             try:
                 back = restore()
-            except Exception:
+            except Exception as failure:
+                if getattr(failure, "hung", False):  # a hung call is a wedge: no close, and no re-check after
+                    cleanup("camera-wedged")
+                    return
                 back = False
             if not back:
-                send(("cleanup", "camera-not-restored"))
+                cleanup("camera-not-restored")
             try:
                 source.close(restore=False)
             except Exception:
