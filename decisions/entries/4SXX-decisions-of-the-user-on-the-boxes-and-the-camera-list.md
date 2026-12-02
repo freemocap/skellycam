@@ -1,6 +1,6 @@
 # 4SXX — Decisions of the user on the boxes and the camera list, Q1087 to Q1089
 
-**Status:** accepted, 2026-12-02 (user, Q1087 to Q1089 of 2026-12-01, relayed by the supervisor; commit to dom/ui-small-3).
+**Status:** absorbed into [`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui), 2026-12-02 (commit to dom/ui-small-3; was accepted, 2026-12-02 (user, Q1087 to Q1089 of 2026-12-01, relayed by the supervisor; commit to dom/ui-small-3)).
 
 ## Decision
 
