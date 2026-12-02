@@ -58,7 +58,6 @@ These entries are `accepted`.
 | [6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) | Q929 to Q941: merge and push rule; Q931 pace split; Q934 a second Ctrl-C; Q938 Quick Sync hang; VTW3, KXQ9, 4W3H accepted; 8CP7 absorbed | accepted |
 | [318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) | Q942 to Q955: SKZ8, W3VD, FP47, CM9S, C47T and WP77 (in part) accepted; three locales; Q950 marks; later lanes; Q946 open | accepted |
 | [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
-| [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 
 ### Proposed
 
