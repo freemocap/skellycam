@@ -1,6 +1,6 @@
 # B4CD — Choices of lane A of the second UI review
 
-**Status:** proposed, 2026-12-01 (agent of the lane `dom/ui-review-2`; the user did not decide these points).
+**Status:** accepted, 2026-12-01 (user, Q1086); proposed, 2026-12-01 (agent of `dom/ui-review-2`).
 
 ## Decision
 

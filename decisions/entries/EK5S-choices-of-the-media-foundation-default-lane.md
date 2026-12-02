@@ -1,6 +1,6 @@
 # EK5S — Choices of the Media Foundation default lane
 
-**Status:** proposed, 2026-12-01 (agent of the lane `dom/mf-default`; the user did not decide these points).
+**Status:** accepted, 2026-12-01 (user, Q1085); proposed, 2026-12-01 (agent of `dom/mf-default`).
 
 ## Decision
 
