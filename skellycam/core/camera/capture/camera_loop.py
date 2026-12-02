@@ -117,8 +117,7 @@ def needs_reopen(requested: CameraConfig, current: CameraConfig) -> bool:
 
 
 class CameraLoop:
-    encoder = None  # the JPEG encoder of a YUY2 or NV12 open (13.2); class defaults for a loop that a test builds
-    fallbacks = 0
+    encoder = None  # the JPEG encoder of a YUY2 or NV12 open (13.2); a class default for a loop that a test builds
 
     def __init__(self, source_factory, config, ipc, orchestrator, update_sub, shm_sub, recording_sub):
         self.source_factory, self.config, self.ipc, self.orchestrator = source_factory, config, ipc, orchestrator
@@ -162,13 +161,11 @@ class CameraLoop:
         self.search_replies = queue.Queue()
         self.no_exposure = False  # the camera has no working exposure control (camera-requests.md 1.9) [K3]
         self.exposure_range: tuple | None = None  # (min, max, step) of the camera at this open (1.3 item 1) [GEH0]
-        # The JPEG encode of a YUY2 or NV12 camera (13.2, 22.2): the encoder of this open, the input range that is
-        # decided one time (13.3), and the Quick Sync failures of this camera (after one, cv2 from then on).
+        # The JPEG encode of a YUY2 or NV12 camera (13.2, 22.2): the encoder of this open and the input range that is
+        # decided one time (13.3).
         self.encoder: capture_encoder.FrameEncoder | None = None
         self.raw_format: str | None = None
         self.full_range: bool | None = None
-        self.had_encoder = False
-        self.fallbacks = 0
         self.signals = queue.Queue()
         self.hung = threading.Event()
         self._failure_lock = threading.Lock()
@@ -410,7 +407,7 @@ class CameraLoop:
 
     def _open_encoder(self, opened, outside: int, total: int) -> None:
         """13.3: decide the input range one time, before the first recorded frame, and log it (recorder.md 6.7). Then
-        the encoder of 13.2: Quick Sync when the check of the main process gave true and it never failed here."""
+        the encoder of 13.2: `cv2.imencode`, the only encoder of live capture [U Q1143]."""
         if self.full_range is None:
             setting = self.config.input_range
             if setting != "auto":
@@ -422,16 +419,7 @@ class CameraLoop:
                 self.full_range = opened.os_range == "full"
                 why = f"the flag of the OS is {opened.os_range or 'not set'}"
             logger.info(f"Camera {self.camera_id}: input range {'full' if self.full_range else 'limited'} ({why})")
-        quick_sync = (bool(self.status.quick_sync.value) and not self.status.encoder_failed.value  # [U Q886]
-                      and not self.fallbacks)
-        args = (self.raw_format, opened.width, opened.height, self.full_range)
-        try:
-            self.encoder = capture_encoder.FrameEncoder(*args, quick_sync)
-        except Exception as error:  # notes: Encoder check: a camera whose own encoder does not open uses cv2
-            logger.warning(f"Camera {self.camera_id}: the Quick Sync JPEG encoder did not open ({type(error).__name__}: "
-                           f"{error}); the camera uses cv2.imencode")
-            self.encoder = capture_encoder.FrameEncoder(*args, False)
-        self.had_encoder = True
+        self.encoder = capture_encoder.FrameEncoder(self.raw_format, opened.width, opened.height, self.full_range)
         self.status.update_info(jpeg_encoder=self.encoder.name)
 
     def _close_encoder(self) -> None:
@@ -443,26 +431,11 @@ class CameraLoop:
         """5.1 step 4 for YUY2 and NV12 (13.2): each frame whose JPEG came out goes on through the loop. One
         `jpeg_encode` sample for each call of `feed` (capture-timings.md 5.4 [ZEK6 11]): it starts at the read that
         ends `camera_wait` (`t0`). `_process` reads the clock again after `should_record_frame_number` (5.3)."""
-        encoder, before = self.encoder, self.encoder.fallbacks
-        ready = encoder.feed(frame)
+        ready = self.encoder.feed(frame)
         if on:
             self.loop_steps.add("jpeg_encode", self.timing.clock() - t0)
-        if encoder.fallbacks != before:  # outside each bracket
-            self._encoder_fell_back(encoder.error)
         for item, jpeg, bgr in ready:
             self._process(item, on, jpeg=jpeg, bgr=bgr)
-
-    def _encoder_fell_back(self, error: str | None) -> None:
-        """13.2 [V3, 3WCA 3]: one WARNING line, a count for the stop line, and an item while the take runs."""
-        self.fallbacks += 1
-        self.status.encoder_failed.value = True  # each later open in this app run uses cv2 [U Q886]
-        text = (f"Camera {self.camera_id}: the Quick Sync JPEG encoder failed ({error}); the camera uses cv2.imencode "
-                f"from now on")
-        logger.warning(text)
-        self.status.update_info(jpeg_encoder=self.encoder.name)
-        if self.take_writer is not None:
-            self.status.replace_warning_items("camera_warnings", ("encoder_fallback",), [
-                dict(kind="encoder_fallback", camera_ids=[self.camera_id], text=text)])
 
     def _new_source(self, config: CameraConfig):
         """A new source of the factory. A source with steps of its own (`timing_steps`) gets its own StepSet
@@ -746,7 +719,7 @@ class CameraLoop:
                 # The one decode is in the decode stage; the recorder needs none (recorder.md 10 item 6, D9).
                 if image is not None:
                     item = DecodeInput(payload=image, source="BGR", **fields)
-                elif jpeg is not None:  # ring 8.7: with Quick Sync, the raw frame, converted with the decided range
+                elif jpeg is not None:  # a raw frame with no BGR image (13.2: of the wrong length), with its range
                     item = DecodeInput(payload=frame.payload, source=frame.format, full_range=bool(self.full_range),
                                        **fields)
                 else:
@@ -993,10 +966,8 @@ class CameraLoop:
             self.last_wait_end = perf_counter_ns()
 
     def _close_take(self) -> None:
-        """`_end_take`, then the `encoder_fallback` item goes: it stays only while the take runs (22.2 [3WCA 3])."""
+        """`_end_take` at the frame that finishes the take."""
         self._end_take()
-        if self.fallbacks:
-            self.status.replace_warning_items("camera_warnings", ("encoder_fallback",), [])
 
     def _end_take(self) -> None:
         """End the camera writer with the frame count of the take (7.6) and send its result at once.
@@ -1151,8 +1122,6 @@ class CameraLoop:
             self.status.replaced_count.value = self.replaced_total
             logger.info(f"Camera {self.camera_id} stop: replaced {self.replaced_total} frames since its first "
                         f"frame in the gate")
-            if self.had_encoder:  # 22.2 [3WCA 3]
-                logger.info(f"Camera {self.camera_id} stop: encoder fallbacks {self.fallbacks}")
             if hung:
                 self.hard_end()
             self.status.connected.value = False

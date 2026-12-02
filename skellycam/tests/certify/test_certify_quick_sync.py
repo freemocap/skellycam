@@ -229,17 +229,15 @@ def test_t_cert_176_each_answer_gives_its_rate_rows(monkeypatch, tmp_path, backe
 
 
 def test_t_cert_177_failed_rate_rows_change_no_summary_item(monkeypatch, tmp_path, backend):
-    """T-CERT-177: a full run of one fake camera with each rate row `fail` has the summary items of the same run with
-    each rate row `pass`: the rate rows are "no verdict" checks (3.6.10)."""
-    summaries = []
-    for kind in ("on-time", "timed-out"):
-        rate_fake(monkeypatch, RATE_ANSWERS[kind])
-        (tmp_path / kind).mkdir()
-        with capture_app(monkeypatch, [good()]) as app:
-            report = run_with(app, tmp_path / kind, level="full")
-        assert_valid(report)
-        summaries.append([(item["name"], item["result"], item.get("reason")) for item in report["summary"]])
-    assert summaries[0] == summaries[1]
+    """T-CERT-177: a full run of one fake camera that passes each check, with each rate row `fail` or `not-run`
+    (`timed-out`): the item of the camera stays `pass`, because the rate rows are "no verdict" checks (3.6.10)."""
+    rate_fake(monkeypatch, RATE_ANSWERS["timed-out"])
+    with capture_app(monkeypatch, [good()]) as app:
+        report = run_with(app, tmp_path, level="full")
+    assert_valid(report)
+    rows = by_name(report)
+    assert all(rows[name]["result"] in ("fail", "not-run") for name in rate_names())
+    assert [item["result"] for item in report["summary"]] == ["pass"], report["summary"]
 
 
 def test_t_cert_178_a_cancel_during_the_rate_rows_and_a_refused_run(monkeypatch, tmp_path, backend):

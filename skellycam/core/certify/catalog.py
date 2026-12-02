@@ -33,6 +33,20 @@ FULL_ONLY = ("native-jpeg:not-reencoded", "native-jpeg:source-equals-ring", "set
 CLOCK = ("clock:base", "clock:before-arrival", "clock:near-arrival", "sequence", "time-gaps")  # 10.2, 10.6
 LIVE = "live-at-close"  # 3.6.2 [U Q646]: the last check of each camera [ADR-0Z6Q item 15]
 QUICK_SYNC = "system:quick-sync"  # 3.6.2 [U Q879]: record-only, both levels, Windows, right after `detect`
+# 3.6.2 [U Q1146, ADR-E30T]: the Quick Sync rate rows of full, each system: the cases in order, the rows of a case
+QUICK_SYNC_RATE_CASES = (("YUY2", 1280, 720), ("NV12", 1280, 720), ("YUY2", 1920, 1080), ("NV12", 1920, 1080))
+QUICK_SYNC_RATE_SUFFIXES = (("30", "@30"), ("60", "@60"), ("max", ":max"))  # (key of the product result, suffix)
+QUICK_SYNC_LATE_MAX = 1  # `details.limits` `quick_sync_late_max`: not calibrated
+QUICK_SYNC_RATE_SECONDS = 25  # the plan adds this to full (16)
+
+
+def quick_sync_rate_names(case) -> list:
+    """The three rows of one case of the rate check, in the order of `QUICK_SYNC_RATE_SUFFIXES`."""
+    fmt, width, height = case
+    return [f"system:quick-sync-rate:{fmt}:{width}x{height}{suffix}" for _, suffix in QUICK_SYNC_RATE_SUFFIXES]
+
+
+QUICK_SYNC_RATE = tuple(name for case in QUICK_SYNC_RATE_CASES for name in quick_sync_rate_names(case))
 TAKE = tuple(f"group:take:{c}" for c in ("finished", "csv-rows", "no-missing", "frame-count", "rate"))
 # with the retry alone of 4.2; the quick checks of 3.6.11 and 3.6.12 (Q822)
 QUICK_NOT_BUILT = ("group:open", "system:recording-space", "system:memory", "system:camera-access", "group:in-step",
@@ -81,7 +95,7 @@ REASON_CODES = (
     "too-few-frames", "frame-not-decodable", "fat-disk", "disk-stall", "write-error", "clock-base-differs",
     "clock-unknown", "sample-after-arrival", "sample-too-early", "sequence-unreliable", "no-sequence", "has-sequence", "frame-gaps",
     "gate-check-failed", "gate-check-not-run", "no-manual-exposure", "prior-failure", "prior-check-failed",
-    "camera-wedged", "camera-not-restored", "not-deleted", "no-frame",
+    "camera-wedged", "camera-not-restored", "not-deleted", "no-frame", "no-quick-sync", "frames-late",
     # the product failure codes of unix-capture.md 4.6.3 that a failed open gives as its reason
     "not-found", "no-access", "no-permission", "usb-bandwidth", "no-mode", "below-floor", "open-failed",
     "first-frame-timeout", "not-ready", "control-failed", "device-removed", "stalled",
@@ -189,8 +203,10 @@ def planned_checks(level: str, units: list, backend: str) -> list:
     for lab, _, module in units:
         models.setdefault(lab.rsplit(".", 1)[0], module)
     out = [("detect", None)]
-    if backend == "media-foundation":  # 3.6.2 [U Q879]: the product runs the check only for this source
+    if backend == "media-foundation":  # 3.6.2 [U Q879]: the row stays on this source only
         out.append((QUICK_SYNC, None))
+    if level == "full":  # 3.6.2 [U Q1146]: each system
+        out += [(name, None) for name in QUICK_SYNC_RATE]
     for step in ("detect", "open", "ready", "settings"):
         out += [(name, module) for _, module, names in by_unit for name in names[step]]
     if units:
@@ -243,7 +259,7 @@ def seconds_estimate(level: str, cameras: int, models: int) -> int:
     """4.7 for quick (0 with no camera to check); 16 for full."""
     if level == "quick":
         return min(30, -(-(80 + cameras) // 4) + 10) if cameras else 0
-    return 265 + 100 * models
+    return 265 + QUICK_SYNC_RATE_SECONDS + 100 * models
 
 
 # ----- the block of the OpenCV source (10.8) -----

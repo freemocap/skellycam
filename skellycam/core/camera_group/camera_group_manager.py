@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import multiprocessing
-import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -13,7 +12,6 @@ from skellycam.core.camera.capture.modes import (
     FLOOR_FPS,
     NO_FLOOR_MODE,
     NO_USABLE_MODE,
-    RAW_FORMATS,
     choose_mode,
     group_rate_problem,
     mixed_rate_text,
@@ -24,8 +22,6 @@ from skellycam.core.camera.capture.modes import (
     small_request_text,
 )
 from skellycam.core import capture_timings
-from skellycam.core.camera.camera_worker import select_capture_source
-from skellycam.core.camera.capture import encoder as capture_encoder
 from skellycam.core.camera.capture import restore_store as restore_files
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
@@ -71,10 +67,6 @@ class CameraGroupManager:
         default_factory=dict
     )
     _log_capture_times: bool = False  # capture-timings.md 2: the one switch of the app
-    quick_sync: bool | None = None  # windows-capture.md 13.2 [3WCA 6]: the one Quick Sync check of the app run
-    _quick_sync_lock: object = field(default_factory=threading.Lock)  # 22.7 item 8: one check at a time
-    encoder_failed: set = field(default_factory=set)  # 22.2 [U Q886]: cameras that fell back from Quick Sync
-    _last_statuses: dict = field(default_factory=dict)  # camera_id -> its status of the newest group (Q886)
 
     @property
     def log_capture_times(self) -> bool:
@@ -91,17 +83,8 @@ class CameraGroupManager:
     def _write_switch(self, group) -> None:
         cameras = group.cameras
         statuses = {**cameras.removed_statuses, **cameras.orchestrator.camera_statuses}
-        for camera_id, status in statuses.items():
-            # 22.2 [U Q886]: a fallback in the status of this group or of the last group (its shared value stays
-            # readable after its close) keeps the camera on cv2 for the app run
-            if any(known is not None and known.encoder_failed.value
-                   for known in (self._last_statuses.get(camera_id), status)):
-                self.encoder_failed.add(camera_id)
-            self._last_statuses[camera_id] = status
+        for status in statuses.values():
             status.log_capture_times.value = self._log_capture_times
-            status.quick_sync.value = bool(self.quick_sync)  # 13.2: each camera process gets the result
-            if camera_id in self.encoder_failed:  # only True: a fallback that lands meanwhile is never reset
-                status.encoder_failed.value = True
 
     def capture_timings(self) -> dict:
         """capture-timings.md 6.3: the newest summary of each camera of each open group, at most 3 s old. It reads no
@@ -224,12 +207,6 @@ class CameraGroupManager:
         if camera_group is not None:
             camera_group.adopt_search_results()
         warnings, rates_known = self._check_request(camera_configs, camera_group)
-        if self.quick_sync is None and self._opens_raw(camera_configs):
-            # 13.2: only for a request that the check accepts; the check runs again after the wait, so the check of
-            # `request_runs` and its set have no wait between them (camera-requests.md 2.4a item 7) [ZEK6 2]
-            if await asyncio.to_thread(self._check_quick_sync_once) and camera_group is not None:
-                self._write_switch(camera_group)
-            warnings, rates_known = self._check_request(camera_configs, camera_group)
         before, counts = {}, {}  # camera-requests.md 2.4a [ADR-1T0S]: for the fall back to 30 fps
         if camera_group is not None:  # camera-requests.md 1.5 [AC5B]: each apply request of the user clears them
             camera_group.request_runs = True  # 2.4a item 7: no wait since the check
@@ -308,32 +285,6 @@ class CameraGroupManager:
                 warnings.append(dict(kind="mixed_rate", camera_ids=sorted(rates), text=text))
                 logger.warning(text)
         return camera_group, failures, warnings
-
-    def _check_quick_sync_once(self) -> bool:
-        """22.7 item 8 [VTW3 17]: one check child for each app run. A second request waits here for the answer of the
-        first. Returns whether this call ran the check (then its request writes the switch)."""
-        with self._quick_sync_lock:  # a thread lock: the worker thread holds it, so it binds to no event loop
-            if self.quick_sync is not None:
-                return False
-            self.quick_sync = capture_encoder.quick_sync_works()
-            return True
-
-    def _opens_raw(self, camera_configs: CameraConfigs) -> bool:
-        """13.2 [3WCA 6]: a request with a camera of the Media Foundation source that opens YUY2 or NV12 (also by
-        22.2 [Q807]). The detection of the OpenCV source has no `capture_modes` (22.2 [V5])."""
-        if self.source_factory is None and select_capture_source() == "opencv":
-            return False
-        for camera_id, config in camera_configs.items():
-            info = self.detected_cameras.get(camera_id)
-            if not config.use_this_camera or info is None or not info.capture_modes:
-                continue
-            try:
-                mode = choose_mode(native_from_capture_modes(info.capture_modes), _request(camera_id, config))
-            except CaptureFailure:
-                continue
-            if mode.format in RAW_FORMATS:
-                return True
-        return False
 
     def _check_request(self, camera_configs: CameraConfigs, camera_group: CameraGroup | None) -> tuple[list, bool]:
         """The whole-request check of 8.3: 422 by content (7.5, U11), then 409 by the camera states.

@@ -90,6 +90,8 @@ The common codes of the contract keep the meaning of the contract (section 5.3):
 | `stream-error` | The stream gave an error. |
 | `format-changed` | The format changed during the stream. |
 | `no-jpeg` | The Quick Sync check gave no JPEG (`numbers.failure` of `system:quick-sync`). |
+| `no-quick-sync` | The Quick Sync JPEG encoder does not open on this system, so its rate rows cannot run (`system:quick-sync-rate:...`). |
+| `frames-late` | Too many frames came out of Quick Sync later than two frame periods after they were due, or never (`system:quick-sync-rate:...`). |
 | `<ExceptionClass>` | A step raised an exception of this class. The report never holds the message. |
 
 ## Notice codes
