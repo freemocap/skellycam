@@ -60,6 +60,7 @@ class RecordingListEntry(BaseModel):
     duration_seconds: Optional[float] = None
     fps: Optional[float] = None
     needs_new_player: bool = False
+    open_error: Optional[str] = None  # the text that the UI shows instead of an open (recorder.md 10 item 14)
 
 
 # ---------------------------------------------------------------------------
@@ -78,13 +79,17 @@ def _new_take_manifest(recording_path: Path) -> dict | None:
     return None
 
 
+def _renamed_text(manifest: dict) -> str | None:
+    """The convert text for a take with the old in-file name (recorder.md 6.10), else None."""
+    return RENAMED_TAKE if manifest.get(OLD_FIELD) == "recording_manifest" else None
+
+
 def _refuse_new_take(recording_path: Path) -> None:
     """Today's player cannot play a new take: the old video endpoints give 409 (recorder.md 10 item 14). A take
     with the old in-file name gets the text that tells how to convert it (6.10)."""
     manifest = _new_take_manifest(recording_path)
     if manifest is not None:
-        renamed = manifest.get(OLD_FIELD) == "recording_manifest"
-        raise HTTPException(status_code=409, detail=RENAMED_TAKE if renamed else NEEDS_NEW_PLAYER)
+        raise HTTPException(status_code=409, detail=_renamed_text(manifest) or NEEDS_NEW_PLAYER)
 
 
 def _resolve_recording_path(
@@ -201,7 +206,8 @@ def list_recordings(
             entries.append(RecordingListEntry(
                 name=child.name, path=str(child), video_count=len(manifest.get("cameras") or []),
                 total_size_bytes=_get_total_size(media) if media.is_dir() else 0,
-                created_timestamp=_get_created_timestamp(child), needs_new_player=True))
+                created_timestamp=_get_created_timestamp(child), needs_new_player=True,
+                open_error=_renamed_text(manifest)))
             continue
         try:
             video_folder = _find_video_folder(child)
