@@ -65,6 +65,7 @@ These entries are `accepted`.
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [EK5S](entries/EK5S-choices-of-the-media-foundation-default-lane.md) | Choices of the Media Foundation default lane: no fallback, no new hint, T-CAP-179 on each OS, OpenCV test sessions ask for OpenCV, no packaging or docs change | accepted |
 | [B4CD](entries/B4CD-choices-of-the-second-ui-review-lane-a.md) | Choices of lane A of the second UI review: the layer installs itself, DOM copies, shade on the settings toggle only, `openCameraSettingsFrom`, `fitWidest` | accepted |
+| [4SXX](entries/4SXX-decisions-of-the-user-on-the-boxes-and-the-camera-list.md) | Q1087 to Q1089: no close button on the two boxes; the camera list scrolls under a fixed header; the gear stays at the right, chips wrap | accepted |
 
 ### Proposed
 
@@ -99,6 +100,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | `capture` | proposed |
 | [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, carried failures at a reopen, Q1053 configs | `skellycam_ui` | proposed |
+| [60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md) | Choices of the boxes and camera list lane: close only with `onClose`, `ConnectionPrompts`, the list box scrolls, gear in the flow, test sizes | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

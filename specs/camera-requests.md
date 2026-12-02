@@ -46,7 +46,8 @@ Marks:
   [`certify.md`](certify.md).
 - **[UI 11-20]**: a decision of the user of 2026-11-20 on the UI, relayed by the supervisor, that
   this spec must agree with. [ADR-F2KY](../decisions/entries/F2KY-rulings-of-the-user-after-the-third-consistency-check.md) holds it, or cites the entry that holds it (section 6).
-- **[U Qn]**: decision Qn of the user of 2026-12-01 on the tick-to-open choices ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)).
+- **[U Qn]**: decision Qn of the user of 2026-12-01 on the tick-to-open choices ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)),
+  and Q1087 to Q1089 on the boxes and the camera list ([ADR-4SXX](../decisions/entries/4SXX-decisions-of-the-user-on-the-boxes-and-the-camera-list.md)).
 - **[cap x.y]**: section x.y of [`windows-capture.md`](windows-capture.md). **[Dn]**, **[Un]**,
   **[Wn]**: the marks of that spec.
 - **[M file]**: measured; the file holds the result. Each such file is on branch `dom/research` at
@@ -720,6 +721,20 @@ What the OpenCV source can do:
   icon while its box is open. While the box is open, the button has the pressed shade (`activated`)
   and `aria-expanded="true"`. Both go when the box closes. One camera settings box is open at a time,
   from a row or from a tile (`openCameraSettingsId` of the UI slice) [Q1050 of ADR-H6MG].
+- The boxes "Connecting..." (also in its state "Service Unavailable") and "Connect Cameras" of
+  `BasePanelLayout.tsx` (`ConnectionPrompts.tsx`) have no close button [U Q1087]. `PromptTooltip` shows its close button only when its
+  caller gives `onClose`. Thus a box with a working close keeps it, for example the sync info of the player
+  [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed].
+- The camera list scrolls inside the sidebar. The header (the count, the rate selector, the buttons) stays
+  fixed [U Q1088]. The lines under the header (the rate note and reason, the warning line, the error line)
+  also stay fixed. Only `.camera-list-container` scrolls. A row that gets the keyboard focus scrolls into view
+  [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed].
+- The settings button of a camera row always stays visible at the right of the row, fully inside the
+  sidebar, at each window width. No chip covers it. The chips (USB, size, rotation, MJPG, exposure,
+  warnings) wrap to a second line [U Q1089]. The button is at the right end of the first line, after the
+  name. The name takes the room that is left, and an ellipsis ends it when it does not fit. In the Tab order,
+  the checkbox comes first, then the settings button
+  [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed].
 - The drop-downs of the camera settings box (`NameDropdownSelector.tsx`): the button and the open
   list are as wide as the widest option, whatever option is selected. No option text is cut
   [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md).
@@ -1071,6 +1086,9 @@ the text of a slow camera.
 | T-REQ-123 | ui-browser | Tick camera 3 while three cameras are open; Close All while its open is held; release it after the close; Connect cameras 0 to 2; tick camera 3. | The answer that came after the close changes nothing: the last tick sends an open of camera 3 (1.8). |
 | T-REQ-124 | ui-browser | Tick camera 3; release the open; then a live state that is older than the answer (no camera 3); untick camera 3. | The untick sends a close of camera 3: a live state that does not agree with the answer does not replace it (1.8) [U Q1077]. |
 | T-REQ-125 | ui-unit, ui-browser | `keepTicks(detected, current)`; in the page `camera-list`, Detect held while three cameras are open; tick camera 3 during it; then release Detect. | The ticks of the current list stay over the ticks of the detection; no apply goes while Detect runs; after it, one request opens camera 3, which stays ticked (1.8). |
+| T-REQ-128 | ui-browser | The page `camera-list` with eight fake cameras in a group, `ready`, camera 1 with an `add_light` warning. Windows 1280 px wide and 900, 700, 600 and 500 px high, and 800 px wide and 600 and 500 px high. For each row: the mouse wheel over the list until the row is in it. Then a focus (`focus()`) of the checkbox of row 0 and of the settings button of row 7. | Each row comes into the box of the list, and `elementFromPoint` at the centre of its checkbox and of its settings button gives that element; the header and each of its buttons keep their boxes (within 0.5 px), and the centre of each button gives that button; the focused element is in the box of the list (1.8) [U Q1088] [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed]. |
+| T-REQ-129 | ui-browser | The page `camera-list` of T-REQ-128 at 1280, 1024 and 800 px wide (800 px is the smallest window of `window-manager.ts`), 900 px high; each row scrolled into view in turn. | The settings button of each row is inside the row and the sidebar panel, its right edge is within 12 px of the right edge of the row, and `elementFromPoint` at its centre gives it; no chip overlaps it or the name; each chip is inside the row and the panel and is not cut (`scrollWidth` not more than `clientWidth`); at least 48 px of the name shows (1.8) [U Q1089] [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed]. |
+| T-REQ-130 | ui-browser | The page `camera-list`: the boxes of `BasePanelLayout.tsx` (`ConnectionPrompts` of `skellycam-ui/src/layout/ConnectionPrompts.tsx`) in the states "Connecting...", "Service Unavailable" and "Connect Cameras"; then the prompt of T-REQ-107, which has an `onClose`. | Each of the three boxes shows with no close button (no `.close-icon`, no `.icon-button`); the prompt has its close button, and a click on it removes the prompt (1.8) [U Q1087] [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed]. |
 | T-REQ-74 | fake | One fake in `AUTO` at 30 fps; connect; then a reopen by a size change and a reopen by a rate change (each in the same camera process), "apply again" after a fail (a new camera process), and an unselect and a reselect. | `exposure_search.count` is 1, 2, 3, 4, 5 after each search; it never goes back to 1 while the group runs; a new group starts at 1 (1.5). |
 | T-REQ-75 | fake | Step 7b (it needs the clamp in the source, 1.1). A native fake whose exposure route has no time unit (`exposure_unit` `native`), with a brightness model; connect in `AUTO`; then apply `MANUAL` with `exposure` -7, then with 2. | The search sets the steps 0 to 7 in order and stores a step; the status reports `exposure_unit` `native`; `MANUAL -7` stores the step 5; `MANUAL 2` stores the step 2 (1.1, 1.3). |
 | T-REQ-28 | ui-unit | `labelText` with the text `Camera a1b2: add light. ...` and the list where a1b2 is number 2, "Logitech C922"; a text with two IDs; the cases of today's `camera-labels.test.ts`. | `Camera 2 · Logitech C922: add light. ...`; each ID replaced; an unknown ID stays; no file imports `withCameraLabels` (1.8). |
