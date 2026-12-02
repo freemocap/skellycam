@@ -366,3 +366,46 @@ async def test_t_cap_198_register_and_unregister_against_the_real_cfgmgr32(caplo
     assert codes["register"] == 0 and codes["handle"], codes
     assert codes["unregister"] == 0
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+# ---------------------------------------------------------------------------
+# T-CAP-199: the lifespan starts the notifier and stops it first at the shutdown
+# ---------------------------------------------------------------------------
+
+async def test_t_cap_199_the_lifespan_starts_the_notifier_and_stops_it_before_the_close(monkeypatch, tmp_path):
+    """T-CAP-199, 7.6 item 7: the lifespan starts the registration before it serves, and stops it first at the
+    shutdown, before the close of the camera groups. The set-up of the lifespan is the one of test_shutdown.py."""
+    import multiprocessing
+    from unittest.mock import Mock
+
+    from fastapi import FastAPI
+
+    import skellycam.app as app_module
+
+    events = []
+
+    class Notifier:
+        def __init__(self, on_change):
+            events.append("made")
+
+        def start(self):
+            events.append("start")
+            return False
+
+        def stop(self):
+            events.append("stop")
+
+    async def close():
+        events.append("close of the groups")
+
+    for name in ("ensure_bytecode_compiled", "initialize_telemetry", "shutdown_telemetry"):
+        monkeypatch.setattr(app_module, name, lambda: None)
+    monkeypatch.setattr(app_module, "get_default_skellycam_base_folder_path", lambda: tmp_path)
+    monkeypatch.setattr(app_module, "close_camera_groups_before_exit", close)
+    monkeypatch.setattr(app_module, "DeviceNotifier", Notifier)
+    monkeypatch.setattr(app_module, "logger", Mock())
+    app = FastAPI()
+    app.state.global_kill_flag = multiprocessing.Value("b", False)
+    async with app_module.app_lifespan(app):
+        events.append("serving")
+    assert events == ["made", "start", "serving", "stop", "close of the groups"]

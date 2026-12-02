@@ -37,7 +37,7 @@ These choices wait:
     settings, because the stored settings go with the row (as at a manual Detect today).
 12. **The UI waits** while a detection or an apply runs (`loading`), and then runs one rescan. A rescan shows no
     dialog of the recording guard, and its error shows in the error line, as for Detect.
-13. **Test IDs.** T-CAP-190 to T-CAP-198 in `skellycam/tests/capture/test_device_notifications.py`; T-REQ-140 to
+13. **Test IDs.** T-CAP-190 to T-CAP-199 in `skellycam/tests/capture/test_device_notifications.py`; T-REQ-140 to
     T-REQ-144, at the end of the table of 1.11, so that the rows of another lane after T-REQ-127 do not conflict.
 
 ## Reason

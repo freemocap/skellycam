@@ -1827,6 +1827,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-196 | 3a | fake | The test app with the mock manager: `POST /camera/detect?new_only=true`, then `POST /camera/detect`; a `CameraGroupManager` after two calls of `device_changed`. | The first detection gets the last detection result as `known`, the second gets none; `to_state_dict()` has `device_changes` 2 (7.6 items 5, 6). |
 | T-CAP-197 | 3a | fake | A `CameraGroupManager` (mock worker registry) whose methods that make, change or close a group are spies; `DeviceNotifier` with `on_change` set to `device_changed`; arrivals and removals. | `device_changes` goes up once for each quiet time; no spy is called, so no camera opens, also not a failed or dead camera (7.6 item 5) [U Q1078]. |
 | T-CAP-198 | 3a | fake | Windows only: `DeviceNotifier` with the real `cfgmgr32.dll`; `start`, then `stop`. No device event is made, and no camera is opened, so the test is safe on a CI runner with no camera. | `CM_Register_Notification` returns 0 and a handle that is not null; `CM_Unregister_Notification` returns 0; `start` returns true; no WARNING line (7.6 items 2, 7). |
+| T-CAP-199 | 3a | fake | `app_lifespan` with the set-up of `test_shutdown.py` and a fake `DeviceNotifier` that records its calls; the close of the camera groups records too. | The notifier is made and started before the app serves; at the shutdown it stops first, before the close of the camera groups (7.6 item 7). Added after the code: a mutation check of item 7 found no test. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1842,7 +1843,7 @@ T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
-T-CAP-190 to T-CAP-198 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
+T-CAP-190 to T-CAP-199 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
 [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
 `skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
@@ -2139,6 +2140,7 @@ Reasons:
 | T-CAP-196 | runs | runs | runs |
 | T-CAP-197 | runs | runs | runs |
 | T-CAP-198 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-199 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
