@@ -241,6 +241,7 @@ class CameraGroupManager:
             counts = {camera_id: status.search_count.value for camera_id, status in {
                 **camera_group.cameras.orchestrator.camera_statuses, **camera_group.cameras.removed_statuses}.items()}
         started = datetime.now(timezone.utc)
+        carried = {}  # 11.3 [U Q1078]: the cameras that a carry puts into the new group, failed, never started
         if camera_group is None:
             if self.closes != closes:  # a close came during the detection: it ends this change (2.4a item 7)
                 raise RequestRefused(409, CLOSED_DURING_REQUEST)
@@ -265,6 +266,7 @@ class CameraGroupManager:
             warnings += change_warnings
         # [Z7F3]: a failed camera that the request left alone is in the answer, but it is no failure of this request
         kept = {camera_id for item in warnings if item["kind"] == "camera_not_retried" for camera_id in item["camera_ids"]}
+        kept |= set(carried)  # a carried camera takes no part in the fall back or the start_failure text [U Q1078]
         for item in clamped:  # the main process owns it (camera-requests.md 1.5)
             logger.warning(item["text"])
             warnings.append(item)
