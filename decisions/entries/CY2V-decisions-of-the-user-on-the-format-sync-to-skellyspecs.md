@@ -1,6 +1,6 @@
 # CY2V — Decisions of the user on the format sync to skellyspecs, Q1123 and Q1124
 
-**Status:** accepted, 2026-12-02 (user, Q1123 and Q1124, relayed by the supervisor).
+**Status:** absorbed into [`specs/recorder.md#0-how-to-read-this-spec`](../../specs/recorder.md#0-how-to-read-this-spec), [`specs/recorder.md#65-the-timing-sidecar-csv`](../../specs/recorder.md#65-the-timing-sidecar-csv), [`specs/recorder.md#66-the-manifest`](../../specs/recorder.md#66-the-manifest), [`specs/recorder.md#67-the-capture-info-json`](../../specs/recorder.md#67-the-capture-info-json), [`specs/recorder.md#610-a-take-with-the-old-in-file-name-the-converter`](../../specs/recorder.md#610-a-take-with-the-old-in-file-name-the-converter), [`specs/recorder.md#123-conformance-check-against-skellyspecs`](../../specs/recorder.md#123-conformance-check-against-skellyspecs), [`specs/player.md#0-how-to-read-this-spec`](../../specs/player.md#0-how-to-read-this-spec), [`specs/player.md#64-device-pairs-takes-and-counts`](../../specs/player.md#64-device-pairs-takes-and-counts), [`specs/player.md#10-host-integration-in-skellycam-ui-l1-l4-l5-agent-31`](../../specs/player.md#10-host-integration-in-skellycam-ui-l1-l4-l5-agent-31), 2026-12-02 (commit to dom/format-sync-2; was accepted, 2026-12-02 (user, Q1123 and Q1124, relayed by the supervisor)).
 
 ## Decision
 

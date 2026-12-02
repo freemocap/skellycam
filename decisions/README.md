@@ -60,7 +60,6 @@ These entries are `accepted`.
 | [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
-| [CY2V](entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md) | Q1123, Q1124: pin skellyspecs `cf6dcc2`; the in-file name `skellyspecs` in writer and reader; old takes are converted | accepted |
 
 ### Proposed
 
