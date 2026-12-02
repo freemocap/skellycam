@@ -35,7 +35,7 @@ interface PromptTooltipProps {
   buttonIcon?: string;
   onButtonClick?: () => void;
 
-  // CLOSE
+  // CLOSE: the close button shows only with an onClose (camera-requests.md 1.8)
   onClose?: () => void;
 
   // AUTO UNMOUNT
@@ -63,7 +63,7 @@ const PromptTooltip: React.FC<PromptTooltipProps> = ({
   buttonIcon = "",
   onButtonClick = () => {},
 
-  onClose = () => {},
+  onClose,
 
   __floatingOnboardingUnmount = () => {},
 
@@ -117,7 +117,7 @@ useEffect(() => {
 const handleClose = () => {
   setIsVisible(false);
 
-  onClose();
+  onClose?.();
 
   __floatingOnboardingUnmount();
 };
@@ -147,13 +147,15 @@ const handleClose = () => {
         )}
       >
         {/* CLOSE BUTTON */}
-        <div className="icon-button-holder flex flex-row pos-abs top-4 right-4 z-2">
-          <IconButton
-            icon="close-icon"
-            onClick={handleClose}
-            className="tertiary icon-size-20"
-          />
-        </div>
+        {onClose && (
+          <div className="icon-button-holder flex flex-row pos-abs top-4 right-4 z-2">
+            <IconButton
+              icon="close-icon"
+              onClick={handleClose}
+              className="tertiary icon-size-20"
+            />
+          </div>
+        )}
 
         {/* TITLE */}
         {title && (

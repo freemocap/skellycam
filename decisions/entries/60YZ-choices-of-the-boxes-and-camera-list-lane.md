@@ -19,12 +19,15 @@ lane made these further choices:
    into view: the browser does this for a focus in a scroll box, with no code.
 4. **The settings button is a flex item at the right end of the first line of the row**, not an absolute box in
    the middle of the row. The USB chip moves from the first line to the line of the other chips. The name takes the
-   room that is left and ends with an ellipsis. The Tab order stays: the checkbox, then the settings button.
+   room that is left and ends with an ellipsis. The number "Camera <n>" loses its minimum width of 72 px and does
+   not shrink, so at 800 px the name shows about 69 px, not 46 px. The Tab order stays: the checkbox, then the
+   settings button.
 5. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
    800 x 500, with twelve cameras, so that the list of the harness page overflows at 600 px high and less. The smallest window of `window-manager.ts` is 800 x 600; its page area is less
    than 600 px high, so 500 px is in the list. T-REQ-129: 1280, 1024 and 800 px wide. The settings button is "at the
    right" when its right edge is within 12 px of the right edge of the row. The name is "readable" when at least
    48 px of it shows (about six characters at 12 px).
+6. **`player.yml` also runs on `skellycam-ui/src/layout/**`**, so a change of the boxes runs T-REQ-130.
 
 ## Reason
 

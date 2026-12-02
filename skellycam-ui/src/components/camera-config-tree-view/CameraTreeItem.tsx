@@ -128,7 +128,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
                 <div
-                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 p-1", !isVirtual && "cursor-pointer", settingsOpen && "selected-camera-settings")}
+                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", settingsOpen && "selected-camera-settings")}
                     style={isVirtual ? { opacity: 0.5 } : undefined}
                     onClick={handleOpenSettings}
                     onMouseDown={e => e.stopPropagation()}
@@ -136,20 +136,16 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                 >
                     {/* Camera info row: the label "Camera <n> · <name>" */}
                     <div className="flex flex-row items-center gap-1">
-                        <p className="text sm text-gray text-nowrap" style={{ minWidth: 72 }}>Camera {camera.index}</p>
+                        <p className="text sm text-gray text-nowrap" style={{ flexShrink: 0 }}>Camera {camera.index}</p>
                         <p className="text md text-white text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             · {camera.name}
                         </p>
-                        {chip && (
-                            <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
-                        )}
-
                         <div className="flex-1" />
 
                         {!isVirtual && (
                             <button
                                 ref={settingsBtnRef}
-                                className={clsx("pos-abs top-50 right-0 button icon-button camera-settings-toggle", settingsOpen && "activated")}
+                                className={clsx("button icon-button camera-settings-toggle", settingsOpen && "activated")}
                                 aria-expanded={settingsOpen}
                                 onClick={e => {
                                     e.stopPropagation();
@@ -164,9 +160,12 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         )}
                     </div>
 
-                    {/* Config chips */}
-                    {configSummary.length > 0 && (
+                    {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
+                    {(chip || configSummary.length > 0) && (
                         <div className="flex flex-wrap gap-1">
+                            {chip && (
+                                <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
+                            )}
                             {configSummary.map(item => (
                                 <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
