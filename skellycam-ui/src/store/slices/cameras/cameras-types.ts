@@ -84,6 +84,7 @@ export interface Camera {
         supportedModes?: { width: number; height: number; framerates: number[] }[];  // the rate choice (rate-choice.ts)
         vendorId?: string;
         productId?: string;
+        needsDetect?: boolean;      // the row says that Detect is needed to read its modes (camera-requests.md 1.8)
     };
 
     // Performance metrics (optional, updated from websocket)
@@ -113,8 +114,10 @@ export interface CamerasState {
     loading: number;  // the apply requests and detections that run; isLoading is loading > 0
     closeCount: number;  // one more at each close of all cameras
     applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
-    // camera-requests.md 1.8 automatic rescan: `device_changes` of the last live state, and the count of the last rescan
+    // camera-requests.md 1.8 automatic rescan: the two counts of the last live state, and `deviceChanges` at the start
+    // of the last detection of this UI
     deviceChanges: number | null;
+    detectedChanges: number | null;
     deviceChangesSeen: number | null;
 }
 
@@ -122,7 +125,6 @@ export interface CamerasState {
 export interface DetectCamerasRequest {
     filterVirtual?: boolean;
     newOnly?: boolean;  // the automatic rescan: the server reads the modes only of new cameras (windows-capture.md 7.6)
-    deviceChanges?: number;  // the count of device changes that this rescan answers
 }
 
 export interface DetectCamerasResponse {
@@ -135,6 +137,7 @@ export interface DetectCamerasResponse {
         virtual?: boolean;
         usb_link?: string;          // the server sends it for each camera; optional only for an older server
         supported_modes?: { width: number; height: number; framerates: number[] }[];
+        needs_detect?: boolean;     // windows-capture.md 7.6 items 13, 14: a rescan did not read its modes
     }>;
 }
 

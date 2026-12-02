@@ -71,6 +71,7 @@ const initialState: CamerasState = {
     closeCount: 0,
     applyCloseCount: 0,
     deviceChanges: null,
+    detectedChanges: null,
     deviceChangesSeen: null,
 };
 
@@ -194,11 +195,10 @@ export const cameraSlice = createSlice({
     extraReducers: (builder) => {
         builder
             // ========== Detect Cameras ==========
-            .addCase(detectCameras.pending, (state, action) => {
+            .addCase(detectCameras.pending, (state) => {
                 setLoading(state, 1);
                 state.error = null;
-                const changes = action.meta.arg?.deviceChanges;  // an automatic rescan answers this count (1.8)
-                if (changes !== undefined) state.deviceChangesSeen = changes;
+                state.deviceChangesSeen = state.deviceChanges;  // each detection covers the changes so far (1.8)
             })
             .addCase(detectCameras.fulfilled, (state, action) => {
                 setLoading(state, -1);
@@ -286,9 +286,9 @@ export const cameraSlice = createSlice({
                 const live = cameraStatesFromAppState(Object.values(action.payload.state.camera_groups));
                 state.cameras.forEach(camera => Object.assign(camera, live[camera.id] ?? NOT_IN_GROUP));
                 state.selectionWaitsForState = false;  // a request that got 409 goes now (1.8)
-                // 1.8 automatic rescan: the first live state of a connection only sets the count [ADR-13D4]
+                // 1.8 automatic rescan: the two counts of the server [ADR-13D4]
                 state.deviceChanges = action.payload.state.device_changes ?? null;
-                state.deviceChangesSeen ??= state.deviceChanges;
+                state.detectedChanges = action.payload.state.detected_changes ?? null;
                 const liveIds = new Set(Object.values(action.payload.state.camera_groups).flatMap(group => Object.keys(group.configs)));
                 for (const [id, inGroup] of Object.entries(state.selectionAnswered)) {
                     if (liveIds.has(id) === inGroup) delete state.selectionAnswered[id];  // the live state agrees
@@ -325,6 +325,7 @@ export const cameraSlice = createSlice({
             .addCase(serverDisconnected, (state) => {
                 clearSelection(state);
                 state.deviceChanges = null;
+                state.detectedChanges = null;
                 state.deviceChangesSeen = null;
                 state.cameras.forEach(camera => {
                     Object.assign(camera, NOT_IN_GROUP);

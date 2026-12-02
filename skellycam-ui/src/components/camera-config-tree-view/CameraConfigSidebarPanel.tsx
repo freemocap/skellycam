@@ -85,12 +85,14 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // so that an apply that this render started blocks it (camera-requests.md 1.8) [ADR-13D4].
     const store = useStore<RootState>();
     const deviceChanges = useAppSelector((state) => state.cameras.deviceChanges);
+    const detectedChanges = useAppSelector((state) => state.cameras.detectedChanges);
     useEffect(() => {
         const now = store.getState();
-        if (autoRescanDue(now.cameras.deviceChanges, now.cameras.deviceChangesSeen, now.cameras.loading > 0 || now.recording.isRecording)) {
-            dispatch(detectCameras({ filterVirtual: true, newOnly: true, deviceChanges: now.cameras.deviceChanges! }));
+        const { deviceChanges: changes, detectedChanges, deviceChangesSeen, loading } = now.cameras;
+        if (autoRescanDue(changes, detectedChanges, deviceChangesSeen, loading > 0 || now.recording.isRecording)) {
+            dispatch(detectCameras({ filterVirtual: true, newOnly: true }));
         }
-    }, [deviceChanges, isLoading, isRecording, store, dispatch]);
+    }, [deviceChanges, detectedChanges, isLoading, isRecording, store, dispatch]);
 
     // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
     // name, so open cameras are not closed or reopened. Disabled during a recording (ADR-F2KY), so no recording guard.

@@ -109,6 +109,7 @@ export const detectCameras = createAsyncThunk<
                     supportedModes: serverCamera.supported_modes,
                     vendorId: serverCamera.vendor_id,
                     productId: serverCamera.product_id,
+                    needsDetect: Boolean(serverCamera.needs_detect),
                 },
                 metrics: existing?.metrics,
             };
