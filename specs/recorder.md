@@ -760,11 +760,18 @@ the old name are converted, not read as they are (Q1124,
 - The converter does not read or change a camera file or an audio file (`.mkv`, `.m4a`). The format
   writes no name in the media: no golden camera file changed in the rename of the format. The
   converter ignores `.processing.lock` and each `.tmp` file [SFF-790].
-- When another file of the take holds the bytes `skellyfileformat` (for example a Parquet or a
-  journal), the converter refuses the take before any write, and names the file.
+- When another file of the take holds the old name as a format field, the converter refuses the take
+  before any write, and names the file. A format field is a JSON member name `"skellyfileformat"`, or
+  a line that starts with `# skellyfileformat=` (for example the header of a journal). The old name
+  in a value, for example in a recording name or a path, is not a format field. The converter
+  searches such a file in parts of 1 MiB, so a large file needs no large memory.
+- When a file to change is read-only, the converter refuses the take before any write, and names
+  the file.
 - Each change is a whole-file write (6.8), under the lock of 6.8. After a crash, each file is old or
   new. The manifest is written last, so the take keeps the old name until the last write, and a new
-  run completes it. When `.processing.lock` is missing, the converter makes the empty file.
+  run completes it. When `.processing.lock` is missing and the take has a change, the converter makes
+  the empty file. A run with no change, and a run that does not get the lock, do not change the lock
+  file.
 - `--dry-run` lists the changes and writes nothing.
 - The report has a block for each take: the folder and `converted`, `would convert`,
   `already converted`, `refused: <reason>` or `failed: <error>` (an error of the operating system
@@ -1403,10 +1410,12 @@ commit, with the connection tests of 12.2, does these steps:
     the same text for such a take. The mark never blocks opening: when the new player exists, the UI
     sends a new-format folder to it before any call to the old video endpoints [agent 33]. Old
     recordings do not change. A folder whose manifest has `"skellyfileformat": "recording_manifest"`
-    is a take with the old in-file name (6.10). It gets the same list entry. The two old video
-    endpoints give HTTP 409 with the text "This take was recorded before the format was renamed to
+    is a take with the old in-file name (6.10). It gets the same list entry, and its member
+    `open_error` holds the text "This take was recorded before the format was renamed to
     skellyspecs. Convert it with `python -m skellycam.core.take_recorder.convert_old_name <take
-    folder>`, then open it again." The UI shows the text as the error of the open
+    folder>`, then open it again." `open_error` is null in each other entry. The two old video
+    endpoints give HTTP 409 with the same text for such a take. The text is in one place, the
+    constant `RENAMED_TAKE` of the playback router. The UI shows it as the error of the open
     (`specs/player.md` 10).
 15. **Deletions** of 8.3, after a search for each caller.
 
@@ -1554,10 +1563,12 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 | T-REC-51 | connection | A take ends with a write error; no stop request; then a record start. | `take_state` stays `"ended_with_error"` until the record start, which gives `"recording"` and `ended_take_summary` null; a stop request after that ends the new take normally; a record start that gets 409 before it, or that fails after `start_take` (HTTP 500), keeps `"ended_with_error"` and the summary (8.4). |
 | T-REC-49 | connection | List the playback recordings with one old recording and one new take; ask for the videos of the new take. | Both are listed; the new take has `needs_new_player: true`; the old video list endpoint gives HTTP 409 with the mark text for it; no endpoint of the take folder itself is blocked [C7]. |
 | T-REC-52 | unit | Write a take with two cameras. | The first member of the manifest and of the capture info is `skellyspecs`; the first line of each sidecar is `# skellyspecs=video_timing`; no file of the take holds the bytes `skellyfileformat` [SFF-702, SFF-742, CY2V]. |
-| T-REC-53 | unit | List the playback recordings with a take whose manifest has `skellyfileformat`; ask for its video list and a stream. | The take is listed with `needs_new_player: true`; both endpoints give HTTP 409 with the text of 10 item 14 (6.10). |
+| T-REC-53 | unit | List the playback recordings with a take whose manifest has `skellyfileformat` and a take of the new name; ask for the video list and a stream of the first. | Both are listed with `needs_new_player: true`; the first has `open_error` with the text of 10 item 14, the second `open_error` null; both endpoints give HTTP 409 with that text (6.10). |
 | T-REC-54 | unit | Write a take through the old code path (the field `skellyfileformat`), then convert it. | Each JSON and CSV file differs only in the name, and the manifest also in the `sha256` of the capture info, which is the SHA-256 of the new file; the camera files are unchanged; the take passes the checks of T-REC-14, T-REC-17, T-REC-52 and of the strict sidecar read; the report says `converted` (6.10). |
 | T-REC-55 | unit | Convert an old take with `--dry-run`; convert it; convert it again; convert a take whose sidecars and capture info are new and whose manifest is old (a crash). | The dry run lists the files and changes no byte; the second run says `already converted` and changes nothing; the crash case ends as a full conversion, with the `sha256` of the new capture info (6.10). |
-| T-REC-56 | unit | Convert: a missing folder; a folder with no manifest; a manifest that does not parse; a manifest of another kind; an old take that also holds a Parquet file with the bytes `skellyfileformat`; an old take with a `sha256` that did not match. | Each of the first five is refused with its reason, exit code 1, and no file changes; the last converts and keeps that `sha256`, and the report names it (6.10). |
+| T-REC-56 | unit | Convert: a missing folder; a folder with no manifest; a manifest that does not parse; a manifest of another kind; an old take that also holds a journal whose header has the member `skellyfileformat`; an old take whose capture info is read-only; an old take with a `sha256` that did not match. | Each of the first six is refused with its reason (the journal and the read-only file are named), exit code 1, and no file changes; the last converts and keeps that `sha256`, and the report names it (6.10). |
+| T-REC-57 | unit | An old take whose recording name and folder name hold the text `skellyfileformat`: convert it, convert it again, a dry run; a second such take whose conversion stops after its first file write (a crash), then a run. | The first run converts; the second run and the dry run say `already converted` with exit code 0 and change nothing; the crashed take ends as a full conversion (6.10). |
+| T-REC-58 | unit | A converted take: a run, and a run while another handle holds the lock; an old take with a file of 3 MiB that holds the field `"skellyfileformat":` across a 1 MiB boundary, and one with a 3 MiB file that holds the text only in a value; a whole read of each large file fails. | The two runs do not change the lock file (size and time); the run with the held lock says `failed:`; the first old take is refused and names the large file; the second converts (6.10). |
 
 ### 12.3 Conformance check against skellyspecs
 
@@ -1646,7 +1657,7 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 | C5 | T-REC-21, T-REC-22, T-REC-48 |
 | C6 | T-REC-21, T-REC-22, T-REC-48 |
 | C7 | T-REC-49, T-REC-53 |
-| Q1123, Q1124 ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)) | T-REC-37, T-REC-52 to T-REC-56 |
+| Q1123, Q1124 ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)) | T-REC-37, T-REC-52 to T-REC-58 |
 | 8.4 ([ADR-H0BQ](../decisions/entries/H0BQ-user-rulings-of-the-spec-integration.md)) | T-REC-50, T-REC-51 |
 
 ### 12.5 Format rules to tests
@@ -1675,11 +1686,11 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 
 | Kind | Tests |
 |---|---|
-| unit | 38 (T-REC-01 to T-REC-15, T-REC-17 to T-REC-20, T-REC-22, T-REC-23, T-REC-25 to T-REC-29, T-REC-31 to T-REC-37, T-REC-52 to T-REC-56) |
+| unit | 40 (T-REC-01 to T-REC-15, T-REC-17 to T-REC-20, T-REC-22, T-REC-23, T-REC-25 to T-REC-29, T-REC-31 to T-REC-37, T-REC-52 to T-REC-58) |
 | process | 5 (T-REC-16, T-REC-21, T-REC-24, T-REC-30, T-REC-KILL) |
 | benchmark | 3 (T-REC-STALL, T-REC-FSYNC, T-REC-GIL) |
 | connection | 12 (T-REC-40 to T-REC-51) |
-| All | 58 |
+| All | 60 |
 
 The short pass parts of T-REC-STALL also run in CI (12.1). T-REC-38 and T-REC-39 are not used, so
 that the connection tests keep their numbers.

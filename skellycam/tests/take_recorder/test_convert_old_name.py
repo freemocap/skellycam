@@ -1,4 +1,4 @@
-"""T-REC-54 to T-REC-56: the converter of a take with the old in-file name (specs/recorder.md, 6.10;
+"""T-REC-54 to T-REC-58: the converter of a take with the old in-file name (specs/recorder.md, 6.10;
 ADR-CY2V Q1124).
 
 Each old take comes from the old code path (`rec_api.old_name_take`). No test runs on a real recording.
@@ -6,8 +6,12 @@ Each old take comes from the old code path (`rec_api.old_name_take`). No test ru
 
 import hashlib
 import json
+import os
+import re
+import stat
 import subprocess
 import sys
+from pathlib import Path
 
 from skellycam.tests.take_recorder import sidecar_check
 from skellycam.tests.take_recorder.children import REPO_ROOT
@@ -17,6 +21,8 @@ from skellycam.tests.take_recorder.test_take_level import INFO_MEMBERS, MANIFEST
 NEW_FIELD = "skellyspecs"
 MANIFEST = "recording_manifest.json"
 INFO = "take_info.json"
+OLD_AS_FIELD = re.compile(rb'"skellyfileformat"\s*:|(?:^|\n)# skellyfileformat=')  # a format field, not a value
+MiB = 1 << 20
 
 
 def convert(*args):
@@ -35,19 +41,19 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def expected_after(before):
+def expected_after(before, info=INFO):
     """Each file of an old take after the conversion of 6.10: the name, and the `sha256` of the capture info."""
     after = dict(before)
-    after[INFO] = before[INFO].replace(b'"skellyfileformat"', b'"skellyspecs"', 1)
+    after[info] = before[info].replace(b'"skellyfileformat"', b'"skellyspecs"', 1)
     for path, data in before.items():
         if path.endswith(".csv"):
             after[path] = data.replace(b"# skellyfileformat=", b"# skellyspecs=", 1)
     after[MANIFEST] = (before[MANIFEST].replace(b'"skellyfileformat"', b'"skellyspecs"', 1)
-                       .replace(sha(before[INFO]).encode(), sha(after[INFO]).encode()))
+                       .replace(sha(before[info]).encode(), sha(after[info]).encode()))
     return after
 
 
-def assert_reads_as_new(folder, frames):
+def assert_reads_as_new(folder, frames, info_name=INFO):
     """The checks of a newly written take: T-REC-14 and T-REC-17 members and JSON form, T-REC-52, the strict
     sidecar read, and the playback router of T-REC-49 (a take of the new format)."""
     from fastapi import FastAPI
@@ -56,18 +62,18 @@ def assert_reads_as_new(folder, frames):
     from skellycam.api.http.playback.playback_router import NEEDS_NEW_PLAYER, playback_router
 
     manifest = json.loads((folder / MANIFEST).read_bytes())
-    info = json.loads((folder / INFO).read_bytes())
+    info = json.loads((folder / info_name).read_bytes())
     assert list(manifest) == MANIFEST_MEMBERS and manifest[NEW_FIELD] == "recording_manifest"
     assert list(info) == INFO_MEMBERS and info[NEW_FIELD] == "capture_info"
-    assert manifest["files"][0]["sha256"] == sha((folder / INFO).read_bytes())
-    assert json_form_faults(folder / MANIFEST) == [] and json_form_faults(folder / INFO) == []
+    assert manifest["files"][0]["sha256"] == sha((folder / info_name).read_bytes())
+    assert json_form_faults(folder / MANIFEST) == [] and json_form_faults(folder / info_name) == []
     sidecars = sorted((folder / MEDIA).glob("*.csv"))
     assert len(sidecars) == 2
     for path in sidecars:
         read = sidecar_check.read(path)
         assert read.header_order == list(sidecar_check.HEADER_KEYS) and read.header[NEW_FIELD] == "video_timing"
         assert read.bad_row is None and read.end is not None and len(read.rows) == frames
-    assert [p for p, data in contents(folder).items() if OLD_FIELD.encode() in data] == []
+    assert [p for p, data in contents(folder).items() if OLD_AS_FIELD.search(data)] == []
     app = FastAPI()
     app.include_router(playback_router, prefix="/skellycam")
     videos = TestClient(app).get(f"/skellycam/playback/{folder.name}/videos",
@@ -142,8 +148,9 @@ def test_t_rec_55_dry_run_second_run_and_a_crash(tmp_path, runs, monkeypatch):
 
 def test_t_rec_56_refusals_and_a_stale_sha(tmp_path, runs, monkeypatch):
     """T-REC-56 (6.10): a missing folder, no manifest, a manifest that does not parse, a manifest of another
-    kind and an old take with another file that holds the old bytes are refused, with exit code 1 and no file
-    changed; an old take whose `sha256` did not match converts, keeps that `sha256` and names it."""
+    kind, an old take with a journal whose header has the member `skellyfileformat` and an old take whose capture
+    info is read-only are refused, with exit code 1 and no file changed; an old take whose `sha256` did not match
+    converts, keeps that `sha256` and names it."""
     missing = tmp_path / "missing"
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -153,23 +160,28 @@ def test_t_rec_56_refusals_and_a_stale_sha(tmp_path, runs, monkeypatch):
     other = tmp_path / "other"
     other.mkdir()
     (other / MANIFEST).write_bytes(json.dumps({OLD_FIELD: "capture_info", "take_uuid": "0" * 32}).encode())
-    parquet = old_name_take(tmp_path / "parquet", runs, monkeypatch).folder
-    (parquet / "parquet_data.parquet").write_bytes(b"PAR1 key=skellyfileformat PAR1")
+    journal = old_name_take(tmp_path / "journal", runs, monkeypatch).folder
+    (journal / "take_realtime_journal.bin").write_bytes(b'{"skellyfileformat": "realtime_journal"}\n\x00\x01')
+    readonly = old_name_take(tmp_path / "readonly", runs, monkeypatch).folder
     stale = old_name_take(tmp_path / "stale", runs, monkeypatch).folder
     stale_sha = sha((stale / INFO).read_bytes())
     (stale / MANIFEST).write_bytes((stale / MANIFEST).read_bytes().replace(stale_sha.encode(), b"0" * 64))
-    folders = [missing, empty, broken, other, parquet, stale]
+    folders = [missing, empty, broken, other, journal, readonly, stale]
     before = {f: contents(f) if f.is_dir() else None for f in folders}
     stale_before = before[stale]
 
-    code, lines = convert(*folders)
+    os.chmod(readonly / INFO, stat.S_IREAD)
+    try:
+        code, lines = convert(*folders)
+    finally:
+        os.chmod(readonly / INFO, stat.S_IREAD | stat.S_IWRITE)
     assert code == 1, lines
     heads = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines if not line.startswith(" ")}
-    reasons = {missing: "not a folder", empty: "no recording_manifest.json", broken: "does not parse",
-               other: "not a take", parquet: "parquet_data.parquet"}
-    for folder, reason in reasons.items():
+    reasons = {missing: ["not a folder"], empty: ["no recording_manifest.json"], broken: ["does not parse"],
+               other: ["not a take"], journal: ["take_realtime_journal.bin"], readonly: [INFO, "read-only"]}
+    for folder, words in reasons.items():
         head = heads[str(folder)]
-        assert head.startswith("refused: ") and reason in head, (folder.name, head)
+        assert head.startswith("refused: ") and all(w in head for w in words), (folder.name, head)
         assert (contents(folder) if folder.is_dir() else None) == before[folder], f"{folder.name} did not change"
     assert heads[str(stale)] == "converted", lines
     after = contents(stale)
@@ -177,3 +189,93 @@ def test_t_rec_56_refusals_and_a_stale_sha(tmp_path, runs, monkeypatch):
     expected = expected_after(stale_before)  # its manifest holds no sha of the old capture info to replace
     assert after == expected
     assert any(line.startswith(f"  {MANIFEST}: ") and "did not match" in line and INFO in line for line in lines), lines
+
+
+def test_t_rec_57_a_take_named_with_the_old_text(tmp_path, runs, monkeypatch):
+    """T-REC-57 (6.10): the recording name and the folder name hold `skellyfileformat`, so the manifest holds it in
+    values. The first run converts; the second run and a dry run say `already converted`, exit 0, and change
+    nothing; a take of that name whose run stops after its first file write ends as a full conversion."""
+    name = "skellyfileformat_take"
+    info = f"{name}_info.json"
+    folder = old_name_take(tmp_path / name, runs, monkeypatch, name=name).folder
+    old = contents(folder)
+    assert json.loads(old[MANIFEST])["recording_name"] == name
+    code, lines = convert(folder)
+    assert code == 0 and lines[0] == f"{folder}: converted", lines
+    assert contents(folder) == expected_after(old, info)
+    converted, names = contents(folder), tree(folder)
+    for args in ((folder,), ("--dry-run", folder)):
+        code, lines = convert(*args)
+        assert code == 0 and lines == [f"{folder}: already converted"], (args, lines)
+    assert contents(folder) == converted and tree(folder) == names, "a second run changes nothing"
+    assert_reads_as_new(folder, frames=20, info_name=info)
+
+    crashed = old_name_take(tmp_path / f"{name}_2", runs, monkeypatch, name=name).folder
+    old = contents(crashed)
+    folder_files = rec_module("folder_files")
+    real, written = folder_files.write_whole, []
+
+    def stop_after_one_file(path, data, timeout_s):
+        if written:
+            raise OSError("the power went off")
+        written.append(path)
+        real(path, data, timeout_s)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(folder_files, "write_whole", stop_after_one_file)
+        code, lines = convert(crashed)
+    assert code == 1 and lines[0].startswith(f"{crashed}: failed: "), lines
+    middle = contents(crashed)
+    assert sum(middle[p] != old[p] for p in old) == 1 and middle[MANIFEST] == old[MANIFEST], "one file is new"
+    code, lines = convert(crashed)
+    assert code == 0 and lines[0] == f"{crashed}: converted", lines
+    assert contents(crashed) == expected_after(old, info)
+    assert convert(crashed) == (0, [f"{crashed}: already converted"])
+
+
+def test_t_rec_58_lock_file_and_large_files(tmp_path, runs, monkeypatch):
+    """T-REC-58 (6.10): a run on a converted take and a run that does not get the lock do not change the lock file;
+    a 3 MiB file with the field `"skellyfileformat":` across a 1 MiB boundary makes the take refused, one with the
+    text only in a value does not; no large file is read whole."""
+    module = rec_module("convert_old_name")
+    folder_files = rec_module("folder_files")
+
+    def lock_state(take):
+        state = (take / ".processing.lock").stat()
+        return state.st_size, state.st_mtime_ns
+
+    converted = old_name_take(tmp_path / "converted", runs, monkeypatch).folder
+    assert convert(converted)[0] == 0
+    before = lock_state(converted)
+    assert convert(converted) == (0, [f"{converted}: already converted"])
+    assert lock_state(converted) == before, "a run with no change does not touch the lock file"
+
+    held = old_name_take(tmp_path / "held", runs, monkeypatch).folder
+    before, old = lock_state(held), contents(held)
+    monkeypatch.setattr(module, "LOCK_TIMEOUT_S", 0.2)
+    with folder_files.take_lock(held / ".processing.lock", 1.0):
+        code, lines = convert(held)
+    assert code == 1 and lines[0].startswith(f"{held}: failed: "), lines
+    assert lock_state(held) == before and contents(held) == old, "a run that does not get the lock changes nothing"
+
+    field, value = bytearray(3 * MiB), bytearray(3 * MiB)
+    field[MiB - 8:MiB + 13] = b'"skellyfileformat": 1'
+    value[MiB - 30:MiB + 2] = b'{"name": "skellyfileformat", "x"'
+    big = old_name_take(tmp_path / "big", runs, monkeypatch).folder
+    (big / "extra.npy").write_bytes(field)
+    plain = old_name_take(tmp_path / "plain", runs, monkeypatch).folder
+    (plain / "extra.npy").write_bytes(value)
+    whole_read = Path.read_bytes
+
+    def no_whole_read_of_a_large_file(path):
+        if path.name == "extra.npy":
+            raise MemoryError("the converter read a large file whole")
+        return whole_read(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", no_whole_read_of_a_large_file)
+        code, lines = convert(big, plain)
+    heads = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines if not line.startswith(" ")}
+    assert code == 1 and heads[str(big)].startswith("refused: ") and "extra.npy" in heads[str(big)], lines
+    assert heads[str(plain)] == "converted", lines
+    assert (plain / "extra.npy").read_bytes() == bytes(value)

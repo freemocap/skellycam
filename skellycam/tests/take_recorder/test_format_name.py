@@ -26,14 +26,16 @@ def test_t_rec_52_each_file_carries_skellyspecs(tmp_path, runs):
 
 
 def test_t_rec_53_playback_refuses_a_take_with_the_old_name(tmp_path, runs, monkeypatch):
-    """T-REC-53 (10 item 14, 6.10): a take whose manifest has `skellyfileformat` is listed with
-    `needs_new_player: true`; its video list and a stream give HTTP 409 with the text of 10 item 14."""
+    """T-REC-53 (10 item 14, 6.10): a take whose manifest has `skellyfileformat` is listed with `open_error`, the text
+    of 10 item 14, and `needs_new_player: true`; a take of the new name has `open_error` null; the video list and a
+    stream of the first give HTTP 409 with that text."""
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from skellycam.api.http.playback.playback_router import playback_router
 
     run = old_name_take(tmp_path / "old_name", runs, monkeypatch)
+    simple_take(tmp_path / "new_name", runs, frames=3)
     assert json.loads((run.folder / "recording_manifest.json").read_bytes())[OLD_FIELD] == "recording_manifest"
     app = FastAPI()
     app.include_router(playback_router, prefix="/skellycam")
@@ -41,8 +43,11 @@ def test_t_rec_53_playback_refuses_a_take_with_the_old_name(tmp_path, runs, monk
     params = {"recording_parent_directory": str(tmp_path)}
     listed = client.get("/skellycam/playback/recordings", params=params)
     assert listed.status_code == 200, listed.text
-    (entry,) = listed.json()
-    assert entry["name"] == "old_name" and entry["needs_new_player"] is True and entry["video_count"] == 2
+    entries = {entry["name"]: entry for entry in listed.json()}
+    entry = entries["old_name"]
+    assert set(entries) == {"old_name", "new_name"} and entry["open_error"] == RENAMED_TEXT
+    assert entry["needs_new_player"] is True and entry["video_count"] == 2
+    assert entries["new_name"]["open_error"] is None and entries["new_name"]["needs_new_player"] is True
     videos = client.get("/skellycam/playback/old_name/videos", params=params)
     assert videos.status_code == 409 and videos.json()["detail"] == RENAMED_TEXT, videos.text
     mkv = sorted((run.folder / MEDIA).glob("*.mkv"))[0].name

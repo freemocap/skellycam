@@ -16,17 +16,20 @@
 3. **One name.** `FORMAT_FIELD` of `folder_files.py` holds `skellyspecs`. The manifest, the capture
    info and the sidecar header use it. The converter tests write a take with the old name through the
    old code path: they set it to `skellyfileformat`.
-4. **A take with the old name in the player.** The TypeScript reader does not accept it (SFF-864),
-   so the route sends it to the player of today. The backend lists it as a take
-   (`needs_new_player: true`) and gives HTTP 409 on the two old video endpoints with the text of
-   `recorder.md` 10 item 14. The recording browser shows that text. No new i18n key: the text comes
-   from the backend, as the "needs the new player" text does.
+4. **A take with the old name in the player.** The TypeScript reader does not accept it (SFF-864).
+   The backend lists it as a take (`needs_new_player: true`) with `open_error`: the text of
+   `recorder.md` 10 item 14. The recording browser shows `open_error` at the click, with no route and
+   no other request (`openRoute`). A folder picked in the dialog has no list entry: the route sends it
+   to the player of today, and the two old video endpoints give HTTP 409 with the same text. The text
+   is only in the backend (`RENAMED_TAKE`). No new i18n key, as for the "needs the new player" text.
 5. **The converter** (`recorder.md` 6.10): the module `convert_old_name.py` of the take recorder, run
    with `python -m`. It changes only the member name, the first line of a sidecar and the manifest
    `sha256` of a changed file that matched before. It keeps `writer`, `state` and each warning. It
-   does not read the media files. It refuses a take with any other file that holds the old bytes,
-   because a Parquet or a journal needs a rewrite of its own. It writes the manifest last, under the
-   lock, and makes a missing `.processing.lock`.
+   does not read the media files. It refuses a take with any other file that holds the old name as a
+   format field (a JSON member name or a header line), because a journal needs a rewrite of its own;
+   the old name in a value does not count. It searches those files in parts of 1 MiB. It refuses a
+   read-only file before any write. It writes the manifest last, under the lock, and makes a missing
+   `.processing.lock` only when it has a change.
 6. **Not changed.** The pin of `specs/player-legacy.md` stays `fd41818e4`: that commit is on the
    format branch `dom/v1-player-rules`, not in `cf6dcc2`. The example path `../skellyfileformat/spec/`
    of `AGENTS.md` and `kit.toml` stays: it is kit text, and a change of its value needs a kit pull.

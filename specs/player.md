@@ -1313,11 +1313,14 @@ refreshes, at the current rate. It skips the rows between them. The cost at 8 ti
 - A take with the old in-file name `skellyfileformat` (recorder spec 6.10) is not a take folder for
   the reader: the reader does not accept the old name [SFF-864]. `readManifest` gives null for its
   manifest, `readSidecar` refuses a header with no `skellyspecs` (`missing_metadata`), no label comes
-  from its capture info, and `isTakeFolder` gives false. So the route sends it to the player of today,
-  and the backend gives HTTP 409 with the text "This take was recorded before the format was renamed
-  to skellyspecs. Convert it with ..." of recorder spec 10 item 14. The recording browser shows that
-  text as the error of the open. T-PLAY-99
+  from its capture info, and `isTakeFolder` gives false. T-PLAY-99
   ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)).
+- The recording browser opens a recording through `openRoute` of `take-route.ts`. A recording of the
+  backend list whose `open_error` is a text that is not empty (a take with the old in-file name,
+  recorder spec 10 item 14) does not open: the browser shows that text as the error of the click, with
+  no route and no other request. A folder that the user picks in the dialog has no list entry. When it
+  holds such a take, the route sends it to the player of today, and the old video list endpoint gives
+  HTTP 409 with the same text, which the browser shows. The text is only in the backend. T-PLAY-100.
 - The loading message (F18) counts the cameras whose first image is drawn, and each camera whose tile
   got a mark or black (a refused file, no real row at t, no frame) ([ADR-5FBS](../decisions/entries/5FBS-fixes-of-the-6a-code-review.md)).
 - A take of the new format in a folder that the handler refuses (L7) does not go to the player of
@@ -1585,6 +1588,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-98 | component | Host view (`host.spec.ts` set-up) with a take of 2 cameras whose `nominal_rate` is `25033/1000` (the player state holds 25.033), then a take of 2 cameras at `30/1`. | The frame counter reads "Rec: 25.03 fps", then "Rec: 30 fps" (8.4) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). 30000/1001 reads 29.97 with 3 and with 2 decimals, so it cannot test the rounding ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13). |
 | T-PLAY-97 | unit | `recentOpenMessage` of `take-route.ts` with the errors "folder gone", "drive not connected", "folder cannot be opened", "drive cannot be read", "folder not allowed" and another error, each as the text of an IPC error. | The keys `recentFolderGone`, `recentDriveNotConnected`, `recentFolderCannotOpen` and `recentDriveUnreadable` with their English texts, the entry kept for the second to the fourth; no message for the last two. |
 | T-PLAY-99 | unit | A take of the fixture `normal`; the same take with `skellyfileformat` in place of `skellyspecs` in each file (the manifest, the capture info, the first line of each sidecar). | The first is a take folder and opens; for the second, `isTakeFolder` gives false, `readManifest` gives null, `readSidecar` of a sidecar gives `invalid` with `missing_metadata`, `readLabels` gives no label, and `readTake` has no camera (10, SFF-864). |
+| T-PLAY-100 | unit | `openRoute` of `take-route.ts` with a bridge double: a listed entry with `open_error` text; an entry with `open_error` null, and one with no member, for a folder of today and for a refused folder. | The first gives `{error: <the text>}` and opens no take files; the others give the route of `routeTake` (`video`, `not_allowed`) (10). |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1617,7 +1621,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | E5, SFF-751 | T-PLAY-08, T-PLAY-41 |
 | E6 | T-PLAY-37, T-PLAY-44 |
 | The label of 8.4 (Q11 of ADR-VYS7, Q919), SFF-803 | T-PLAY-83, T-PLAY-84 |
-| The old in-file name ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)), SFF-864 | T-PLAY-99 |
+| The old in-file name ([ADR-CY2V](../decisions/entries/CY2V-decisions-of-the-user-on-the-format-sync-to-skellyspecs.md)), SFF-864 | T-PLAY-99, T-PLAY-100 |
 | The recently opened folders of 5.10 (ADR-8J08, ADR-MA1J, ADR-Y6HZ) | T-PLAY-62, T-PLAY-87 to T-PLAY-97 |
 | E7, SFF-706 | T-PLAY-10 |
 | E8, SFF-781 | T-PLAY-14, T-PLAY-15, T-PLAY-20 |
@@ -1650,7 +1654,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | SFF-890 | T-PLAY-02 |
 | F1 to F21 | T-PLAY-31, T-PLAY-37, T-PLAY-44, T-PLAY-50 to T-PLAY-53 |
 
-Counts: 49 unit, 17 component, 15 electron, 6 benchmark: 87 tests.
+Counts: 50 unit, 17 component, 15 electron, 6 benchmark: 88 tests.
 
 ### 12.5 Parity of the systems [Y7]
 

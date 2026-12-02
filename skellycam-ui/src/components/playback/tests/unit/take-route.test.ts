@@ -1,6 +1,7 @@
 // T-PLAY-81: the route of a folder that the take handler refuses (ADR-5FBS). Node, with a bridge double.
 // T-PLAY-92: the picked folder path of the recording browser (specs/player.md 5.10).
 // T-PLAY-97: the message of each error of a click on a recently opened folder (5.10, Q1001).
+// T-PLAY-100: a listed take with `open_error` does not open; each other entry takes the route (specs/player.md 10).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -50,4 +51,21 @@ test('T-PLAY-97 the message of each error of a click on a recently opened folder
         text: 'The drive of this folder cannot be read now: it may have no media, be locked, or deny access. It stays in Recently Opened.'});
     assert.equal(recentOpenMessage(ipc('folder not allowed')), null, 'a stale list: no message');
     assert.equal(recentOpenMessage(new Error('something else')), null);
+});
+
+test('T-PLAY-100 a listed take with open_error does not open; each other entry takes the route', async () => {
+    const {openRoute} = await import('../../take-route.ts');
+    let opened = 0;
+    setBridge({
+        open: async () => (opened++, {token: 'c'.repeat(32), folderName: 'old', entries: [{path: 'synchronized_videos/camera_0.mp4', size: 64}]}),
+        close: async () => {},
+    });
+    const text = 'a text of the backend list';   // the wording is in the backend only (recorder spec 10 item 14)
+    assert.deepEqual(await openRoute({path: '/recordings/old_name', open_error: text}), {error: text});
+    assert.equal(opened, 0, 'no route and no request for a take that the list refuses');
+    assert.equal(await openRoute({path: '/recordings/old', open_error: null}), 'video');
+    assert.equal(await openRoute({path: '/recordings/old'}), 'video');
+    assert.equal(opened, 2, 'each other entry takes the route');
+    setBridge({open: () => Promise.reject(new Error('folder not allowed')), close: async () => {}});
+    assert.equal(await openRoute({path: '/outside/take', open_error: ''}), 'not_allowed', 'an empty text is no error');
 });
