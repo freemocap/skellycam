@@ -754,7 +754,8 @@ What the OpenCV source can do:
   `BasePanelLayout.tsx` keep the X. It hides the box until the connection state next changes [U Q1092]. In the
   code, a click calls `handleClose` of `promptTooltip.tsx`: the box hides, and it shows again when the state hides
   it and then shows it again (for example "Connect Cameras" after a connect and a close of all cameras). From
-  "Connecting..." to "Service Unavailable" it stays hidden, because one box shows in both states. The two boxes are
+  "Connecting..." to "Service Unavailable" it stays hidden, because one box shows in both states. Whether it must show
+  again then is open (item 9 of [ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), `open-work.md`). The two boxes are
   in `ConnectionPrompts` of `skellycam-ui/src/layout/ConnectionPrompts.tsx` [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md), proposed].
 - The camera list scrolls inside the sidebar. The header and its buttons stay fixed [U Q1088]. The header
   holds the count, the rate selector and the buttons. The lines under the header (the rate note and reason, the

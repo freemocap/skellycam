@@ -36,6 +36,11 @@ keeps the boxes as they are. The lane made these further choices:
    `skellycam-ui/src/layout/ConnectionPrompts.tsx`**, with three booleans from the layout, and `player.yml` also runs
    on `skellycam-ui/src/layout/**`. The harness page mounts the component (`boxes(state)`) for T-REQ-130. The page
    cannot mount the whole layout: it has no server, so it can never show "Connect Cameras".
+9. **Question for the user (Q1092).** His words: the X "hides the box until the connection state next changes".
+   The code does not do this in one case: a dismissed "Connecting..." box stays hidden when the state changes to
+   "Service Unavailable", because one box shows in both states. So the warning and its "Learn how to set up" link
+   do not show. Must the box show again at that change? Recommendation: yes; a small change in a later lane resets
+   the dismissal when the title changes. This lane does not change the code.
 
 ## Reason
 
