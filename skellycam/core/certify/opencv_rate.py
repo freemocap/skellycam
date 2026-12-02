@@ -80,7 +80,7 @@ def stage_row(stage: str, kind: str) -> str | None:
     """The row that a step of the probe judges; None for the restore."""
     if kind == "phone":
         return CONTROLS if stage in ("open", "auto", "controls") else None
-    return {"open": AUTO, "auto": AUTO, "sweep": SWEEP, "chosen": CHOSEN}.get(stage)
+    return {"open": AUTO, "auto": AUTO, "sweep": SWEEP, "chosen": CHOSEN, "controls": CONTROLS}.get(stage)
 
 
 def exposure_calls(source, backend: str) -> tuple:
@@ -205,7 +205,7 @@ def try_controls(source) -> tuple:
 
 def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, should_stop=lambda: False) -> None:
     """The steps of 10.8 for one camera; `kind` is `rate` (three rows) or `phone` (the controls row)."""
-    rows = [CONTROLS] if kind == "phone" else [AUTO, SWEEP, CHOSEN]
+    rows = [CONTROLS] if kind == "phone" else [AUTO, SWEEP, CHOSEN, CONTROLS]  # Q1082: a controls row for each
     sent, where = set(), dict(stage=None, value=None)
 
     def row(suffix, result, reason=None, **numbers):
@@ -283,6 +283,9 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
             else:
                 fps = numbers[f"fps_at_m{-chosen}"]
                 row(CHOSEN, *rate_result(fps, reference), chosen=chosen, measured_fps=fps)
+            begin("controls")  # Q1082: the controls only; the auto numbers are in the auto row
+            controls, back = try_controls(source)
+            row(CONTROLS, "record-only", None, **controls)
         begin("restore")
         try:
             back = restore() and back

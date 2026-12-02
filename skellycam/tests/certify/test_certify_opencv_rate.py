@@ -786,6 +786,13 @@ class Webcam(Phone):
         self._capture.props[cv2.CAP_PROP_BRIGHTNESS] = 128
         return opened
 
+    def set_controls(self, changes):
+        """As the product source on Linux and macOS: a set with `auto` turns the auto exposure of the capture on."""
+        setting = changes.get("exposure")
+        if setting is not None and setting.auto and getattr(self, "_capture", None) is not None:
+            self._capture.props[cv2.CAP_PROP_AUTO_EXPOSURE] = 3
+        return super().set_controls(changes)
+
 
 @pytest.mark.parametrize("source_class", [Webcam, PullFakeSource])
 def test_t_cert_168_each_camera_has_the_controls_row(tmp_path, backend, source_class):

@@ -284,8 +284,10 @@ def kiyo_pro(device) -> bool:
 
 
 def opencv_names(unit_label: str, kind: str) -> list:
-    """The rows of one camera of the block (10.8)."""
-    return [f"{unit_label}:{OPENCV_CONTROLS}"] if kind == "phone" else [f"{unit_label}:{c}" for c in OPENCV_RATE]
+    """The rows of one camera of the block (10.8): the rate rows and the controls row (Q1082), or for an iPhone or an
+    iPad only the controls row (Q1076)."""
+    return [f"{unit_label}:{c}" for c in (OPENCV_CONTROLS,) if kind == "phone"] or [
+        f"{unit_label}:{c}" for c in OPENCV_RATE + (OPENCV_CONTROLS,)]
 
 
 # ----- the summary item and the gate (3.3, 3.4, 11.3) -----
