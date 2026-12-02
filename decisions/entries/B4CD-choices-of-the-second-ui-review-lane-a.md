@@ -1,6 +1,13 @@
 # B4CD — Choices of lane A of the second UI review
 
-**Status:** accepted, 2026-12-01 (user, Q1086); proposed, 2026-12-01 (agent of `dom/ui-review-2`).
+**Status:** absorbed into
+[`specs/camera-requests.md#0-how-to-read-this-spec`](../../specs/camera-requests.md#0-how-to-read-this-spec),
+[`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui),
+[`specs/camera-requests.md#111-tests`](../../specs/camera-requests.md#111-tests),
+[`specs/player.md#123-test-list`](../../specs/player.md#123-test-list),
+[`specs/player-legacy.md#64-the-frame-to-time-map-agent-16-q711-yes`](../../specs/player-legacy.md#64-the-frame-to-time-map-agent-16-q711-yes),
+[`specs/preview-4b.md#ui-component-tests`](../../specs/preview-4b.md#ui-component-tests), 2026-12-02 (commit to dom/absorb-4; was
+accepted, 2026-12-01 (user, Q1086); proposed, 2026-12-01 (agent of `dom/ui-review-2`)).
 
 ## Decision
 

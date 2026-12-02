@@ -771,7 +771,8 @@ The times serve the clock, the labels and the pace only:
 - **"Rec: fps"** (F15) shows r with at most 2 decimals and no trailing zero (`fpsText`, as
   [`player.md`](player.md) 8.4) [Q1057 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)]. With time files, r comes from the header
   rates too. The fps of an old recording in the list of recordings (`RecordingBrowser.tsx`) also shows at
-  most 2 decimals and no trailing zero [Q1058]. T-LEG-81.
+  most 2 decimals and no trailing zero [Q1058]. T-LEG-81 tests `fpsText`. No test covers the call of `fpsText` in
+  `RecordingBrowser.tsx`: the list needs a server ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13).
 - **Play.** At open, k* = 0 (or the `initialFrame` of the host, F19) and t = T_k*. Play starts at t
   and advances t by the speed × the elapsed time, as 6a 7.4. During play, k* is the frame of 6.5.
   Pause sets t = T_k*. The end and the loop follow 6a 7.4.

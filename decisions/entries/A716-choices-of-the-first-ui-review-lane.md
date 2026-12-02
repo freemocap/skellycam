@@ -1,6 +1,11 @@
 # A716 — Choices of the first UI review lane
 
-**Status:** accepted, 2026-12-01 (user, Q1047 of [ADR-N5HR](N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md); commit to dom/slow-flag-triage; was proposed, 2026-12-01 (agent of the lane `dom/ui-review-1`; the user did not decide these points)).
+**Status:** absorbed into
+[`specs/camera-requests.md#0-how-to-read-this-spec`](../../specs/camera-requests.md#0-how-to-read-this-spec),
+[`specs/camera-requests.md#28-ui`](../../specs/camera-requests.md#28-ui),
+[`specs/camera-requests.md#210-tests`](../../specs/camera-requests.md#210-tests),
+[`specs/camera-requests.md#36-api-and-ui-changes`](../../specs/camera-requests.md#36-api-and-ui-changes), 2026-12-02 (commit to dom/absorb-4; was
+accepted, 2026-12-01 (user, Q1047 of [ADR-N5HR](N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md); commit to dom/slow-flag-triage; was proposed, 2026-12-01 (agent of the lane `dom/ui-review-1`; the user did not decide these points))).
 
 ## Decision
 
