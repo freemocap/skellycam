@@ -165,13 +165,21 @@ test('T-REQ-121 a camera that the reopen left closed stays failed; a tick never 
         await box(page, 2).click();
         await page.waitForTimeout(800);
         expect((await sent(page)).length, 'a tick never opens it').toBe(2);
+        // a settings apply (it sends each selected camera) does not send it either
+        await row(page, 0).locator('button.camera-settings-toggle').dispatchEvent('click');
+        await page.getByText('Update Settings', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(3);
+        expect(Object.keys((await sent(page))[2].camera_configs).sort(), 'no camera left closed in a settings apply').toEqual(['cam0', 'cam1', 'cam3']);
+        await page.evaluate(() => window['camera-list'].releaseApply(2));
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam3']));
+        await page.waitForTimeout(300);
         const update = page.getByText('Update Cameras', {exact: true});
         await expect(update).toHaveCount(1);
         await update.click();
-        await expect.poll(async () => (await sent(page)).length).toBe(3);
-        const third = (await sent(page))[2];
-        expect(opens(third)).toEqual({cam2: true});
-        expect(third.retry_camera_ids).toEqual(['cam2']);
+        await expect.poll(async () => (await sent(page)).length).toBe(4);
+        const retry = (await sent(page))[3];
+        expect(opens(retry)).toEqual({cam2: true});
+        expect(retry.retry_camera_ids).toEqual(['cam2']);
     });
 });
 

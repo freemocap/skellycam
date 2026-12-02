@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect, withoutLeftClosed } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -132,7 +132,9 @@ async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Came
 
 /** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
  * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
-export type ConnectResult = ConnectCamerasResponse & { sentIds: string[]; reopenedAll?: boolean; leftClosed?: string[] };
+export type ConnectResult = ConnectCamerasResponse & {
+    sentIds: string[]; reopenedAll?: boolean; leftClosed?: string[]; leftFailures?: Record<string, string>;
+};
 
 export const camerasConnectOrUpdate = createAsyncThunk<
     ConnectResult,
@@ -143,7 +145,8 @@ export const camerasConnectOrUpdate = createAsyncThunk<
 >(
     'cameras/connect',
     async ({ configs: onlyConfigs, kind = 'settings', retry = [] } = {}, { getState, dispatch }) => {
-        const configs = onlyConfigs ?? selectSelectedCameraConfigs(getState());
+        // A camera that the reopen of all cameras left closed goes only with "Update Cameras" (Q1078)
+        const configs = onlyConfigs ?? withoutLeftClosed(selectSelectedCameraConfigs(getState()), getState().cameras.leftClosed);
         if (Object.keys(configs).length === 0) {
             throw new Error('No cameras selected for connection');
         }
@@ -155,8 +158,9 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         // empty group): close all, connect the selected (Q1055). A failed or dead camera stays closed: the new group
         // would have no memory of its failure, and the connect has no retry list [ADR-6YX0].
         const { configs: all, leftClosed } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
+        const leftFailures = Object.fromEntries(leftClosed.map(id => [id, getState().cameras.cameras.find(cam => cam.id === id)?.failure ?? '']));
         await dispatch(closeCameras()).unwrap();
-        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true, leftClosed };
+        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true, leftClosed, leftFailures };
     }
 );
 

@@ -19,6 +19,9 @@ import type { RootState } from '@/store/types';
 import SegmentedControl from '@/components/ui-components/SegmentedControl';
 
 
+// An empty live region stays mounted but out of the layout (1.8)
+const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
+
 export const CameraConfigSidebarPanel: React.FC = () => {
     const [isStoppingCameras, setIsStoppingCameras] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -257,12 +260,11 @@ export const CameraConfigSidebarPanel: React.FC = () => {
             {rateReason && (
                 <p id={rateReasonId} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{rateReason}</p>
             )}
-            {noSpareNote && (
-                <p role="status" className="text sm text-warning p-1" style={{ whiteSpace: 'normal' }}>
-                    {[t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
-                        .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))].join(' ')}
-                </p>
-            )}
+            {/* a live region that stays mounted: only its text changes (1.8) */}
+            <p role="status" className="text sm text-warning p-1" style={noSpareNote ? { whiteSpace: 'normal' } : EMPTY_LIVE_REGION}>
+                {noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+                    .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))].join(' ') : ''}
+            </p>
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>
             )}

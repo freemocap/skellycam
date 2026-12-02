@@ -116,7 +116,7 @@ export function selectionRequest<C extends { use_this_camera: boolean; framerate
             if (group && member(id)) out[id] = { ...group, use_this_camera: false };  // the detection no longer lists it
         } else if (cam.deviceInfo.virtual) {
             continue;
-        } else if (cam.selected && !member(id)) {
+        } else if (cam.selected && !member(id) && cam.connectionStatus !== 'error') {  // Q1078: never a failed camera
             out[id] = { ...cam.desiredConfig, use_this_camera: true };
         } else if (!cam.selected && member(id)) {
             out[id] = { ...(group ?? cam.desiredConfig), use_this_camera: false };
@@ -134,6 +134,22 @@ export function selectionRequest<C extends { use_this_camera: boolean; framerate
         }
     }
     return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The configs of an apply without the cameras that the reopen of all cameras left closed: only "Update Cameras"
+ * opens them (Q1078 of ADR-0YV1). `leftClosed`: camera ID -> its failure text. */
+export function withoutLeftClosed<C>(configs: Record<string, C>, leftClosed: Record<string, string>): Record<string, C> {
+    return Object.fromEntries(Object.entries(configs).filter(([id]) => !(id in leftClosed)));
+}
+
+/** The cameras of a detection with the ticks of the current list: a tick made while the detection ran stays. */
+export function keepTicks<T extends { id: string; selected: boolean; desiredConfig: { use_this_camera: boolean } }>(
+    detected: T[], current: { id: string; selected: boolean }[],
+): T[] {
+    const now = new Map(current.map(cam => [cam.id, cam.selected]));
+    return detected.map(cam => !now.has(cam.id) ? cam : {
+        ...cam, selected: now.get(cam.id)!, desiredConfig: { ...cam.desiredConfig, use_this_camera: now.get(cam.id)! },
+    });
 }
 
 /** The reopen of all cameras when the server left a camera out (no spare place, Q1055): the selected cameras except

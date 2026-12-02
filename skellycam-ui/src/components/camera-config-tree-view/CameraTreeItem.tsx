@@ -17,6 +17,9 @@ import { installTooltipLayer } from "@/components/ui-components/tooltip-layer";
 
 installTooltipLayer();  // the reason of a disabled checkbox shows in the one layer (camera-requests.md 1.8)
 
+// An empty live region stays mounted but out of the layout (1.8)
+const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
+
 interface CameraTreeItemProps {
     camera: Camera;
 }
@@ -177,9 +180,10 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>{t(key)}</p>
                     ))}
 
-                    {selectionKey && (
-                        <p role="status" className="text sm text-gray">{t(selectionKey)}</p>
-                    )}
+                    {/* a live region that stays mounted: only its text changes (1.8) */}
+                    <p role="status" className="text sm text-gray" style={selectionKey ? undefined : EMPTY_LIVE_REGION}>
+                        {selectionKey ? t(selectionKey) : ''}
+                    </p>
 
                     {failed && (
                         <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>
