@@ -67,18 +67,10 @@ const initialState: CamerasState = {
     selectionWaitsForState: false,
     selectionAnswered: {},
     noSpareNote: null,
-    leftClosed: {},
     loading: 0,
     closeCount: 0,
     applyCloseCount: 0,
 };
-
-/** Q1078: each camera that the reopen of all cameras left closed shows as failed, outside the group. */
-function markLeftClosed(state: CamerasState): void {
-    state.cameras.filter(camera => camera.id in state.leftClosed).forEach(camera => Object.assign(camera, {
-        inGroup: false, connectionStatus: 'error', failure: state.leftClosed[camera.id] || 'failed', state: 'failed',
-    }));
-}
 
 /** An apply request or a detection starts or ends: nothing goes while one runs (camera-requests.md 1.8). */
 function setLoading(state: CamerasState, change: number): void {
@@ -93,7 +85,6 @@ function clearSelection(state: CamerasState): void {
     state.selectionWaitsForState = false;
     state.selectionAnswered = {};
     state.noSpareNote = null;
-    state.leftClosed = {};
 }
 
 export const cameraSlice = createSlice({
@@ -214,7 +205,6 @@ export const cameraSlice = createSlice({
                 state.noSpareNote = null;
                 // one rate also for a new camera (2.8); a tick made while the detection ran stays (1.8)
                 state.cameras = withChosenRate(state.cameras, keepTicks(action.payload, state.cameras));
-                markLeftClosed(state);
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
                 persistAllCameraSettings(state);
             })
@@ -237,16 +227,13 @@ export const cameraSlice = createSlice({
                 setLoading(state, -1);
                 const { camera_configs: configs, camera_failures: failures, sentIds } = action.payload;
                 const kind = action.meta.arg?.kind ?? 'settings';
+                if (kind === 'select') state.selectionSending = [];
+                // An answer to a request that went before the last close of all cameras changes nothing (1.8)
+                if (state.closeCount !== action.payload.closesAtSend) return;
                 // The answer is newer than the live state: it decides the membership until a live state agrees (1.8)
-                // An answer to a request that started before the last close of all cameras changes nothing (1.8)
-                if (state.closeCount === state.applyCloseCount) sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
-                Object.keys(configs).forEach(id => { delete state.leftClosed[id]; });  // the server holds it again
-                if (kind === 'select') {
-                    state.selectionSending = [];
-                    // Q1055: no spare place, each camera reopened, except the failed ones (Q1078), which stay failed
-                    state.noSpareNote = action.payload.reopenedAll ? action.payload.leftClosed ?? [] : null;
-                    Object.assign(state.leftClosed, action.payload.leftFailures ?? {});
-                }
+                sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
+                // Q1055: no spare place, each camera reopened; the server keeps the failed ones failed (Q1078)
+                if (kind === 'select') state.noSpareNote = action.payload.reopenedAll ? action.payload.failedIds ?? [] : null;
                 const autoSent = sentIds.some(id => (configs[id] as CameraConfig | undefined)?.exposure_mode === 'AUTO');
                 state.rateChecking = rateCheckingAtResponse(state.rateChecking, autoSent, anyBusy(state));
                 const after = statusesAfterApply(state.cameras, configs, failures, sentIds);
@@ -260,18 +247,18 @@ export const cameraSlice = createSlice({
                     if (replacesDesired(kind, sent, Boolean(failures?.[camera.id]))) camera.desiredConfig = { ...config };
                     camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
                 });
-                markLeftClosed(state);
                 persistAllCameraSettings(state);
             })
             .addCase(camerasConnectOrUpdate.rejected, (state, action) => {
                 setLoading(state, -1);
                 state.error = action.error.message || 'Failed to connect to cameras';
                 state.rateChecking = false;
-                if (action.meta.arg?.kind === 'select' && state.closeCount === state.applyCloseCount) {  // a 409 goes again at the next live state; else not again
+                if (action.meta.arg?.kind !== 'select') return;
+                if (state.closeCount === state.applyCloseCount) {  // a 409 goes again at the next live state; else not again
                     state.selectionPending = pendingAfterReject(state.selectionPending, state.selectionSending, action.error.code);
                     state.selectionWaitsForState = action.error.code === '409';
-                    state.selectionSending = [];
                 }
+                state.selectionSending = [];  // also when the request failed after a close: no "Opening…" stays
             })
 
 
@@ -299,8 +286,6 @@ export const cameraSlice = createSlice({
                 for (const [id, inGroup] of Object.entries(state.selectionAnswered)) {
                     if (liveIds.has(id) === inGroup) delete state.selectionAnswered[id];  // the live state agrees
                 }
-                liveIds.forEach(id => { delete state.leftClosed[id]; });
-                markLeftClosed(state);
                 adoptHeldValues(state, action.payload.state);  // a search at an open: no response carries it [B14]
                 // 2.4: a new fall back to 30 fps. An item seen before (a state from before a pick or a detection) is old.
                 const fallback = rateFallbackText(Object.values(action.payload.state.camera_groups));

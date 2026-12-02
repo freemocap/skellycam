@@ -136,12 +136,6 @@ export function selectionRequest<C extends { use_this_camera: boolean; framerate
     return Object.keys(out).length > 0 ? out : null;
 }
 
-/** The configs of an apply without the cameras that the reopen of all cameras left closed: only "Update Cameras"
- * opens them (Q1078 of ADR-0YV1). `leftClosed`: camera ID -> its failure text. */
-export function withoutLeftClosed<C>(configs: Record<string, C>, leftClosed: Record<string, string>): Record<string, C> {
-    return Object.fromEntries(Object.entries(configs).filter(([id]) => !(id in leftClosed)));
-}
-
 /** The cameras of a detection with the ticks of the current list: a tick made while the detection ran stays. */
 export function keepTicks<T extends { id: string; selected: boolean; desiredConfig: { use_this_camera: boolean } }>(
     detected: T[], current: { id: string; selected: boolean }[],
@@ -152,15 +146,13 @@ export function keepTicks<T extends { id: string; selected: boolean; desiredConf
     });
 }
 
-/** The reopen of all cameras when the server left a camera out (no spare place, Q1055): the selected cameras except
- * each `failed` or `dead` one, which a tick never reopens; those are `leftClosed` [ADR-6YX0]. */
+/** The reopen of all cameras when the server left a camera out (no spare place, Q1055): each selected camera, sent
+ * with `carry_failures`, so that the server keeps each `failed` or `dead` one failed (Q1078, windows-capture.md 11.3);
+ * `failedIds` name them in the warning line [ADR-6YX0]. */
 export function reopenConfigs<C>(selected: Record<string, C>, cameras: { id: string; connectionStatus: string }[]):
-    { configs: Record<string, C>; leftClosed: string[] } {
+    { configs: Record<string, C>; failedIds: string[] } {
     const failed = new Set(cameras.filter(cam => cam.connectionStatus === 'error').map(cam => cam.id));
-    return {
-        configs: Object.fromEntries(Object.entries(selected).filter(([id]) => !failed.has(id))),
-        leftClosed: Object.keys(selected).filter(id => failed.has(id)),
-    };
+    return { configs: selected, failedIds: Object.keys(selected).filter(id => failed.has(id)) };
 }
 
 /** The tick of a camera after a detection: the tick of the list, else, while cameras are open, ticked only when it is in

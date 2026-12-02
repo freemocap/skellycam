@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect, withoutLeftClosed } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -114,9 +114,11 @@ export const detectCameras = createAsyncThunk<
     }
 );
 
-async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = []): Promise<ConnectCamerasResponse> {
+async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = [],
+                            carry = false): Promise<ConnectCamerasResponse> {
     // A stored config can hold the number of an earlier detection: the request never sends it (camera-requests.md 8.1)
     const request: CamerasConnectOrUpdateRequest = applyRequestBody(configs, cameras, retry);
+    if (carry) request.carry_failures = true;  // windows-capture.md 11.3 [U Q1078]
     const response = await backendFetch(serverUrls.endpoints.camerasConnectOrUpdate, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -133,7 +135,8 @@ async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Came
 /** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
  * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
 export type ConnectResult = ConnectCamerasResponse & {
-    sentIds: string[]; reopenedAll?: boolean; leftClosed?: string[]; leftFailures?: Record<string, string>;
+    // closesAtSend: the close count when the answered request went: an answer from before a close changes nothing
+    sentIds: string[]; closesAtSend: number; reopenedAll?: boolean; failedIds?: string[];
 };
 
 export const camerasConnectOrUpdate = createAsyncThunk<
@@ -145,22 +148,23 @@ export const camerasConnectOrUpdate = createAsyncThunk<
 >(
     'cameras/connect',
     async ({ configs: onlyConfigs, kind = 'settings', retry = [] } = {}, { getState, dispatch }) => {
-        // A camera that the reopen of all cameras left closed goes only with "Update Cameras" (Q1078)
-        const configs = onlyConfigs ?? withoutLeftClosed(selectSelectedCameraConfigs(getState()), getState().cameras.leftClosed);
+        const configs = onlyConfigs ?? selectSelectedCameraConfigs(getState());
         if (Object.keys(configs).length === 0) {
             throw new Error('No cameras selected for connection');
         }
+        const closesAtSend = getState().cameras.closeCount;
         const response = await applyConfigs(configs, getState().cameras.cameras, retry);
         if (!closeAllAndConnect(kind, configs, response.camera_configs)) {
-            return { ...response, sentIds: Object.keys(configs) };
+            return { ...response, sentIds: Object.keys(configs), closesAtSend };
         }
         // The server left out a camera to open (a running group with no spare place left, windows-capture.md 11.3, or an
-        // empty group): close all, connect the selected (Q1055). A failed or dead camera stays closed: the new group
-        // would have no memory of its failure, and the connect has no retry list [ADR-6YX0].
-        const { configs: all, leftClosed } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
-        const leftFailures = Object.fromEntries(leftClosed.map(id => [id, getState().cameras.cameras.find(cam => cam.id === id)?.failure ?? '']));
+        // empty group): close all, connect the selected (Q1055), with carry_failures and no retry list: the server keeps
+        // each failed or dead camera failed in the new group, from its own memory (windows-capture.md 11.3, Q1078).
+        const { configs: all, failedIds } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
         await dispatch(closeCameras()).unwrap();
-        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true, leftClosed, leftFailures };
+        const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
+        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true)), sentIds: Object.keys(all),
+                 closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
     }
 );
 

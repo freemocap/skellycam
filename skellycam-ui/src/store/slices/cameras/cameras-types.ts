@@ -110,7 +110,6 @@ export interface CamerasState {
     selectionWaitsForState: boolean;
     selectionAnswered: Record<string, boolean>;  // the last answer for each camera, until a live state agrees
     noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
-    leftClosed: Record<string, string>;  // Q1078: camera ID -> failure text of each camera that reopen left closed
     loading: number;  // the apply requests and detections that run; isLoading is loading > 0
     closeCount: number;  // one more at each close of all cameras
     applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
@@ -137,6 +136,7 @@ export interface DetectCamerasResponse {
 export interface CamerasConnectOrUpdateRequest {
     camera_configs: Record<string, CameraConfig>;
     retry_camera_ids: string[];  // the failed or dead cameras that this request opens again (windows-capture.md 8.3)
+    carry_failures?: boolean;  // the reopen of all cameras: the server keeps the failed cameras failed (11.3, Q1078)
 }
 
 export interface ConnectCamerasResponse {
