@@ -136,7 +136,7 @@ class CameraGroupManager:
                                                                identities))
         return identities
 
-    async def _create_and_start(self, camera_configs: CameraConfigs) -> tuple:
+    async def _create_and_start(self, camera_configs: CameraConfigs, extra_spares: int = 0) -> tuple:
         identities = self._restore_identities(list(camera_configs))
         camera_group = CameraGroup.create(
             camera_configs=camera_configs,
@@ -147,6 +147,8 @@ class CameraGroupManager:
             restore_records=self.restore_records,
             restore_store=self.restore_store,
             restore_identities=identities,
+            closed_failures=self.closed_failures,  # the group writes its failed cameras here at its close (11.3)
+            extra_spares=extra_spares,
         )
         self._write_switch(camera_group)  # before the camera processes start (capture-timings.md 2 item 2)
         self.camera_group_framerate_subscriptions[camera_group.id] = (
@@ -244,13 +246,16 @@ class CameraGroupManager:
                 raise RequestRefused(409, CLOSED_DURING_REQUEST)
             selected = {camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
             # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
-            carried = {camera_id: (selected[camera_id], *self.closed_failures[camera_id]) for camera_id in selected
-                       if carry and camera_id in self.closed_failures and camera_id not in retry}
-            self.closed_failures = {}
+            # A camera of the memory that the request does not select is carried in the unselect state (8.3).
+            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in self.closed_failures.items()
+                       if carry and camera_id not in retry}
             camera_group, failures = await self._create_and_start(
-                {camera_id: config for camera_id, config in selected.items() if camera_id not in carried})
+                {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
+                extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
+            self.closed_failures.clear()  # after the group is made: a start that raised keeps it
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
             if carried:
+                camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
                 failures.update(camera_group.carry_failed(carried))
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
@@ -486,8 +491,6 @@ class CameraGroupManager:
                 if group is None:  # a second close, or the teardown of a failed start, removed it first
                     continue
                 await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
-                self.closed_failures.update({camera_id: failed for camera_id in group.camera_ids  # 11.3 [U Q1078]
-                                             if (failed := group.failed_state(camera_id)) is not None})
                 await group.close()
                 self.closed_diagnostics.update({camera_id: group.diagnostics(camera_id) for camera_id in group.camera_ids})
                 self.camera_groups.pop(camera_group_id, None)

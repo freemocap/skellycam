@@ -189,6 +189,8 @@ class CameraGroup:
         restore_records: dict | None = None,
         restore_store=None,
         restore_identities: dict | None = None,
+        closed_failures: dict | None = None,
+        extra_spares: int = 0,
     ) -> "CameraGroup":
         try:
             validate_camera_configs(camera_configs)
@@ -205,6 +207,8 @@ class CameraGroup:
                 restore_records=restore_records,
                 restore_store=restore_store,
                 restore_identities=restore_identities,
+                closed_failures=closed_failures,
+                extra_spares=extra_spares,
             )
         except Exception as e:
             logger.error(f"Error creating camera group: {type(e).__name__} - {e}")
@@ -315,22 +319,16 @@ class CameraGroup:
         logger.info(f"Applied camera configs - {list(requested.keys())}")
         return self._failures(reopened + left), warnings
 
-    def failed_state(self, camera_id: CameraIdString) -> tuple | None:
-        """windows-capture.md 11.3 [U Q1078]: (state, failure) of a selected camera that is `failed` or `dead`, else
-        None, for the memory of the close."""
-        status = self.cameras.orchestrator.camera_statuses.get(camera_id)
-        if status is None or status.state not in ("failed", "dead"):
-            return None
-        return status.state, status.info_dict().get("failure")
-
     def carry_failed(self, carried: dict) -> dict:
         """11.3 [U Q1078]: each camera of `carried` (camera_id -> (config, state, failure)) joins the group in its
-        state, with its failure and no camera process, in a spare status. Return the failure of each."""
+        state, with its failure and no camera process, in a spare status; with no config (not selected) in the state
+        of an unselected failed camera. The group has one spare status for each. Return the failure of each selected
+        one."""
         for camera_id, (config, state, failure) in carried.items():
-            if self.cameras.carry_failed(camera_id, state, failure):
+            if not self.cameras.carry_failed(camera_id, state, failure, selected=config is not None):
+                logger.error(f"Camera {camera_id} failed before the close and no spare place is left: it stays out")
+            elif config is not None:
                 self.configs[camera_id] = config
-            else:
-                logger.warning(f"Camera {camera_id} failed before the close and no spare place is left: it stays out")
         return self._failures(list(carried))
 
     async def update_camera_settings(self, requested_configs: CameraConfigs) -> CameraConfigs:
