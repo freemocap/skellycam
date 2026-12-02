@@ -36,9 +36,8 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 12. **One detection at a time.** The endpoint holds `detect_lock`. A `new_only` request that finds the two counts
     equal runs no detection and answers the last result, so two UIs give one detection. A failed detection puts
     `detected_changes` back.
-13. **Hold of failed cameras.** A `new_only` rescan does not activate a camera that the session holds as `failed`,
-    `dead`, in `removed_failed` or in `closed_failures`. It is listed with `modes_read` false and `needs_detect`
-    true. Only Detect or "Update Cameras" reads it.
+13. **Hold.** A `new_only` rescan activates no camera of a group (open ones too: a read's effect on a stream is
+    [NV]), of `removed_failed`, of `closed_failures` or of item 19. Valid stored modes are kept; else `needs_detect`.
 14. **One retry of a failed mode read**, in the same request, 2 s later (`RETRY_AFTER_S`); no timer. After a second
     failure the row says "Click Detect new cameras to read its modes." (English only).
 15. **The USB link check.** Stored modes are reused only when `usb_link(path)` equals the `usb_link` recorded at the
@@ -47,22 +46,21 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 16. **A rescan during a recording** gets HTTP 409 from the server too, not only a wait in the UI.
 17. **The UI waits** while a detection or an apply runs (`loading`), and then runs one rescan. A rescan shows no
     dialog of the recording guard, and its error shows in the error line, as for Detect.
-18. **Test IDs.** T-CAP-190 to T-CAP-204 in `skellycam/tests/capture/test_device_notifications.py`; T-REQ-140 to
-    T-REQ-146, at the end of the table of 1.11, so that the rows of another lane after T-REQ-127 do not conflict.
+18. **Test IDs.** T-CAP-190 to T-CAP-207 in `skellycam/tests/capture/test_device_notifications.py`; T-REQ-140 to
+    T-REQ-147, at the end of the table of 1.11, so that the rows of another lane after T-REQ-127 do not conflict.
+19. **A hung mode read** holds that camera for the life of the server; a Detect may read it and clears the hold.
 
 ## Reason
 
-1. Each rule above the OS call runs with a fake on each OS.
-2. Each other class gives a second notification for one camera.
+1. Fakes on each OS. 2. Each other class gives a second notification for one camera.
 3. Microsoft: handle the event "as quickly as possible", and never unregister from the callback.
 4. One plug gives one or more notifications in a short time; 1 s is short for a person and longer than a burst
    [NV on the test cameras].
 5. Two numbers are a state that each UI can read at any time (review D1).
 7. `CM_Unregister_Notification` waits for the callbacks that run; the callback never waits for the loop, so there
    is no deadlock.
-10. Two paths for one removal would race.
-11. Keeping the settings of a gone camera needs a change of the stored settings, which is not in this lane.
-13. Else a wedged Kiyo Pro that drops off USB and comes back is activated with no action of the user (review D2).
+10. Two paths for one removal would race. 11. Keeping the settings of a gone camera is another lane.
+13, 19. A camera that hung is never opened or revived with no act of the user (reviews D2 and 2).
 14. Media Foundation can need a short time after an arrival. The review asked for a second pending mark 2 s later;
     a retry in the request gives one retry with no timer and no state.
 15. Review R1.

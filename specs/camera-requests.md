@@ -899,10 +899,12 @@ What the OpenCV source can do:
     its row [13D4 11].
   - A `dead` camera that leaves and comes back is such a new row too. A tick sends an open with no retry list,
     and the server keeps the camera failed while the group lives (`removed_failed`, `camera_not_retried`), so the
-    row shows the failure again; only "Update Cameras" opens it; after Close All and Connect it is a plain new
-    open (8.3 [cap]) [U Q1078]. The rescan does not read its modes [cap 7.6 item 13].
-  - A camera with `needs_detect` (the rescan did not read its modes: a held failed camera, or a read that failed
-    twice) shows the line "Click Detect new cameras to read its modes." (`modesNotRead`, English only, Q948 of
+    row shows the failure again; only "Update Cameras" opens it (8.3 [cap]) [U Q1078]. After Close All and Connect
+    it is a plain new open ([cap 11.3], [ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md),
+    proposed). The rescan does not read its modes [cap 7.6 item 13]. A `failed` camera that stays plugged in keeps
+    its stored modes at a rescan, so a group at 60 fps stays at 60 fps [cap 7.6 item 13].
+  - A camera with `needs_detect` (the rescan did not read its modes: a held camera with no stored modes, a camera
+    whose read hung, or a read that failed twice) shows the line "Click Detect new cameras to read its modes." (`modesNotRead`, English only, Q948 of
     ADR-318R) [13D4 13, 14].
   - The rescan shows no dialog of the recording guard (it waits instead), and a failed rescan shows its error
     in the error line, as Detect does [13D4 17].
@@ -1162,6 +1164,7 @@ the text of a slow camera.
 | T-REQ-144 | ui-browser | As T-REQ-142: Detect is pressed and held; `device_changes` 1 comes; Detect is answered. Then a tick of camera 3 whose open is held; `device_changes` 2 comes; the open is answered. | No second detection while Detect runs; exactly one detection with `new_only=true` after it. No detection while the open runs; exactly one after it (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 | T-REQ-145 | ui-browser | The page `camera-list` with four fake cameras, three in a group, camera 2 `dead` (device removed); the server of the page keeps an unselected failed camera failed (`removed_failed`). A rescan that no longer finds camera 2; then a rescan that finds it again; a tick of camera 2; then "Update Cameras". | The first rescan sends a close of camera 2. Camera 2 comes back as a new row, unticked. The tick sends an open with no `retry_camera_ids`, and camera 2 shows as failed again (no process starts on the server, 8.3 [cap], T-CAP-183); "Update Cameras" sends camera 2 in `retry_camera_ids` (1.8, automatic rescan) [U Q1078]. |
 | T-REQ-146 | ui-browser | The page `camera-list` with three cameras in a group. (A) The first live state already has `device_changes` 1 and `detected_changes` 0 (a camera came while no UI was connected). (B) The server is lost; a live state with `device_changes` 2 and `detected_changes` 1 comes after the reconnect. | (A) One `new_only` detection at once. (B) One `new_only` detection after the reconnect (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
+| T-REQ-147 | ui-unit | `rateChoice` for three selected cameras at 1280x720 with 60 fps: a `ready` camera, a `failed` camera whose detection kept its modes, and a new camera; then the same with the `failed` camera's `supportedModes` empty (what a rescan that dropped its modes gave). | 60 fps stays offered (`can60` true, no reason); with the empty modes, `can60` is false with "has no 60 fps mode": the reason why the server keeps the stored modes of a held camera [cap 7.6 item 13]. |
 
 ## 2. Part 2: one frame rate for all cameras
 
