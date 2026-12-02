@@ -1306,6 +1306,12 @@ test list of the encode at capture (2026-11-25).
 
 ## 14. The OpenCV source
 
+The retry count of an open [A, [ADR-G770](../decisions/entries/G770-choices-of-the-certify-opencv-rate-lane.md), proposed]: `OpenCVSource.open_retries` is the count of retries
+of a failed open or a failed first read (`retry_count` of `create_cv2_video_capture`). Its default is 5, and with
+the default the source makes the same call as before the setting existed. Only the probe of
+[`certify.md`](certify.md) 10.8 sets 0 on its own source, so that a camera that gives no first frame is opened one
+time, not six times. It is a change of capture code that waits for the answer of the user.
+
 ### 14.1 Linux and macOS [D46]
 
 - The OpenCV source stays on Linux and macOS, with the JPEG re-encode of [ring 2.3, 8.8] [D6].

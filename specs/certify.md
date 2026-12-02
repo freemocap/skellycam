@@ -179,7 +179,9 @@ A certificate must test the product, not a copy. Each check on Windows uses only
 The certify code adds no other capture path. On Linux and macOS the same calls go to the native V4L2
 and AVFoundation sources. A test checks this (T-CERT-32). The one exception is the block of 10.8: its probe
 children call `OpenCVSource.open`, `read_frame`, `set_controls` and `close`, and on Linux and macOS they set a
-manual exposure on the OpenCV capture of that source [U Q1068].
+manual exposure on the OpenCV capture of that source [U Q1068]. Before the open they set `open_retries` of that
+source to 0 ([`windows-capture.md`](windows-capture.md) 14; a change of capture code, [A, G770], which waits for
+the answer of the user).
 
 ### 2.3 Order of a run [U, A]
 
