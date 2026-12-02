@@ -4,6 +4,7 @@
 // connection: the provider never connects. The tests call `window['camera-list']`.
 import {createRef, useEffect} from 'react';
 import ReactDOM from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {Provider} from 'react-redux';
 import {Panel, PanelGroup, PanelResizeHandle} from 'react-resizable-panels';
 import type {ImperativePanelHandle} from 'react-resizable-panels';
@@ -251,8 +252,10 @@ const cameraList = {
             document.body.appendChild(host);
             boxesRoot = ReactDOM.createRoot(host);
         }
-        boxesRoot.render(<ConnectionPrompts showServiceUI={state === 'connecting' || state === 'failed'} isFailed={state === 'failed'}
-                                            showConnectCameras={state === 'connect'}/>);
+        // committed before the call returns, so a test needs no sleep between two states
+        const r = boxesRoot;
+        flushSync(() => r.render(<ConnectionPrompts showServiceUI={state === 'connecting' || state === 'failed'} isFailed={state === 'failed'}
+                                            showConnectCameras={state === 'connect'}/>));
     },
 
 };

@@ -223,7 +223,6 @@ test('T-REQ-130 the boxes "Connecting...", "Service Unavailable" and "Connect Ca
             await page.waitForTimeout(300);
             await expect(box, `"${title}" stays hidden while the state does not change`).toHaveCount(0);
             await boxes('none');  // connected with cameras: no box
-            await page.waitForTimeout(200);   // the render of `none` lands before the next one
             await boxes(state);
             await expect(box, `"${title}" shows again after the state hid it and shows it again`).toHaveCount(1);
             await boxes('none');

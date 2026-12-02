@@ -18,9 +18,12 @@ keeps the boxes as they are. The lane made these further choices:
    above and below keeps the first line, and so the row, at its old height.
 4. **The USB chip moves from the first line to the line of the other chips.** On the first line it was what pushed
    the button out of the sidebar. No cheap way keeps it there at normal widths.
-5. **The number "Camera <n>" has a basis of 72 px and shrinks first** (`flex: 0 1000 72px`, `min-width: 0`, an
-   ellipsis). At normal widths the names line up in a column, as before. When the row is tight, the number gives way
-   first, down to nothing, and the name keeps its width until then (the user: the name is the main information).
+5. **The number "Camera <n>" has a basis of 72 px, and only it shrinks** (`flex: 0 1 72px`, `min-width: 0`, an
+   ellipsis). At normal widths the names line up in a column, as before. The name does not shrink (`flex: 0 0 auto`)
+   up to the room left of the button (`max-width: calc(100% - 28px)`: the button of 20 px and two gaps of 4 px); past
+   it, it ends with an ellipsis. So in a tight row the number gives way first, down to nothing, and the name keeps
+   every character until then (the user: the name is the main information). A shrink weight on the number alone
+   (`0 1000 72px`) was not enough: the name still lost a fraction of a pixel, and the ellipsis took two characters.
    The name has its full text as its `title`, so a hover shows it; the checkbox keeps it in its accessible name. The
    empty spacer between the name and the button goes (the button has `margin-left: auto`), which gives the name 4 px
    more. The Tab order stays: the checkbox, then the settings button.

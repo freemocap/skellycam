@@ -136,13 +136,12 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                 >
                     {/* Camera info row: the label "Camera <n> · <name>" */}
                     <div className="flex flex-row items-center gap-1">
-                        {/* a basis of 72 px lines the names up; it shrinks with an ellipsis in a tight row (1.8) [ADR-60YZ] */}
+                        {/* a basis of 72 px lines the names up; in a tight row only it shrinks: the name wins (1.8) [ADR-60YZ] */}
                         <p className="text sm text-gray text-nowrap" style={{ flex: '0 1 72px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Camera {camera.index}</p>
-                        <p className="text md text-white text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {/* it does not shrink; past the room left of the button (20 px and two gaps of 4 px) it ends with an ellipsis */}
+                        <p className="text md text-white text-nowrap" title={camera.name} style={{ flex: '0 0 auto', maxWidth: 'calc(100% - 28px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             · {camera.name}
                         </p>
-                        <div className="flex-1" />
-
                         {!isVirtual && (
                             <button
                                 ref={settingsBtnRef}
@@ -154,7 +153,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 }}
                                 onMouseDown={e => e.stopPropagation()}
                                 title={t('cameraSettings')}
-                                style={{ margin: '-2px 0' }}  // the first line, and so the row, keeps its old height [ADR-60YZ]
+                                style={{ margin: '-2px 0 -2px auto' }}  // at the right end; the first line, and so the row, keeps its old height [ADR-60YZ]
                             >
                                 {/* the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG) */}
                                 <span className="icon icon-size-20 settings-icon" />
