@@ -234,7 +234,8 @@ def test_t_rec_57_a_take_named_with_the_old_text(tmp_path, runs, monkeypatch):
 
 
 def test_t_rec_58_lock_file_and_large_files(tmp_path, runs, monkeypatch):
-    """T-REC-58 (6.10): a run on a converted take and a run that does not get the lock do not change the lock file;
+    """T-REC-58 (6.10): a run on a converted take needs no lock; it and a run that does not get the lock do not
+    change the lock file;
     a 3 MiB file with the field `"skellyfileformat":` across a 1 MiB boundary makes the take refused, one with the
     text only in a value does not; no large file is read whole."""
     module = rec_module("convert_old_name")
@@ -249,6 +250,8 @@ def test_t_rec_58_lock_file_and_large_files(tmp_path, runs, monkeypatch):
     before = lock_state(converted)
     assert convert(converted) == (0, [f"{converted}: already converted"])
     assert lock_state(converted) == before, "a run with no change does not touch the lock file"
+    with folder_files.take_lock(converted / ".processing.lock", 1.0):
+        assert convert(converted) == (0, [f"{converted}: already converted"]), "a run with no change needs no lock"
 
     held = old_name_take(tmp_path / "held", runs, monkeypatch).folder
     before, old = lock_state(held), contents(held)
@@ -265,6 +268,29 @@ def test_t_rec_58_lock_file_and_large_files(tmp_path, runs, monkeypatch):
     (big / "extra.npy").write_bytes(field)
     plain = old_name_take(tmp_path / "plain", runs, monkeypatch).folder
     (plain / "extra.npy").write_bytes(value)
+    real_open = open
+
+    class PartsOnly:
+        """A handle of a large file that refuses a whole read: the search must read in parts."""
+
+        def __init__(self, handle):
+            self.handle = handle
+
+        def read(self, size=-1):
+            if size is None or size < 0 or size > MiB:
+                raise MemoryError("the converter read a large file whole")
+            return self.handle.read(size)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.handle.close()
+
+    def open_large_in_parts(path, *args, **kwargs):
+        handle = real_open(path, *args, **kwargs)
+        return PartsOnly(handle) if Path(path).name == "extra.npy" else handle
+
     whole_read = Path.read_bytes
 
     def no_whole_read_of_a_large_file(path):
@@ -274,6 +300,7 @@ def test_t_rec_58_lock_file_and_large_files(tmp_path, runs, monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(Path, "read_bytes", no_whole_read_of_a_large_file)
+        patch.setattr(module, "open", open_large_in_parts, raising=False)
         code, lines = convert(big, plain)
     heads = {line.split(": ", 1)[0]: line.split(": ", 1)[1] for line in lines if not line.startswith(" ")}
     assert code == 1 and heads[str(big)].startswith("refused: ") and "extra.npy" in heads[str(big)], lines
