@@ -38,6 +38,7 @@ test('T-REQ-114 a tick opens and an untick closes at once; one request at a time
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
         await page.waitForTimeout(200);
         expect(await sent(page), 'no request with no group, and none for a live state').toEqual([]);
+        await expect(row(page, 3).getByRole('status'), 'the live region is mounted before its text').toHaveText('');
 
         await box(page, 3).click();
         await expect.poll(async () => (await sent(page)).length).toBe(1);
@@ -137,9 +138,106 @@ test('T-REQ-119 with no spare place left, the reopen of all cameras never opens 
         expect(Object.keys(second.camera_configs).sort(), 'no dead camera in the reopen').toEqual(['cam0', 'cam1', 'cam3']);
         expect(second.retry_camera_ids).toEqual([]);
         await page.evaluate(() => window['camera-list'].releaseApply(1));
-        await expect(box(page, 2)).not.toBeChecked();
+        await expect(box(page, 2)).toBeChecked();
+        await expect(row(page, 2)).toContainText('device removed');
         const note = page.locator('.camera-config-sidebar-panel p[role="status"]', {hasText: 'No spare camera place'});
-        await expect(note).toContainText('Camera 2 · HD Pro Webcam C920 had failed: it stays closed and is unticked.');
+        await expect(note).toContainText('Camera 2 · HD Pro Webcam C920 had failed: it stays closed. Update Cameras opens it again.');
+    });
+});
+
+test('T-REQ-121 a camera that the reopen left closed stays failed; a tick never opens it; Update Cameras retries it (Q1078)', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies({leaveOut: ['cam3']}));
+        await box(page, 3).click();
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2'], {dead: ['cam2']}));
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseApply(1));
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam3']));  // the new group
+        await page.waitForTimeout(300);
+        await expect(box(page, 2)).toBeChecked();
+        await expect(row(page, 2)).toContainText('device removed');
+        await box(page, 2).click();
+        await box(page, 2).click();
+        await page.waitForTimeout(800);
+        expect((await sent(page)).length, 'a tick never opens it').toBe(2);
+        const update = page.getByText('Update Cameras', {exact: true});
+        await expect(update).toHaveCount(1);
+        await update.click();
+        await expect.poll(async () => (await sent(page)).length).toBe(3);
+        const third = (await sent(page))[2];
+        expect(opens(third)).toEqual({cam2: true});
+        expect(third.retry_camera_ids).toEqual(['cam2']);
+    });
+});
+
+test('T-REQ-123 an answer that comes after Close All changes nothing: a later tick still opens the camera', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await box(page, 3).click();
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.getByRole('button', {name: 'Close all cameras'}).click();
+        await page.waitForTimeout(200);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await page.waitForTimeout(200);
+        await page.evaluate(() => window['camera-list'].group([]));
+        await page.waitForTimeout(200);
+        await box(page, 3).click();
+        await page.getByText('Connect Cameras', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
+        expect(Object.keys((await sent(page))[1].camera_configs).sort()).toEqual(['cam0', 'cam1', 'cam2']);
+        await page.evaluate(() => window['camera-list'].releaseApply(1));
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        await page.waitForTimeout(300);
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length, 'the tick of camera 3 sends an open').toBe(3);
+        expect(opens((await sent(page))[2])).toEqual({cam3: true});
+    });
+});
+
+test('T-REQ-124 a live state older than the answer does not replace it: the untick still goes', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await box(page, 3).click();
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await page.waitForTimeout(200);
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));  // older than the answer
+        await page.waitForTimeout(200);
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
+        expect(opens((await sent(page))[1])).toEqual({cam3: false});
+    });
+});
+
+test('T-REQ-125 no request while Detect runs; a tick made during it stays and goes after it', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await box(page, 3).click();
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        await page.getByRole('button', {name: 'Detect new cameras'}).click();
+        await expect.poll(() => page.evaluate(() => window['camera-list'].detects.length)).toBe(1);
+        await box(page, 3).click();
+        await page.waitForTimeout(500);
+        expect((await sent(page)).length, 'nothing while Detect runs').toBe(0);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0));
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect(opens((await sent(page))[0])).toEqual({cam3: true});
+        await expect(box(page, 3)).toBeChecked();
     });
 });
 

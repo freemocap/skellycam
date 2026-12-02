@@ -110,7 +110,8 @@ def test_t_cap_183_an_unselect_and_a_select_do_not_reopen_a_dead_camera(monkeypa
 
 def test_t_cap_184_the_first_camera_waits_at_the_gate_for_a_joining_camera(monkeypatch):
     """T-CAP-184, 5.2, 11.3: the spare that B takes is the status that A's camera process holds. While B stalls and is
-    still in the gate, A takes at most one frame; after B is `dead` (2 s with no frame), A takes frames again."""
+    still in the gate, A takes at most one frame in 0.5 s; after B is `dead` (2 s with no frame), A takes frames
+    again."""
     with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")], workers="process") as app:
         first, second = app.factory.camera_ids
         app.detect()
@@ -122,11 +123,14 @@ def test_t_cap_184_the_first_camera_waits_at_the_gate_for_a_joining_camera(monke
         joined = statuses[second].frame_count.value
         app.wait(lambda: statuses[second].frame_count.value > joined + 10, "frames of B in the gate")
         app.factory.logs[second].arm()
-        time.sleep(0.3)
+        time.sleep(0.2)
         held = statuses[first].frame_count.value
-        time.sleep(0.8)
+        time.sleep(0.5)
+        moved = statuses[first].frame_count.value - held
+        # read after A: `dead` is final, so B in the gate now means B was in the gate for the whole window (it has
+        # 2 s to go `dead`; the window ends 0.7 s after the stall), and a loaded runner only shortens the margin
         assert app.state(second) in ("ready", "checking", "too_slow"), "B is still in the gate"
-        assert statuses[first].frame_count.value - held <= 1, "A waits at the gate for B"
+        assert moved <= 1, f"A waits at the gate for B: it took {moved} frames"
         app.wait_state(second, "dead")
         after = statuses[first].frame_count.value
         app.wait(lambda: statuses[first].frame_count.value > after + 10, "A takes frames again")

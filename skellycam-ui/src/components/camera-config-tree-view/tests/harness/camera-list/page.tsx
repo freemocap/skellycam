@@ -122,9 +122,23 @@ const cameraList = {
      * cameras is answered at once, and the answers after it start from no group. */
     applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]}; release: (status?: number) => void}[],
     closedAll: false,
+    detects: [] as (() => void)[],
+    releaseDetect(i: number): void {
+        cameraList.detects[i]();
+    },
     holdApplies(options: {leaveOut?: string[]} = {}): void {
         const real = window.fetch.bind(window);
         window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith('/skellycam/camera/detect')) {
+                // T-REQ-125: Detect answers when the test releases it, with the cameras of the list
+                return new Promise<Response>(resolve => cameraList.detects.push(() => {
+                    const cameras = store.getState().cameras.cameras.map(c => ({
+                        camera_id: c.id, index: c.index, name: c.name, virtual: false,
+                        usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
+                    }));
+                    resolve(new Response(JSON.stringify({cameras}), {status: 200, headers: {'Content-Type': 'application/json'}}));
+                }));
+            }
             if (String(input).endsWith('/skellycam/camera/group/close/all')) {
                 cameraList.closedAll = true;
                 return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}}));

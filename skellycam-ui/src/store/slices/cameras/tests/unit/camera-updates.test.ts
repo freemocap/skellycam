@@ -211,3 +211,22 @@ test('T-REQ-120: a reopen of all cameras (no spare place) never opens a failed o
     const cameras = [row('a'), row('f', { connectionStatus: 'error', state: 'failed' }), row('d', { connectionStatus: 'error', state: 'dead' })];
     assert.deepEqual(reopenConfigs(selected, cameras), { configs: { a: cfg('a') }, leftClosed: ['f', 'd'] });
 });
+
+
+test('T-REQ-122: a failed camera that is not in the group is never opened by a tick; the cameras left closed are left out of an apply', async () => {
+    const { selectionRequest, withoutLeftClosed } = await import('../../camera-updates.ts');
+    const group = { a: cfg('a') };
+    const left = row('d', { inGroup: false, connectionStatus: 'error', failure: 'streaming: device removed' });
+    assert.equal(selectionRequest([row('a'), left], group, ['d'], false), null);
+    assert.deepEqual(withoutLeftClosed({ a: cfg('a'), d: cfg('d') }, { d: 'streaming: device removed' }), { a: cfg('a') });
+    assert.deepEqual(withoutLeftClosed({ a: cfg('a') }, {}), { a: cfg('a') });
+});
+
+test('T-REQ-125: the ticks of the current list stay over the ticks of a detection that started before them', async () => {
+    const { keepTicks } = await import('../../camera-updates.ts');
+    const detected = [row('a'), row('b', { selected: false, desiredConfig: cfg('b', { use_this_camera: false }) }), row('n')];
+    const current = [row('a', { selected: false }), row('b')];
+    const kept = keepTicks(detected, current);
+    assert.deepEqual(kept.map(cam => [cam.id, cam.selected, cam.desiredConfig.use_this_camera]),
+        [['a', false, false], ['b', true, true], ['n', true, true]]);
+});
