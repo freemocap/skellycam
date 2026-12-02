@@ -12,7 +12,8 @@ public-API lane:
 1. **Q1106.** A declared public Python API for host applications: a spec section and an export list. Yes.
 2. **Q1107.** A public way to find the frame rings of open cameras and to learn when a ring was rebuilt. Yes.
 3. **Q1108.** The contract "ring frame k of every camera of a group is group frame k", also after the gate is
-   removed, and a cheap newest-frame-number read that copies no image. Yes to both.
+   removed, and a cheap newest-frame-number read that copies no image. Yes to both. (Replaced by item 12,
+   Q1139.)
 4. **Q1129.** `close_camera_groups` returns the cameras that failed to close, with their error text, instead of
    only logging; it still never raises partway. Yes.
 5. **Q1130 (revised).** Publish the group frame of each ring's first frame; leave ring frame numbers as they are.

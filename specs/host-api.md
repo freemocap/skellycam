@@ -172,22 +172,34 @@ from.
   | The close of its group raised with an error that names no camera | `<exception type>: <message>`, for each camera of that group |
 
   Two texts of one camera are joined with `; `.
+- The keys [P7]: each key is a camera id, except in one case. When an error names no camera and the group has no
+  camera in its configs (each camera was unticked), the text goes under the id of each unticked camera's process and
+  of each old process that a retry left. When there is none of those either, the key is `group:<group id>`. Thus the
+  result is never empty when a close failed.
 - These are not failures to close [P6]: a camera that was `failed` or `dead` before the close and whose process
   ended, with each of its rings closed (its failure stays in its status); a process that ended only after the
   terminate or the kill. A `failed` or `dead` camera whose process still runs, or whose ring did not close, is a
   failure to close.
 - `_close_rings` keeps each ring failure, from any caller, in the group. It goes on with the next camera, and the
-  apply or the watch that called it goes on. `CameraGroup.close` merges these failures into its result [P7].
+  apply or the watch that called it goes on: the key of the camera leaves `ring_infos`, and the camera can open again
+  under a new ring name, while the old block stays (on Windows while a handle is open; on Linux until the app exits).
+  `CameraGroup.close` merges these failures into its result [P19, proposed: before this lane the exception came out
+  of the apply, the request answered 500 and the rest of the apply did not run]. An apply whose ring close failed
+  answers with one warning item of the kind `ring_not_closed` (the form of [cap 11.3]: `kind`, `camera_ids`, `text`)
+  that names each such camera, so that the UI shows it at once [P19, proposed].
 - `CameraManager.close` raises `CamerasNotClosed` (a `RuntimeError`) with the camera ids of the processes that
   still run after the kill. It keeps the old processes that a retry could not kill, and checks them at the close
   [P7].
 - `CameraGroup.close` closes and unlinks the rings of each camera also when the close of the camera processes
   raised. A zombie keeps its own mapping [ring 7.5, A62]. The queues of that group then stay open, as [cap 5.9]
-  says. When only a ring failed, the queues close. Then `CameraGroup.close` raises `CamerasNotClosed` [P7].
+  says. When only a ring failed, the processes ended and the queues close; `CameraGroup.close` then returns the
+  ring failures, and the group leaves `camera_groups`, as a group that closed [P20, proposed].
 - `CameraGroupManager.close_all_camera_groups` closes each group, then raises one `CamerasNotClosed` that carries the
-  dict of all groups when the close of a group raised [P7]. Thus its other callers keep their behaviour:
-  `DELETE /camera/group/close/all` answers 500, and the close step of certify sees a raise. A group whose close
-  raised stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a).
+  dict of all groups when a camera failed to close [P7]. Thus `DELETE /camera/group/close/all` answers 500, and the
+  close step of certify sees a raise. Before this lane, a close whose only failure was a ring was only logged: the
+  route answered 200 [P20, proposed]. A group whose close raised (a process that still runs, an error of the close
+  of its cameras) stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a). A group whose
+  processes ended leaves the list: a later close gives `{}`, and a new apply makes a new group [P20].
 - Each failure is logged at the error level [P7].
 - Time: the joins of `CameraManager.close` run one camera after the other. A camera that does not end takes up to
   3 s (its own end), 3 s (after the terminate) and 2 s (after the kill), after the wait for a save of a take
@@ -219,10 +231,11 @@ The test rows are in the tables of the specs that own the code:
 
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
-- [cap 16.2]: T-CAP-210 to T-CAP-232 (the pairing for a camera in the group since its start and after each kind of
+- [cap 16.2]: T-CAP-210 to T-CAP-234 (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
-  camera restarted at one time; Quick Sync; a ring at -1 that ends `CLOSED`; the mode change).
+  camera restarted at one time; Quick Sync; a ring at -1 that ends `CLOSED`; the mode change; the warning of an
+  apply; the keys of an error that names no camera).
 
 ## 9. Open points
 

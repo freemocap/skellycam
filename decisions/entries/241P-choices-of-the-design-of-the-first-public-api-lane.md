@@ -32,7 +32,7 @@ choices with [Pn] or "ADR-241P item n":
 8. `CameraGroup.ring_generation`: 0 at the make of the group, +1 in each call of `_open_rings` or
    `_close_rings` that changed `ring_infos`, also when the call raised. A host keys on (group id, generation).
 9. `CameraGroup.ring_snapshot()`: the generation and a copy of `ring_infos`, under `_ring_lock`.
-10. `CameraGroupState.ring_generation`; not at the top level of `to_state_dict()` (the hot-plug lane adds there).
+10. `CameraGroupState.ring_generation`, not at the top level of `to_state_dict()`.
 11. No ring names in the state.
 12. A host attaches its own readers by name and closes them; `ring_readers` is not for hosts.
 13. A host never pairs by ring frame number or by arrival time.
@@ -42,7 +42,13 @@ choices with [Pn] or "ADR-241P item n":
 17. `FrameRingWriter.set_first_group_frame(value)`: one store; the first value of 0 or more wins. The capture
     thread calls it at the join, before the state leaves `waiting`. `DecodeInput` carries the value to the decode
     thread; the BGR ring can stay -1 until its first decoded frame. A host's stand-in ring sets 0.
-18. A new spec `specs/host-api.md`; tests T-RING-52 to 57 and T-CAP-210 to 232.
+18. A new spec `specs/host-api.md`; tests T-RING-52 to 57 and T-CAP-210 to 234.
+19. A failed ring close in an apply or in the watch: the call goes on and logs; the key leaves `ring_infos` (the
+    block can stay); the final close reports it; the apply answer has a `ring_not_closed` warning. Before: the
+    exception left the apply, which answered 500 and skipped the rest.
+20. A group close whose only failure is a ring reports it (route 500, a raise in certify, the host's result), and
+    the group leaves the list. Before: only logged.
+21. An error that names no camera: keyed by the unticked and left processes, else `group:<group id>`.
 
 ## Reason
 
@@ -52,8 +58,7 @@ choices with [Pn] or "ADR-241P item n":
 3. The generation covers a spare join and the seconds with a missing key (Q1131).
 4. The close never stops partway (Q1129); the callers inside skellycam keep the raise that they rely on.
 5. The store at the join lets a host read the join from the state, with no new field.
-6. FreeMoCap confirmed that camera ids with error text are enough. The review found the gaps that items 4, 6, 7,
-   8 and 17 close.
+6. FreeMoCap confirmed that camera ids with error text are enough.
 
 ## Consequences
 
