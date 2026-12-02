@@ -33,6 +33,9 @@ playback_router = APIRouter(prefix="/playback", tags=["Playback"])
 
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 NEEDS_NEW_PLAYER = "needs the new player"  # a take of the new format (recorder.md 10 item 14) [C7]
+OLD_FIELD = "skellyfileformat"  # the first member of a take written before the format was renamed (recorder.md 6.10)
+RENAMED_TAKE = ("This take was recorded before the format was renamed to skellyspecs. Convert it with "
+                "`python -m skellycam.core.take_recorder.convert_old_name <take folder>`, then open it again.")
 TIMESTAMP_EXTENSIONS = {".csv"}
 
 
@@ -64,18 +67,24 @@ class RecordingListEntry(BaseModel):
 # ---------------------------------------------------------------------------
 
 def _new_take_manifest(recording_path: Path) -> dict | None:
-    """The manifest of a take of the new format, or None for an old recording."""
+    """The manifest of a take of the new format, also of one with the old in-file name (recorder.md 6.10),
+    or None for an old recording."""
     try:
         manifest = json.loads((recording_path / "recording_manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return manifest if isinstance(manifest, dict) and manifest.get("skellyfileformat") == "recording_manifest" else None
+    if isinstance(manifest, dict) and "recording_manifest" in (manifest.get("skellyspecs"), manifest.get(OLD_FIELD)):
+        return manifest
+    return None
 
 
 def _refuse_new_take(recording_path: Path) -> None:
-    """Today's player cannot play a new take: the old video endpoints give 409 (recorder.md 10 item 14)."""
-    if _new_take_manifest(recording_path) is not None:
-        raise HTTPException(status_code=409, detail=NEEDS_NEW_PLAYER)
+    """Today's player cannot play a new take: the old video endpoints give 409 (recorder.md 10 item 14). A take
+    with the old in-file name gets the text that tells how to convert it (6.10)."""
+    manifest = _new_take_manifest(recording_path)
+    if manifest is not None:
+        renamed = manifest.get(OLD_FIELD) == "recording_manifest"
+        raise HTTPException(status_code=409, detail=RENAMED_TAKE if renamed else NEEDS_NEW_PLAYER)
 
 
 def _resolve_recording_path(
