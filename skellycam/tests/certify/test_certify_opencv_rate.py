@@ -1111,3 +1111,20 @@ def test_t_cert_174_a_close_that_raises_restores_one_time():
     events = collect(source, request())
     assert source.restores == 1
     assert [e for e in events if e[0] == "cleanup"] == [("cleanup", "camera-not-restored")]
+
+
+def test_t_cert_170_a_product_source_with_no_open_retries_is_not_opened(monkeypatch, backend, no_frame_capture):
+    """T-CERT-170, third review R1 d: when the product source has no `open_retries` (a rename), the probe does not
+    open it with the five retries: `auto` `fail` `AttributeError`, no open."""
+    from skellycam.core.camera.config.camera_config import CameraConfig
+    run = product(RUN)
+    monkeypatch.delattr(no_frame_capture, "open_retries")
+    factory = fakes(c922_like())
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    label, rows = opencv_label(devices[0]), {}
+    run.opencv_block([dict(label=label, device=devices[0], name="Cam", kind="rate")], "v4l2",
+                     dict(factory=lambda config: no_frame_capture(CameraConfig(camera_id="0", camera_index=0)),
+                          thread=True), run._Stops(None, None), run._Progress(None, "full"), rows, {})
+    assert NoFrameCapture.made == 0, NoFrameCapture.made
+    assert (rows[f"{label}:opencv-rate:auto"]["result"], rows[f"{label}:opencv-rate:auto"]["reason"]) == (
+        "fail", "AttributeError")

@@ -357,3 +357,30 @@ def test_the_apply_logs_without_the_trace_level_and_a_failed_apply_releases_the_
     with pytest.raises(RuntimeError, match="the apply fails"):
         create_module.create_cv2_video_capture(config)
     assert [capture.released for capture in opened] == [1]
+
+
+def test_the_opencv_source_opens_with_the_default_retry_count(monkeypatch):
+    """Section 14 [ADR-G770, proposed]: the product source opens with the default retry count of
+    `create_cv2_video_capture` (5), with the same call as before `open_retries` existed; only the probe of
+    certify.md 10.8 sets 0."""
+    import inspect
+
+    import cv2
+
+    from skellycam.core.camera.capture import opencv_source
+    from skellycam.core.camera.capture.source import CaptureRequest
+    from skellycam.core.camera.config.camera_config import CameraConfig
+    from skellycam.core.camera.opencv.opencv_helpers import create_cv2_video_capture as helpers
+
+    class StandInCapture:
+        def get(self, prop):
+            return {cv2.CAP_PROP_FPS: 30.0, cv2.CAP_PROP_FRAME_WIDTH: 4.0, cv2.CAP_PROP_FRAME_HEIGHT: 4.0}.get(prop, 0.0)
+
+    calls = []
+    monkeypatch.setattr(opencv_source, "create_cv2_video_capture",
+                        lambda config, **kwargs: calls.append(kwargs) or (StandInCapture(), config))
+    monkeypatch.setattr(opencv_source, "opened_device_path", lambda index: str(index))
+    default = inspect.signature(helpers.create_cv2_video_capture).parameters["retry_count"].default
+    source = opencv_source.OpenCVSource(CameraConfig(camera_id="a1b2", camera_index=0))
+    source.open(CaptureRequest(camera_id="a1b2", width=4, height=4, framerate=30.0))
+    assert source.open_retries == default == 5 and calls == [{}], (source.open_retries, default, calls)
