@@ -269,8 +269,9 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>
             )}
 
-            {/* Camera list: only it scrolls; the header and the lines above stay (camera-requests.md 1.8, Q1088) */}
-            <div className="camera-list-container flex flex-col flex-1 min-h-0 overflow-y z-1 pos-rel">
+            {/* Camera list: only it scrolls (a scroll box shrinks in the panel of fixed height); the header and the lines
+                above stay (camera-requests.md 1.8, Q1088) */}
+            <div className="camera-list-container flex flex-col overflow-y z-1 pos-rel">
                 {cameras.length === 0 ? (
                     <NoCamerasPlaceholder />
                 ) : (
