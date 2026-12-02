@@ -41,12 +41,13 @@ The answers of the user are in
    and no `opencv` turns the block off, so that no test enumerates or opens a real camera.
 10. **Time.** The plan adds 40 s for each camera of the block.
 
-11. **A change of capture code: `open_retries` (waits for the user).** `OpenCVSource` has a new class attribute
+11. **A change of capture code: `open_retries` (accepted by the user with Q1091 of
+    [ADR-V54P](V54P-opencv-block-decisions.md); the text below is the record from before his answer).** `OpenCVSource` has a new class attribute
     `open_retries` (`skellycam/core/camera/capture/opencv_source.py`), default 5, the default `retry_count` of
     `create_cv2_video_capture`. With the default, the source makes the same call as before. Only the probe sets 0.
     This departs from the letter of Q1068 of [ADR-V54P](V54P-opencv-block-decisions.md) ("no capture code
     change"). The reason: with the five retries, one probe open opened a camera that gives no first frame six
-    times. The setting waits for the answer of the user; until then the branch is not merged. The residual risk:
+    times. The residual risk:
     with one open, a healthy camera whose first frame comes later than the first-read wait of its backend
     (DirectShow about 1 s; a fresh open of the Kiyo Pro gave its first frame after 0.82 to 0.91 s; V4L2 up to 10 s;
     AVFoundation not known) is reported `camera-wedged` falsely. The five retries had a false result of their own:
