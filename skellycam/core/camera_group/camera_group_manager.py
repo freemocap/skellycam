@@ -567,6 +567,9 @@ async def close_camera_groups_before_exit() -> None:
         logger.exception(f"The camera groups could not close before the exit: {error!r}")
 
 
+close_camera_groups = close_camera_groups_before_exit  # the name FreeMoCap imports (recorder.md 9.4, Q1102)
+
+
 def get_or_create_camera_group_manager(app: FastAPI) -> CameraGroupManager:
     """Create the singleton CameraGroupManager instance."""
     global _CAMERA_GROUP_MANAGER
