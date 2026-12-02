@@ -1243,7 +1243,7 @@ whether Quick Sync keeps up with a camera rate on this system, for the re-introd
   `open_quick_sync_encoder` (`mjpeg_qsv` of PyAV, quality 90, depth 2: one frame held).
 - **Three rows for each case.** `system:quick-sync-rate:<format>:<w>x<h>@30` (60 frames, one each 1/30 s, 2 s),
   `...@60` (60 frames, one each 1/60 s, 1 s) and `...:max` (120 frames with no pause). Each row opens a new
-  encoder and flushes it at its end. Twelve rows.
+  encoder and flushes it right after its last frame. Twelve rows.
 - **Late frame.** Frame k is due at `t0 + k / rate`. With the one-frame hold its JPEG must come out before frame
   k + 2 is due: before `t0 + (k + 2) / rate`. A frame whose JPEG comes out later, or never, is late. So a frame
   is on time only when the encoder holds at most one frame and each call ends within one period.
