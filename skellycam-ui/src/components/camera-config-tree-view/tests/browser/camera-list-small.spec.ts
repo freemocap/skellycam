@@ -1,6 +1,7 @@
-// ui-browser tests of the camera list at small window sizes (specs/camera-requests.md 1.8, ADR-4SXX): T-REQ-128 (the
-// list scrolls inside the sidebar; the header stays) and T-REQ-129 (the settings button of each row stays visible at
-// the right; the chips wrap). The harness page `camera-list` with fake cameras in the store and no server.
+// ui-browser tests of the camera list at small window sizes and of the boxes (specs/camera-requests.md 1.8, ADR-4SXX):
+// T-REQ-128 (the list scrolls inside the sidebar; the header stays), T-REQ-129 (the settings button of each row stays
+// visible at the right; the chips wrap) and T-REQ-130 (the boxes "Connecting..." and "Connect Cameras" keep their close,
+// Q1092). The harness page `camera-list` with fake cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
 import {mkdtempSync, rmSync} from 'node:fs';
@@ -131,7 +132,7 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
             const hit = document.elementFromPoint((g.left + g.right) / 2, (g.top + g.bottom) / 2);
             const name = row.querySelector('.camera-settings-button > div:first-child > p:nth-child(2)')!;
             return {
-                row: box(row), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
+                row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
                 name: {...box(name), text: (name.textContent ?? '').trim()},
                 chips: [...row.querySelectorAll('.camera-config-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
@@ -170,7 +171,60 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
                 if (r.name.right - r.name.left < 48) faults.push(`${at}: the name "${r.name.text}" shows only ${Math.round(r.name.right - r.name.left)} px`);
                 if (overlap(r.name, r.gear) || !inside(r.name, r.row)) faults.push(`${at}: the name "${r.name.text}" is covered by the settings button or leaves the row`);
             });
+            // at normal widths the names line up in a column, as in the row the user approved (the number has a basis of 72 px)
+            if (width === 1280) {
+                const lefts = g.rows.map(r => r.name.left);
+                if (Math.max(...lefts) - Math.min(...lefts) > 0.5) faults.push(`1280 px: the names do not start at one x: ${lefts.map(Math.round).join(', ')}`);
+            }
         }
         expect(faults, faults.join('\n')).toEqual([]);
+    });
+});
+
+test('T-REQ-129 with the sidebar at its minimum, the settings button and the checkbox of each row stay inside the sidebar', async () => {
+    test.setTimeout(120_000);
+    await withPage(async page => {
+        await seed(page);
+        const faults: string[] = [];
+        for (const width of [1280, 800]) {
+            const height = 900;
+            await page.setViewportSize({width, height});
+            await page.evaluate(() => window['camera-list'].sidebar(10));   // the minimum size of the sidebar panel (10 %)
+            await page.waitForTimeout(150);
+            await page.mouse.move(width - 5, height - 5);
+            const g = await rowGeometry(page);
+            g.rows.forEach((r, i) => {
+                const at = `${width} px, sidebar at 10 % (${Math.round(g.panel.right - g.panel.left)} px), row ${i}`;
+                if (!inside(r.gear, g.panel) || !inside(r.gear, r.row)) faults.push(`${at}: the settings button (${fmt(r.gear)}) is not inside the row (${fmt(r.row)}) and the sidebar (${fmt(g.panel)})`);
+                if (!r.gearHit) faults.push(`${at}: the centre of the settings button hits ${r.gearHitWhat}`);
+                if (!inside(r.checkbox, g.panel)) faults.push(`${at}: the checkbox (${fmt(r.checkbox)}) is not inside the sidebar (${fmt(g.panel)})`);
+            });
+        }
+        expect(faults, faults.join('\n')).toEqual([]);
+    });
+});
+
+test('T-REQ-130 the boxes "Connecting...", "Service Unavailable" and "Connect Cameras" have a close; a click hides the box until the connection state hides and shows it again', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.setViewportSize({width: 1280, height: 800});
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        const boxes = (state: 'connecting' | 'failed' | 'connect' | 'none') => page.evaluate(s => window['camera-list'].boxes(s), state);
+        for (const [state, title] of [['connecting', 'Connecting...'], ['failed', 'Service Unavailable'], ['connect', 'Connect Cameras']] as const) {
+            await boxes(state);
+            const box = page.locator('.prompt-tooltip-container', {hasText: title});
+            await expect(box, `the box "${title}" shows`).toHaveCount(1);
+            await expect(box.locator('.close-icon'), `the box "${title}" has a close button`).toHaveCount(1);
+            await box.locator('.icon-button').click();
+            await expect(box, `a click on the close of "${title}" hides it`).toHaveCount(0);
+            await boxes(state);   // the same state again: the box stays hidden
+            await page.waitForTimeout(300);
+            await expect(box, `"${title}" stays hidden while the state does not change`).toHaveCount(0);
+            await boxes('none');  // connected with cameras: no box
+            await page.waitForTimeout(200);   // the render of `none` lands before the next one
+            await boxes(state);
+            await expect(box, `"${title}" shows again after the state hid it and shows it again`).toHaveCount(1);
+            await boxes('none');
+        }
     });
 });
