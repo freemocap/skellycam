@@ -462,16 +462,22 @@ def test_t_cap_200_two_rescans_at_once_run_one_detection(real_router, monkeypatc
     def post(name):
         answers[name] = client.post("/skellycam/camera/detect?new_only=true")
 
-    first = threading.Thread(target=post, args=("first",))
-    first.start()
-    assert started.wait(10)
-    second = threading.Thread(target=post, args=("second",))
-    second.start()
-    second.join(0.5)
-    assert second.is_alive(), "the second request waits while the first detection runs"
-    release.set()
-    first.join(10)
-    second.join(10)
+    # Each wait has a limit and the release is in a finally, so a broken lock fails the test and never hangs it
+    # (a request thread left waiting on the closed test client kept the process alive in a mutation check).
+    first = threading.Thread(target=post, args=("first",), daemon=True)
+    second = threading.Thread(target=post, args=("second",), daemon=True)
+    try:
+        first.start()
+        assert started.wait(10), "the first detection did not start"
+        second.start()
+        second.join(0.5)
+        second_waited = second.is_alive()
+    finally:
+        release.set()
+        first.join(10)
+        second.join(10)
+    assert not first.is_alive() and not second.is_alive(), "a request did not end within 10 s"
+    assert second_waited, "the second request waits while the first detection runs"
     assert len(calls) == 1, "one detection"
     assert answers["first"].status_code == answers["second"].status_code == 200
     assert answers["second"].json() == answers["first"].json(), "the second gets the first one's result"
