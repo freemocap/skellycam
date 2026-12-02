@@ -20,12 +20,12 @@ from skellycam.tests.take_recorder.rec_api import (
     MEDIA, T0, UTC0, WRITER, Run, camera_key, camera_label, fixed_clock, hand_mean_framerate, rec, rec_module, simple_take,
     take_camera, warnings_of)
 
-MANIFEST_MEMBERS = ["skellyfileformat", "format_version", "format_prerelease", "writer", "take_uuid", "recording_name",
+MANIFEST_MEMBERS = ["skellyspecs", "format_version", "format_prerelease", "writer", "take_uuid", "recording_name",
                     "purpose", "state", "cameras", "audio", "calibration", "files", "warnings", "privacy", "summary"]
 SUMMARY_MEMBERS = ["take_start_utc", "duration_s", "cameras", "audio", "calibration", "processing_runs", "warnings"]
 SUMMARY_CAMERA_MEMBERS = ["camera_label", "user_name", "model", "stored_px", "display_rotation", "nominal_fps", "gaps",
                           "filled", "missing", "exposure_us"]
-INFO_MEMBERS = ["skellyfileformat", "format_version", "format_prerelease", "writer", "take_uuid", "camera_configs", "audio"]
+INFO_MEMBERS = ["skellyspecs", "format_version", "format_prerelease", "writer", "take_uuid", "camera_configs", "audio"]
 CONFIG_MEMBERS = ["camera_label", "user_name", "key_origin", "device", "requested", "controls", "exposure_step"]
 DEVICE_MEMBERS = ["model", "os_name", "vendor_id", "product_id", "serial", "port_path", "os_device_id", "backend", "os_index"]
 REQUESTED_MEMBERS = ["width", "height", "framerate", "capture_format", "exposure_mode"]
@@ -87,7 +87,7 @@ def test_t_rec_14_manifest_at_start_during_and_after(tmp_path, runs):
                 run.give("ff00", k)
         manifest = run.manifest()
         assert list(manifest) == MANIFEST_MEMBERS
-        assert manifest["skellyfileformat"] == "recording_manifest" and manifest["state"] == "recording"
+        assert manifest["skellyspecs"] == "recording_manifest" and manifest["state"] == "recording"
         assert (manifest["format_version"], manifest["format_prerelease"], manifest["writer"]) == ("2.0", 1, WRITER)
         assert manifest["recording_name"] == "take" and manifest["purpose"] == "motion_capture"
         assert manifest["audio"] is None and manifest["calibration"] is None and manifest["warnings"] == []
@@ -230,7 +230,7 @@ def test_t_rec_17_capture_info(tmp_path, runs):
     assert at_start == at_end
     info = run.info()
     assert list(info) == INFO_MEMBERS
-    assert info["skellyfileformat"] == "capture_info" and info["audio"] is None
+    assert info["skellyspecs"] == "capture_info" and info["audio"] is None
     assert (info["format_version"], info["format_prerelease"], info["writer"]) == ("2.0", 1, WRITER)
     assert info["take_uuid"] == run.manifest()["take_uuid"]
     keys = [camera_key("0a1b"), camera_key("ff00")]
@@ -311,7 +311,7 @@ def test_t_rec_26_order_of_the_end_of_a_take(tmp_path, runs, disk):
 
 def write_sidecar(path, position, rows):
     """A finished sidecar written by the test from the text of 6.5."""
-    header = {"skellyfileformat": "video_timing", "format_version": "2.0", "format_prerelease": "1", "writer": WRITER,
+    header = {"skellyspecs": "video_timing", "format_version": "2.0", "format_prerelease": "1", "writer": WRITER,
               "take_uuid": "0" * 31 + "1", "take_start_host_ns": str(T0), "take_start_utc_ns": str(UTC0),
               "utc_offset_min": "0", "clock": "windows_qpc", "clock_hz": "", "group_size": "3", "audio_count": "0",
               "group_position": str(position), "camera_key": f"{position:x}" * 16, "camera_label": f"{position:x}" * 6,

@@ -17,6 +17,13 @@ export async function routeTake(folderPath: string): Promise<'canvas' | 'video' 
     }
 }
 
+/** The route of a click in the recording browser (player.md 10). A listed take whose `open_error` holds a text does
+ * not open: no route and no request (a take with the old in-file name, recorder spec 10 item 14). */
+export async function openRoute(entry: {path: string; open_error?: string | null}): Promise<{error: string} | 'canvas' | 'video' | 'not_allowed'> {
+    if (entry.open_error) return {error: entry.open_error};
+    return entry.path ? routeTake(entry.path) : 'video';
+}
+
 /** A picked folder path with no trailing separator; a root (`D:\`, `/`) stays a root, so it stays absolute. White
  * space stays: it is part of a folder name. */
 export const trimFolder = (folder: string) => folder.replace(/([^:\\/])[\\/]+$/, '$1');

@@ -1,9 +1,9 @@
 // The video timing sidecar (specs/player.md sections 6.4 to 6.8; format spec sections 7 and 8).
 
-export const VIDEO_MARK = '# skellyfileformat=video_timing';
+export const VIDEO_MARK = '# skellyspecs=video_timing';  // the old name skellyfileformat is not accepted (SFF-864, skellyspecs ADR-6PNN)
 
 const REQUIRED_KEYS = [
-    'skellyfileformat', 'format_version', 'format_prerelease', 'writer', 'take_uuid', 'take_start_host_ns',
+    'skellyspecs', 'format_version', 'format_prerelease', 'writer', 'take_uuid', 'take_start_host_ns',
     'take_start_utc_ns', 'utc_offset_min', 'clock', 'clock_hz', 'group_size', 'audio_count', 'group_position',
     'camera_key', 'camera_label', 'nominal_rate', 'display_rotation',
 ];
@@ -64,7 +64,7 @@ function headerFault(h: Record<string, string>): string | null {
     if (!rate || !inRate(rate[1]) || !inRate(rate[2])) return 'bad_rate';
     if (!['0', '90', '180', '270'].includes(h.display_rotation)) return 'bad_rotation';
     if (!/^([0-9a-f]{6,8}|cam(0|[1-9][0-9]*))$/.test(h.camera_label)) return 'bad_label';
-    const ok = h.skellyfileformat === 'video_timing' && /^[0-9a-f]{32}$/.test(h.take_uuid) && /^([0-9a-f]{16}|0)$/.test(h.camera_key)
+    const ok = h.skellyspecs === 'video_timing' && /^[0-9a-f]{32}$/.test(h.take_uuid) && /^([0-9a-f]{16}|0)$/.test(h.camera_key)
         && CLOCKS.has(h.clock) && (h.clock_hz === '' || nonNegative(h.clock_hz))
         && ['take_start_host_ns', 'take_start_utc_ns', 'utc_offset_min'].every(k => isInt(h[k]))
         && ['format_prerelease', 'group_size', 'audio_count', 'group_position'].every(k => nonNegative(h[k]));

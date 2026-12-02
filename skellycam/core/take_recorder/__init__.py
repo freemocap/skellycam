@@ -1,4 +1,4 @@
-"""The take recorder of step 5a: the skellyfileformat take folder (specs/recorder.md)."""
+"""The take recorder of step 5a: the skellyspecs take folder (specs/recorder.md)."""
 from skellycam.core.take_recorder.camera_writer import (
     CameraTakeResult,
     CameraTakeWriter,

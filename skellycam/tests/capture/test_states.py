@@ -385,7 +385,7 @@ def test_t_cap_34_auto_exposure_at_record_start(monkeypatch, tmp_path):
         assert any(text in message for message in logs.messages(logging.WARNING))
         assert app.record_stop().status_code == 200
         info = json.loads((tmp_path / "take" / "take_info.json").read_text(encoding="utf-8"))
-        assert info["skellyfileformat"] == "capture_info"
+        assert info["skellyspecs"] == "capture_info"
         assert info["camera_configs"][camera_key_of(tmp_path, camera_id)]["controls"]["exposure_us"]["auto"] is True
 
 
