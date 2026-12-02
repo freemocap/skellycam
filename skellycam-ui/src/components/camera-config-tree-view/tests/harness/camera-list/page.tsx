@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114 and T-REQ-115
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115 and T-REQ-128 to T-REQ-130
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -39,6 +39,7 @@ function seedCamera(i: number, can60: boolean): Camera {
 }
 
 let root: ReactDOM.Root | null = null;
+let boxesRoot: ReactDOM.Root | null = null;
 let mounted = false;
 
 function Mounted() {
@@ -226,6 +227,25 @@ const cameraList = {
         const promptRoot = ReactDOM.createRoot(host);
         promptRoot.render(<PromptTooltip show title="A prompt" text="The prompt of the harness page." position="pos-left"
                                          onClose={() => setTimeout(() => { promptRoot.unmount(); host.remove(); })}/>);
+    },
+
+    /** T-REQ-130: the boxes of BasePanelLayout.tsx (`ConnectionPrompts`) in the state `state` of the server
+     * connection, in a root of their own. "Connect Cameras" points at the button group of the list; "Connecting..."
+     * points at a stand-in for the connection status of the sidebar header. */
+    async boxes(state: 'connecting' | 'failed' | 'connect'): Promise<void> {
+        // relative, so that the harness build turns a missing module into a module that throws (vite.player-harness.config.ts)
+        const {ConnectionPrompts} = await import('../../../../../layout/ConnectionPrompts');
+        if (!boxesRoot) {
+            const status = document.createElement('div');
+            status.dataset.warning = 'service-unavailable';
+            status.style.cssText = 'position: fixed; left: 16px; top: 8px; width: 160px; height: 24px;';
+            document.body.appendChild(status);
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            boxesRoot = ReactDOM.createRoot(host);
+        }
+        boxesRoot.render(<ConnectionPrompts showServiceUI={state !== 'connect'} isFailed={state === 'failed'}
+                                            showConnectCameras={state === 'connect'}/>);
     },
 };
 

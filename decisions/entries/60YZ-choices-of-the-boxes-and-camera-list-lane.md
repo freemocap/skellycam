@@ -21,7 +21,7 @@ lane made these further choices:
    the middle of the row. The USB chip moves from the first line to the line of the other chips. The name takes the
    room that is left and ends with an ellipsis. The Tab order stays: the checkbox, then the settings button.
 5. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
-   800 x 500, with eight cameras. The smallest window of `window-manager.ts` is 800 x 600; its page area is less
+   800 x 500, with twelve cameras, so that the list of the harness page overflows at 600 px high and less. The smallest window of `window-manager.ts` is 800 x 600; its page area is less
    than 600 px high, so 500 px is in the list. T-REQ-129: 1280, 1024 and 800 px wide. The settings button is "at the
    right" when its right edge is within 12 px of the right edge of the row. The name is "readable" when at least
    48 px of it shows (about six characters at 12 px).
