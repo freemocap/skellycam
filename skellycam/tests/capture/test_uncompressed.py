@@ -3,7 +3,7 @@
 
 T-CAP-61 to T-CAP-67, T-CAP-70, T-CAP-71, T-CAP-89 and T-CAP-150 to T-CAP-155 (section 22.3). They run
 on Windows, Linux and macOS, except T-CAP-151, which runs on Linux and macOS only. The tests come from
-`dom/3bc-tests` (ADR-3WCA), ported to `dom/integration` with the choices of ADR-0Z2F.
+`dom/3bc-tests` (ADR-3WCA), ported to `dom/native-jpeg` with the choices of ADR-0Z2F.
 
 The fake source gives synthetic YUY2 and NV12 frames (`uncompressed.synthetic_raw`). The session
 tests run THREAD workers with a virtual clock (`capture_session`), and the detection result holds

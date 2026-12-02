@@ -7,7 +7,7 @@ name: Recorder
 # (SKELLYCAM_NO_SKIP, unix-capture.md 4.11). The tests with the marker `pace` run in their own step (Q619).
 on:
   push:
-    branches: [dom/recorder, dom/integration]
+    branches: [dom/native-jpeg]
     paths:
       - "skellycam/core/take_recorder/**"
       - "skellycam/tests/take_recorder/**"

@@ -1,7 +1,7 @@
 """Uncompressed frames, JPEG parsing and a fake Quick Sync encoder for the step 3b tests
 (specs/windows-capture.md, sections 13 and 22; specs/frame-ring.md, section 8.7).
 
-Ported from `dom/3bc-tests` (ADR-3WCA) to `dom/integration` (ADR-0Z2F port choices).
+Ported from `dom/3bc-tests` (ADR-3WCA) to `dom/native-jpeg` (ADR-0Z2F port choices).
 
 - `synthetic_raw(format, width, height, outside=0.0)`: a YUY2 `(h, w, 2)` or NV12 `(h * 3 / 2, w)`
   uint8 frame, made in code. Its Y values are in 16 to 235, except a share `outside` of them, which
