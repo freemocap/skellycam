@@ -298,38 +298,49 @@ def test_t_cap_214_the_generation_at_each_event(monkeypatch):
         assert steps[0] == 1
 
 
-def test_t_cap_215_the_snapshot_is_of_one_moment(monkeypatch):
-    """T-CAP-215, host-api.md 3: a thread takes snapshots while B is unticked and ticked 10 times. No generation comes
-    with two sets of ring names, and each new generation has a set that differs from the last one."""
+def snapshot_in_thread(group):
+    """`ring_snapshot()` in a new thread; the result list gets its value."""
+    result = []
+    thread = threading.Thread(target=lambda: result.append(group.ring_snapshot()), daemon=True)
+    thread.start()
+    return thread, result
+
+
+def test_t_cap_215_the_snapshot_waits_for_a_change_that_runs(monkeypatch):
+    """T-CAP-215, host-api.md 3: while `_close_rings([B])` holds the ring lock (the reader close of B waits on an
+    event), a snapshot waits; then it gives the generation plus 1 and the names without B. No sleep decides it."""
     with capture_app(monkeypatch, scripts(2)) as app:
         a, b = app.factory.camera_ids
         ready_app_steps(app)
         group = app.group
-        seen, stop = [], threading.Event()
+        before, name_a = group.ring_generation, app.ring_name(a)
+        reader_b = group.ring_readers[b]
+        close_b, entered, release = reader_b.close, threading.Event(), threading.Event()
 
-        def poll():
-            while not stop.is_set():
-                generation, infos = group.ring_snapshot()
-                seen.append((generation, frozenset(info.jpeg_ring_name for info in infos.values())))
+        def waiting_close():
+            entered.set()
+            release.wait(10)
+            close_b()
 
-        thread = threading.Thread(target=poll, daemon=True)
-        thread.start()
+        reader_b.close = waiting_close
+
+        def close_b_ring():
+            with group._ring_lock:
+                group._close_rings([b])
+
+        closer = threading.Thread(target=close_b_ring, daemon=True)
+        closer.start()
+        assert entered.wait(10)
+        thread, result = snapshot_in_thread(group)
+        thread.join(0.2)
         try:
-            for _ in range(10):
-                assert app.apply([app.config(b, use_this_camera=False)]).status_code == 200
-                assert app.apply([app.config(b)]).status_code == 200
-                app.wait_state(b, "ready")
+            assert thread.is_alive() and not result, f"the snapshot did not wait: {result}"
         finally:
-            stop.set()
-            thread.join(10)
-        by_generation = {}
-        for generation, names in seen:
-            by_generation.setdefault(generation, set()).add(names)
-        assert all(len(sets) == 1 for sets in by_generation.values()), by_generation
-        order = sorted(by_generation)
-        assert len(order) >= 10
-        for before, after in zip(order, order[1:]):
-            assert by_generation[before] != by_generation[after], (before, after)
+            release.set()
+        thread.join(10)
+        closer.join(10)
+        generation, infos = result[0]
+        assert (generation, {info.jpeg_ring_name for info in infos.values()}) == (before + 1, {name_a})
 
 
 def test_t_cap_216_the_live_state_carries_the_generation(monkeypatch):
@@ -617,39 +628,33 @@ def test_t_cap_231_a_ring_at_minus_1_ends_closed(monkeypatch):
 
 
 def test_t_cap_232_a_mode_change_keeps_the_key_and_adds_2(monkeypatch):
-    """T-CAP-232, host-api.md 3: during a resolution change of B, no snapshot lacks B; the old ring gets no frame
-    and is not closed while B is `starting`; then the name changes and the generation goes up by 2 at once."""
+    """T-CAP-232, host-api.md 3: during a resolution change of B, `_open_rings` waits on an event after the close of
+    the old ring; a snapshot waits too, then gives the generation plus 2 and the new name of B: no snapshot sees B
+    missing. No sleep decides it."""
     with capture_app(monkeypatch, [FakeScript(), FakeScript(modes=MODES)]) as app:
         a, b = app.factory.camera_ids
         ready_app_steps(app)
         group = app.group
-        old = app.ring_name(b)
-        reader = FrameRingReader.attach(old)
-        seen, probes, stop = [], [], threading.Event()
+        before, old = group.ring_generation, app.ring_name(b)
+        open_rings, entered, release = group._open_rings, threading.Event(), threading.Event()
 
-        def poll():
-            last = -1
-            while not stop.is_set():
-                generation, infos = group.ring_snapshot()
-                seen.append((generation, infos.get(b) and infos[b].jpeg_ring_name))
-                if infos.get(b) and infos[b].jpeg_ring_name == old:
-                    newest = reader.read_newest()
-                    last = max(last, newest.frame_number)
-                    if app.state(b) == "starting":
-                        probes.append(reader.read(last + 1).result)
+        def waiting_open(configs):
+            if b in configs:
+                entered.set()
+                release.wait(10)
+            return open_rings(configs)
 
-        thread = threading.Thread(target=poll, daemon=True)
-        thread.start()
+        group._open_rings = waiting_open
+        apply = threading.Thread(target=lambda: app.apply([app.config(b, width=1280, height=720)]), daemon=True)
+        apply.start()
         try:
-            before = group.ring_generation
-            assert app.apply([app.config(b, width=1280, height=720)]).status_code == 200
-            app.wait_state(b, "ready")
+            assert entered.wait(30), "no reopen of B"
+            thread, result = snapshot_in_thread(group)
+            thread.join(0.2)
+            assert thread.is_alive() and not result, f"a snapshot between the close and the open: {result}"
         finally:
-            stop.set()
-            thread.join(10)
-            reader.close()
-        assert all(name is not None for _, name in seen), "a snapshot without B"
-        assert ReadResult.NOT_YET_WRITTEN in probes, probes[:10]
-        generations = {generation for generation, _ in seen}
-        assert before in generations and before + 2 in generations and before + 1 not in generations, generations
-        assert group.ring_generation == before + 2
+            release.set()
+        thread.join(10)
+        apply.join(60)
+        generation, infos = result[0]
+        assert generation == before + 2 and b in infos and infos[b].jpeg_ring_name != old, (generation, infos)

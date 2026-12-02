@@ -109,24 +109,54 @@ def test_t_cap_219_a_zombie_is_named_and_each_other_group_closes(monkeypatch):
             group.cameras.camera_workers[z].worker = real
 
 
+def failing_ring(group, camera_id):
+    """The `close_and_unlink` of the ring of `camera_id` raises `OSError("x")`. Returns the real close."""
+    ring = group.rings[camera_id]
+    real_close = ring.close_and_unlink
+
+    def failing():
+        raise OSError("x")
+
+    ring.close_and_unlink = failing
+    return real_close
+
+
 def test_t_cap_220_a_ring_that_does_not_close_is_named(monkeypatch):
-    """T-CAP-220: the `close_and_unlink` of the ring of A raises; the result names A with the text; the ring of B is
-    gone, and the queues of the group are closed."""
+    """T-CAP-220: the ring of A does not close; the result names A with the text; the ring of B is gone, the queues
+    of the group are closed and the group leaves the list. A second close gives `{}`, and a new apply makes a new
+    group whose cameras start."""
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         a, b = app.factory.camera_ids
         ready_app_steps(app)
         group = app.group
-        ring_a, name_b = group.rings[a], app.ring_name(b)
-        real_close = ring_a.close_and_unlink
-
-        def failing():
-            raise OSError("x")
-
-        ring_a.close_and_unlink = failing
+        name_b = app.ring_name(b)
+        real_close = failing_ring(group, a)
         try:
             assert close_exit(app.manager, monkeypatch, app) == {a: "OSError: x"}
             assert group.id not in CAMERA_GROUP_PUB_SUB_MANAGERS
+            assert group.id not in app.manager.camera_groups
             app.wait(lambda: not ring_exists(name_b), "the ring of B is gone")
+            assert close_exit(app.manager, monkeypatch, app) == {}
+            assert app.apply([app.config(a), app.config(b)]).status_code == 200
+            assert app.group.id != group.id
+            app.wait_state(a, "ready")
+            app.wait_state(b, "ready")
+        finally:
+            real_close()
+
+
+def test_t_cap_220_the_route_answers_500_one_time(monkeypatch):
+    """T-CAP-220: by the route, the failed close answers 500 with A one time; the state then has no group; a second
+    close answers 200."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        a, b = app.factory.camera_ids
+        ready_app_steps(app)
+        real_close = failing_ring(app.group, a)
+        try:
+            response = app.client.delete("/skellycam/camera/group/close/all")
+            assert response.status_code == 500 and a in response.text, response.text
+            assert app.client.get("/skellycam/camera/group/state").json()["camera_groups"] == {}
+            assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
         finally:
             real_close()
 
@@ -236,3 +266,54 @@ def test_t_cap_230_an_unticked_zombie_is_named_by_its_id(camera_manager):
     with pytest.raises(cameras_not_closed()) as raised:
         camera_manager.close()
     assert raised.value.failures == {"camera1": ZOMBIE}
+
+
+def test_t_cap_233_an_apply_answers_a_warning_for_a_ring_that_did_not_close(monkeypatch):
+    """T-CAP-233, host-api.md 6 [ADR-241P item 19, proposed]: the ring of B does not close at its untick. The apply
+    answers 200 with one `ring_not_closed` warning that names B; the key of B left `ring_infos`; the close names B."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        a, b = app.factory.camera_ids
+        ready_app_steps(app)
+        real_close = failing_ring(app.group, b)
+        try:
+            response = app.apply([app.config(b, use_this_camera=False)])
+            assert response.status_code == 200, response.text
+            items = [item for item in response.json()["warnings"] if item["kind"] == "ring_not_closed"]
+            assert len(items) == 1 and items[0]["camera_ids"] == [b] and "OSError: x" in items[0]["text"], items
+            assert b not in app.group.ring_infos
+            assert close_exit(app.manager, monkeypatch, app) == {b: "OSError: x"}
+        finally:
+            real_close()
+
+
+def test_t_cap_234_an_error_that_names_no_camera_is_never_all_closed(monkeypatch):
+    """T-CAP-234, host-api.md 6: with each camera unticked, an error of the camera close is keyed by the unticked
+    camera; with no unticked process left, by `group:<id>`; a stand-in group with no camera, by `group:<id>`."""
+    for keep_removed in (True, False):
+        with capture_app(monkeypatch, [FakeScript()]) as app:
+            (a,) = app.factory.camera_ids
+            ready_app_steps(app)
+            assert app.apply([app.config(a, use_this_camera=False)]).status_code == 200
+            group = app.group
+            assert not group.camera_ids
+            removed = dict(group.cameras.removed_workers)
+            if not keep_removed:
+                group.cameras.removed_workers.clear()
+            real = group._close_cameras
+
+            def failing():
+                raise ValueError("x")
+
+            group._close_cameras = failing
+            try:
+                expected = {a: "ValueError: x"} if keep_removed else {f"group:{group.id}": "ValueError: x"}
+                assert close_exit(app.manager, monkeypatch, app) == expected
+            finally:
+                group._close_cameras = real
+                group.cameras.removed_workers.update(removed)
+    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
+
+    manager = CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False),
+                                 worker_registry=Mock(spec=WorkerRegistry))
+    manager.camera_groups["g9"] = stand_in_group("g9", [], AsyncMock(side_effect=RuntimeError("y")))
+    assert close_exit(manager, monkeypatch) == {"group:g9": "RuntimeError: y"}
