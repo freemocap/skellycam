@@ -107,6 +107,9 @@ Pin each Python package, npm package, git revision, CI action and toolchain to o
 Use `==` for Python. Do not use a version range.
 Python is `==3.13.18` (`pyproject.toml`).
 Do not change code that your task does not need.
+SkellyCam must stay usable alone. No file in `skellycam/`, also a test, imports `freemocap`, `skellytracker` or
+`skellyforge` (Q1104, [ADR-3M79](decisions/entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md)).
+`tools/tests/test_product_imports_no_other_app.py` checks this rule.
 
 <!-- kit:kit-text -->
 Some text of this repository comes from the agents and ADR kit of freemocap/project. This is each
