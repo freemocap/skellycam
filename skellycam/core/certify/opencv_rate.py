@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from skellycam.core.camera.capture import exposure_search, rate_check
+from skellycam.core.camera.capture.opencv_source import OpenCVSource
 from skellycam.core.camera.capture.source import ControlSetting
 from skellycam.core.camera.opencv.opencv_helpers.create_cv2_video_capture import FailedToReadFrameFromCameraException
 from skellycam.core.camera.opencv.opencv_helpers.opencv_apply_config import (
@@ -249,8 +250,10 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
     restore, restored = None, False
     try:
         begin("open")
-        if hasattr(source, "open_retries"):
-            source.open_retries = 0  # G770: one open, no retry of a camera that gives no first frame
+        if isinstance(source, OpenCVSource):  # G770 item 11: one open, no retry of a camera with no first frame
+            if not hasattr(OpenCVSource, "open_retries"):  # a rename must not bring the five retries back
+                raise AttributeError("OpenCVSource has no open_retries")
+            source.open_retries = 0
         try:
             opened = source.open(request)
         except Exception as error:
