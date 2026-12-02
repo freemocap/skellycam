@@ -1196,7 +1196,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   gets the identity of its restore file (`unix-capture.md` 4.7.1). The memory decides, not the request: a camera
   that did not fail stays a plain open. A request with no `carry_failures` (Connect after a close of all cameras
   by the user) is a new start, as before this lane: it opens a camera that had failed [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. The memory is
-  cleared when the group is made, not before: a start that fails keeps it. A later apply treats the camera as each
+  cleared when the group is made, not before: a start that fails keeps it. A carried camera was never started, so it
+  takes no part in the fall back to 30 fps of [req 2.4] and gets no `start_failure` text (the fifth review). A later apply treats the camera as each
   `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place. The live state lists it with
   its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
 - The status (8.4) shows the same items in `warnings`, and `auto: true` for the control [agent 33].

@@ -16,8 +16,7 @@ Q1081 are about the lane `dom/tick-to-open` (the choices of
    failed. The close and reopen of all cameras when no spare place is left does not reopen it either. Only "Update
    Cameras" (an explicit retry) reopens it.
 3. **Q1079.** "Detect while cameras are open: a camera whose number or name changed is updated at once without a
-   reopen; a camera Detect no longer finds is closed and shown unticked." The list drops the row of a camera that
-   Detect no longer finds, so "shown unticked" is not built; it is an open question (open-work.md).
+   reopen; a camera Detect no longer finds is closed and shown unticked."
 4. **Q1080.** A group takes 4 cameras that were not in it when it opened, with no change to the others. A place is not
    given back at an untick. A fifth new camera closes and reopens all cameras once. "Close All" and a new connect
    reset the count.

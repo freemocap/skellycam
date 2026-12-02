@@ -7,7 +7,8 @@
 The user decided lane B in [ADR-H6MG](H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) (musts 1, 5
 and 6, Q1052 to Q1056, Q1061), and the first choices of this lane in
 [ADR-0YV1](0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) (Q1077 to Q1081). Lane B is built:
-`camera-requests.md` 1.8 and 1.9, `windows-capture.md` 5.2, 8.3 and 11.3. These further choices wait:
+`camera-requests.md` 1.8 and 1.9, `windows-capture.md` 5.2, 8.3 and 11.3. Not built: the "shown unticked" part of
+Q1079; the list drops the row of a camera that Detect no longer finds (open-work.md). These further choices wait:
 
 1. **How the last tick wins (Q1077).** A tick while cameras are open puts the camera in a pending list, and
    `selectionRequest` builds a request only from that list. A camera is in the group by the last answer of an apply
