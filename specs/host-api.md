@@ -1,7 +1,7 @@
 # Host API specification: the public Python API for a host application
 
 Status: draft of the first public-API lane (`dom/host-api-1`), 2026-12-02. The user decided its subject
-(Q1129 to Q1133, Q1106 to Q1108,
+(Q1129 to Q1133, Q1139 to Q1142, Q1106 to Q1108,
 [ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)). The design of
 sections 2 to 6 is proposed
 ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md)). An independent
@@ -151,8 +151,8 @@ from.
   gate count plus 3 at the start of the take. It is the same for each camera of a take, because a restart is
   refused during a take (D36). skellycam does not publish it yet: the later lane that gives the stop of a take
   a typed result publishes it [U Q1141].
-- This contract holds while the gate exists. The removal of the gate in phase 8 must state it again
-  ([U Q1108] asks for a contract also after that removal) [P15].
+- This contract holds while the gate exists. No promise is made about frame matching after the gate is removed
+  [U Q1139]. The label on each ring replaces both parts of Q1108 [U Q1139].
 - A host that makes its own rings for a test or a stand-in camera (`create_session_rings`, `FrameRingWriter`) sets
   the value with `FrameRingWriter.set_first_group_frame(0)` before its first write [ring 7.9] [P17].
 
@@ -207,6 +207,11 @@ These lanes come after this one [U Q1133]. Each writes its own section here:
   that gives `ring_snapshot()` without a subclass of `CameraGroup` belongs there.
 - A typed result of the stop of a take, with the first group frame of the take (section 5) [U Q1141].
 - The camera states, or the set of cameras that open again, in `ring_snapshot()` (not in this lane).
+
+For after the 2.0.0 release [U Q1139]:
+
+- A read that gives a view of the payload with no copy, with a rule that makes it safe against a lap.
+- The newest frame number of a ring, from the ring header only (no "newest frame number" call is built now).
 
 ## 8. Tests
 

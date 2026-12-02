@@ -1,4 +1,4 @@
-# 7YBD — Decisions of the user on the first public-API lane, Q1129 to Q1133, Q1140 to Q1142 and Q1106 to Q1108
+# 7YBD — Decisions of the user on the first public-API lane, Q1129 to Q1133, Q1139 to Q1142 and Q1106 to Q1108
 
 **Status:** accepted, 2026-12-02 (user; relayed by the supervisor).
 
@@ -36,8 +36,11 @@ this lane:
 11. **Q1142.** The ring reader gets one new read-only property for the group frame of the ring's first frame
     (amends ADR-9G2W item 4). Yes.
 
-Q1139 (whether the revised Q1130 and Q1132 replace the two parts of Q1108) is open: the user asked for an
-explanation.
+Then the user wrote "Q1139 agree" to the final form of the question:
+
+12. **Q1139.** The label on each ring (the group frame of its first frame) is built now; no "newest frame number"
+    call is built now; zero-copy reading and the newest-number read go on the list for after the 2.0.0 release; no
+    promise is made about frame matching after the gate is removed. This replaces both parts of Q1108.
 
 ## Reason
 

@@ -37,7 +37,7 @@ choices with [Pn] or "ADR-241P item n":
 12. A host attaches its own readers by name and closes them; `ring_readers` is not for hosts.
 13. A host never pairs by ring frame number or by arrival time.
 14. This lane declares the names of `host-api.md` 2; the full list is a later lane.
-15. The removal of the gate in phase 8 states the contract again.
+15. The contract holds while the gate exists; no promise after its removal (Q1139).
 16. `layout_version` 2 (`frame-ring.md` 3.9).
 17. `FrameRingWriter.set_first_group_frame(value)`: one store; the first value of 0 or more wins. The capture
     thread calls it at the join, before the state leaves `waiting`. `DecodeInput` carries the value to the decode
@@ -61,8 +61,8 @@ choices with [Pn] or "ADR-241P item n":
   `camera_group_manager.py` and the ring tests that assert version 1. The hot-plug lane also changes
   `camera_group_manager.py` and `windows-capture.md`.
 - An apply or a watch whose ring close fails now goes on; the failure waits for the close result.
-- Q1139 is open: do the revised Q1130 and Q1132 replace the two parts of Q1108? This entry reads them so; the
-  user asked for an explanation.
+- Q1139 (user): the ring label replaces both parts of Q1108; the zero-copy read and the newest-number read wait
+  for after the 2.0.0 release.
 
 ## Evidence
 
