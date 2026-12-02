@@ -18,6 +18,8 @@ import sys
 sys.modules["sounddevice"] = None
 import skellycam.__main__
 from fastapi.testclient import TestClient
+from skellylogs.configure_logging import _register_custom_levels
+_register_custom_levels()  # `logger.api` of the route list, as the conftest fixture `logging_runtime` does
 from skellycam.app import create_fastapi_app
 from skellycam.core.ipc.process_management.managed_worker import WorkerMode
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
