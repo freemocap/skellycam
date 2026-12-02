@@ -229,14 +229,15 @@ test('T-REQ-125: the ticks of the current list stay over the ticks of a detectio
         [['a', false, false], ['b', true, true], ['n', true, true]]);
 });
 
-test('T-REQ-140: a new count of device changes starts one rescan, only when nothing blocks it', async () => {
+test('T-REQ-140: a rescan runs while the live state shows a change since the last detection, once for each UI', async () => {
     const { autoRescanDue } = await import('../../camera-updates.ts');
-    assert.equal(autoRescanDue(null, null, false), false, 'no live state yet');
-    assert.equal(autoRescanDue(3, null, false), false, 'the first live state only sets the count');
-    assert.equal(autoRescanDue(3, 3, false), false, 'no new change');
-    assert.equal(autoRescanDue(4, 3, false), true, 'a camera arrived or left');
-    assert.equal(autoRescanDue(4, 3, true), false, 'a detection, an apply or a recording runs: it waits (Q1062)');
-    assert.equal(autoRescanDue(null, 3, false), false, 'a server with no count');
+    assert.equal(autoRescanDue(null, null, null, false), false, 'no live state yet');
+    assert.equal(autoRescanDue(2, 2, null, false), false, 'no change since the last detection (also of another UI)');
+    assert.equal(autoRescanDue(3, 2, null, false), true, 'a change, also in the first live state of a connection');
+    assert.equal(autoRescanDue(3, 2, 3, false), false, 'this UI already rescanned for 3');
+    assert.equal(autoRescanDue(3, 2, null, true), false, 'a detection, an apply or a recording runs: it waits (Q1062)');
+    assert.equal(autoRescanDue(3, null, null, false), true, 'no detection yet on this server');
+    assert.equal(autoRescanDue(null, 2, null, false), false, 'an older server with no count');
 });
 
 test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera unticked, no open of a failed camera', async () => {

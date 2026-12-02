@@ -105,7 +105,7 @@ const cameraList = {
      * `ready`, except each camera of `failed` (`failed`) and of `dead` (`dead`, device removed); a ticked failed camera
      * shows "Update Cameras" (Q1052). `recording`: a take runs. `deviceChanges`: `device_changes` of the live state
      * (windows-capture.md 7.6; T-REQ-142 to T-REQ-144). */
-    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean; deviceChanges?: number} = {}): void {
+    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean; deviceChanges?: number; detectedChanges?: number | null} = {}): void {
         const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
         const failed = options.failed ?? [], dead = options.dead ?? [];
@@ -114,7 +114,7 @@ const cameraList = {
             : dead.includes(c.id) ? {state: 'dead', failure: {stage: 'streaming', reason: 'device removed'}, warnings: []}
             : {state: 'ready', warnings: []}}]));
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: Boolean(options.recording)};
-        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}, device_changes: options.deviceChanges}};
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}, device_changes: options.deviceChanges, detected_changes: options.detectedChanges ?? null}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
         // the group of the fake server is the group of this live state
         cameraList.server = {configs: {...configs}, failures: Object.fromEntries(Object.entries(cameras)
@@ -122,8 +122,8 @@ const cameraList = {
     },
 
     /** T-REQ-142: a live state with no camera group and `device_changes` set. */
-    noGroup(deviceChanges: number): void {
-        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {}, device_changes: deviceChanges}};
+    noGroup(deviceChanges: number, detectedChanges: number): void {
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {}, device_changes: deviceChanges, detected_changes: detectedChanges}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
         cameraList.server = {configs: {}, failures: {}};
     },
@@ -143,10 +143,10 @@ const cameraList = {
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
     closedFailures: {} as Record<string, unknown>,
-    detects: [] as ((change?: {add?: {id: string; index: number; name: string}[]; drop?: string[]}) => void)[],
+    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]}) => void)[],
     detectUrls: [] as string[],
     /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`. */
-    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string}[]; drop?: string[]} = {}): void {
+    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]} = {}): void {
         cameraList.detects[i](change);
     },
     holdApplies(options: {leaveOut?: string[]} = {}): void {
@@ -159,7 +159,7 @@ const cameraList = {
                     const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
-                    })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: []}))];
+                    })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect)}))];
                     resolve(new Response(JSON.stringify({cameras}), {status: 200, headers: {'Content-Type': 'application/json'}}));
                 }));
             }

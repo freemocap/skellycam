@@ -1,27 +1,30 @@
-"""T-CAP-190 to T-CAP-198: the device notifications of Windows and the rescan of new cameras only
-(specs/windows-capture.md 7.6, Q1060 and Q1064 of ADR-H6MG, choices of ADR-13D4).
+"""T-CAP-190 to T-CAP-204: the device notifications of Windows and the rescan of new cameras only
+(specs/windows-capture.md 7.6, Q1060, Q1062 and Q1064 of ADR-H6MG, choices of ADR-13D4).
 
-The OS boundary is the object `api` of `DeviceNotifier`: the two functions of `cfgmgr32.dll`. Each test but
-T-CAP-195 and T-CAP-198 gives a fake `api` and calls the callback directly, so it runs on each OS with the
-platform read as Windows. T-CAP-195 needs the package `media_foundation/` (Windows only, U18). T-CAP-198 registers
-against the real `cfgmgr32.dll` with no device event: it opens no camera, so it is safe on a CI runner with no
-camera.
+The OS boundary is the object `api` of `DeviceNotifier`: the two functions of `cfgmgr32.dll`. The tests give a fake
+`api` and call the callback directly, so they run on each OS with the platform read as Windows. The quiet time runs
+on a fake event loop with its own clock: no test of the notifier sleeps or reads the wall clock (review R2).
+T-CAP-195 and T-CAP-202 need the package `media_foundation/` (Windows only, U18). T-CAP-198 registers against the
+real `cfgmgr32.dll` with no device event: it opens no camera, so it is safe on a CI runner with no camera.
 """
 
-import asyncio
 import ctypes
 import logging
 import sys
 import threading
+import types
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.fake_source import FakeDetectionBackend, fake_link
 
 NOTIFY_MODULE = "skellycam.core.device_detection.device_notifications"
+ROUTER_MODULE = "skellycam.api.http.cameras.camera_router"
 QUIET_S = 0.2
 WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="cfgmgr32 and media_foundation are Windows only (7.6, U18)")
 ARRIVAL, REMOVAL = 0, 1  # CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL, ...REMOVAL (learn.microsoft.com)
@@ -31,6 +34,12 @@ def notify_module():
     import importlib
 
     return importlib.import_module(NOTIFY_MODULE)
+
+
+def router_module():
+    import importlib
+
+    return importlib.import_module(ROUTER_MODULE)
 
 
 class FakeCfgmgr32:
@@ -78,10 +87,60 @@ class FakeCfgmgr32:
         return out["code"], out["thread"]
 
 
+class FakeTimer:
+    def __init__(self, when, function, args):
+        self.when, self.function, self.args = when, function, args
+        self.cancelled = self.done = False
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class FakeLoop:
+    """The two loop calls of `DeviceNotifier`, on a clock of its own. `run` runs what the callbacks handed over;
+    `advance` moves the clock and runs each timer that is due, in order."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.handed: list = []  # (thread id, function, args)
+        self.timers: list[FakeTimer] = []
+
+    def call_soon_threadsafe(self, function, *args):
+        self.handed.append((threading.get_ident(), function, args))
+
+    def call_later(self, delay, function, *args):
+        timer = FakeTimer(self.now + delay, function, args)
+        self.timers.append(timer)
+        return timer
+
+    def run(self):
+        while self.handed:
+            _, function, args = self.handed.pop(0)
+            function(*args)
+
+    def advance(self, seconds: float):
+        self.run()
+        end = self.now + seconds
+        while due := sorted((t for t in self.timers if not (t.cancelled or t.done) and t.when <= end + 1e-9),
+                            key=lambda t: t.when):
+            timer = due[0]
+            self.now, timer.done = timer.when, True
+            timer.function(*timer.args)
+        self.now = end
+
+
 @pytest.fixture()
 def windows(monkeypatch):
     """The platform read as Windows by the module, on each OS."""
     monkeypatch.setattr(notify_module().platform, "system", lambda: "Windows")
+
+
+@pytest.fixture()
+def loop(monkeypatch):
+    """The fake event loop that `DeviceNotifier.start` gets (review R2: no wall clock)."""
+    fake = FakeLoop()
+    monkeypatch.setattr(notify_module(), "asyncio", types.SimpleNamespace(get_running_loop=lambda: fake))
+    return fake
 
 
 def real_manager():
@@ -95,79 +154,81 @@ def real_manager():
     return CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False), worker_registry=registry)
 
 
-def make(api, changes: list, debounce_s: float = QUIET_S):
-    return notify_module().DeviceNotifier(lambda: changes.append(threading.get_ident()), api=api, debounce_s=debounce_s)
+def make(api, changes: list, loop: FakeLoop):
+    return notify_module().DeviceNotifier(lambda: changes.append((threading.get_ident(), loop.now)), api=api,
+                                          debounce_s=QUIET_S)
 
 
 # ---------------------------------------------------------------------------
 # T-CAP-190: one rescan after the quiet time; a burst gives one
 # ---------------------------------------------------------------------------
 
-async def test_t_cap_190_one_rescan_after_the_quiet_time_and_one_for_a_burst(windows):
+def test_t_cap_190_one_rescan_after_the_quiet_time_and_one_for_a_burst(windows, loop):
     """T-CAP-190, 7.6 items 2 and 4: one arrival gives one change after the quiet time, not before; a burst of
-    arrivals and removals gives one; a removal gives one; two arrivals further apart than the quiet time give two.
-    The filter is the interface class `KSCATEGORY_VIDEO_CAMERA` with `FilterType` 0, `Flags` 0 and `Reserved` 0."""
+    arrivals and removals gives one, due a quiet time after its last notification; a removal gives one; two arrivals
+    further apart than the quiet time give two. The filter is the interface class `KSCATEGORY_VIDEO_CAMERA` with
+    `FilterType` 0, `Flags` 0 and `Reserved` 0."""
     api, changes = FakeCfgmgr32(), []
-    notifier = make(api, changes)
+    notifier = make(api, changes, loop)
     assert notifier.start() is True
-    try:
-        f = api.filter
-        assert f.cbSize == ctypes.sizeof(f) and f.FilterType == 0 and f.Flags == 0 and f.Reserved == 0
-        guid = f.u.ClassGuid
-        expected = uuid.UUID(notify_module().KSCATEGORY_VIDEO_CAMERA)
-        assert (guid.Data1, guid.Data2, guid.Data3, bytes(guid.Data4)) == (
-            expected.fields[0], expected.fields[1], expected.fields[2], expected.bytes[8:])
+    f = api.filter
+    assert f.cbSize == ctypes.sizeof(f) and f.FilterType == 0 and f.Flags == 0 and f.Reserved == 0
+    guid = f.u.ClassGuid
+    expected = uuid.UUID(notify_module().KSCATEGORY_VIDEO_CAMERA)
+    assert (guid.Data1, guid.Data2, guid.Data3, bytes(guid.Data4)) == (
+        expected.fields[0], expected.fields[1], expected.fields[2], expected.bytes[8:])
 
-        api.fire(ARRIVAL)
-        await asyncio.sleep(QUIET_S / 2)
-        assert changes == [], "no change before the quiet time ends"
-        await asyncio.sleep(QUIET_S * 1.5)
-        assert len(changes) == 1
+    api.fire(ARRIVAL)
+    loop.advance(0.1)
+    assert changes == [], "no change before the quiet time ends"
+    loop.advance(0.1)
+    assert [at for _, at in changes] == pytest.approx([0.2])
 
-        for action in (ARRIVAL, REMOVAL, ARRIVAL, REMOVAL, ARRIVAL):
-            api.fire(action)
-            await asyncio.sleep(0.02)
-        await asyncio.sleep(QUIET_S * 2)
-        assert len(changes) == 2, "a burst gives one change"
+    start = loop.now
+    for action in (ARRIVAL, REMOVAL, ARRIVAL, REMOVAL, ARRIVAL):
+        api.fire(action)
+        loop.advance(0.02)
+    assert len(changes) == 1, "no change inside the burst"
+    loop.advance(0.3)
+    assert len(changes) == 2, "a burst gives one change"
+    assert changes[1][1] == pytest.approx(start + 0.08 + QUIET_S), "a quiet time after the last notification"
 
-        api.fire(REMOVAL)
-        await asyncio.sleep(QUIET_S * 2)
-        assert len(changes) == 3, "a removal gives one change"
+    api.fire(REMOVAL)
+    loop.advance(0.3)
+    assert len(changes) == 3, "a removal gives one change"
 
-        api.fire(ARRIVAL)
-        await asyncio.sleep(QUIET_S * 2)
-        api.fire(ARRIVAL)
-        await asyncio.sleep(QUIET_S * 2)
-        assert len(changes) == 5, "two arrivals apart give two changes"
-    finally:
-        notifier.stop()
+    api.fire(ARRIVAL)
+    loop.advance(0.4)
+    api.fire(ARRIVAL)
+    loop.advance(0.4)
+    assert len(changes) == 5, "two arrivals apart give two changes"
+    notifier.stop()
 
 
 # ---------------------------------------------------------------------------
 # T-CAP-191: the callback is small; the work runs on the event loop
 # ---------------------------------------------------------------------------
 
-async def test_t_cap_191_the_callback_returns_at_once_and_the_change_runs_on_the_loop(windows):
-    """T-CAP-191, 7.6 item 3: the callback on another thread returns 0 (ERROR_SUCCESS); `on_change` runs on the
-    thread of the event loop, never on the thread of the callback."""
+def test_t_cap_191_the_callback_only_hands_one_call_to_the_loop(windows, loop):
+    """T-CAP-191, 7.6 item 3: the callback on another thread returns 0 (ERROR_SUCCESS) and only hands one call to
+    the loop; `on_change` runs only when the loop runs, on the thread of the loop."""
     api, changes = FakeCfgmgr32(), []
-    notifier = make(api, changes)
+    notifier = make(api, changes, loop)
     assert notifier.start()
-    try:
-        code, callback_thread = api.fire_from_thread(ARRIVAL)
-        assert code == 0
-        await asyncio.sleep(QUIET_S * 2)
-        assert changes == [threading.get_ident()], "one change, on the thread of the loop"
-        assert callback_thread not in changes
-    finally:
-        notifier.stop()
+    code, callback_thread = api.fire_from_thread(ARRIVAL)
+    assert code == 0
+    assert [thread for thread, _, _ in loop.handed] == [callback_thread], "one call handed over, by the callback"
+    assert changes == [], "nothing ran on the callback thread"
+    loop.advance(QUIET_S)
+    assert [thread for thread, _ in changes] == [threading.get_ident()]
+    notifier.stop()
 
 
 # ---------------------------------------------------------------------------
 # T-CAP-192: a failed registration: the feature is off, Detect stays
 # ---------------------------------------------------------------------------
 
-async def test_t_cap_192_a_failed_registration_turns_the_feature_off_with_one_line(windows, caplog, monkeypatch):
+def test_t_cap_192_a_failed_registration_turns_the_feature_off_with_one_line(windows, loop, caplog, monkeypatch):
     """T-CAP-192, 7.6 item 8 [U Q1064]: a CONFIGRET other than 0, then a load error. `start` is false, one WARNING
     line names the reason, `stop` unregisters nothing, and the server state still reads."""
     manager = real_manager()
@@ -200,14 +261,15 @@ async def test_t_cap_192_a_failed_registration_turns_the_feature_off_with_one_li
 # T-CAP-193: the stop: one unregister, never in the callback; a late callback does nothing
 # ---------------------------------------------------------------------------
 
-async def test_t_cap_193_stop_unregisters_once_and_a_late_callback_does_nothing(windows):
-    """T-CAP-193, 7.6 items 3 and 7: an arrival, then `stop` before the quiet time ends; the unregister runs once,
-    with the handle, on the thread of the loop; the callback object is still held while it runs; a callback during
-    and after `stop` returns 0 and schedules nothing; a second `stop` does nothing; no Python thread is left."""
+def test_t_cap_193_stop_unregisters_once_and_a_late_callback_does_nothing(windows, loop):
+    """T-CAP-193, 7.6 items 3 and 7: an arrival, then `stop` before the quiet time ends; the quiet time is cancelled;
+    the unregister runs once, with the handle, on the thread of the loop; the callback object is still held while it
+    runs; a callback during and after `stop` returns 0 and hands nothing over; a second `stop` does nothing; no
+    Python thread is left."""
     threads_before = threading.active_count()
     during = {}
     api, changes = FakeCfgmgr32(), []
-    notifier = make(api, changes)
+    notifier = make(api, changes, loop)
 
     def pending_callback():
         during["held"] = notifier.c_callback is api.callback
@@ -216,14 +278,18 @@ async def test_t_cap_193_stop_unregisters_once_and_a_late_callback_does_nothing(
     api.on_unregister = pending_callback
     assert notifier.start()
     api.fire(ARRIVAL)
+    loop.run()
+    assert [t.cancelled for t in loop.timers] == [False], "a quiet time runs"
     notifier.stop()
+    assert [t.cancelled for t in loop.timers] == [True], "the stop cancels it"
     assert api.unregistered == [(0x5150, threading.get_ident())], "once, with the handle, on the loop thread"
     assert during == {"held": True, "code": 0}
     code, callback_thread = api.fire_from_thread(REMOVAL)
     assert code == 0 and callback_thread != threading.get_ident()
+    assert loop.handed == [], "the callbacks during and after the stop hand nothing over"
     notifier.stop()
     assert len(api.unregistered) == 1, "a second stop does nothing"
-    await asyncio.sleep(QUIET_S * 2)
+    loop.advance(1.0)
     assert changes == [], "no change after the stop"
     assert threading.active_count() == threads_before
 
@@ -233,12 +299,12 @@ async def test_t_cap_193_stop_unregisters_once_and_a_late_callback_does_nothing(
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("system", ["Linux", "Darwin"])
-async def test_t_cap_194_off_windows_nothing_is_registered(monkeypatch, caplog, system):
+def test_t_cap_194_off_windows_nothing_is_registered(monkeypatch, loop, caplog, system):
     """T-CAP-194, 7.6 item 9: with the platform read as Linux, then macOS, `start` is false, the fake gets no call
     and no WARNING line is written."""
     monkeypatch.setattr(notify_module().platform, "system", lambda: system)
     api, changes = FakeCfgmgr32(), []
-    notifier = make(api, changes)
+    notifier = make(api, changes, loop)
     with caplog.at_level(logging.DEBUG, logger=NOTIFY_MODULE):
         assert notifier.start() is False
     notifier.stop()
@@ -247,7 +313,7 @@ async def test_t_cap_194_off_windows_nothing_is_registered(monkeypatch, caplog, 
 
 
 # ---------------------------------------------------------------------------
-# T-CAP-195: the rescan reads the modes only of new cameras (Q1060)
+# T-CAP-195, T-CAP-202: the rescan reads the modes only of new cameras (Q1060), not of a held camera
 # ---------------------------------------------------------------------------
 
 def _reads(log) -> list[str]:
@@ -257,20 +323,26 @@ def _reads(log) -> list[str]:
     return sorted(lines)
 
 
-@pytest.mark.capture_timing  # a spawned detection child must answer within the 5 s limit; slow under load
-@WINDOWS_ONLY
-def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(tmp_path):
-    """T-CAP-195, 7.1 and 7.6 item 6 [U Q1060]: with `known` (A and B read, C not read), only C and the new D are
-    read; A and B keep their modes. With no `known`, each camera is read (Detect keeps the full scan). The detection
-    runs in its child, as in the product (the test process never imports comtypes); the fake logs each read."""
-    import importlib
-
-    detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
-    log = tmp_path / "reads.txt"
+def _four_cameras(tmp_path):
     links = [fake_link(k) for k in range(4)]
     modes = {0: ((1280, 720, 30, 1, "MJPG"),), 1: ((1920, 1080, 30, 1, "MJPG"),), 2: ((640, 480, 30, 1, "MJPG"),),
              3: ((1280, 720, 60, 1, "MJPG"),)}
+    log = tmp_path / "reads.txt"
     backend = FakeDetectionBackend(tuple((f"Camera {k}", links[k], modes[k]) for k in range(4)), read_log=str(log))
+    return links, backend, log
+
+
+@pytest.mark.capture_timing  # a spawned detection child must answer within the 5 s limit; slow under load
+@WINDOWS_ONLY
+def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(tmp_path, monkeypatch):
+    """T-CAP-195, 7.1 and 7.6 item 6 [U Q1060]: with `known` (A and B read, C not read), only C and the new D are
+    read; A and B keep their modes. With no `known`, each camera is read (Detect keeps the full scan). With the USB
+    link of A changed since its read (review R1), A is read again. The detection runs in its child, as in the product
+    (the test process never imports comtypes); the fake logs each read."""
+    import importlib
+
+    detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
+    links, backend, log = _four_cameras(tmp_path)
 
     full = detect.detect_media_foundation_cameras(backend=backend)
     assert _reads(log) == sorted(links), "with no known result, each camera is read"
@@ -284,57 +356,199 @@ def test_t_cap_195_the_rescan_reads_the_modes_only_of_new_cameras(tmp_path):
         assert by_id[camera.camera_id].supported_modes == camera.supported_modes
         assert by_id[camera.camera_id].modes_read
 
+    monkeypatch.setattr(detect, "usb_link", lambda path: "USB 2" if path == links[0] else "unknown")
+    detect.detect_media_foundation_cameras(backend=backend, known=known)
+    assert _reads(log) == sorted([links[0], links[2], links[3]]), "A moved to another port: read again; B not"
+
+
+@pytest.mark.capture_timing  # a spawned detection child must answer within the 5 s limit; slow under load
+@WINDOWS_ONLY
+def test_t_cap_202_the_rescan_does_not_activate_a_held_failed_camera(tmp_path):
+    """T-CAP-202, 7.6 item 13 (review D2): A is held (a dead camera that left and came back). The rescan does not read
+    A; A has `modes_read` false and `needs_detect` true; B keeps its modes. A Detect reads A."""
+    import importlib
+
+    detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
+    links, backend, log = _four_cameras(tmp_path)
+    full = detect.detect_media_foundation_cameras(backend=backend)
+    _reads(log)
+    known = {camera.camera_id: camera for camera in full}
+
+    found = {c.camera_id: c for c in detect.detect_media_foundation_cameras(backend=backend, known=known,
+                                                                            hold={full[0].camera_id})}
+    assert _reads(log) == [], "no camera is activated: A is held, the others are known"
+    assert not found[full[0].camera_id].modes_read and found[full[0].camera_id].needs_detect
+    assert found[full[1].camera_id].modes_read and not found[full[1].camera_id].needs_detect
+
+    detect.detect_media_foundation_cameras(backend=backend)
+    assert links[0] in _reads(log), "a Detect reads the held camera"
+
 
 # ---------------------------------------------------------------------------
-# T-CAP-196: the endpoint and the live state
+# T-CAP-196, T-CAP-197, T-CAP-200, T-CAP-201, T-CAP-203: the endpoint and the live state
 # ---------------------------------------------------------------------------
 
-def test_t_cap_196_new_only_passes_the_last_result_and_the_state_counts_changes(client, mock_camera_group_manager):
-    """T-CAP-196, 7.6 items 5 and 6: `POST /camera/detect?new_only=true` gives the last detection result as
-    `known`; with no flag `known` is None. `to_state_dict()` holds `device_changes`."""
+def test_t_cap_196_new_only_passes_the_last_result_and_the_held_cameras(client, mock_camera_group_manager):
+    """T-CAP-196, 7.6 item 6: `POST /camera/detect?new_only=true` gives the last detection result as `known` and the
+    held cameras as `hold`; with no flag, neither."""
     last = {"a1b2": MagicMock()}
     mock_camera_group_manager.detected_cameras = last
-    with patch("skellycam.api.http.cameras.camera_router.detect_available_cameras", return_value=[]) as detect:
+    mock_camera_group_manager.held_camera_ids.return_value = {"dead"}
+    mock_camera_group_manager.recording.return_value = False
+    with patch(f"{ROUTER_MODULE}.detect_available_cameras", return_value=[]) as detect:
         assert client.post("/skellycam/camera/detect?new_only=true").status_code == 200
         assert detect.call_args.kwargs.get("known") is last
+        assert detect.call_args.kwargs.get("hold") == {"dead"}
         assert client.post("/skellycam/camera/detect").status_code == 200
-        assert detect.call_args.kwargs.get("known") is None
+        assert "known" not in detect.call_args.kwargs and "hold" not in detect.call_args.kwargs
 
+
+@pytest.fixture()
+def real_router(monkeypatch):
+    """The camera router with a real `CameraGroupManager`; `calls` holds the keyword arguments of each detection."""
     manager = real_manager()
-    assert manager.to_state_dict()["device_changes"] == 0
+    module = router_module()
+    monkeypatch.setattr(module, "get_or_create_camera_group_manager", lambda app: manager)
+    app = FastAPI()
+    app.include_router(module.camera_router, prefix="/skellycam")
+    with TestClient(app, raise_server_exceptions=False) as client:
+        yield client, manager
+
+
+def _camera(camera_id, **fields):
+    from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo
+
+    return CameraDeviceInfo(index=0, name=camera_id, path=camera_id, **fields)
+
+
+def test_t_cap_197_the_live_state_holds_the_changes_and_the_last_detected_count(real_router, monkeypatch):
+    """T-CAP-197, 7.6 items 5 and 12 (review D1): a plug with no client leaves the two numbers different, so a UI that
+    connects later rescans; a detection records the count at its start; a failed detection puts it back."""
+    client, manager = real_router
+    state = lambda: (manager.to_state_dict()["device_changes"], manager.to_state_dict()["detected_changes"])  # noqa: E731
+    assert state() == (0, None), "no detection yet: a UI that connects rescans"
     manager.device_changed()
     manager.device_changed()
-    assert manager.to_state_dict()["device_changes"] == 2
+    assert state() == (2, None)
+    monkeypatch.setattr(router_module(), "detect_available_cameras", lambda **kwargs: [])
+    assert client.post("/skellycam/camera/detect").status_code == 200
+    assert state() == (2, 2)
+
+    def broken(**kwargs):
+        raise RuntimeError("the detection child ended")
+
+    manager.device_changed()
+    monkeypatch.setattr(router_module(), "detect_available_cameras", broken)
+    assert client.post("/skellycam/camera/detect?new_only=true").status_code == 500
+    assert state() == (3, 2), "a failed detection puts the recorded count back"
+
+
+def test_t_cap_200_two_rescans_at_once_run_one_detection(real_router, monkeypatch):
+    """T-CAP-200, 7.6 item 12 (review D1): two UIs send a rescan for one change at the same moment. One detection
+    runs; the second request waits for it and answers its result."""
+    client, manager = real_router
+    release, started, calls = threading.Event(), threading.Event(), []
+
+    def held(**kwargs):
+        calls.append(kwargs)
+        started.set()
+        release.wait(10)
+        return [_camera("new1")]
+
+    monkeypatch.setattr(router_module(), "detect_available_cameras", held)
+    manager.device_changed()
+    answers = {}
+
+    def post(name):
+        answers[name] = client.post("/skellycam/camera/detect?new_only=true")
+
+    first = threading.Thread(target=post, args=("first",))
+    first.start()
+    assert started.wait(10)
+    second = threading.Thread(target=post, args=("second",))
+    second.start()
+    second.join(0.5)
+    assert second.is_alive(), "the second request waits while the first detection runs"
+    release.set()
+    first.join(10)
+    second.join(10)
+    assert len(calls) == 1, "one detection"
+    assert answers["first"].status_code == answers["second"].status_code == 200
+    assert answers["second"].json() == answers["first"].json(), "the second gets the first one's result"
+    assert manager.detected_changes == manager.device_changes == 1
+
+
+def test_t_cap_201_a_rescan_during_a_recording_gets_409(real_router, monkeypatch):
+    """T-CAP-201, 7.6 item 15 (Q1062): during a recording a `new_only` request gets 409 and runs no detection; a
+    Detect with no flag runs."""
+    client, manager = real_router
+    calls = []
+    monkeypatch.setattr(router_module(), "detect_available_cameras", lambda **kwargs: calls.append(kwargs) or [])
+    monkeypatch.setattr(manager, "recording", lambda: True)
+    manager.device_changed()
+    answer = client.post("/skellycam/camera/detect?new_only=true")
+    assert answer.status_code == 409 and "A recording runs: the rescan waits until it ends" in answer.text
+    assert calls == []
+    assert client.post("/skellycam/camera/detect").status_code == 200
+    assert len(calls) == 1
+
+
+def test_t_cap_203_one_retry_of_a_failed_mode_read(real_router, monkeypatch):
+    """T-CAP-203, 7.6 item 14 (review D4): a new camera whose read fails is read once more in the same request, with
+    the first result as `known`; a camera that fails twice keeps `needs_detect` after exactly two passes; a held
+    camera gets no retry."""
+    client, manager = real_router
+    monkeypatch.setattr(router_module(), "RETRY_AFTER_S", 0)
+    passes = []
+
+    def detection(results):
+        def detect(**kwargs):
+            passes.append(kwargs)
+            return results[len(passes) - 1]
+        return detect
+
+    c = _camera("c", needs_detect=True)
+    monkeypatch.setattr(router_module(), "detect_available_cameras", detection([[c], [_camera("c", modes_read=True)]]))
+    manager.device_changed()
+    answer = client.post("/skellycam/camera/detect?new_only=true").json()
+    assert len(passes) == 2 and c.camera_id in passes[1]["known"], "a second pass with the first result as known"
+    assert answer["cameras"][0]["modes_read"] and not answer["cameras"][0]["needs_detect"]
+
+    passes.clear()
+    monkeypatch.setattr(router_module(), "detect_available_cameras", detection(
+        [[_camera("d", needs_detect=True)], [_camera("d", needs_detect=True)], [_camera("d", modes_read=True)]]))
+    manager.device_changed()
+    answer = client.post("/skellycam/camera/detect?new_only=true").json()
+    assert len(passes) == 2, "exactly one retry"
+    assert answer["cameras"][0]["needs_detect"]
+
+    passes.clear()
+    e = _camera("e", needs_detect=True)
+    monkeypatch.setattr(manager, "held_camera_ids", lambda: {e.camera_id})
+    monkeypatch.setattr(router_module(), "detect_available_cameras", detection([[e], [_camera("e", modes_read=True)]]))
+    manager.device_changed()
+    client.post("/skellycam/camera/detect?new_only=true")
+    assert len(passes) == 1, "no retry for a held camera"
 
 
 # ---------------------------------------------------------------------------
-# T-CAP-197: an arrival opens nothing (Q1078)
+# T-CAP-204: the held cameras and the recording of the manager
 # ---------------------------------------------------------------------------
 
-async def test_t_cap_197_an_arrival_opens_no_camera(windows):
-    """T-CAP-197, 7.6 item 5 [U Q1078]: a notification only counts. No method that makes, changes or closes a group
-    runs, so no camera opens, also not a failed or dead one."""
+def test_t_cap_204_held_cameras_and_recording(monkeypatch):
+    """T-CAP-204, 7.6 items 13 and 15: `held_camera_ids()` gives each failed, dead, `removed_failed` and
+    `closed_failures` camera, not a ready one; `recording()` follows the take."""
     manager = real_manager()
-    spies = {name: AsyncMock() for name in ("create_or_update_camera_group", "create_and_start_camera_group",
-                                             "close_all_camera_groups", "search_exposure")}
-    for name, spy in spies.items():
-        setattr(manager, name, spy)
-    api = FakeCfgmgr32()
-    notifier = notify_module().DeviceNotifier(manager.device_changed, api=api, debounce_s=QUIET_S)
-    assert notifier.start()
-    try:
-        api.fire(ARRIVAL)
-        api.fire(REMOVAL)
-        await asyncio.sleep(QUIET_S * 2)
-        api.fire(ARRIVAL)
-        await asyncio.sleep(QUIET_S * 2)
-    finally:
-        notifier.stop()
-    assert manager.device_changes == 2
-    assert manager.camera_groups == {}
-    for name, spy in spies.items():
-        assert not spy.called, name
-    assert not manager.worker_registry.method_calls, "no worker is made"
+    status = lambda state: types.SimpleNamespace(state=state, recording_in_progress=types.SimpleNamespace(value=False))  # noqa: E731
+    statuses = {"a": status("ready"), "f": status("failed"), "d": status("dead")}
+    group = types.SimpleNamespace(take=None, take_busy=False, cameras=types.SimpleNamespace(
+        removed_failed={"r": "dead"}, orchestrator=types.SimpleNamespace(camera_statuses=statuses)))
+    manager.camera_groups = {"g": group}
+    manager.closed_failures = {"c": ("dead", {"stage": "streaming", "reason": "device removed"})}
+    assert manager.held_camera_ids() == {"f", "d", "r", "c"}
+    assert manager.recording() is False
+    statuses["a"].recording_in_progress.value = True
+    assert manager.recording() is True
 
 
 # ---------------------------------------------------------------------------
@@ -374,11 +588,10 @@ async def test_t_cap_198_register_and_unregister_against_the_real_cfgmgr32(caplo
 
 async def test_t_cap_199_the_lifespan_starts_the_notifier_and_stops_it_before_the_close(monkeypatch, tmp_path):
     """T-CAP-199, 7.6 item 7: the lifespan starts the registration before it serves, and stops it first at the
-    shutdown, before the close of the camera groups. The set-up of the lifespan is the one of test_shutdown.py."""
+    shutdown, before the close of the camera groups, also when the body raises. The set-up of the lifespan is the
+    one of test_shutdown.py."""
     import multiprocessing
     from unittest.mock import Mock
-
-    from fastapi import FastAPI
 
     import skellycam.app as app_module
 
@@ -409,3 +622,9 @@ async def test_t_cap_199_the_lifespan_starts_the_notifier_and_stops_it_before_th
     async with app_module.app_lifespan(app):
         events.append("serving")
     assert events == ["made", "start", "serving", "stop", "close of the groups"]
+
+    events.clear()
+    with pytest.raises(RuntimeError):
+        async with app_module.app_lifespan(app):
+            raise RuntimeError("the server ends with an error")
+    assert events == ["made", "start", "stop", "close of the groups"], "the stop runs in a finally"
