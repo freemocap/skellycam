@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, selectedAfterDetect } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -132,7 +132,7 @@ async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Came
 
 /** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
  * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
-export type ConnectResult = ConnectCamerasResponse & { sentIds: string[]; reopenedAll?: boolean };
+export type ConnectResult = ConnectCamerasResponse & { sentIds: string[]; reopenedAll?: boolean; leftClosed?: string[] };
 
 export const camerasConnectOrUpdate = createAsyncThunk<
     ConnectResult,
@@ -152,10 +152,11 @@ export const camerasConnectOrUpdate = createAsyncThunk<
             return { ...response, sentIds: Object.keys(configs) };
         }
         // The server left out a camera to open (a running group with no spare place left, windows-capture.md 11.3, or an
-        // empty group): close all, connect the selected (Q1055).
+        // empty group): close all, connect the selected (Q1055). A failed or dead camera stays closed: the new group
+        // would have no memory of its failure, and the connect has no retry list [ADR-6YX0].
+        const { configs: all, leftClosed } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
         await dispatch(closeCameras()).unwrap();
-        const all = selectSelectedCameraConfigs(getState());
-        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true };
+        return { ...(await applyConfigs(all, getState().cameras.cameras)), sentIds: Object.keys(all), reopenedAll: true, leftClosed };
     }
 );
 

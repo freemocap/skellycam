@@ -13,6 +13,9 @@ import { cameraLabel, labelText, linkChip } from "@/store/slices/cameras/camera-
 import { useServer } from "@/services/server";
 import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
 import { selectionRowKey } from "@/store/slices/cameras/camera-updates";
+import { installTooltipLayer } from "@/components/ui-components/tooltip-layer";
+
+installTooltipLayer();  // the reason of a disabled checkbox shows in the one layer (camera-requests.md 1.8)
 
 interface CameraTreeItemProps {
     camera: Camera;
@@ -98,7 +101,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
             {/* Row 1 — selection, name, settings */}
             <div className="camera-row-group flex flex-row gap-0 items-center">
                 {/* Left group — checkbox (a disabled checkbox greys itself); no tick during a recording (1.8, Q1054) */}
-                <div className="flex flex-row checkbox-group" title={isRecording ? t('stopRecordingFirst') : undefined}>
+                <div className={clsx("flex flex-row checkbox-group", isRecording && "tooltip-wrapper pos-rel")}>
                     <DesignerCheckbox
                         label=""
                         checked={camera.selected}
@@ -107,9 +110,17 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         inputClassName={isStreaming ? "streaming" : ""}
                         inputProps={{
                             "aria-label": t('useThisCamera', { label: cameraLabel(camera) }),
-                            "aria-describedby": failed ? `${rowId}-failure${showRetryHint ? ` ${rowId}-hint` : ''}` : undefined,
+                            "aria-describedby": [isRecording && `${rowId}-recording`, failed && `${rowId}-failure`,
+                                                 showRetryHint && `${rowId}-hint`].filter(Boolean).join(' ') || undefined,
                         }}
                     />
+                    {isRecording && (
+                        <div id={`${rowId}-recording`} className="tooltip-container elevated-sharp pos-right p-01 br-2 bg-dark">
+                            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
+                                <p className="text-white text md">{t('stopRecordingFirst')}</p>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
@@ -167,7 +178,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     ))}
 
                     {selectionKey && (
-                        <p className="text sm text-gray">{t(selectionKey)}</p>
+                        <p role="status" className="text sm text-gray">{t(selectionKey)}</p>
                     )}
 
                     {failed && (

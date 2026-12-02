@@ -292,6 +292,7 @@
   "cameraOpening": "Opening…",
   "cameraClosing": "Closing…",
   "noSparePlaceReopened": "No spare camera place was left: each camera opened again.",
+  "failedCameraLeftClosed": "{{label}} had failed: it stays closed and is unticked.",
   "audioNotAvailableYet": "Audio recording is not available yet.",
   "takeEndedWithError": "The recording ended with an error: {{error}}",
   "exposureAutoValue": "Auto: {{value}}",

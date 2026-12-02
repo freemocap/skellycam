@@ -11,7 +11,7 @@ import ButtonSm from '@/components/ui-components/ButtonSm';
 import IconButton from "@/components/ui-components/IconButton";
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
 import { pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
-import { labelText } from '@/store/slices/cameras/camera-labels';
+import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
 import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
 import { useStore } from 'react-redux';
@@ -67,10 +67,11 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // wait (camera-requests.md 1.8, must 1 of ADR-H6MG) [ADR-6YX0]. Ticks are disabled during a recording (Q1054).
     const selectionPending = useAppSelector((state) => state.cameras.selectionPending);
     const selectionWaits = useAppSelector((state) => state.cameras.selectionWaitsForState);
+    const selectionAnswered = useAppSelector((state) => state.cameras.selectionAnswered);
     const noSpareNote = useAppSelector((state) => state.cameras.noSpareNote);
     useEffect(() => {
         const blocked = isLoading || isRecording || selectionWaits;
-        const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked);
+        const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked, selectionAnswered);
         if (configs) dispatch(camerasConnectOrUpdate({ configs, kind: 'select' }));  // the store keeps an error
         // nothing to send (a tick and an untick of one camera); with no live group yet, the ticks wait for it
         else if (!blocked && selectionPending.length > 0 && Object.keys(groupConfigs).length > 0) dispatch(selectionSettled());
@@ -257,7 +258,10 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                 <p id={rateReasonId} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{rateReason}</p>
             )}
             {noSpareNote && (
-                <p className="text sm text-warning p-1" style={{ whiteSpace: 'normal' }}>{t('noSparePlaceReopened')}</p>
+                <p role="status" className="text sm text-warning p-1" style={{ whiteSpace: 'normal' }}>
+                    {[t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+                        .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))].join(' ')}
+                </p>
             )}
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>

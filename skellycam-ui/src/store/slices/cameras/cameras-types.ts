@@ -108,7 +108,8 @@ export interface CamerasState {
     selectionPending: string[];
     selectionSending: string[];
     selectionWaitsForState: boolean;
-    noSpareNote: boolean;
+    selectionAnswered: Record<string, boolean>;  // the last answer for each camera, until a live state agrees
+    noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
 }
 
 // ==================== API Types ====================

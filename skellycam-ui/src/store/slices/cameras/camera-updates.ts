@@ -95,42 +95,56 @@ const renamed = (cam: { index?: number; name?: string; actualConfig?: { camera_i
  * pending camera of the group with a new number, name or rate goes with its applied config (a live change, 8.1). An
  * open at another rate than the group's also sends each camera of the group at that rate (Q1053). A tick never retries
  * a failed camera: "Update Cameras" does (Q1052). `blocked`: an apply or a detection runs, a recording runs, or a 409
- * waits for the next live state.
+ * waits for the next live state. `answered`: whether the last answer of an apply request holds each camera, until a
+ * live state agrees; it decides the membership before the live state, so the last tick wins [ADR-6YX0].
  */
 export function selectionRequest<C extends { use_this_camera: boolean; framerate: number }>(
     cameras: CameraForSelection<C>[],
     groupConfigs: Record<string, C>,
     pending: string[],
     blocked: boolean,
+    answered: Record<string, boolean> = {},
 ): Record<string, C> | null {
     if (blocked || pending.length === 0 || Object.keys(groupConfigs).length === 0) return null;
     const rows = new Map(cameras.map(cam => [cam.id, cam]));
     const out: Record<string, C> = {};
     const differs = (a: number, b: number) => Math.abs(a - b) > 0.5;
+    const member = (id: string) => answered[id] ?? id in groupConfigs;
     for (const id of pending) {
         const cam = rows.get(id), group = groupConfigs[id];
         if (!cam) {
-            if (group) out[id] = { ...group, use_this_camera: false };  // the detection no longer lists it
+            if (group && member(id)) out[id] = { ...group, use_this_camera: false };  // the detection no longer lists it
         } else if (cam.deviceInfo.virtual) {
             continue;
-        } else if (cam.selected && !group) {
+        } else if (cam.selected && !member(id)) {
             out[id] = { ...cam.desiredConfig, use_this_camera: true };
-        } else if (!cam.selected && group) {
-            out[id] = { ...group, use_this_camera: false };
+        } else if (!cam.selected && member(id)) {
+            out[id] = { ...(group ?? cam.desiredConfig), use_this_camera: false };
         } else if (cam.selected && group && cam.connectionStatus !== 'error'
                    && (renamed(cam) || differs(cam.desiredConfig.framerate, group.framerate))) {
             out[id] = { ...group, framerate: cam.desiredConfig.framerate, use_this_camera: true };
         }
     }
-    const opened = Object.entries(out).find(([id, config]) => config.use_this_camera && !(id in groupConfigs));
+    const opened = Object.entries(out).find(([id, config]) => config.use_this_camera && !member(id));
     if (opened) {  // Q1053: one rate for the group, so each camera of the group goes at the rate of the new camera
         for (const [id, group] of Object.entries(groupConfigs)) {
-            const cam = rows.get(id);
-            if (id in out || !cam?.selected || cam.connectionStatus === 'error' || !differs(group.framerate, opened[1].framerate)) continue;
+            // also a failed camera: the server counts it at its stored rate and leaves it closed (cap 8.3) [ADR-6YX0]
+            if (id in out || !rows.get(id)?.selected || !differs(group.framerate, opened[1].framerate)) continue;
             out[id] = { ...group, framerate: opened[1].framerate, use_this_camera: true };
         }
     }
     return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The reopen of all cameras when the server left a camera out (no spare place, Q1055): the selected cameras except
+ * each `failed` or `dead` one, which a tick never reopens; those are `leftClosed` [ADR-6YX0]. */
+export function reopenConfigs<C>(selected: Record<string, C>, cameras: { id: string; connectionStatus: string }[]):
+    { configs: Record<string, C>; leftClosed: string[] } {
+    const failed = new Set(cameras.filter(cam => cam.connectionStatus === 'error').map(cam => cam.id));
+    return {
+        configs: Object.fromEntries(Object.entries(selected).filter(([id]) => !failed.has(id))),
+        leftClosed: Object.keys(selected).filter(id => failed.has(id)),
+    };
 }
 
 /** The tick of a camera after a detection: the tick of the list, else, while cameras are open, ticked only when it is in

@@ -65,7 +65,8 @@ const initialState: CamerasState = {
     selectionPending: [],
     selectionSending: [],
     selectionWaitsForState: false,
-    noSpareNote: false,
+    selectionAnswered: {},
+    noSpareNote: null,
 };
 
 /** No selection change waits or runs (a close, a lost server). */
@@ -73,7 +74,8 @@ function clearSelection(state: CamerasState): void {
     state.selectionPending = [];
     state.selectionSending = [];
     state.selectionWaitsForState = false;
-    state.noSpareNote = false;
+    state.selectionAnswered = {};
+    state.noSpareNote = null;
 }
 
 export const cameraSlice = createSlice({
@@ -103,7 +105,7 @@ export const cameraSlice = createSlice({
                 if (state.cameras.some(cam => cam.inGroup) && !state.selectionPending.includes(camera.id)) {
                     state.selectionPending.push(camera.id);
                 }
-                state.noSpareNote = false;
+                state.noSpareNote = null;
             }
             persistAllCameraSettings(state);
         },
@@ -191,7 +193,7 @@ export const cameraSlice = createSlice({
                 const groupIds = [...state.cameras, ...action.payload].filter(cam => cam.inGroup).map(cam => cam.id);
                 const sendNow = pendingAfterDetect(action.payload, [...new Set(groupIds)]);
                 state.selectionPending = [...new Set([...state.selectionPending, ...sendNow])];
-                state.noSpareNote = false;
+                state.noSpareNote = null;
                 state.cameras = withChosenRate(state.cameras, action.payload);  // one rate also for a new camera (2.8)
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
                 persistAllCameraSettings(state);
@@ -214,9 +216,16 @@ export const cameraSlice = createSlice({
                 state.isLoading = false;
                 const { camera_configs: configs, camera_failures: failures, sentIds } = action.payload;
                 const kind = action.meta.arg?.kind ?? 'settings';
+                // The answer is newer than the live state: it decides the membership until a live state agrees (1.8)
+                sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
                 if (kind === 'select') {
                     state.selectionSending = [];
-                    state.noSpareNote = Boolean(action.payload.reopenedAll);  // Q1055: no spare place, each camera reopened
+                    // Q1055: no spare place, each camera reopened, except the failed ones, which are now unticked
+                    state.noSpareNote = action.payload.reopenedAll ? action.payload.leftClosed ?? [] : null;
+                    for (const camera of state.cameras.filter(cam => action.payload.leftClosed?.includes(cam.id))) {
+                        camera.selected = false;
+                        camera.desiredConfig.use_this_camera = false;
+                    }
                 }
                 const autoSent = sentIds.some(id => (configs[id] as CameraConfig | undefined)?.exposure_mode === 'AUTO');
                 state.rateChecking = rateCheckingAtResponse(state.rateChecking, autoSent, anyBusy(state));
@@ -262,6 +271,10 @@ export const cameraSlice = createSlice({
                 const live = cameraStatesFromAppState(Object.values(action.payload.state.camera_groups));
                 state.cameras.forEach(camera => Object.assign(camera, live[camera.id] ?? NOT_IN_GROUP));
                 state.selectionWaitsForState = false;  // a request that got 409 goes now (1.8)
+                const liveIds = new Set(Object.values(action.payload.state.camera_groups).flatMap(group => Object.keys(group.configs)));
+                for (const [id, inGroup] of Object.entries(state.selectionAnswered)) {
+                    if (liveIds.has(id) === inGroup) delete state.selectionAnswered[id];  // the live state agrees
+                }
                 adoptHeldValues(state, action.payload.state);  // a search at an open: no response carries it [B14]
                 // 2.4: a new fall back to 30 fps. An item seen before (a state from before a pick or a detection) is old.
                 const fallback = rateFallbackText(Object.values(action.payload.state.camera_groups));
