@@ -153,14 +153,14 @@ def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: 
         if native == KNOWN:  # 7.6 item 6: the modes of the last detection; the device was not activated
             camera = read[link.lower()].model_copy(update={"index": index, "name": name, "path": link})
         else:
-            held, native = native == HELD, None if native == HELD else native
+            native = None if native == HELD else native  # a held camera: no modes, Detect is needed
             camera = MediaFoundationDeviceInfo(index=index, name=name, path=link, vendor_id=_usb_id(link, "vid"),
                                                product_id=_usb_id(link, "pid"),
                                                supported_modes=supported_modes(native or []),
                                                capture_modes=capture_modes(native or []),
                                                modes_read=native is not None,
                                                virtual=is_virtual(name, link),
-                                               needs_detect=known is not None and modes and (held or native is None))
+                                               needs_detect=known is not None and modes and native is None)
         if camera.camera_id in links:
             raise ValueError(f"Detected devices have colliding camera IDs: {camera.camera_id}. "
                              f"Device paths: {links[camera.camera_id]} and {link}")
