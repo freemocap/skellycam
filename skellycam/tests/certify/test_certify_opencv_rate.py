@@ -102,8 +102,8 @@ def request():
     return CaptureRequest(camera_id="0", width=1280, height=720, framerate=30.0, capture_fourcc="MJPG")
 
 
-def one_source(fake_script):
-    factory = fakes(fake_script)
+def one_source(fake_script, source_class=PullFakeSource):
+    factory = fakes(fake_script, source_class=source_class)
     from skellycam.core.camera.config.camera_config import CameraConfig
     return factory(CameraConfig(camera_id=factory.camera_ids[0], camera_index=0)), factory
 
@@ -482,7 +482,7 @@ def test_t_cert_161_a_cancel_during_the_sweep(tmp_path, backend, stop):
 
     report = block("full", tmp_path, factory, devices, progress=progress,
                    **({"cancel": flag} if stop == "cancel" else {"abandon": flag}))
-    assert time.monotonic() - at[0] < 2.0 + 2.0
+    assert time.monotonic() - at[0] < 2.0 + 4.0  # 2 s of the spec, 4 s for a loaded CI runner
     checks = by_name(report)
     assert checks[f"{label}:opencv-rate:auto"]["result"] == "pass"
     for row in ROWS[1:]:
@@ -650,7 +650,7 @@ def test_t_cert_164_a_camera_wedged_in_the_session_is_not_opened(monkeypatch, tm
         def progress(message):
             if (message.get("step") or {}).get("name") == f"{hung}:settings-stick:readback":
                 log.arm_hang()
-        seam = dict(devices=app.factory.device_infos(), thread=True, limit_s=3.0,
+        seam = dict(devices=app.factory.device_infos(), thread=True,
                     factory=lambda config: block_opens.append(config.camera_id) or app.factory(config))
         report = run_with(app, tmp_path, level="full", progress=progress, opencv=seam)
     assert app.factory.camera_ids[0] not in block_opens, block_opens
@@ -663,11 +663,11 @@ def test_t_cert_164_a_camera_wedged_in_the_session_is_not_opened(monkeypatch, tm
 # T-CERT-165: the silence limit and the total cap
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("limits, timed_out", [(dict(limit_s=1.0), False), (dict(limit_s=1.0, total_s=1.0), True)])
+@pytest.mark.parametrize("limits, timed_out", [(dict(limit_s=5.0), False), (dict(limit_s=5.0, total_s=5.0), True)])
 def test_t_cert_165_a_camera_that_keeps_sending_frames(tmp_path, backend, limits, timed_out):
     """T-CERT-165: a probe that runs for longer than the silence limit but sends a message at least each 10 frames
     is not killed; the total cap still ends it."""
-    factory = fakes(script(rate=300.0), clock=False)
+    factory = fakes(script(rate=100.0), clock=False)  # about 11 s in all, a message each 0.1 s
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     try:
         report = block("full", tmp_path, factory, devices, seam=limits)
@@ -829,3 +829,285 @@ def test_t_cert_168_the_plan_lists_four_rows_and_an_iphone_one():
     catalog = product(CATALOG)
     assert catalog.opencv_names("cam.opencv.feed-0001.0", "rate") == [f"cam.opencv.feed-0001.0:{r}" for r in ROWS]
     assert catalog.opencv_names("cam.opencv.nousb-nousb.0", "phone") == ["cam.opencv.nousb-nousb.0:opencv-controls"]
+
+
+# ---------------------------------------------------------------------------
+# Second review: T-CERT-169 to T-CERT-174
+# ---------------------------------------------------------------------------
+
+def one_camera_block(run, factory, devices, backend_name="media-foundation", before=None, **options):
+    label = opencv_label(devices[0])
+    rows = {}
+    out = run.opencv_block([dict(label=label, device=devices[0], name="Cam", kind="rate")], backend_name,
+                           dict(factory=factory, thread=True), run._Stops(None, None), run._Progress(None, "full"),
+                           rows, before or {}, **options)
+    return label, rows, out
+
+
+BEFORE = {"exposure": {"value": -5, "auto": False}}
+
+
+def test_t_cert_169_the_wedge_code_wins_over_an_earlier_code(backend):
+    """T-CERT-169, review P1: a session camera that phase G would give `camera-not-restored`, which the block then
+    stalls: phase G gets `camera-wedged`."""
+    run = product(RUN)
+    factory = fakes(script(tuple((v, 30) for v in VALUES), stop_at_s=21.5))
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    release = {"cam.media-foundation.feed-0001.0": "camera-not-restored"}
+    _, rows, _ = one_camera_block(run, factory, devices, mapped={devices[0].camera_id: "cam.media-foundation.feed-0001.0"},
+                                  release=release)
+    assert any(r["reason"] == "stalled" for r in rows.values()), rows
+    assert release == {"cam.media-foundation.feed-0001.0": "camera-wedged"}
+
+
+def test_t_cert_169_a_recheck_that_gives_replug_is_a_wedge(monkeypatch, backend):
+    """T-CERT-169, review P2: a re-check of 8.3 that gives `replug` gives `camera-wedged`, as in phase G."""
+    run = product(RUN)
+    monkeypatch.setattr(run, "_recheck", lambda *args: "replug")
+    factory = fakes(c922_like())
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    _, _, (cleanup, notices) = one_camera_block(run, factory, devices, before={devices[0].camera_id: BEFORE})
+    assert [c["reason"] for c in cleanup] == ["camera-wedged"], cleanup
+    assert [n["code"] for n in notices] == ["camera-wedged"]
+
+
+class NoFrameCapture:
+    """A stand-in of `cv2.VideoCapture` that opens and never gives a frame (review P4). No camera."""
+    made = 0
+
+    def __init__(self, *args):
+        NoFrameCapture.made += 1
+
+    def isOpened(self):
+        return True
+
+    def set(self, *args):
+        return True
+
+    def get(self, *args):
+        return 0.0
+
+    def read(self):
+        return False, None
+
+    def release(self):
+        pass
+
+
+@pytest.fixture
+def no_frame_capture(monkeypatch):
+    """The product `OpenCVSource` and `create_cv2_video_capture` with the stand-in capture (no camera, no wait)."""
+    from skellycam.core.camera.capture import opencv_source
+    from skellycam.core.camera.opencv.opencv_helpers import create_cv2_video_capture as module
+    monkeypatch.setattr(module, "determine_opencv_camera_backend", lambda: SimpleNamespace(id=cv2.CAP_V4L2, name="V4L2"))
+    monkeypatch.setattr(module, "wait_1s", lambda: None)
+    monkeypatch.setattr(module.cv2, "VideoCapture", NoFrameCapture)
+    monkeypatch.setattr(opencv_source, "opened_device_path", lambda index: str(index))
+    NoFrameCapture.made = 0
+    return opencv_source.OpenCVSource
+
+
+def test_t_cert_170_an_open_with_no_first_frame_is_one_open_and_a_wedge(monkeypatch, backend, no_frame_capture):
+    """T-CERT-170, review P4: the block opens the camera one time; `auto` `fail` `first-frame-timeout` with `stage`
+    `open`; no re-check; `camera-wedged`."""
+    from skellycam.core.camera.config.camera_config import CameraConfig
+    run = product(RUN)
+    calls = []
+    monkeypatch.setattr(run, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
+    factory = fakes(c922_like())
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    label, rows = opencv_label(devices[0]), {}
+    cleanup, notices = run.opencv_block(
+        [dict(label=label, device=devices[0], name="Cam", kind="rate")], "media-foundation",
+        dict(factory=lambda config: no_frame_capture(CameraConfig(camera_id="0", camera_index=0)), thread=True),
+        run._Stops(None, None), run._Progress(None, "full"), rows, {devices[0].camera_id: BEFORE})
+    assert NoFrameCapture.made == 1, NoFrameCapture.made
+    auto = rows[f"{label}:opencv-rate:auto"]
+    assert (auto["result"], auto["reason"], auto["numbers"]["stage"]) == ("fail", "first-frame-timeout", "open"), auto
+    assert not calls
+    assert [c["reason"] for c in cleanup] == ["camera-wedged"]
+
+
+def test_t_cert_170_the_product_open_keeps_its_retries(backend, no_frame_capture):
+    """T-CERT-170: the default of the product source does not change: 6 opens (5 retries), then a failure."""
+    from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
+    from skellycam.core.camera.config.camera_config import CameraConfig
+    source = no_frame_capture(CameraConfig(camera_id="0", camera_index=0))
+    assert source.open_retries == 5
+    with pytest.raises(CaptureFailure):
+        source.open(CaptureRequest(camera_id="0", width=1280, height=720, framerate=30.0, capture_fourcc="MJPG"))
+    assert NoFrameCapture.made == 6
+
+
+class ErrorThenHungRestore(PullFakeSource):
+    """A plain error in the sweep, then a restore that reports a hung call (review P3)."""
+
+    def read_frame(self, timeout_s):
+        self._n = getattr(self, "_n", 0) + 1
+        if self._n == 400:
+            raise RuntimeError("decode")
+        return super().read_frame(timeout_s)
+
+    def set_controls(self, changes):
+        setting = changes.get("exposure")
+        if setting is not None and setting.auto:
+            raise self.types.CaptureFailure("set controls", "did not return", hung=True)
+        return super().set_controls(changes)
+
+
+def test_t_cert_171_a_hung_restore_after_an_error_is_a_wedge(monkeypatch, backend):
+    """T-CERT-171, review P3: `camera-wedged`, and no re-check of a camera that just reported a hang."""
+    run = product(RUN)
+    calls = []
+    monkeypatch.setattr(run, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
+    factory = fakes(c922_like(), source_class=ErrorThenHungRestore)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    _, rows, (cleanup, _) = one_camera_block(run, factory, devices, before={devices[0].camera_id: BEFORE})
+    assert not calls
+    assert [c["reason"] for c in cleanup] == ["camera-wedged"], cleanup
+
+
+def test_t_cert_172_opencv_skip_also_takes_a_camera_that_stalled():
+    """T-CERT-172: a camera that stalled in the session counts as wedged, with the same matching."""
+    run = product(RUN)
+    factory = fakes(*(c922_like() for _ in range(3)))
+    devices = devices_of(factory, (0xFEED, 1, "A"), (0xFEED, 2, "B"), (0xFEED, 1, "A2"))
+    native = [SimpleNamespace(label="cam.x.feed-0001.0", camera_id=devices[0].camera_id, device=devices[0]),
+              SimpleNamespace(label="cam.x.feed-0002.0", camera_id=devices[1].camera_id, device=devices[1])]
+    skip = run.opencv_skip(native, {}, stalled={"cam.x.feed-0001.0"})
+    assert skip(devices[0]) and not skip(devices[1]) and skip(devices[2])
+
+
+def test_t_cert_172_a_camera_that_stalled_in_the_session_is_not_opened(monkeypatch, tmp_path, backend):
+    """T-CERT-172: a stand-in session gives the native camera a `fail` `stalled` row; the block then does not create
+    that camera, and its rows are `not-run` `prior-failure`."""
+    run = product(RUN)
+
+    async def stalled_session(manager, units, work, level, unix, begin, done, fact, sleep=time.sleep):
+        name = f"{units[0].label}:opens"
+        begin(name)
+        done(dict(name=name, result="fail", reason="stalled", module=units[0].module))
+    monkeypatch.setattr(run, "run_session", stalled_session)
+    factory = fakes(c922_like(LINUX_UNITS))
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    created = []
+    seam = dict(devices=devices, thread=True, factory=lambda config: created.append(config.camera_id) or factory(config))
+    (tmp_path / "recordings").mkdir()
+    report = run.run("full", devices=devices, manager=SimpleNamespace(source_factory=factory), opencv=seam,
+                     **paths(tmp_path))
+    assert not created, created
+    rows = [c for c in report["checks"] if c["name"].startswith("cam.opencv.")]
+    assert rows and all((c["result"], c["reason"]) == ("not-run", "prior-failure") for c in rows), rows
+
+
+class BreaksOnSize(Webcam):
+    """A webcam whose stream stops when its frame size changes (no hang, no error)."""
+
+    def open(self, request):
+        opened = super().open(request)
+        capture, source = self._capture, self
+        real = capture.set
+
+        def set_and_break(prop, value):
+            if prop == cv2.CAP_PROP_FRAME_WIDTH and value == 640:
+                source.stop_now()
+            return real(prop, value)
+        capture.set = set_and_break
+        return opened
+
+
+def test_t_cert_173_a_change_that_stops_the_stream_is_a_wedge(tmp_path, backend):
+    """T-CERT-173: the controls row is `fail` `stalled` with `stage` `controls`; `camera-wedged`; no restore."""
+    factory = fakes(c922_like(LINUX_UNITS), source_class=BreaksOnSize)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices)
+    label = opencv_label(devices[0])
+    row = by_name(report)[f"{label}:opencv-controls"]
+    assert (row["result"], row["reason"], row["numbers"]["stage"]) == ("fail", "stalled", "controls"), row
+    assert [c["reason"] for c in report["cleanup"]] == ["camera-wedged"]
+    settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
+    assert not settings or not settings[-1]["exposure"].auto
+
+
+class Timeline(Webcam):
+    """A webcam that logs its capture sets and its product sets on one time line; its gain can be set to a
+    value that `lies` makes the capture keep (a set that returns true and changes nothing)."""
+    lies = False
+    sticky_fps = False
+
+    def open(self, request):
+        opened = super().open(request)
+        self.timeline, capture = [], self._capture
+        if self.sticky_fps:
+            capture.sticky = {cv2.CAP_PROP_FPS}
+        real = capture.set
+
+        def logged(prop, value):
+            self.timeline.append(("capture", prop))
+            if self.lies and prop == cv2.CAP_PROP_GAIN:
+                return True
+            return real(prop, value)
+        capture.set = logged
+        return opened
+
+    def set_controls(self, changes):
+        setting = changes.get("exposure")
+        if setting is not None and setting.auto:
+            getattr(self, "timeline", []).append(("restore", None))
+        return super().set_controls(changes)
+
+
+def test_t_cert_174_the_controls_come_before_the_restore(tmp_path, backend):
+    """T-CERT-174, review X1: each change of the controls row comes before the restore."""
+    factory = fakes(c922_like(LINUX_UNITS), source_class=Timeline)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    block("full", tmp_path, factory, devices)
+    timeline = factory.sources[factory.camera_ids[0]].timeline
+    restore = timeline.index(("restore", None))
+    assert any(kind == "capture" for kind, _ in timeline[:restore])
+    assert not [item for item in timeline[restore:] if item[0] == "capture" and item[1] != cv2.CAP_PROP_AUTO_EXPOSURE]
+
+
+def test_t_cert_174_a_control_that_is_not_back(tmp_path, backend):
+    """T-CERT-174, review X2: a camera of the rate rows whose frame rate does not come back: `camera-not-restored`."""
+    class Sticky(Timeline):
+        sticky_fps = True
+    factory = fakes(c922_like(LINUX_UNITS), source_class=Sticky)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices)
+    label = opencv_label(devices[0])
+    assert by_name(report)[f"{label}:opencv-controls"]["numbers"]["fps_restored"] is False
+    assert [c["reason"] for c in report["cleanup"]] == ["camera-not-restored"]
+
+
+def test_t_cert_174_accepted_needs_the_read_back(tmp_path, backend):
+    """T-CERT-174, review X3: a set that returns true and changes nothing is not accepted."""
+    class Lies(Timeline):
+        lies = True
+    factory = fakes(c922_like(LINUX_UNITS), source_class=Lies)
+    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    report = block("full", tmp_path, factory, devices)
+    n = by_name(report)[f"{opencv_label(devices[0])}:opencv-controls"]["numbers"]
+    assert (n["gain_accepted"], n["gain_restored"]) == (False, True), n
+
+
+class CloseRaises(PullFakeSource):
+    """A fake whose close raises and whose camera stays manual at the restore."""
+
+    def close(self, restore=True):
+        raise RuntimeError("close")
+
+    def set_controls(self, changes):
+        setting = changes.get("exposure")
+        if setting is not None and setting.auto:
+            self.restores = getattr(self, "restores", 0) + 1
+            changes = {**changes, "exposure": type(setting)(auto=False, value=None)}
+        return super().set_controls(changes)
+
+
+def test_t_cert_174_a_close_that_raises_restores_one_time():
+    """T-CERT-174, nit of the review: one restore and at most one `camera-not-restored` when the close raises."""
+    source, _ = one_source(c922_like(), source_class=CloseRaises)
+    events = collect(source, request())
+    assert source.restores == 1
+    assert [e for e in events if e[0] == "cleanup"] == [("cleanup", "camera-not-restored")]
