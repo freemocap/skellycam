@@ -1658,13 +1658,15 @@ Counts: 48 unit, 17 component, 15 electron, 6 benchmark: 86 tests.
 A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workflows/capture.yml` and
 `.github/workflows/ring-arm64.yml`:
 
-- Trigger: each push to `dom/player` and to `dom/native-jpeg`, and each pull request, that changes
+- Trigger: each push to the product branch `dom/native-jpeg`, and each pull request, that changes
   `skellycam-ui/src/player/**`, `skellycam-ui/src/components/playback/**`, `skellycam-ui/electron/**`,
   `skellycam-ui/package.json`, `skellycam-ui/package-lock.json`, `skellycam-ui/tsconfig.json`,
-  `specs/player.md` or the workflow; and by hand. Also each push to `dom/integration`
-  ([ADR-S1DJ](../decisions/entries/S1DJ-decisions-of-the-user-on-the-ci-lane.md), Q915), with the
+  `specs/player.md` or the workflow; and by hand
+  ([ADR-S1DJ](../decisions/entries/S1DJ-decisions-of-the-user-on-the-ci-lane.md), Q915; the name:
+  [ADR-V7TV](../decisions/entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md),
+  [ADR-Q36X](../decisions/entries/Q36X-choices-of-the-rename-to-dom-native-jpeg.md)), with the
   trigger paths and the uv steps of [`preview-4b.md` 7.8](preview-4b.md#78-counts-and-ci-agent-12). On a push to
-  `dom/integration`, `player-macos` runs only by hand, as the macOS jobs of `capture.yml` and `recorder.yml`
+  `dom/native-jpeg`, `player-macos` runs only by hand, as the macOS jobs of `capture.yml` and `recorder.yml`
   ([ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md), Q952 of
   [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md)).
 - `permissions: contents: read`; a concurrency group for each ref with `cancel-in-progress`.

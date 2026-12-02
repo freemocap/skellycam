@@ -4,7 +4,12 @@
   `doc-checks.yml`. That file is kit text ("The same uv in each repo"), so it is the one source. The
   specs and the Active entries of the decision log name no other uv version.
 - The push runs (Q915 item 4; ADR-PA3A for `test.yml`): `test.yml`, `capture.yml`, `recorder.yml`,
-  `player.yml` and `ring-arm64.yml` run on each push to `dom/integration`.
+  `player.yml` and `ring-arm64.yml` run on each push to the product branch `dom/native-jpeg`. No workflow
+  names the retired name `dom/integration` (ADR-V7TV: Q1097, Q1134).
+- macOS by hand on the product branch (ADR-N14T, ADR-C47T, ADR-QF7V): on a push, `capture-macos` and
+  `recorder-macos` do not run; `player-macos` does not run on a push to `dom/native-jpeg` but runs on a pull
+  request; `test.yml` runs on Windows and Linux on a push and also on macOS on a pull request to `main` or
+  `development`. The Windows and Linux jobs and the arm64 job `ring-portable` have no job condition.
 - The type check of the UI test code (Q897): the job `frontend-typecheck` of `test.yml` also runs
   `npx tsc -p tsconfig.tests.json --noEmit`. `skellycam-ui/tsconfig.tests.json` extends the root
   `tsconfig.json`, includes `src` and excludes nothing, so it checks the test folders that the root
@@ -57,11 +62,57 @@ def test_the_specs_and_the_active_entries_name_only_that_uv() -> None:
 
 
 @pytest.mark.parametrize("workflow", ["test.yml", "capture.yml", "recorder.yml", "player.yml", "ring-arm64.yml"])
-def test_the_workflow_runs_on_each_push_to_dom_integration(workflow: str) -> None:
+def test_the_workflow_runs_on_each_push_to_dom_native_jpeg(workflow: str) -> None:
     text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
     branches = re.search(r"^  push:\n    branches: \[([^\]]*)\]", text, re.MULTILINE)
     assert branches, f"{workflow}: no push branches"
-    assert "dom/integration" in [b.strip() for b in branches.group(1).split(",")]
+    assert "dom/native-jpeg" in [b.strip() for b in branches.group(1).split(",")]
+
+
+@pytest.mark.parametrize("workflow", sorted(p.name for p in WORKFLOWS.glob("*.yml")))
+def test_no_workflow_names_the_retired_dom_integration(workflow: str) -> None:
+    assert "dom/integration" not in (WORKFLOWS / workflow).read_text(encoding="utf-8")
+
+
+def job_condition(workflow: str, job: str) -> str | None:
+    body = (WORKFLOWS / workflow).read_text(encoding="utf-8").split(f"\n  {job}:\n", 1)[1]
+    condition = re.search(r"^    if: (.*)$", re.split(r"\n  \S", body, maxsplit=1)[0], re.MULTILINE)
+    return condition.group(1) if condition else None
+
+
+BY_HAND = "github.event_name == 'workflow_dispatch'"
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job", "condition"),
+    [
+        ("capture.yml", "capture-windows", None),
+        ("capture.yml", "capture-linux", None),
+        ("capture.yml", "capture-macos", BY_HAND),
+        ("recorder.yml", "recorder-windows", None),
+        ("recorder.yml", "recorder-linux", None),
+        ("recorder.yml", "recorder-macos", BY_HAND),
+        ("player.yml", "player-windows", None),
+        ("player.yml", "player-linux", None),
+        ("player.yml", "player-macos", f"{BY_HAND} || github.ref != 'refs/heads/dom/native-jpeg'"),
+        ("test.yml", "backend-tests", None),
+        ("test.yml", "frontend-typecheck", None),
+        ("ring-arm64.yml", "ring-portable", None),
+    ],
+)
+def test_macos_runs_only_by_hand_on_a_push_to_the_product_branch(workflow: str, job: str, condition: str | None) -> None:
+    assert job_condition(workflow, job) == condition
+
+
+def test_a_push_runs_the_test_suite_on_windows_and_linux_only() -> None:
+    matrix = "os: ${{ fromJSON(github.event_name == 'push' && '[\"ubuntu-24.04\", \"windows-2025\"]' || "
+    matrix += "'[\"ubuntu-24.04\", \"windows-2025\", \"macos-15\"]') }}"
+    assert matrix in (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
+
+
+def test_a_pull_request_runs_the_player_and_the_test_suite() -> None:
+    assert "\n  pull_request:\n    paths:\n" in (WORKFLOWS / "player.yml").read_text(encoding="utf-8")
+    assert "\n  pull_request:\n    branches: [main, development]\n" in (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
 
 
 def test_the_ui_test_code_has_a_type_check() -> None:
