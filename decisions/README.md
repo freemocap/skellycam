@@ -61,6 +61,7 @@ These entries are `accepted`.
 | [YR3G](entries/YR3G-choices-of-the-server-spawn-lane.md) | Choices of the server spawn lane: `spawn` with no shell and no output limit, stdout to the null device, the stderr tail, no kill | accepted |
 | [6MMJ](entries/6MMJ-choices-of-the-move-of-t-prv-25-and-of-the-kit-proposal.md) | Choices of the Q964 move: a test that names no package and its limits, kind `tool`, `capture.yml`, the kit branch, skellytracker open | accepted |
 | [A716](entries/A716-choices-of-the-first-ui-review-lane.md) | Choices of the first UI review lane: the harness page copies the sidebar, `setViewportSize`, a disabled option, `player.yml` paths, `tsconfig.json` | accepted |
+| [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
 | [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
 
 ### Proposed
@@ -97,7 +98,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | `capture` | proposed |
 | [EK5S](entries/EK5S-choices-of-the-media-foundation-default-lane.md) | Choices of the Media Foundation default lane: no fallback, no new hint, T-CAP-179 on each OS, OpenCV test sessions ask for OpenCV, no packaging or docs change | `capture` | proposed |
 | [B4CD](entries/B4CD-choices-of-the-second-ui-review-lane-a.md) | Choices of lane A of the second UI review: the layer installs itself, DOM copies, shade on the settings toggle only, `openCameraSettingsFrom`, `fitWidest` | `skellycam_ui` | proposed |
-| [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane: ticks as events, one request at a time, a 409 sent at the next state, failed cameras stay failed, spare places | `skellycam_ui` | proposed |
+| [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, a failed camera unticked at a reopen, Q1053 configs | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

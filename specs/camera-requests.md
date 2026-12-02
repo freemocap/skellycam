@@ -46,6 +46,7 @@ Marks:
   [`certify.md`](certify.md).
 - **[UI 11-20]**: a decision of the user of 2026-11-20 on the UI, relayed by the supervisor, that
   this spec must agree with. [ADR-F2KY](../decisions/entries/F2KY-rulings-of-the-user-after-the-third-consistency-check.md) holds it, or cites the entry that holds it (section 6).
+- **[U Qn]**: decision Qn of the user of 2026-12-01 on the tick-to-open choices ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)).
 - **[cap x.y]**: section x.y of [`windows-capture.md`](windows-capture.md). **[Dn]**, **[Un]**,
   **[Wn]**: the marks of that spec.
 - **[M file]**: measured; the file holds the result. Each such file is on branch `dom/research` at
@@ -788,23 +789,23 @@ What the OpenCV source can do:
   - The last tick wins. Whether a camera is in the group comes from the last answer of an apply request
     for it (`answered`), until a live state agrees with that answer; else from the live state. Thus a
     second click on a camera whose change is still being sent goes in the next request, also when the
-    live state is still older than the answer [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+    live state is still older than the answer [U Q1077]. The way (`answered`) is [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
   - One request at a time. While an apply request of the UI or a detection runs, nothing goes. When
     it ends, the UI sends the changes that came meanwhile in one request, so quick ticks join
-    [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+    [U Q1077].
   - A request that gets HTTP 409 (another change of the cameras runs, or a camera starts or sets its
     exposure) is sent again at the next live state. Ticks that come meanwhile wait and go with it. A
     request that fails in another way is not sent again: the error line shows the reason
-    [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
+    [U Q1077].
   - A failed open keeps the failure of the row, and the camera stays ticked. No request sends it again
     by itself: "Update Cameras" retries it. A tick never retries a `failed` or `dead` camera [cap 8.3].
   - The server adds a camera that was never in the group through a spare place, with no reopen of the
     others, and only that camera searches (1.3b) [cap 11.3]. When the response leaves the camera out
     (no spare place: the warning `cameras_left_out`), the UI closes each camera and opens the selected
     cameras again, as before, and shows the warning line "No spare camera place was left: each camera
-    opened again." until the next tick, detection or close (Q1055; the text: [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]).
-    A ticked camera that is `failed` or `dead` does not open again in this way: a tick never reopens it.
-    The UI unticks it, and the line adds "Camera 3 · Razer Kiyo Pro had failed: it stays closed and is
+    opened again." until the next tick, detection or close (Q1055; the text and when it clears: [U Q1081]).
+    A ticked camera that is `failed` or `dead` does not open again in this way: a tick never reopens it
+    [U Q1078]. The UI unticks it, and the line adds "Camera 3 · Razer Kiyo Pro had failed: it stays closed and is
     unticked." for each such camera, in the label form [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
   - At 60 fps, a tick of a camera with no 60 fps mode at its size sets 30 fps for each camera and puts
     the reason under the selector (2.5). Each camera reopens and searches again (1.2 (b)) (Q1053). The
@@ -813,8 +814,8 @@ What the OpenCV source can do:
   - The request also holds each camera of the group whose number or name of the current detection
     differs from its applied config, with its applied config and the new number and name (8.1): a live
     change, no reopen. After a detection while cameras are open, the UI sends such a camera at once
-    (item 18 of [[ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md), proposed]). The same request closes a camera of the group that the
-    detection no longer lists.
+    [U Q1079]. The same request closes a camera of the group that the detection no longer lists
+    [U Q1079].
   - During a recording, each camera checkbox is disabled, with the tooltip "Stop the recording first"
     (`stopRecordingFirst`) (Q1054). The tooltip is a hover tooltip of the layer of this section, and the
     checkbox names it with `aria-describedby`. "Opening…", "Closing…" and the warning line of a group with
@@ -860,7 +861,7 @@ What the OpenCV source can do:
   reopens and searches, with the warning line of 1.8 (Q1055).
 - An untick of a `failed` or `dead` camera, then a tick of it: the camera comes back `failed` or `dead`
   with its failure, and its process does not start. Only "Update Cameras" (`retry_camera_ids`) opens it
-  again [cap 8.3] [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. Thus two clicks cannot reopen a wedged camera (the Kiyo Pro
+  again [cap 8.3] [U Q1078]. Thus two clicks cannot reopen a wedged camera (the Kiyo Pro
   wedge rule, [cap 8.2]).
 - A tick or an untick during a recording: the checkbox is disabled (1.8) (Q1054), and the server
   refuses each change during a take (D36).

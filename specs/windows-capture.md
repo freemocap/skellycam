@@ -817,7 +817,7 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   when it was unselected comes back to the group in that state, with its failure and no new process,
   when a request selects it again without it in `retry_camera_ids`. The answer names it as a camera left
   alone (`camera_failures` and `camera_not_retried`). Thus an unselect and a select never reopen a
-  wedged camera (8.2) [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. A camera that was never in the group joins through a spare place (11.3).
+  wedged camera (8.2) [U Q1078] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). A camera that was never in the group joins through a spare place (11.3).
 - For a camera in `ready`, `checking` or `too_slow`, a changed config is a live change or a reopen of
   that camera (11.2) [D31].
 - "Unselect" is `use_this_camera: false` for the camera in a request to `/camera/group/apply`. The
@@ -1174,9 +1174,9 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   The other cameras keep their process, rings, values and preview, and get no set call. The camera takes
   the frame rate of its request, which the whole-request check of 8.3 holds to the one rate of the group
   (7.5). Its rings open as for "apply again", so the preview and a later take get it. During a take the
-  request is refused (D36). The main process keys the spare status to the ID of the camera; a status
-  that a camera took stays its own, also after an unselect, so a group takes at most 4 new cameras.
-  Before the start, the camera gets its restore record and the identity of its restore file, as at the
+  request is refused (D36). The main process keys the spare status to the ID of the camera [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed]. A status
+  that a camera took stays its own, also after an unselect, so a group takes at most 4 new cameras; a new
+  group, after "Close All" and a connect, has 4 again [U Q1080] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). Before the start, the camera gets its restore record and the identity of its restore file, as at the
   creation of a group ([`unix-capture.md`](unix-capture.md) 4.7, 4.7.1) [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed].
 - With no spare place left, the camera stays out: it cannot join the gate of the other cameras. The
   `warnings` of that apply response then have one item
