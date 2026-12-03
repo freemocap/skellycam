@@ -116,7 +116,7 @@ const rowStyles = (page: Page) => page.evaluate(() => {
     const warning = getComputedStyle(probe).color;
     probe.remove();
     const rows = [...document.querySelectorAll('.camera-item-row')].map(row => {
-        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child > p')].map(style);
+        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child p')].map(style);
         return {
             number, name,
             chips: [...row.querySelectorAll('.camera-config-chip')].map(style),

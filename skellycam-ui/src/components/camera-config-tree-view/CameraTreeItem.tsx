@@ -136,12 +136,16 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                 >
                     {/* Camera info row: the label "Camera <n> · <name>" */}
                     <div className="flex flex-row items-center gap-1">
-                        {/* a basis of 72 px lines the names up; in a tight row only it shrinks: the name wins (1.8) [ADR-60YZ] */}
-                        <p className="text sm text-gray text-nowrap" style={{ flex: '0 1 72px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>Camera {camera.index}</p>
-                        {/* it does not shrink; past the room left of the button (20 px and two gaps of 4 px) it ends with an ellipsis */}
-                        <p className="text md text-white text-nowrap" title={camera.name} style={{ flex: '0 0 auto', maxWidth: 'calc(100% - 28px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            · {camera.name}
-                        </p>
+                        {/* One line: the number (72 px, so the names line up) shows whole or wraps to the hidden second
+                            line; the name wins (1.8) [ADR-60YZ]. row-reverse with order -1 on the name puts the name first
+                            in the line order, so the number wraps, not the name; the DOM order stays number, name. */}
+                        <div className="text md" style={{ display: 'flex', flexFlow: 'row-reverse wrap', justifyContent: 'flex-end', minWidth: 0, height: '1lh', overflow: 'hidden' }}>
+                            <p className="text sm text-gray text-nowrap" style={{ flex: '0 0 72px', marginRight: 4 }}>Camera {camera.index}</p>
+                            {/* past the room left of the button it ends with an ellipsis; a hover shows the number too */}
+                            <p className="text md text-white text-nowrap" title={cameraLabel(camera)} style={{ order: -1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                · {camera.name}
+                            </p>
+                        </div>
                         {!isVirtual && (
                             <button
                                 ref={settingsBtnRef}

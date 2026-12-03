@@ -131,7 +131,7 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
             const gear = row.querySelector('button.icon-button')!;
             const g = gear.getBoundingClientRect();
             const hit = document.elementFromPoint((g.left + g.right) / 2, (g.top + g.bottom) / 2);
-            const name = row.querySelector('.camera-settings-button > div:first-child > p:nth-child(2)')!;
+            const name = row.querySelector('.camera-settings-button > div:first-child p:nth-child(2)')!;
             return {
                 row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
@@ -249,7 +249,7 @@ const shownTexts = (page: Page) => page.evaluate(() => {
         return {text, chars, width: w, left: r.left, cut: el.scrollWidth > el.clientWidth, title: el.getAttribute('title')};
     };
     return [...document.querySelectorAll('.camera-item-row')].slice(0, 4).map(row => {
-        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child > p')].map(shown);
+        const [number, name] = [...row.querySelectorAll('.camera-settings-button > div:first-child p')].map(shown);
         return {number, name};
     });
 });
