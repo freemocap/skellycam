@@ -44,7 +44,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Q938 ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 10), test first: a check child that answers "works" and does not end gives `works`
     false in `system:quick-sync`, one WARNING (22.7 item 5, T-CAP-175).
   - Phase 8: Quick Sync back in live capture
-    ([ADR-QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); evidence in ADR-E30T).
+    ([ADR-QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); evidence in ADR-E30T). It restates the pairing rule of `host-api.md` 5 with a test (Q1153, ADR-7YBD item 15).
   - Q949 ([ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 8), a small lane, test first: a camera loop keeps a failure that the stall watch already wrote.
   - Q948: a native speaker reviews the note and the size error line in es, zh-CN and ar before a release (22.2).
   - Phase 7: the parity table of section 16.7 of the spec is the to-do list for Linux and macOS
@@ -193,6 +193,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   The start with no output limit (`recorder.md` 9.3, ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows app
   after the merge (Q975).
   Q990 (ADR-XJA8), a later lane, test first: a second close of the same camera group does nothing (today `ValueError`).
+- **UI**: the `ring_not_closed` warning of an apply is not shown ([ADR-241P](entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 19).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10), a later docs lane: the front matter `description` of the streaming page and the
   feature text of `content.config` (`preview-4b.md` 5.9). `docs/core/generic-usb-cameras.mdx` and the technical
   pages of skellycam-docs still describe OpenCV; Media Foundation is the Windows default, with the translations (ADR-EK5S item 7).

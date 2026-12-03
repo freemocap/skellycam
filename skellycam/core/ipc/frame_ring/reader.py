@@ -13,6 +13,7 @@ import numpy as np
 from skellycam.core.ipc.frame_ring.layout import (
     CLOSED_OFFSET,
     ERROR_FLAGS,
+    FIRST_GROUP_FRAME_OFFSET,
     HEAD_OFFSET,
     RING_HEADER_DTYPE,
     SLOT_HEADER_FORMAT,
@@ -85,6 +86,12 @@ class FrameRingReader:
     def skipped_count(self) -> int:
         """The `skipped_count` of the ring header (3.3). For display only."""
         return _U64.unpack_from(self._view, _SKIPPED_COUNT_OFFSET)[0]
+
+    @property
+    def first_group_frame(self) -> int:
+        """The group frame of ring frame 0, or -1 before the camera joins the gate (7.9, host-api.md 5). One load at
+        each call: no copy is kept."""
+        return _I64.unpack_from(self._view, FIRST_GROUP_FRAME_OFFSET)[0]
 
     def read(self, frame_number: int) -> FrameRead:
         """Read frame `frame_number` (steps R1 to R13 of 6.2, retry rule of 6.4)."""

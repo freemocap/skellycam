@@ -322,6 +322,11 @@ A failing ring write does not stop capture or recording, as in the 2a loop [ring
   [agent 47]. This follows from D23 and D38: the other cameras keep their preview and
   their recording. `should_grab_by_id` and `CameraOrchestrator.all_ready` must change for this.
   Today they need the status of every camera to be ready.
+- This holds for the count rule only. While a camera is `waiting` and no camera is `starting`,
+  `should_grab_by_id` refuses each camera of the group: the gate freezes until each `waiting` camera has joined
+  (9.4). The join relies on this freeze: each camera that joins reads the gate counts while no camera takes a new
+  frame, so it joins at one round. This item states the behaviour of the code; it is no new rule
+  ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 4, proposed). T-CAP-224 tests it.
 - A camera that joins the gate again (after "apply again" or a mode change) starts with the largest
   gate count of the group [agent 5]. A camera that joins through a spare place (11.3) does the same.
 - A spare place (11.3) is a status with no camera process. Its state is none until a camera takes it, so
@@ -333,9 +338,19 @@ A failing ring write does not stop capture or recording, as in the 2a loop [ring
 ### 5.3 Frame numbers [D27]
 
 - `frame_number` in the ring is the count of frames that the loop took since the ring was created,
-  from 0 [ring 7.5, A17] [agent 5]. Thus the frame numbers of the cameras of a group stay equal under
-  the gate. Frames with the same number can be up to about one frame period apart in time, because the gate pairs
-  frames by count and not by the nearest time; a later stage of the work on the gate addresses this
+  from 0 [ring 7.5, A17] [agent 5].
+- The group frame of a frame is its gate count (below). The gate lets a camera take frame n + 1 only when each
+  camera in the gate has a gate count of n or more (5.2). Each ring publishes the group frame of its first frame
+  [ring 7.9] [U Q1130] ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)). Ring frame k has the group frame `first_group_frame + k` of its ring
+  ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 2, proposed). Frames of the cameras of a group with the same group frame have the same
+  gate count. The ring frame numbers of two cameras are equal only while their
+  rings have the same `first_group_frame`, for example the rings made at the start of the group while no ring was
+  made again. After a retry, an untick and a tick, a mode change or a join through a spare place, they differ.
+  Before 2026-12-02, this item said that the frame numbers stay equal under the gate; that was true only while no
+  ring was made again. [`host-api.md`](host-api.md) section 5 gives the pairing contract for a host
+  ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) items 2 and 4, proposed).
+- Frames with the same group frame (before 2026-12-02: "the same number", ADR-7YBD) can be up to about one frame
+  period apart in time, because the gate pairs frames by count and not by the nearest time; a later stage of the work on the gate addresses this
   ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719). The interim relay sends the newest frame of each camera on its own (5.8) [U13].
 - `source_frame_number` in the ring is the running count of the source (4.2) [D27].
 - The gate count (`frame_count` of the camera status, and the frame number of the old frame record)
@@ -404,6 +419,8 @@ Without this rule, each group kept its queues, their pipes and their feeder thre
   The end of the process does not wait for a feeder thread of a closed queue.
 - A close that raises, for example for a camera that cannot be killed, keeps the queues. A later close closes
   them.
+  Such a close still closes and unlinks the rings of each camera, and a ring that fails to close does not stop
+  the close of the next ring ([`host-api.md`](host-api.md) section 6) ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 7, proposed).
 - The shared log queue (`LogsTopic.publication`) is not a queue of a group. It stays open.
 
 ## 6. The Media Foundation source
@@ -1415,7 +1432,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   ```
 
 - Each warning item has the same form: `kind`, `camera_ids`, `text`, and `control` where a control
-  applies [agent 33]. The kinds are `auto_control`, `mixed_rate` (7.5), `control_change_failed`
+  applies [agent 33]. The kinds are `auto_control`, `mixed_rate` (7.5), `ring_not_closed` (an apply answer only,
+  [`host-api.md`](host-api.md) 6, [ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md) item 13, Q1151), `control_change_failed`
   (11.2), and `add_light`, `exposure_search_failed`, `no_manual_exposure` and `rate_fallback`
   ([`camera-requests.md`](camera-requests.md) 1.5, 2.4). On a native source, `auto_control` no longer comes for exposure.
 - Spare places (Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)): a group makes 4 spare statuses (`SPARE_PLACES` of `camera_manager.py`)
@@ -1991,6 +2009,31 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-206 | 3a | fake | Windows only: the detection of 7.1 in its child with a `FakeDetectionBackend` whose mode read of B hangs; then the same with B in `hold`. | The first detection raises `CaptureFailure` with `hung_camera_id` the `camera_id` of B; the second reads A and C, not B, and returns at once (7.6 item 16). |
 | T-CAP-207 | 3a | fake | A real `CameraGroupManager` behind the camera router; a stand-in detection: the first pass of a rescan raises a hang of camera B; then two rescans; then a Detect; then a rescan. | The hung rescan answers 200 after one more pass and puts B in `hung_camera_ids`; each of the next two rescans gets B in `hold`, and the other cameras of its answer update; the Detect gets B in `hold` and lists B with `hung` true; the last rescan still has B in `hold` (7.6 items 16, 17) [U Q1155, Q1156]. Changed on 2026-12-03: before, the hung rescan answered 500 and a Detect read B and cleared the hold. |
 | T-CAP-208 | 3a | fake | Windows only: the camera router with a real `CameraGroupManager`, the real `detect_available_cameras` and the detection child that it spawns, with the `FakeDetectionBackend` of T-CAP-195 as the default `backend` (the parent pickles it to the child). (1) A Detect; a rescan with camera A in `closed_failures`; a rescan after the stored result loses camera D. (2) A rescan whose mode read of B hangs; then a rescan. | (1) The Detect reads each camera; the first rescan reads no camera, and A keeps its stored modes with no `needs_detect`; the second rescan reads only D (7.6 items 6, 13). (2) The first rescan answers 200, lists B with `hung` and `needs_detect` true, and `hung_camera_ids` is the `camera_id` of B; the second answers 200 and reads no camera again, not B (7.6 item 16) [U Q1155; changed on 2026-12-03, before: 500]. The whole path from the endpoint to the child, as the third review of lane C ran it. |
+| T-CAP-210 | 3a | fake | THREAD workers on the virtual clock, with the spies of the frame path; three fakes in one group from its start; then a take of 30 frames or more. | `first_group_frame` is 0 for each ring; the rule check: each frame that the recorder gets (its `frame_number` g and its `source_frame_number` s) is the ring frame k with the source frame number s of the ring of that camera, and g = `first_group_frame` + k; for each group frame, the ring frame numbers of the three cameras are equal (no change for a camera in the group since its start, [ring 7.9]). Catches: a value of -1 or 1, a value from the ring count. |
+| T-CAP-211 | 3a | fake | THREAD workers on the virtual clock, with the spies; A and B `ready`. Four cases, each followed by a take of 30 frames or more: B `dead` (device removed), then "apply again" of B; an untick of B, then a tick; a resolution change of B; C joins through a spare place. | For B (C): `first_group_frame` is more than 0; the rule check of T-CAP-210 passes for each camera; for one group frame, the ring frame numbers of A and B (C) differ, so the ring was made again. Catches: a value one too small or one too large, a host that pairs by ring frame number. |
+| T-CAP-212 | 3a | fake | A real `CameraLoop` (the harness of the capture timings tests) in `waiting`, with a stub orchestrator, joins the gate and takes frames. Cases: the gate counts of the others are L - 1 and L; the largest count is L - 1 when the loop reads it and another camera then takes frame L; the own count is above the largest; two loops join at one time with no camera in the gate (largest -1). | `first_group_frame` is the count of the join plus 1: L + 1; L; the own count plus 1; 0 for each of the two loops. The gate count of each ring write equals `first_group_frame` plus its ring frame number. Catches: the smallest count, the own count in place of the largest, a value from the ring count. |
+| T-CAP-213 | 3a | fake | A real `CameraLoop` in `waiting` with a real JPEG ring and a reader; the stub orchestrator has a second camera in `starting`, then `ready`. A spy on `set_state`. | While the other camera is `starting`, the loop stays `waiting` and the reader gives -1; at the call of `set_state` that leaves `waiting`, the reader already gives 0 or more, and `head` is still -1; the value never changes after. Catches: a store at the first write, a store at the attach, a creator that writes 0, a reader that keeps its first load. |
+| T-CAP-214 | 3a | fake | THREAD workers; three fakes, A and B in the group. The events in order: the start; B `dead` (device removed), its loop ends and the watch closes its ring; "apply again" of B; an untick of B; a tick of B; C joins through a spare place; a resolution change of B; a live exposure change; an apply with no effect; the close. | `ring_generation` is 0 before the start and then changes by 1, 1, 1, 1, 1, 1, 2, 0, 0 and 1; between the untick and the tick the key of B is missing. Catches: no change at the close by the watch or at a spare join, two changes for one call, a change at a live change. |
+| T-CAP-215 | 3a | fake | THREAD workers; A and B `ready`. A helper thread runs `_close_rings([B])` under the ring lock, and the reader close of B waits on an event; another thread calls `ring_snapshot()`. | The snapshot thread is still waiting after a join of 0.2 s; after the event it returns the generation plus 1 and the ring names without B. No sleep in the test or in a mutation: a snapshot that does not take the lock returns at once with the old values. Catches: a snapshot without the ring lock. |
+| T-CAP-216 | 3a | fake | THREAD workers; a group of two fakes; an untick and a tick of B. | `to_state_dict()` and `GET /camera/group/state` give `ring_generation` equal to the attribute after each event; the state holds no ring name. Catches: a missing field, a stale value. |
+| T-CAP-217 | 3a | fake | THREAD workers; a spy on `CameraLoop._process` keeps the gate count of each frame; a test host that knows only `ring_snapshot()`, `ring_generation`, `FrameRingReader` and `host-api.md` 3 to 5 (it never reads `ring_readers`); A and B `ready`; then "apply again" of B, an untick and a tick of B, a join of C through a spare place, and a resolution change of B. | After each event the host reads frames of each new ring; the group frame of each frame that it read is the gate count that the loop gave that frame, so frames that it pairs by group frame have one gate count; the host never reads a reader that it closed. Catches: a generation that does not change at a spare join (the host never attaches C), a value that differs from the gate count. |
+| T-CAP-218 | 3a | fake | A manager with two groups (stand-ins whose close returns); `close_camera_groups()`. Also with no manager, and with a manager with no group. | Each returns `{}`; `close_camera_groups` is `close_camera_groups_before_exit`. Catches: a return of `None`. |
+| T-CAP-219 | 3a | fake | THREAD workers; a group of A and Z, where the worker of Z gives "alive" after the kill; a second group C (a stand-in). `close_camera_groups()`. | It returns `{"Z": "the camera process still runs after a kill"}` and raises nothing; the rings of A and Z are closed and unlinked; group C is closed and leaves `camera_groups`; the group of A and Z stays in `camera_groups`. Catches: a stop at the first group, rings left open, a raise. |
+| T-CAP-220 | 3a | fake | THREAD workers; a group of A and B; the `close_and_unlink` of the ring of A raises `OSError("x")`. By `close_camera_groups()`, then a second close and a new apply; and by `DELETE /camera/group/close/all`, then `GET /camera/group/state` and a second `DELETE`. | The first close returns `{"A": "OSError: x"}`; the ring of B is closed and unlinked; the queues of the group are closed; the group leaves `camera_groups`; the second close returns `{}`; the new apply makes a new group whose cameras are `ready`. The route answers 500 with A one time; the state then has no group; the second `DELETE` answers 200. Catches: a `_close_rings` that stops at A; a group that stays listed after a ring failure. |
+| T-CAP-221 | 3a | fake | A real group of A and B whose `_close_cameras` raises `ValueError("x")`; a second group C (a stand-in). | It returns `{"A": "ValueError: x", "B": "ValueError: x"}`; group C is closed. Catches: a camera left out, group C not closed. |
+| T-CAP-222 | 3a | fake | THREAD workers; a group of A and B: B is `dead` (device removed), its loop ended and the watch closed its ring before the close. Also `CameraManager.close()` with a worker that ends only after the kill. | The first returns `{}`, and the state before the close shows the failure of B; the second raises nothing. Catches: a dead camera or a late exit counted as a failure to close. |
+| T-CAP-223 | 3a | fake | Group 1 (a stand-in) whose close raises `CamerasNotClosed({"Z": ...})`, group 2 (a stand-in) that closes. `close_all_camera_groups()`; `DELETE /camera/group/close/all`. | `close_all_camera_groups` closes group 2, then raises one `CamerasNotClosed`, a `RuntimeError`, that carries `{"Z": ...}`; the route answers 500 with Z in its detail. Catches: a route that answers 200, a raise before group 2. |
+| T-CAP-224 | 3a | fake | `CameraOrchestrator` with A and B `ready` (gate counts 5 and 5, then 5 and 6) and C `waiting`; then also D `starting`. | With C `waiting` and no camera `starting`, `should_grab_by_id` is false for A, B and C; with D `starting`, A and B follow the count rule again (5.2). Catches: a gate that lets a camera take a frame while another camera joins. |
+| T-CAP-225 | 3a | fake | THREAD workers, with the spies; A and B `ready`; A `dead` (device removed), then B `dead` after more frames; one "apply again" of both; then a take. | Both values are 0 or more; the rule check of T-CAP-210 passes for both; when the values differ (the order of the two joins decides it), the ring with the lower value has frames whose group frame is below the value of the other ring (no partner). Catches: a join that makes the values disagree with the gate counts. |
+| T-CAP-226 | 3a | fake | Removed on 2026-12-03 [U Q1153] (Quick Sync left live capture, [U Q1140]); its row stays for the record. The item that brings Quick Sync back restates the pairing rule with a test [U Q1153]. It made a real `CameraLoop` of a YUY2 camera with the fake Quick Sync encoder (it held one frame) join the gate and take frames. | It asserted: at each ring write the gate count is `first_group_frame` plus the ring frame number, and the frame is the frame that the loop read one pass before. It cannot run now: `FrameEncoder` has no Quick Sync argument, and no live encoder holds a frame. |
+| T-CAP-227 | 3a | fake | THREAD workers; a group of A and B. `_close_rings([A, B])` where the reader close of A raises `OSError`; `_close_rings` where it raises a `BaseException` of the test; `_open_rings` of two cameras where the attach of the second reader raises. | Each call changes `ring_generation` by 1; the first records the failure of A and still closes B; the other two raise. Catches: a generation that a raise skips. |
+| T-CAP-228 | 3a | fake | THREAD workers; a group of A and B; the `close_and_unlink` of the ring of B raises `OSError("x")`; B goes `dead` (device removed), and the watch closes its ring; then `close_camera_groups()`. | It returns `{"B": "OSError: x"}`. Catches: a failure of the watch path that the close result loses. |
+| T-CAP-229 | 3a | fake | `CameraManager` with a stand-in worker of camera1 that gives "alive" after the kill; "apply again" of camera1 (`restart_camera`) with a new stand-in worker; then `close()`. | `close()` raises `CamerasNotClosed` with camera1 and the text of 6; the new worker is closed. Catches: an old process that a retry dropped. |
+| T-CAP-230 | 3a | fake | `CameraManager` with a stand-in worker of camera1 that gives "alive" after the kill; an untick of camera1 (`remove_camera`); then `close()`. | `close()` raises `CamerasNotClosed` with camera1 (the id of the unticked camera) and the text of 6. Catches: a zombie of `removed_workers` with no id. |
+| T-CAP-231 | 3a | fake | THREAD workers on the virtual clock; a group of A, B and C, where C delivers 5 frames per second (its start lasts until the limit of 15 s) and B stops delivering frames after its warm-up, in `waiting`. A reader of the ring of B. | The reader gives -1 while B is `waiting`; B goes `dead`; the reader then gets `CLOSED`, and the value was never set. Catches: a ring at -1 that stays open after its camera died. |
+| T-CAP-232 | 3a | fake | THREAD workers; A and B `ready`; a resolution change of B, in a thread; `_open_rings` of the group waits on an event before it opens the new ring; another thread calls `ring_snapshot()`. | The snapshot thread is still waiting after a join of 0.2 s; after the event it returns the generation plus 2 and the new ring name of B: no snapshot sees B missing. No sleep: an open outside the lock of the close gives a snapshot without B. Catches: a close and an open of a mode change in two holds of the lock. |
+| T-CAP-233 | 3a | fake | THREAD workers; A and B `ready`; the `close_and_unlink` of the ring of B raises `OSError("x")`; an untick of B; then `close_camera_groups()`. | The apply answers 200 with one warning item of the kind `ring_not_closed` that names B with the text; the key of B left `ring_infos`; the close returns `{"B": "OSError: x"}`. Catches: a failure that the apply hides or raises. Also: untick, tick and untick B again with the same failure text: each untick answers one item; and a failure of the watch before an apply is no warning of that apply. |
+| T-CAP-234 | 3a | fake | THREAD workers; one camera A, unticked, so the group has no camera in its configs; its `_close_cameras` raises `ValueError("x")`. Then the same with no unticked process left; and a stand-in group with no camera whose close raises. | The result is `{"A": "ValueError: x"}`, then `{"group:<id>": "ValueError: x"}`, then a key `group:<id>` for the stand-in: never `{}`. Catches: a failed close reported as all closed. Also: an error outside the close of the cameras (its `await_take_end`) of a group with only the unticked A is keyed by A. |
 | T-CAP-245 | 3a | fake | `real_router` (a real `CameraGroupManager` behind the camera router) with a stand-in detection that records each pass: the first pass of a rescan raises a hang of B (`hung_camera_id`); the second pass gives A (stored), B (held) and a new camera C with modes. Prevents: the other new cameras stay out of the list until the next plug. | HTTP 200; exactly two passes; the second has B in `hold`; the answer lists A, B and C; B has `hung` true, `needs_detect` true and `modes_read` false; C has its modes; `hung_camera_ids` is {B}; `detected_changes` equals `device_changes`; the stored result is the answer (7.6 item 16) [U Q1155]. |
 | T-CAP-246 | 3a | fake | As T-CAP-245, with `RETRY_AFTER_S` 0. (1) The first pass hangs on B, the second hangs on C. (2) The first pass hangs on B; the second gives D with `needs_detect` (a failed read); the retry pass reads D. Prevents: a request with no end. | (1) HTTP 500; exactly two passes; `hung_camera_ids` is {B, C}; `detected_changes` is back to its value before; the stored result does not change. (2) HTTP 200; exactly three passes; B is in `hold` in the second and the third; D ends with its modes (7.6 items 14, 16) [K9S3 2]. |
 | T-CAP-247 | 3a | fake | `real_router`: B in `hung_camera_ids`; a Detect with a stand-in that gives A and C read and B held. Then a Detect whose first pass hangs on C (C hangs for the first time). Prevents: each Detect waits 5 to 7 s on the hung camera and fails. | The first Detect: one pass, its `hold` is {B} with no `known`; HTTP 200; B has `hung` true, `needs_detect` false and `modes_read` false; A and C have their modes; `hung_camera_ids` is still {B}. The second: HTTP 200 after one more pass; C has `hung` true and `needs_detect` false; `hung_camera_ids` is {B, C} (7.6 items 16, 17) [U Q1156, Q1163]. |
@@ -2034,6 +2077,9 @@ No test opens a camera or runs the real detection backend.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
 replaces T-CAP-43; its step is 3a, and the counts of 16.6 do not hold it.
+T-CAP-210 to T-CAP-234 come with the first public-API lane on 2026-12-02 ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md), Q1129 to
+Q1131; design [ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md), proposed); `host-api.md` 8 lists them. Their step is 3a, and the counts of 16.6
+do not hold them.
 
 ### 16.3 Hardware tests of D49
 
@@ -2337,6 +2383,31 @@ Reasons:
 | T-CAP-206 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-207 | runs | runs | runs |
 | T-CAP-208 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-210 | runs | runs | runs |
+| T-CAP-211 | runs | runs | runs |
+| T-CAP-212 | runs | runs | runs |
+| T-CAP-213 | runs | runs | runs |
+| T-CAP-214 | runs | runs | runs |
+| T-CAP-215 | runs | runs | runs |
+| T-CAP-216 | runs | runs | runs |
+| T-CAP-217 | runs | runs | runs |
+| T-CAP-218 | runs | runs | runs |
+| T-CAP-219 | runs | runs | runs |
+| T-CAP-220 | runs | runs | runs |
+| T-CAP-221 | runs | runs | runs |
+| T-CAP-222 | runs | runs | runs |
+| T-CAP-223 | runs | runs | runs |
+| T-CAP-224 | runs | runs | runs |
+| T-CAP-225 | runs | runs | runs |
+| T-CAP-226 | removed [U Q1153] | removed [U Q1153] | removed [U Q1153] |
+| T-CAP-227 | runs | runs | runs |
+| T-CAP-228 | runs | runs | runs |
+| T-CAP-229 | runs | runs | runs |
+| T-CAP-230 | runs | runs | runs |
+| T-CAP-231 | runs | runs | runs |
+| T-CAP-232 | runs | runs | runs |
+| T-CAP-233 | runs | runs | runs |
+| T-CAP-234 | runs | runs | runs |
 | T-CAP-245 | runs | runs | runs |
 | T-CAP-246 | runs | runs | runs |
 | T-CAP-247 | runs | runs | runs |

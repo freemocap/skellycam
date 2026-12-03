@@ -58,6 +58,7 @@ class DecodeInput:
     flags: int
     rotation_cw_deg: int
     full_range: bool = False
+    first_group_frame: int = -1  # 7.9: the value of the JPEG ring; the decode thread stores it
 
 
 class WaitingPlace:
@@ -145,6 +146,7 @@ class DecodeStage:
                     flags |= FrameFlag.DECODE_ERROR
                     bgr = None
             try:
+                writer.set_first_group_frame(item.first_group_frame)  # 7.9: before the first commit of this ring
                 if on:
                     t0 = control.clock()
                 writer.write(bgr, frame_number=item.frame_number, arrival_ns=item.arrival_ns,

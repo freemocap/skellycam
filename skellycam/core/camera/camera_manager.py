@@ -20,6 +20,24 @@ logger = logging.getLogger(__name__)
 
 # windows-capture.md 11.3 (Q1055 of ADR-H6MG): the statuses that a group makes for cameras that join it later
 SPARE_PLACES = 4
+NOT_KILLED = "the camera process still runs after a kill"  # host-api.md 6
+
+
+class CamerasNotClosed(RuntimeError):
+    """A close that did not close each camera (host-api.md 6): `failures` is {camera_id: error text}."""
+
+    def __init__(self, failures: dict[str, str], text: str | None = None):
+        self.failures = dict(failures)
+        super().__init__(text or "Cameras did not close: " + "; ".join(f"{k}: {v}" for k, v in self.failures.items()))
+
+
+def add_failure(failures: dict[str, str], camera_id: str, text: str) -> None:
+    """host-api.md 6: two texts of one camera are joined with "; "; a text that is there already is not added."""
+    old = failures.get(camera_id)
+    if old is None:
+        failures[camera_id] = text
+    elif text not in old.split("; "):
+        failures[camera_id] = f"{old}; {text}"
 
 
 @dataclass
@@ -45,6 +63,8 @@ class CameraManager:
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files (None: no file) and the key and USB IDs of each camera
     restore_store: object = None
     restore_identities: dict = field(default_factory=dict)
+    # host-api.md 6: the old workers that a restart could not end; the close checks them
+    lost_workers: list[CameraWorker] = field(default_factory=list)
 
     @property
     def all_ready(self) -> bool:
@@ -128,6 +148,8 @@ class CameraManager:
                 worker.join(timeout=BOUNDED_CALL_LIMIT_S)
             elif worker.is_alive():
                 logger.error(f"The old thread of camera {camera_id} still runs; a thread cannot be killed")
+            if worker.is_alive():
+                self.lost_workers.append(old)  # host-api.md 6: the close reports it
         self.orchestrator.camera_statuses[camera_id].reset_for_start()
         self.camera_workers[camera_id] = self._create_worker(camera_id, config)
         self.camera_workers[camera_id].start()
@@ -237,7 +259,7 @@ class CameraManager:
         self.orchestrator.close()
 
         # An unselected camera whose process outlived the join of the unselect ends here too
-        workers = list(self.camera_workers.values()) + list(self.removed_workers.values())
+        workers = list(self.camera_workers.values()) + list(self.removed_workers.values()) + self.lost_workers
 
         # Mark all workers as intentionally terminated before shutdown
         # so the child monitor doesn't trigger a cascade kill
@@ -280,10 +302,11 @@ class CameraManager:
 
         zombies = [w for w in workers if w.worker.is_alive()]
         if zombies:
-            raise RuntimeError(
-                f"{len(zombies)} camera process(es) could not be killed: "
-                f"{[w.camera_id for w in zombies]}"
-            )
+            failures = {}
+            for w in zombies:
+                add_failure(failures, w.camera_id, NOT_KILLED)
+            raise CamerasNotClosed(failures, f"{len(zombies)} camera process(es) could not be killed: "
+                                             f"{[w.camera_id for w in zombies]}")
 
         # A forcibly stopped or never-started worker cannot acknowledge closure.
         # Only update these flags after confirming that every worker has exited.
@@ -292,6 +315,7 @@ class CameraManager:
             status.closed.value = True
         self.camera_workers.clear()
         self.removed_workers.clear()
+        self.lost_workers.clear()
         logger.success("Camera manager closed all camera processes successfully.")
 
     def to_state(self) -> dict[CameraIdString, CameraState]:
