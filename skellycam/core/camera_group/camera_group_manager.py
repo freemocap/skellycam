@@ -27,7 +27,7 @@ from skellycam.core.camera.capture import restore_store as restore_files
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
-from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, same_config
+from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -454,7 +454,7 @@ class CameraGroupManager:
                     texts.append(f"camera group {camera_group_id}: {error}")
                     logger.error(f"Camera group {camera_group_id} did not close: {error}")
                     named = error.failures if isinstance(error, CamerasNotClosed) else {
-                        camera_id: f"{type(error).__name__}: {error}" for camera_id in group.camera_ids}
+                        camera_id: f"{type(error).__name__}: {error}" for camera_id in failure_keys(group)}
                     for camera_id, text in (named or {f"group:{camera_group_id}": f"{type(error).__name__}: {error}"}).items():
                         add_failure(failures, camera_id, text)
                     continue
