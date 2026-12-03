@@ -734,8 +734,8 @@ fields of `CameraMode` [ring 9] plus the rounded rate:
 Marks of this section: **[U Qn]** is answer Qn of the user of 2026-12-01
 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
 **[13D4 n]** is item n of [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md), a choice of
-the agent that the user did not decide (proposed). **[U Q1155]**, **[U Q1156]** and **[U Q1158]** are answers of
-the user of 2026-12-03 ([ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md)).
+the agent that the user did not decide (proposed). **[U Q1155]**, **[U Q1156]**, **[U Q1158]** and **[U Q1159]**
+to **[U Q1163]** are answers of the user of 2026-12-03 ([ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md)).
 **[K9S3 n]** is item n of [ADR-K9S3](../decisions/entries/K9S3-choices-of-the-hung-camera-design-lane.md), a
 choice of the agent that the user did not decide (proposed). The UI side is in
 [`camera-requests.md`](camera-requests.md) 1.8 ("Automatic rescan").
@@ -769,18 +769,20 @@ Rules of this spec:
    and returns `ERROR_SUCCESS` (0). It does not block, it never calls `CM_Unregister_Notification`, and it
    catches each exception. After `stop` starts, it does nothing [13D4 3]. It reads one fact of the event data:
    for the action `CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL` (1) with `FilterType` 0, it copies
-   `u.DeviceInterface.SymbolicLink` in lower case and gives it with the call. Each other action, a null
-   `EventData` or another `FilterType` gives no link, and the call still counts as a change (item 18)
-   [K9S3 4].
+   `u.DeviceInterface.SymbolicLink` in lower case and gives it with the call. The link starts at byte 24 of
+   `EventData` (after `FilterType`, `Reserved` and `ClassGuid`). The copy reads at most
+   `(EventDataSize - 24) // 2` characters and stops at the first null character. Each other action, a null
+   `EventData`, another `FilterType`, an `EventDataSize` below 26, or a link with no null character inside that
+   size gives no link, and the call still counts as a change (item 18) [K9S3 3].
 4. On the event loop, each notification starts the quiet time of `DEBOUNCE_S` (1.0 s) again. When the quiet
    time ends, `on_change(removed)` runs one time, with the set of the links of item 3 since the last call.
    Thus a burst (one camera with more than one interface, or a removal and an arrival of one re-plug) gives
-   one rescan [13D4 4], and the removal of that re-plug is not lost [K9S3 4].
+   one rescan [13D4 4], and the removal of that re-plug is not lost [K9S3 3].
 5. The signal is a state, not an event. `on_change` is `CameraGroupManager.device_changed`: it adds 1 to
-   `device_changes`, and it releases the hold of item 18 for each removed link. `detected_changes` is the value of `device_changes` at the start of the last detection that
-   succeeded (of Detect or of the rescan; the detection inside an apply request does not count); it is null
-   before the first one. `to_state_dict()` holds both, so the `app_state` message of each websocket carries
-   them. When they differ, a camera came or went since the last detection: a UI that connects later, or after a
+   `device_changes`, and it applies the release of item 18 to each removed link. `detected_changes` is the value
+   of `device_changes` at the start of the last detection that succeeded (of Detect or of the rescan; the
+   detection inside an apply request does not count); it is null before the first one. `to_state_dict()` holds
+   both, so the `app_state` message of each websocket carries them. When they differ, a camera came or went since the last detection: a UI that connects later, or after a
    lost connection, sees that and rescans ([`camera-requests.md`](camera-requests.md) 1.8). At a notification
    the server opens, closes and detects no camera [13D4 5].
 6. `POST /camera/detect?new_only=true`: the detection takes the last detection result of 7.1 as `known`. A
@@ -824,10 +826,12 @@ Rules of this spec:
     result. A detection that fails puts `detected_changes` back to its value before [13D4 12].
     Each path that can read the modes of a camera takes `detect_lock` for its detection: Detect, the rescan and the
     detection of an apply request (item 19). One rule for each path [U Q1158]. The rules that keep the lock free
-    of a deadlock [K9S3 9]:
-    - A path holds the lock only for its detection passes and the write of the stored result and of
-      `hung_camera_ids`. It never holds it while a camera opens or closes, while a take starts or stops, or
-      while it waits for `creating`, `request_runs` or a group close.
+    of a deadlock [K9S3 7]:
+    - A path holds the lock only for its detection passes and the write of the stored result, of
+      `hung_camera_ids` and of `released_camera_ids`. It never holds it while a camera opens or closes, while a
+      take starts or stops, or while it waits for `creating`, `request_runs` or a group close. An apply request
+      sets its own `request_runs` or `creating` before it waits for the lock (item 19); a detection never waits
+      for these flags, so this makes no cycle.
     - No path waits for the lock while it holds another lock or flag that a detection waits for. A detection
       waits for nothing but the lock and its child.
     - A record start, a record stop, a close and an exposure search never take the lock and never wait for it.
@@ -838,14 +842,17 @@ Rules of this spec:
 13. Hardware safety: a `new_only` rescan does not activate a camera that this server session holds
     (`held_camera_ids()`): each camera of a group, also an open one (whether a mode read of an open camera
     disturbs its stream is not known [NV], so it is not read), a camera in `removed_failed` of a group, a camera
-    of `closed_failures`, and a camera whose mode read hung (item 16). A held camera whose stored modes pass
+    of `closed_failures`, a camera whose mode read hung (`hung_camera_ids`, item 16), and a hung camera after a
+    replug (`released_camera_ids`, item 18). A held camera whose stored modes pass
     item 6 keeps them, because a copy activates nothing: a `failed` camera that stays plugged in keeps its
     60 fps modes, so the rate choice of 2.5 of `camera-requests.md` does not drop the group to 30 fps. A held
     camera with no such modes is listed with `modes_read` false and `needs_detect` true. Its modes are read only
     by a Detect or by "Update Cameras", and never while it is in `hung_camera_ids` (items 17, 19). The
     detection of an apply request uses the same hold (item 19) [U Q1158]. Thus a wedged Kiyo Pro that drops off
     USB and comes back (its row and its stored modes went at the rescan that closed it) is not activated with no
-    action of the user [13D4 13].
+    action of the user [13D4 13]. Items 16 to 19 keep this sentence true for a camera whose mode read hung: a
+    replug or a drop-off by itself only moves it into the hold of this item, and only an act of the user (a
+    Detect or a tick) reads it [U Q1161].
 14. A new camera whose mode read fails in a `new_only` rescan: the same request reads it one more time after
     `RETRY_AFTER_S` (2 s), with the result of the first pass as `known`, so only the cameras that still have no
     modes are read. One retry for each request, never more; no timer stays. If the second read also fails, the
@@ -854,50 +861,73 @@ Rules of this spec:
 15. During a recording, `POST /camera/detect?new_only=true` answers HTTP 409 "A recording runs: the rescan
     waits until it ends" (Q1062). The UI already waits; this rule keeps another client, or a UI with a late
     state, from reading modes during a take. The check runs before the request waits for `detect_lock` and again
-    after it gets it [K9S3 9]. Detect with no flag is not changed [13D4 16].
+    after it gets it [K9S3 7]. Detect with no flag is not changed [13D4 16].
 16. A camera whose mode read hung: when a detection ends because its child hung or ended (a bounded call of 6.6
     passed its limit, the child gave no answer and was ended, or it crashed), the camera that the child was
     reading goes into `hung_camera_ids` of the manager. It stays there until a replug (item 18) or the end of the
     server process. The child names the link in its `alive` message before each mode read. An ordinary read
     error is not a hang [13D4 19].
-    The same request then runs one more pass, with that camera in the hold, and answers HTTP 200. The camera is in
-    the answer with `modes_read` false and `needs_detect` true, so the other cameras that came at the same moment
-    are in the list at once [U Q1155]. Its row also has `hung` true (a new field of `CameraDeviceInfo`, default
-    false), and the UI shows the text of a hung camera ([`camera-requests.md`](camera-requests.md) 1.8)
-    [K9S3 1]. The bounds of one request [K9S3 2]: one more pass for a hang and one retry of item 14, never
-    more. A second hang in the same request puts that camera in `hung_camera_ids` too, and the request answers
-    HTTP 500 as a failed detection (item 12). The same rule applies to a hang in a Detect (item 17) and in the
-    detection of an apply request (item 19) [K9S3 3, 6].
+    The same request then runs one more pass, with that camera in the hold, and answers HTTP 200, so the other
+    cameras that came at the same moment are in the list at once [U Q1155]. The same rule applies to a first hang
+    in a Detect (item 17) [U Q1163] and in the detection of an apply request (item 19) [K9S3 4]. The order in one
+    request [K9S3 3]: the hung camera goes into `hung_camera_ids` first; then the release by the device list of
+    item 18 applies to the list of the next pass. The bounds of one request [K9S3 2]: one more pass for a hang
+    and one retry of item 14, never more. A second hang in the same request puts that camera in
+    `hung_camera_ids` too, and the request answers HTTP 500 as a failed detection (item 12).
+    The row of a camera in `hung_camera_ids` has `hung` true (a new field of `CameraDeviceInfo`, default false)
+    [K9S3 1] and `modes_read` false. `needs_detect` is true in the answer of a rescan [U Q1155] and in the stored
+    result that the detection of an apply request writes, and false in the answer of a Detect (item 17). While
+    the camera is in `hung_camera_ids`, the UI shows the text of a hung camera in place of the `needs_detect`
+    line [U Q1159] ([`camera-requests.md`](camera-requests.md) 1.8).
 17. A Detect with no flag passes `hung_camera_ids` as its hold, also with no `known`. It does not activate a
     camera that hung earlier in this server process. It lists that camera with `hung` true, `modes_read` false
     and `needs_detect` false (a Detect cannot read it), and it reads each other camera as in 7.1. It answers
-    HTTP 200, with no wait on the hung camera [U Q1156]. A Detect does not release a hold: only a replug or a
-    new server process does (item 18) [U Q1156]. Each other held camera of item 13 is read by a Detect, as
-    before.
-18. The release of a hung camera at a replug [K9S3 4, 5]. A camera leaves `hung_camera_ids` when one of these
-    shows that it was unplugged:
+    HTTP 200, with no wait on the hung camera [U Q1156]. A Detect does not release a camera of
+    `hung_camera_ids`: only a replug, a drop-off by itself, or a new server process does (item 18) [U Q1156].
+    A first hang in a Detect follows item 16 [U Q1163]. Each other held camera of item 13 is read by a Detect, as
+    before, also a camera of `released_camera_ids`.
+18. A replug only makes a hung camera eligible [U Q1161]. Windows cannot tell a replug from a camera that resets
+    itself (a drop-off, a hub reset, a restart by a vendor tool), so both give the same result. The camera moves
+    from `hung_camera_ids` to `released_camera_ids` of the manager when one of these shows that it was unplugged
+    [K9S3 3]:
     - a device notification of a removal (item 3) whose link (in lower case) gives its `camera_id` (7.2);
-    - a detection of item 12 whose device list does not hold it.
+    - a detection of item 12 that succeeds and whose device list does not hold it.
 
-    A new server process starts with no hold. A camera that drops off USB and comes back by itself counts as a
-    replug: the OS gives the same removal. After the release the camera is a camera with no stored modes, so
-    the next rescan reads it one time. If it hangs again, it is held again. The removal link is
-    `u.DeviceInterface.SymbolicLink` of the interface class of item 2; that it equals the Media Foundation
-    link of the camera (case aside) is [NV] on the test cameras. When it is not equal, the device list still
-    releases the camera at the next detection while it is unplugged.
+    These release nothing: a detection that fails, a device list with `modes=False` (the check after a failed
+    start), and a removal that comes before the camera is in `hung_camera_ids` (a removal during the hang
+    itself; there is no memory of removals). A camera of `released_camera_ids` is held by item 13: a rescan or
+    the detection of an apply request does not read it. It is listed with `needs_detect` true and the ordinary
+    line of `needs_detect` (`modesNotRead`), not the text of a hung camera. Only an act of the user reads it: a
+    Detect, or a tick that opens it (item 19) [U Q1161]. It leaves `released_camera_ids` when a Detect reads its
+    modes or an apply request opens it. If it hangs again, it goes back into `hung_camera_ids`. A new server
+    process starts with both sets empty. Thus each hang read of a camera in one server process follows an act of
+    the user, or is the first read of that camera. The removal link is `u.DeviceInterface.SymbolicLink` of the
+    interface class of item 2; that it equals the Media Foundation link of the camera (case aside) is [NV] on
+    the test cameras. When it is not equal, the device list still releases the camera at the next detection while
+    it is unplugged.
 19. The detection of an apply request (7.1, [agent 79]) [U Q1158]. It takes `detect_lock` (item 12), passes
     the stored result as `known` and `held_camera_ids()` as the hold, and follows the hang rule of item 16
-    [K9S3 6]. Thus it reads only a camera that the stored result does not hold and that is not held. Its result
-    replaces the stored result, as today. It does not change `detected_changes` (item 5). Two more rules
-    [K9S3 7, 8]:
+    [K9S3 4]. Thus it reads only a camera that the stored result does not hold and that is not held. Its result
+    replaces the stored result, as today. It does not change `detected_changes` (item 5). More rules:
     - A request that names a camera of `hung_camera_ids` with `use_this_camera` true does not open it, also
       when `retry_camera_ids` names it: an open activates the source and reads its native types (6.3), which
-      is a mode read. The camera stays closed with no process. The answer has a warning item of the kind
-      `camera_hung` with the text "Camera <id> stopped responding when its modes were read: it stays closed.
-      Unplug it and plug it in again, or restart SkellyCam." The other cameras of the request open as usual.
-    - A request that needs this detection while a recording runs or starts gets HTTP 409 before the detection,
-      with the text "A recording runs or starts: no change is possible" (the text of the whole-request check
-      today, D36). No mode is read during a take.
+      is a mode read [U Q1160]. This includes a camera that hung in the detection of the same request. The
+      camera stays closed with no process. The answer has a warning item of the kind `camera_hung` with the text
+      "Camera <id> stopped responding when its modes were read: it stays closed. Unplug it and plug it in again,
+      or restart SkellyCam." [K9S3 5]. The other cameras of the request open as usual. A hung camera is not a
+      `failed` or `dead` camera of a group: it never opened and has no place in a group. Q1078 ("Update
+      Cameras" opens a `failed` or `dead` camera again, item 11) applies only to the cameras of a group. A tick
+      of a camera of `released_camera_ids` opens it, as an act of the user [U Q1161].
+    - No mode is read during a take [U Q1162]. The order [K9S3 6]: for an existing group, the request runs the
+      409 checks of the take and of `request_runs` of the whole-request check (8.3) and sets `request_runs`
+      before it waits for `detect_lock`. A record start refuses while `request_runs` is set
+      (`_start_recording`), so no take can start while the request waits. With no group, `creating` is set
+      before the wait, as today, and no take can run. A request refused here gets HTTP 409 with the text
+      "A recording runs or starts: no change is possible" (D36) and runs no detection. The content checks of 8.3
+      (HTTP 422) stay after the detection, because they need its data.
+    - A close while the request waits for the lock [K9S3 6]: the request records `closes` before it waits, for a
+      new group and for an existing group. If `closes` changed when its detection ends, it answers HTTP 409
+      "The cameras were closed while the request ran. Send the request again." and opens no camera.
 
 Evidence notes (read on learn.microsoft.com on 2026-12-02):
 
@@ -1958,14 +1988,18 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-208 | 3a | fake | Windows only: the camera router with a real `CameraGroupManager`, the real `detect_available_cameras` and the detection child that it spawns, with the `FakeDetectionBackend` of T-CAP-195 as the default `backend` (the parent pickles it to the child). (1) A Detect; a rescan with camera A in `closed_failures`; a rescan after the stored result loses camera D. (2) A rescan whose mode read of B hangs; then a rescan. | (1) The Detect reads each camera; the first rescan reads no camera, and A keeps its stored modes with no `needs_detect`; the second rescan reads only D (7.6 items 6, 13). (2) The first rescan answers 200, lists B with `hung` and `needs_detect` true, and `hung_camera_ids` is the `camera_id` of B; the second answers 200 and reads no camera again, not B (7.6 item 16) [U Q1155; changed on 2026-12-03, before: 500]. The whole path from the endpoint to the child, as the third review of lane C ran it. |
 | T-CAP-245 | 3a | fake | `real_router` (a real `CameraGroupManager` behind the camera router) with a stand-in detection that records each pass: the first pass of a rescan raises a hang of B (`hung_camera_id`); the second pass gives A (stored), B (held) and a new camera C with modes. Prevents: the other new cameras stay out of the list until the next plug. | HTTP 200; exactly two passes; the second has B in `hold`; the answer lists A, B and C; B has `hung` true, `needs_detect` true and `modes_read` false; C has its modes; `hung_camera_ids` is {B}; `detected_changes` equals `device_changes`; the stored result is the answer (7.6 item 16) [U Q1155]. |
 | T-CAP-246 | 3a | fake | As T-CAP-245, with `RETRY_AFTER_S` 0. (1) The first pass hangs on B, the second hangs on C. (2) The first pass hangs on B; the second gives D with `needs_detect` (a failed read); the retry pass reads D. Prevents: a request with no end. | (1) HTTP 500; exactly two passes; `hung_camera_ids` is {B, C}; `detected_changes` is back to its value before; the stored result does not change. (2) HTTP 200; exactly three passes; B is in `hold` in the second and the third; D ends with its modes (7.6 items 14, 16) [K9S3 2]. |
-| T-CAP-247 | 3a | fake | `real_router`: B in `hung_camera_ids`; a Detect with a stand-in that gives A and C read and B held. Then a Detect whose first pass hangs on C (C hangs for the first time). Prevents: each Detect waits 5 to 7 s on the hung camera and fails. | The first Detect: one pass, its `hold` is {B} with no `known`; HTTP 200; B has `hung` true, `needs_detect` false and `modes_read` false; A and C have their modes; `hung_camera_ids` is still {B}. The second: HTTP 200 after one more pass; C has `hung` true; `hung_camera_ids` is {B, C} (7.6 items 16, 17) [U Q1156] [K9S3 3]. |
-| T-CAP-248 | 3a | fake | Windows only: the `real_path` fixture of T-CAP-208 (the endpoint, the real `detect_available_cameras` and its child), with a `FakeDetectionBackend` whose mode read of B hangs and a read log. A rescan; a rescan after one more `device_changed`; two Detects. Prevents: a second mode read of a hung camera in the same server process. | The read log has exactly one `native_modes` call for B over the four requests; each request answers 200; B has `hung` true in each answer (7.6 items 16, 17) [U Q1155, Q1156]. |
-| T-CAP-249 | 3a | fake | `DeviceNotifier` with the `FakeCfgmgr32` and the `FakeLoop` of T-CAP-190, extended so that the fake calls the callback with an action and a `CM_NOTIFY_EVENT_DATA` that holds a link. A real `CameraGroupManager` with B in `hung_camera_ids`. A removal (action 1) with the link of B in upper case; an arrival (action 0) with the link of B; a removal of another link; a removal with a null `EventData`; a removal and an arrival of B 20 ms apart (one burst). Prevents: a replug that does not release the hold, and a release with no replug. | The removal of B releases B at the end of the quiet time and adds 1 to `device_changes`; the arrival alone, the other link and the null data release nothing but still add 1; the burst gives one `on_change` whose `removed` holds the link of B in lower case; each callback returns 0 and does no more than hand one call to the loop (7.6 items 3, 4, 5, 18) [K9S3 4]. |
-| T-CAP-250 | 3a | fake | `real_router` with a stand-in detection; B in `hung_camera_ids`. A rescan whose device list holds B; a Detect whose device list holds B; a rescan whose device list does not hold B; a rescan whose list holds B again. | The first rescan and the Detect keep B held (B in `hold`, listed with `hung` true); the rescan without B releases B; the last rescan has no B in `hold`, and the stand-in reads B (7.6 item 18) [U Q1156] [K9S3 4, 5]. |
-| T-CAP-251 | 3a | fake | A real `CameraGroupManager` with the fake source of `fake_source.py` as `source_factory` and a stand-in detection that records its arguments and whether `detect_lock` is held while it runs; the fake source records whether the lock is held at each open and close. An apply that selects a camera that the stored result does not hold; then an apply whose detection hangs on B in its first pass. Prevents: an apply that reads a held camera, or reads at the same time as a rescan. | The detection runs with the lock held; each open and close of the fake source sees the lock free; `known` is the stored result and `hold` is `held_camera_ids()`; the result replaces the stored result; `detected_changes` does not change. The hang: one more pass with B in `hold`, B in `hung_camera_ids`, and the apply goes on (7.6 items 12, 19) [U Q1158] [K9S3 6, 9]. |
-| T-CAP-252 | 3a | fake | As T-CAP-251, B in `hung_camera_ids` and in the stored result. An apply with no group that selects A and B; an apply to the group that selects B; the same with B in `retry_camera_ids`; then B released (7.6 item 18) and an apply that selects B. Prevents: a tick or "Update Cameras" opens a hung camera. | The fake source gets no open of B in the first three; each answer has one warning item `camera_hung` that names B, with the text of 7.6 item 19; A opens. After the release, B opens (7.6 item 19) [K9S3 7]. |
-| T-CAP-253 | 3a | fake | `real_router` with the fake source as `source_factory` and a stand-in detection that waits until the test releases it; each request runs under a test limit of 10 s that only fails a hang. (a) An apply that needs a detection while a rescan waits in its detection. (b) A rescan while the detection of an apply waits. (c) A rescan while an apply waits in a fake open (its detection done). (d) A Detect while a rescan waits. Prevents: a deadlock on the detection lock. | (a) The apply waits; after the release of the rescan, its own detection runs; both answer 200. (b) The rescan waits, then runs its own detection (the apply did not change `detected_changes`); both answer. (c) The rescan does not wait for the open; it answers while the open is held. (d) The Detect runs after the rescan. In each case one detection runs at a time, and the lock is free at the end (7.6 item 12) [U Q1158] [K9S3 9]. |
-| T-CAP-254 | 3a | fake | As T-CAP-253, with a record start that the test can hold. (a) A record start while a rescan waits in its detection. (b) A Detect waits in its detection; a rescan waits for the lock; a take starts; the Detect is released. (c) During a take, an apply that selects a camera that the stored result does not hold. Prevents: a mode read during a take, and a take start that waits for a detection. | (a) The start answers while the detection is held; the rescan then answers 200 (it started before the take). (b) The rescan gets HTTP 409 with the text of 7.6 item 15 and runs no detection. (c) HTTP 409 "A recording runs or starts: no change is possible", and the stand-in is not called (7.6 items 12, 15, 19) [K9S3 8, 9]. |
+| T-CAP-247 | 3a | fake | `real_router`: B in `hung_camera_ids`; a Detect with a stand-in that gives A and C read and B held. Then a Detect whose first pass hangs on C (C hangs for the first time). Prevents: each Detect waits 5 to 7 s on the hung camera and fails. | The first Detect: one pass, its `hold` is {B} with no `known`; HTTP 200; B has `hung` true, `needs_detect` false and `modes_read` false; A and C have their modes; `hung_camera_ids` is still {B}. The second: HTTP 200 after one more pass; C has `hung` true and `needs_detect` false; `hung_camera_ids` is {B, C} (7.6 items 16, 17) [U Q1156, Q1163]. |
+| T-CAP-248 | 3a | fake | Windows only: the `real_path` fixture of T-CAP-208 (the endpoint, the real `detect_available_cameras` and its child), with a `FakeDetectionBackend` whose mode read of B hangs and a read log. A rescan; a rescan after one more `device_changed`; two Detects; then `device_changed` with the removal link of B, a rescan, `device_changed` with no link (the arrival), a rescan. Prevents: a second mode read of a hung camera with no act of the user. | The read log has exactly one `native_modes` call for B over the eight requests; each request answers 200; B has `hung` true until the removal, then `hung` false, `needs_detect` true and `modes_read` false; B is in `released_camera_ids` after the removal (7.6 items 16 to 18) [U Q1155, Q1156, Q1161]. |
+| T-CAP-249 | 3a | fake | `DeviceNotifier` with the `FakeCfgmgr32` and the `FakeLoop` of T-CAP-190, extended so that the fake calls the callback with an action, a `CM_NOTIFY_EVENT_DATA` that holds a link, and an `EventDataSize`. A real `CameraGroupManager` with B in `hung_camera_ids`. A removal (action 1) with the link of B in upper case; an arrival (action 0) with the link of B; a removal of another link; a removal with a null `EventData`; a removal of B with `EventDataSize` 25, and one whose size cuts the link before its null character (the bytes after the size hold the rest of the link and a null); a removal and an arrival of B 20 ms apart (one burst). Prevents: a replug that does not make the camera eligible, a release with no replug, and a read past the event data. | The removal of B moves B from `hung_camera_ids` to `released_camera_ids` at the end of the quiet time and adds 1 to `device_changes`; the arrival alone, the other link, the null data and the two short sizes release nothing but still add 1, and the callback reads no byte past `EventDataSize`; the burst gives one `on_change` whose `removed` holds the link of B in lower case; each callback returns 0 and does no more than hand one call to the loop (7.6 items 3, 4, 5, 18) [K9S3 3]. |
+| T-CAP-250 | 3a | fake | `real_router` with a stand-in detection; B in `hung_camera_ids`. A rescan whose device list holds B; a Detect whose device list holds B; a rescan that raises (a failed detection) and whose list would not hold B; the check after a failed start (`modes=False`) with a list without B; a rescan whose device list does not hold B; a rescan whose list holds B again; a Detect. Prevents: a release with no unplug, and an automatic read after a release. | B stays in `hung_camera_ids` after the first rescan, the Detect, the failed rescan and the `modes=False` list; the rescan without B moves B to `released_camera_ids`; the next rescan has B in `hold`, does not read B, and lists B with `needs_detect` true and `hung` false; the Detect reads B, and B leaves `released_camera_ids` (7.6 item 18) [U Q1156, Q1161] [K9S3 3]. |
+| T-CAP-251 | 3a | fake | A real `CameraGroupManager` with the fake source of `fake_source.py` as `source_factory` and a stand-in detection that records its arguments and whether `detect_lock` is held while it runs; the fake source records whether the lock is held at each open and close. An apply that selects a camera that the stored result does not hold; then an apply whose detection hangs on B (not selected) in its first pass. Prevents: an apply that reads a held camera, or reads at the same time as a rescan. | The detection runs with the lock held; each open and close of the fake source sees the lock free; `known` is the stored result and `hold` is `held_camera_ids()` (with `released_camera_ids`); the result replaces the stored result; `detected_changes` does not change. The hang: one more pass with B in `hold`, B in `hung_camera_ids` with `needs_detect` true in the stored result, and the apply goes on (7.6 items 12, 16, 19) [U Q1158] [K9S3 4, 7]. |
+| T-CAP-252 | 3a | fake | As T-CAP-251, B in `hung_camera_ids` and in the stored result. An apply with no group that selects A and B; an apply to the group that selects B; the same with B in `retry_camera_ids`; then B moved to `released_camera_ids` (7.6 item 18) and an apply that selects B (a tick). Prevents: a tick or "Update Cameras" opens a hung camera. | The fake source gets no open of B in the first three; each answer has one warning item `camera_hung` that names B, with the text of 7.6 item 19; A opens. After the release, B opens, and B leaves `released_camera_ids` (7.6 items 18, 19) [U Q1160, Q1161] [K9S3 5]. |
+| T-CAP-253 | 3a | fake | `real_router` with the fake source as `source_factory` and a stand-in detection that waits until the test releases it; each request runs under a test limit of 10 s that only fails a hang. (a) An apply that needs a detection while a rescan waits in its detection. (b) A rescan while the detection of an apply waits. (c) A rescan while an apply waits in a fake open (its detection done). (d) A Detect while a rescan waits. (e) A Detect while the detection of an apply waits; then an apply while a Detect waits. Prevents: a deadlock on the detection lock. | (a) The apply waits; after the release of the rescan, its own detection runs; both answer 200. (b) The rescan waits, then runs its own detection (the apply did not change `detected_changes`); both answer. (c) The rescan does not wait for the open; it answers while the open is held. (d) The Detect runs after the rescan. (e) Each second request waits, then runs its own detection; both answer. In each case one detection runs at a time, and the lock is free at the end (7.6 item 12) [U Q1158] [K9S3 7]. |
+| T-CAP-254 | 3a | fake | As T-CAP-253, with a record start that the test can hold. (a) A record start while a rescan waits in its detection. (b) A Detect waits in its detection; a rescan waits for the lock; a take starts; the Detect is released. (c) During a take, an apply to the group that selects a camera that the stored result does not hold. (d) A Detect waits in its detection; an apply to the group that needs a detection waits for the lock; a record start comes. Prevents: a mode read during a take, and a take start that waits for a detection. | (a) The start answers while the detection is held; the rescan then answers 200 (it started before the take). (b) The rescan gets HTTP 409 with the text of 7.6 item 15 and runs no detection. (c) HTTP 409 "A recording runs or starts: no change is possible", and the stand-in is not called. (d) The record start gets HTTP 409 at once (`request_runs` is set), with no wait; after the release the apply runs its detection and answers 200 (7.6 items 12, 15, 19) [U Q1162] [K9S3 6, 7]. |
+| T-CAP-255 | 3a | fake | As T-CAP-251: an apply with a group that selects A and a new camera B that the stored result does not hold; the first pass of its detection hangs on B; the second pass gives A and B held. Prevents: the request that found the hang opens the camera that hung. | The fake source gets no open of B; the answer has the warning `camera_hung` that names B; A opens; B is in `hung_camera_ids` (7.6 items 16, 19) [U Q1160] [K9S3 4, 5]. |
+| T-CAP-256 | 3a | fake | `real_router` with a stand-in detection that records each pass and each read: the first pass of a rescan hangs on B (the hang knocks B off USB); the second pass has no B in its device list; then B comes back: a rescan whose list holds B; a second such rescan; a Detect. Prevents: a hang that drops the camera off USB and an automatic re-read when it comes back. | The first rescan answers 200; B goes into `hung_camera_ids` first, then moves to `released_camera_ids` by the list of the second pass; the two rescans after B comes back have B in `hold`, do not read B, and list B with `needs_detect` true and `hung` false; only the Detect reads B (7.6 items 16, 18) [U Q1161] [K9S3 3]. |
+| T-CAP-257 | 3a | fake | `real_router` with a stand-in detection that waits in its first pass until the test releases it, then raises a hang of B. While it waits, `device_changed` with the removal link of B; then the release; the second pass lists B. Prevents: a removal during the hang that frees the camera that hung. | After the request, B is in `hung_camera_ids` and not in `released_camera_ids`; the next rescan has B in `hold` and lists B with `hung` true (7.6 item 18) [K9S3 3]. |
+| T-CAP-258 | 3a | fake | As T-CAP-253: a rescan waits in its detection; an apply to the group that needs a detection waits for the lock; a close of all groups; the rescan is released. Then the same with no group (the apply makes a group). Prevents: an apply that opens cameras after the user closed them. | Each apply answers HTTP 409 "The cameras were closed while the request ran. Send the request again." after its detection; the fake source gets no open; `request_runs` and `creating` are clear at the end (7.6 item 19) [K9S3 6]. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1984,8 +2018,8 @@ T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../d
 T-CAP-190 to T-CAP-208 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
 [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
 `skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
-T-CAP-245 to T-CAP-254 come with the hung camera rules of 7.6 items 12 and 16 to 19 on 2026-12-03 (Q1155, Q1156,
-Q1158 of [ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md),
+T-CAP-245 to T-CAP-258 come with the hung camera rules of 7.6 items 12 and 16 to 19 on 2026-12-03 (Q1155, Q1156,
+Q1158 to Q1163 of [ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md),
 [ADR-K9S3](../decisions/entries/K9S3-choices-of-the-hung-camera-design-lane.md)). Their file is
 `skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 They and the changed rows T-CAP-196, T-CAP-207 and T-CAP-208 are not written yet: a design review comes first.
@@ -2306,6 +2340,10 @@ Reasons:
 | T-CAP-252 | runs | runs | runs |
 | T-CAP-253 | runs | runs | runs |
 | T-CAP-254 | runs | runs | runs |
+| T-CAP-255 | runs | runs | runs |
+| T-CAP-256 | runs | runs | runs |
+| T-CAP-257 | runs | runs | runs |
+| T-CAP-258 | runs | runs | runs |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
