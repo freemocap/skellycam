@@ -208,13 +208,8 @@ for (const [digits, numbers] of [['two', WIDE], ['three', WIDE3]] as const) test
         for (const [width, height] of [[1280, 900], [1024, 900], [800, 600]]) {
             await page.setViewportSize({width, height});
             await page.waitForTimeout(150);
-            // a drag of the handle of the sidebar to the left edge of the window (Q1164)
-            const handle = (await page.locator('.resizable-component').first().boundingBox())!;
-            await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-            await page.mouse.down();
-            await page.mouse.move(1, handle.y + handle.height / 2, {steps: 8});
-            await page.mouse.up();
-            await page.waitForTimeout(150);
+            // a drag of the handle of the sidebar to x = 130: below the minimum, above the halfway point to the collapse (Q1164)
+            await dragHandle(page, 130);
             await page.mouse.move(width - 5, height - 5);
             const g = await rowGeometry(page);
             const labels = await labelShown(page);
@@ -238,9 +233,31 @@ for (const [digits, numbers] of [['two', WIDE], ['three', WIDE3]] as const) test
         console.log(`minimum sidebar: ${panels.map(p => p.toFixed(1)).join(', ')} px`);
         // a width in pixels, not a share of the window: the same at each window size
         if (Math.max(...panels) - Math.min(...panels) > 1) faults.push(`the minimum sidebar is ${panels.map(p => p.toFixed(1)).join(', ')} px at 1280, 1024 and 800 px, not one width`);
+        // a window shrink that forces the sidebar to its minimum, then a grow: the sidebar stays at its minimum width
+        const sidebarWidth = () => page.evaluate(() => document.querySelector('.camera-config-sidebar-panel')!.getBoundingClientRect().width);
+        for (const [width, height] of [[400, 600], [1280, 900]]) {
+            await page.setViewportSize({width, height});
+            await page.waitForTimeout(150);
+            const w = await sidebarWidth();
+            if (Math.abs(w - panels[0]) > 1) faults.push(`after the window went to 400 px${width === 1280 ? ' and back to 1280 px' : ''}, the sidebar is ${w.toFixed(1)} px, not its minimum ${panels[0].toFixed(1)} px`);
+        }
+        // a drag to the left edge still collapses the sidebar
+        await dragHandle(page, 1);
+        const collapsed = await page.evaluate(() => document.querySelector('.left-side-panel')!.getBoundingClientRect().width);
+        if (collapsed >= panels[0] / 2) faults.push(`a drag to the left edge leaves the sidebar ${collapsed.toFixed(1)} px wide, not collapsed`);
         expect(faults, faults.join('\n')).toEqual([]);
     });
 });
+
+/** A real mouse drag of the handle of the sidebar to the window x `x`. */
+async function dragHandle(page: Page, x: number): Promise<void> {
+    const handle = (await page.locator('.resizable-component').first().boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, handle.y + handle.height / 2, {steps: 8});
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+}
 
 test('T-REQ-130 the boxes "Connecting...", "Service Unavailable" and "Connect Cameras" have a close; a click hides the box until the connection state hides and shows it again', async () => {
     test.setTimeout(60_000);

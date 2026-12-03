@@ -14,7 +14,7 @@ import {store} from '@/store';
 import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
-import {SIDEBAR_MIN_PX, useMinSizePx} from '@/layout/useMinSizePx';
+import {SidebarPanel} from '@/layout/SidebarPanel';
 import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
@@ -56,10 +56,9 @@ function Mounted() {
     return null;
 }
 
-/** The sidebar of the app: BasePanelLayout.tsx (panel sizes 24 and 60, the minimum in pixels) and
+/** The sidebar of the app: SidebarPanel of BasePanelLayout.tsx (the same component), the main panel (size 60) and
  * LeftSidePanelContent.tsx (wrappers). */
 function Page() {
-    const sidebarMin = useMinSizePx('sidebar', sidebarRef, SIDEBAR_MIN_PX, 10);
     return (
         <Provider store={store}>
             <ServerContextProvider>
@@ -67,13 +66,13 @@ function Page() {
                     <Mounted/>
                     <div className="main-app-container" style={{display: 'flex', flexDirection: 'column', height: '100vh'}}>
                         <PanelGroup className="pos-rel app-container-sub pr-1 pl-1 pt-1 pb-0" direction="horizontal" style={{direction: 'ltr'}}>
-                            <Panel id="sidebar" ref={sidebarRef} className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1" defaultSize={24} minSize={sidebarMin}>
+                            <SidebarPanel panelRef={sidebarRef}>
                                 <div className="side-action-main-container h-full flex flex-col gap-1 flex-1 overflow-hidden">
                                     <div className="flex-1 min-h-0 overflow-hidden">
                                         <CameraConfigSidebarPanel/>
                                     </div>
                                 </div>
-                            </Panel>
+                            </SidebarPanel>
                             <PanelResizeHandle className="resizable-component" style={{width: '4px'}}/>
                             <Panel id="main" className="right-side-panel" defaultSize={60} minSize={10}>
                                 <div id="main-area" style={{width: '100%', height: '100%'}}/>
@@ -245,7 +244,7 @@ const cameraList = {
             <Provider store={store}><ServerContextProvider><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></ServerContextProvider></Provider>);
     },
 
-    /** T-REQ-129: the sidebar at `size` percent of the window, as a drag of the handle leaves it (minimum 10, as the app). */
+    /** T-REQ-129: the sidebar at `size` percent of the window, as a drag of the handle leaves it (the minimum of SidebarPanel applies). */
     sidebar(size: number): void {
         sidebarRef.current!.resize(size);
     },

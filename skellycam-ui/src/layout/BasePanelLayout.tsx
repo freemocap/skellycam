@@ -9,7 +9,7 @@ import {useKeyboardShortcuts} from "@/hooks/useKeyboardShortcuts";
 import {ConnectionPrompts} from "@/layout/ConnectionPrompts";
 import {useServer} from "@/services/server/ServerContextProvider";
 import {ConnectionState} from "@/services/server/server-helpers/websocket-connection";
-import {SIDEBAR_MIN_PX, useMinSizePx} from "@/layout/useMinSizePx";
+import {SidebarPanel} from "@/layout/SidebarPanel";
 
 export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: { children: React.ReactNode; welcomeOpen?: boolean; onOpenWelcome?: () => void }) => {
     const { connectionState, connectedCameraIds } = useServer();
@@ -30,7 +30,6 @@ export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: 
     const leftPanelRef = useRef<ImperativePanelHandle>(null);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [isBottomCollapsed, setIsBottomCollapsed] = useState(false);
-    const sidebarMin = useMinSizePx("sidebar", leftPanelRef, SIDEBAR_MIN_PX, 10);  // a width in pixels (Q1164) [ADR-E6TG]
 
     const handleToggleCollapse = useCallback(() => {
         const panel = leftPanelRef.current;
@@ -65,23 +64,13 @@ export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: 
               direction="horizontal"
               style={{ direction: "ltr" }}
             >
-              <Panel
-                className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1"
-                id="sidebar"
-                ref={leftPanelRef}
-                collapsible
-                defaultSize={24}
-                minSize={sidebarMin}
-                collapsedSize={3}
-                onCollapse={handlePanelCollapse}
-                onExpand={handlePanelExpand}
-              >
+              <SidebarPanel panelRef={leftPanelRef} onCollapse={handlePanelCollapse} onExpand={handlePanelExpand}>
                 <LeftSidePanelContent
                   isCollapsed={isCollapsed}
                   onToggleCollapse={handleToggleCollapse}
                   onOpenWelcome={onOpenWelcome}
                 />
-              </Panel>
+              </SidebarPanel>
               <PanelResizeHandle
                 className="resizable-component"
                 style={{
