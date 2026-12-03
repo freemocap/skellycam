@@ -45,10 +45,6 @@ On the same day the user answered "Q1159-1163 agree". The questions and the reco
 9. **Q1163.** "First hang during a manual Detect: should it be handled the same as in a rescan (hold the camera,
    one more pass, answer normally)?" Recommendation: "Yes. One rule for both paths."
 
-Q1159 applies while the camera is held as hung. After it leaves and comes back (Q1161), its row is the ordinary
-"needs Detect" row. The mechanism of Q1162 (the checks and `request_runs` before the wait for the lock) is a
-choice of the lane ([ADR-K9S3](K9S3-choices-of-the-hung-camera-design-lane.md) item 6).
-
 ## Reason
 
 1. Q1155: with the error, the other cameras plugged in at the same moment stay out of the list until the next plug.

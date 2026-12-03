@@ -203,5 +203,5 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
 - **Lane C** (hot-plug, [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md)): the user answers 13D4 and plugs a camera in and out.
-  Hung camera ([ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md)): design on `dom/hung-camera`; a design review, then T-CAP-245 to 258, T-REQ-149 to 151, the code.
+  Hung camera ([ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md)): on `dom/hung-camera`. [NV]: the removal link equals the Media Foundation link (7.6 item 18); no certify check can unplug a camera.
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry` tests leave a `WorkerRegistry` running. The user decides on a fix.
