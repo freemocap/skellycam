@@ -118,11 +118,8 @@ from.
 - Contract: two frames of two rings of one group, both open at the same time, with the same group frame, have the
   same gate count [P4]. The gate pairs by count, not by time. Thus the two frames can be up to about one frame
   period apart in time
-  ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719), and up to
-  about two frame periods for a camera whose JPEG encoder holds a frame (the Quick Sync encoder of a YUY2 or NV12
-  camera [cap 13.2]: its group frame n is the frame that the loop read at gate count n - 1) [P4]. The user has
-  decided to take the Quick Sync path out of live capture until the removal of the gate [U Q1140]; another lane
-  does it, and after it the second bound no longer applies.
+  ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719). No live
+  JPEG encoder holds a frame: Quick Sync is out of live capture [U Q1140] [cap 13.2].
 - To read the frame of camera B that pairs with frame `k` of camera A, when both values are 0 or more:
   `g = a.first_group_frame + k`, then `b.read(g - b.first_group_frame)`. A negative frame number means that the
   ring of B starts after that group frame: B has no frame for it.
@@ -234,7 +231,7 @@ The test rows are in the tables of the specs that own the code:
 - [cap 16.2]: T-CAP-210 to T-CAP-234 (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
-  camera restarted at one time; Quick Sync; a ring at -1 that ends `CLOSED`; the mode change; the warning of an
+  camera restarted at one time; a holding encoder (T-CAP-226, waits for the owner); a ring at -1 that ends `CLOSED`; the mode change; the warning of an
   apply; the keys of an error that names no camera).
 
 ## 9. Open points

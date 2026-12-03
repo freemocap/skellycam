@@ -16,8 +16,7 @@ choices with [Pn] or "ADR-241P item n":
    `first_group_frame + k`, exactly. It is not the `frame` column of a take (the row index).
 3. The creator writes -1 ("not yet known"). A ring at -1 ends with a value or `CLOSED`.
 4. Frames of two rings of a group, open at one time, with the same group frame have the same gate count: about
-   one frame period apart, about two for a camera whose JPEG encoder holds a frame (until the Quick Sync path
-   leaves live capture, Q1140). The join relies on the freeze
+   one frame period apart (no live encoder holds a frame since Q1140). The join relies on the freeze
    of the gate while a camera is `waiting` (5.2 states it; no new rule). A ring can start before its partners.
 5. A camera in the group since its start has 0.
 6. `close_camera_groups` returns `dict[camera_id, text]`, `{}` when all closed or with no group. Failures: a

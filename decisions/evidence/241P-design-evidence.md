@@ -40,9 +40,9 @@ review of the same day. The entry is
    `close_camera_groups_before_exit` and ignore its result; `DELETE /camera/group/close/all`, the certify close step
    (`certify/session.py` `close_step`) and `certify/run.py` call `close_all_camera_groups` and rely on its raise.
    The second Ctrl-C (`__main__.py` `abort_on_a_second_ctrl_c`) calls no close.
-10. Quick Sync (`encoder.py` line 27 `ASYNC_DEPTH = 2`, lines 201 to 210; T-CAP-158): the encoder holds one frame,
-   so the loop processes, at gate count n, the frame that it read at gate count n - 1. The formula stays exact; the
-   time between frames with the same group frame grows to about two frame periods. The recorder has the same skew.
+10. Quick Sync left live capture on 2026-12-02 (Q1140, the merge of the Quick Sync lane): no live encoder holds a
+   frame. Before, the Quick Sync encoder held one frame, so the loop gave gate count n to the frame that it read at
+   gate count n - 1, and the formula stayed exact. T-CAP-226 pinned that case; it waits for the owner.
 11. The close: the watch closes the ring of a camera whose process ended (`camera_group.py` `_watch_camera`,
    `_close_ended_ring`), and `_close_rings` pops `rings` and `ring_infos` before `close_and_unlink`, so a raise
    there was lost. `restart_camera` (`camera_manager.py` lines 120 to 133) drops an old process that it cannot
