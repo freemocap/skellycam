@@ -24,10 +24,8 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
    detection result for each link with `modes_read` true and the same USB link (item 15). A camera whose modes
    were not read is read again.
 7. **Start and stop.** The lifespan registers after the start-up and unregisters first at the shutdown, in a
-   `finally`, on the event-loop thread. `stop` cancels a quiet time and holds the `ctypes` callback until the
-   unregister returns; a second `stop` finds no handle.
-8. **A failed registration** (a load error or a code other than 0) writes one WARNING line, "Device notifications are
-   off (<reason>): use Detect to find a camera that is plugged in or out.", and does not try again.
+   `finally`, on the event-loop thread (7.6 item 7).
+8. **A failed registration** writes one WARNING line (7.6 item 8) and does not try again.
 9. **Off Windows** nothing loads and nothing is logged at WARNING.
 10. **An open camera that is unplugged.** The server adds nothing: the camera process already finds the removal
     ("device removed", the stall watch) and goes `dead`. The UI rescan closes it as Detect does (Q1079).
@@ -41,14 +39,15 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 14. **One retry of a failed mode read**, in the same request, 2 s later (`RETRY_AFTER_S`); no timer. After a second
     failure the row says "Click Detect new cameras to read its modes." (English only).
 15. **The USB link check.** Stored modes are reused only when `usb_link(path)` equals the `usb_link` recorded at the
-    read; a camera with a serial number has one link on each port, so a move to a USB 2 port is read again. A
-    firmware update that changes the mode list is not found; Detect reads it.
+    read (7.6 item 6). A firmware update that changes the mode list is not found; Detect reads it.
 16. **A rescan during a recording** gets HTTP 409 from the server too, not only a wait in the UI.
 17. **The UI waits** while a detection or an apply runs (`loading`), and then runs one rescan. A rescan shows no
     dialog of the recording guard, and its error shows in the error line, as for Detect.
-18. **Test IDs.** T-CAP-190 to T-CAP-207 in `skellycam/tests/capture/test_device_notifications.py`; T-REQ-140 to
-    T-REQ-147, at the end of the table of 1.11, so that the rows of another lane after T-REQ-127 do not conflict.
+18. **Test IDs.** T-CAP-190 to T-CAP-208 in `test_device_notifications.py`; T-REQ-140 to T-REQ-148 at the end of
+    the table of 1.11.
 19. **A hung mode read** holds that camera for the life of the server; a Detect may read it and clears the hold.
+20. **A rescan that a recording refused runs after the stop:** a live state with a recording, and a stop answer,
+    set `deviceChangesSeen` to null; a failed detection does not (T-REQ-148).
 
 ## Reason
 
@@ -65,6 +64,7 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
     a retry in the request gives one retry with no timer and no state.
 15. Review R1.
 16. Another client, such as FreeMoCap, must not read modes during a take.
+20. Third review: see [the evidence](../evidence/13D4-third-review-of-the-hot-plug-lane.md).
 
 ## Alternatives rejected
 
@@ -76,3 +76,6 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 ## Open work
 
 See [open-work.md](../open-work.md): lane C.
+
+Questions of the third review (not built): a rescan in which one camera hangs; the detection of an apply request
+([evidence](../evidence/13D4-third-review-of-the-hot-plug-lane.md)).

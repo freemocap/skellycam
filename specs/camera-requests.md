@@ -875,7 +875,10 @@ What the OpenCV source can do:
   are the items of [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md), proposed.
   - The cameras slice keeps `deviceChanges` and `detectedChanges` from each live state, and `deviceChangesSeen`,
     the `deviceChanges` at the start of the last detection of this UI (each detection sets it). A lost server
-    sets the three to null [13D4 5].
+    sets the three to null [13D4 5]. A live state that shows a recording, and the answer of a stop request, set
+    `deviceChangesSeen` to null, so that a rescan that the server refused with 409 at the start of a recording
+    runs after the stop. A failed detection does not set it to null: the change of `loading` would send the
+    refused request again in a loop [13D4 20].
   - When `deviceChanges` differs from `detectedChanges` and from `deviceChangesSeen`, and nothing blocks, the
     panel runs the Detect path with `newOnly` (`POST /camera/detect?new_only=true`, which reads the modes only of
     new cameras [cap 7.6] (Q1060)). The pure function `autoRescanDue(changes, detected, seen, blocked)` of
@@ -1165,6 +1168,7 @@ the text of a slow camera.
 | T-REQ-145 | ui-browser | The page `camera-list` with four fake cameras, three in a group, camera 2 `dead` (device removed); the server of the page keeps an unselected failed camera failed (`removed_failed`). A rescan that no longer finds camera 2; then a rescan that finds it again; a tick of camera 2; then "Update Cameras". | The first rescan sends a close of camera 2. Camera 2 comes back as a new row, unticked. The tick sends an open with no `retry_camera_ids`, and camera 2 shows as failed again (no process starts on the server, 8.3 [cap], T-CAP-183); "Update Cameras" sends camera 2 in `retry_camera_ids` (1.8, automatic rescan) [U Q1078]. |
 | T-REQ-146 | ui-browser | The page `camera-list` with three cameras in a group. (A) The first live state already has `device_changes` 1 and `detected_changes` 0 (a camera came while no UI was connected). (B) The server is lost; a live state with `device_changes` 2 and `detected_changes` 1 comes after the reconnect. | (A) One `new_only` detection at once. (B) One `new_only` detection after the reconnect (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 | T-REQ-147 | ui-unit | `rateChoice` for three selected cameras at 1280x720 with 60 fps: a `ready` camera, a `failed` camera whose detection kept its modes, and a new camera; then the same with the `failed` camera's `supportedModes` empty (what a rescan that dropped its modes gave). | 60 fps stays offered (`can60` true, no reason); with the empty modes, `can60` is false with "has no 60 fps mode": the reason why the server keeps the stored modes of a held camera [cap 7.6 item 13]. |
+| T-REQ-148 | ui-browser | As T-REQ-142 with no recording in the live state. (A) `device_changes` 1; the server answers the rescan with 409 (a start of a recording runs, and the UI does not know it yet); then a live state with the recording, twice; then a live state with no recording. (B) `device_changes` 2; the rescan gets 409 again; then the answer of a start request and the answer of a stop request, with no live state between them. | (A) and (B): after the 409, no second detection while the start runs or the recording runs (no 409 loop); exactly one detection with `new_only=true` after the stop, and no second one when it is answered (1.8, automatic rescan) (Q1062) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 
 ## 2. Part 2: one frame rate for all cameras
 

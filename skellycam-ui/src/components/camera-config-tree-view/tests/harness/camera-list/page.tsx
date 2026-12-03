@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115 and T-REQ-142 to T-REQ-144
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-142 to T-REQ-144 and T-REQ-148
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -15,6 +15,7 @@ import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/Cam
 import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
+import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera} from '@/store/slices/cameras/cameras-types';
@@ -143,10 +144,11 @@ const cameraList = {
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
     closedFailures: {} as Record<string, unknown>,
-    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]}) => void)[],
+    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number}) => void)[],
     detectUrls: [] as string[],
-    /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`. */
-    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]} = {}): void {
+    /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`; T-REQ-148: `status`
+     * other than 200 refuses it (409: a recording runs on the server). */
+    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number} = {}): void {
         cameraList.detects[i](change);
     },
     holdApplies(options: {leaveOut?: string[]} = {}): void {
@@ -155,7 +157,8 @@ const cameraList = {
             if (String(input).split('?')[0].endsWith('/skellycam/camera/detect')) {
                 // T-REQ-125, T-REQ-142: Detect answers when the test releases it, with the cameras of the list
                 cameraList.detectUrls.push(String(input));
-                return new Promise<Response>(resolve => cameraList.detects.push(({add = [], drop = []} = {}) => {
+                return new Promise<Response>(resolve => cameraList.detects.push(({add = [], drop = [], status = 200} = {}) => {
+                    if (status !== 200) return resolve(new Response(JSON.stringify({detail: `refused ${status}`}), {status, headers: {'Content-Type': 'application/json'}}));
                     const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
@@ -207,6 +210,11 @@ const cameraList = {
                 resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));
             }}));
         };
+    },
+    /** T-REQ-148: the answer of a start (`running` true) or of a stop request of a recording, with no live state. */
+    recordingAnswer(running: boolean): void {
+        store.dispatch(running ? startRecording.fulfilled(undefined, 'camera-list-start', {recordingName: 'take', recordingDirectory: 'recordings'})
+            : stopRecording.fulfilled(null, 'camera-list-stop', undefined));
     },
     /** T-REQ-126: the websocket to the server is lost (serverDisconnected), as at a reload or a server restart. */
     disconnect(): void {

@@ -2,7 +2,8 @@
 // Q1061, Q1062 of ADR-H6MG, choices of ADR-13D4): T-REQ-142 (one rescan for each new count, new cameras unticked while
 // cameras are open, a gone camera closed), T-REQ-143 (no rescan during a recording, one after it), T-REQ-144 (the
 // rescan waits for a Detect and an apply that run), T-REQ-145 (a dead camera that comes back stays failed at a tick)
-// and T-REQ-146 (a change made while no UI was connected). The harness page `camera-list`: the live state carries
+// T-REQ-146 (a change made while no UI was connected) and T-REQ-148 (a rescan refused with 409 at the start of a
+// recording runs after the stop). The harness page `camera-list`: the live state carries
 // `device_changes` and `detected_changes`; the detect and apply routes answer only when the test releases them.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -175,5 +176,46 @@ test('T-REQ-146 a camera that came while no UI was connected, or during a lost c
         await page.evaluate(() => window['camera-list'].releaseDetect(1));
         await page.waitForTimeout(400);
         expect((await detects(page)).length).toBe(2);
+    });
+});
+
+test('T-REQ-148 a rescan refused with 409 while a recording starts runs once after the stop, with no 409 loop', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 0, detectedChanges: 0}), OPEN);
+        // (A) the recording shows in the live state. The UI does not know yet that a start runs; the server refuses.
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, detectedChanges: 0}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        expect((await detects(page))[0]).toContain('new_only=true');
+        await page.evaluate(() => window['camera-list'].releaseDetect(0, {status: 409}));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'no 409 loop while the start runs').toBe(1);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, detectedChanges: 0, recording: true}), OPEN);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, detectedChanges: 0, recording: true}), OPEN);
+        await page.waitForTimeout(400);
+        expect((await detects(page)).length, 'Q1062: the rescan waits during the recording').toBe(1);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, detectedChanges: 0}), OPEN);
+        await expect.poll(async () => (await detects(page)).length, 'Q1062: the rescan runs after the stop').toBe(2);
+        expect((await detects(page))[1]).toContain('new_only=true');
+        await page.evaluate(() => window['camera-list'].releaseDetect(1));
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'exactly one rescan after the stop').toBe(2);
+
+        // (B) the recording is known only from the answers of the start and stop requests, with no live state.
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2, detectedChanges: 1}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await page.evaluate(() => window['camera-list'].releaseDetect(2, {status: 409}));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await page.evaluate(() => window['camera-list'].recordingAnswer(true));
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'no 409 loop; no rescan during the recording').toBe(3);
+        await page.evaluate(() => window['camera-list'].recordingAnswer(false));
+        await expect.poll(async () => (await detects(page)).length, 'the rescan runs after the stop answer').toBe(4);
+        await page.evaluate(() => window['camera-list'].releaseDetect(3));
+        await page.waitForTimeout(500);
+        expect((await detects(page)).length, 'exactly one rescan after the stop').toBe(4);
     });
 });
