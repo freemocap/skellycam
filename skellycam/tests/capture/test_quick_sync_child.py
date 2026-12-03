@@ -1,28 +1,26 @@
 """The Quick Sync check in a child process with a time limit (specs/windows-capture.md 22.7, Q879): T-CAP-166 to
-T-CAP-173.
+T-CAP-171, T-CAP-173, T-CAP-175; and the rate check of certify (22.7 item 10, Q1146): T-CAP-240 to T-CAP-244.
 
 The tests that start a child are `capture_timing`, as the detection child tests are: a child start is slow under
-load. They use the fake checks of `quick_sync_child_fakes`, which a `spawn` child imports by name. No test needs an
-Intel GPU; T-CAP-171 runs the real encode in a child, and either answer passes.
+load. They use the fakes of `quick_sync_child_fakes`, which a `spawn` child imports by name. No test needs an Intel
+GPU; T-CAP-171 and T-CAP-244 run the real encode in a child, and either answer passes. T-CAP-240 to T-CAP-242 start
+no child and run on a virtual clock. T-CAP-172 and T-CAP-174 are removed (Q1144, ADR-QT8V): the manager no longer
+runs the check.
 """
 
 import logging
 import subprocess
 import sys
-import threading
 import time
-from types import SimpleNamespace
 
+import numpy as np
 import psutil
 import pytest
 
 from skellycam.tests.capture import quick_sync_child_fakes as fakes
-from skellycam.tests.capture.capture_session import capture_app, capture_logs, product, ready_app_steps
-from skellycam.tests.capture.fake_source import FakeScript
+from skellycam.tests.capture.capture_session import capture_logs, product
 
 ENCODER_MODULE = "skellycam.core.camera.capture.encoder"
-BOUNDED_MODULE = "skellycam.core.camera.capture.bounded"
-W, H = 640, 480  # the size floor of 22.2 (Q887)
 WINDOWS = sys.platform == "win32"
 
 
@@ -125,96 +123,16 @@ def test_t_cap_170_an_encode_that_raises_and_an_error_of_the_child_call():
 
 @pytest.mark.capture_timing  # the real encode in a child: about 1 s on the development machine
 def test_t_cap_171_the_encode_never_runs_in_the_main_process(monkeypatch):
-    """T-CAP-171, 22.7 item 2: `quick_sync_works()` with the encode of the main process replaced by a recorder gives
-    a bool, and the recorder never runs: the child takes the encode from its own import. On macOS (a patched
-    `sys.platform`) it gives False and makes no child call."""
+    """T-CAP-171, 22.7 item 2 [U Q1144]: `check_quick_sync()` with the encode of the main process replaced by a
+    recorder gives a result, and the recorder never runs: the child takes the encode from its own import. (Before
+    2026-12-02 it called `quick_sync_works()`, with a case for macOS.)"""
     encoder = product(ENCODER_MODULE)
     calls = []
     monkeypatch.setattr(encoder, "_encode_test_frame", lambda: calls.append("main") or True)
-    assert isinstance(encoder.quick_sync_works(), bool)
-    assert not calls, "the encode of the check ran in the main process"
     result = encoder.check_quick_sync()
+    assert isinstance(result.works, bool)
     assert result.encode_ms is not None or result.failure in ("timed-out", "crashed"), result
     assert not calls, "the encode of the check ran in the main process"
-    bounded = product(BOUNDED_MODULE)
-    monkeypatch.setattr(bounded, "in_child", lambda *args, **kwargs: calls.append("child"))
-    monkeypatch.setattr(sys, "platform", "darwin")
-    assert encoder.quick_sync_works() is False
-    monkeypatch.undo()
-    assert not calls, "a check child started on macOS"
-
-
-def raw_camera():
-    return FakeScript(modes=((W, H, 30, 1, "MJPG"), (W, H, 30, 1, "YUY2")))
-
-
-def test_t_cap_172_the_manager_checks_one_time_and_only_for_an_accepted_raw_request(monkeypatch):
-    """T-CAP-172, 22.7 items 7 and 8: with `check_quick_sync` replaced by a counter that gives `timed-out`: an MJPG
-    request and a refused YUY2 request (422, the one-rate rule) make no call; the accepted YUY2 request makes one
-    call; a second accepted YUY2 request makes none; the status flag `quick_sync` of the camera is False."""
-    encoder = product(ENCODER_MODULE)
-    calls = []
-
-    def counted(**kwargs):
-        calls.append(kwargs)
-        return SimpleNamespace(works=False, failure="timed-out", check_ms=5000.0, encode_ms=None, exit_code=None)
-
-    expected = 0 if sys.platform == "darwin" else 1  # macOS: no check and no call (22.7 item 2)
-    scripts = [raw_camera(), FakeScript(modes=((W, H, 30, 1, "MJPG"), (W, H, 60, 1, "MJPG")))]
-    with capture_app(monkeypatch, scripts, full_modes=True) as app:
-        monkeypatch.setattr(encoder, "check_quick_sync", counted)
-        raw, mjpg = app.factory.camera_ids
-        ready_app_steps(app, [app.config(raw), app.config(mjpg)])
-        assert not calls, "an MJPG request ran the Quick Sync check"
-        refused = app.apply([app.config(raw, capture_fourcc="YUY2"), app.config(mjpg, framerate=60.0)])
-        assert refused.status_code == 422, refused.text
-        assert not calls, "a refused request ran the Quick Sync check"
-        response = app.apply([app.config(raw, capture_fourcc="YUY2"), app.config(mjpg)])
-        assert response.status_code == 200, response.text
-        app.wait_state(raw, "ready")
-        assert len(calls) == expected, calls
-        response = app.apply([app.config(raw, capture_fourcc="YUY2", exposure=-8), app.config(mjpg)])
-        assert response.status_code == 200, response.text
-        app.wait_state(raw, "ready")
-        assert len(calls) == expected, "a second check ran in one app run"
-        assert app.manager.quick_sync is False
-        assert app.group.cameras.orchestrator.camera_statuses[raw].quick_sync.value == 0
-
-
-def test_t_cap_174_two_raw_requests_at_once_start_one_check(monkeypatch):
-    """T-CAP-174, 22.7 item 8: a group of two MJPG cameras runs; two YUY2 requests come at the same time, the second
-    while the check of the first still runs. Only one check starts; the second request waits for its answer."""
-    encoder = product(ENCODER_MODULE)
-    calls, go = [], threading.Event()
-
-    def slow_check():
-        calls.append(threading.get_ident())
-        go.wait(30)
-        return False
-
-    with capture_app(monkeypatch, [raw_camera(), raw_camera()], full_modes=True) as app:
-        first, second = app.factory.camera_ids
-        ready_app_steps(app, [app.config(first), app.config(second)])
-        monkeypatch.setattr(encoder, "quick_sync_works", slow_check)
-        out = {}
-        threads = [threading.Thread(target=lambda key=key, raw=raw, other=other: out.setdefault(key, app.apply(
-            [app.config(raw, capture_fourcc="YUY2"), app.config(other)])))
-            for key, raw, other in (("a", first, second), ("b", second, first))]
-        threads[0].start()
-        try:
-            app.wait(lambda: len(calls) == 1, "the check of the first request runs")
-            threads[1].start()
-            deadline = time.monotonic() + 2.0  # time for the second request to reach its check
-            while len(calls) < 2 and time.monotonic() < deadline:
-                time.sleep(0.02)
-        finally:
-            go.set()
-            for thread in threads:
-                if thread.is_alive() or thread.ident is not None:
-                    thread.join(60)
-        assert len(calls) == 1, f"{len(calls)} Quick Sync checks started in one app run"
-        assert {out["a"].status_code, out["b"].status_code} <= {200, 409}, (out["a"].text, out["b"].text)
-        assert app.manager.quick_sync is False
 
 
 @pytest.mark.capture_timing  # real time: the join of 5 s after the answer, then the kill
@@ -238,3 +156,125 @@ def test_t_cap_173_the_app_import_starts_no_check_child():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     assert out.stdout.strip().splitlines()[-1] == "0", out.stdout
+
+
+# ---------------------------------------------------------------------------
+# T-CAP-240 to T-CAP-244: the rate check of certify (22.7 item 10; certify.md 3.6.2; Q1146)
+# ---------------------------------------------------------------------------
+
+class VirtualTime:
+    """The clock of `measure_rate`: `sleep` and each fake call move it; no real time passes."""
+
+    def __init__(self):
+        self.now = 100.0
+        self.sleeps = []
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class HoldingEncoder:
+    """A fake encoder that holds `hold` frames and takes `call_s` of the virtual clock for each call."""
+
+    def __init__(self, time_, hold=1, call_s=0.002, fail_at=None):
+        self.time, self.hold, self.call_s, self.fail_at = time_, hold, call_s, fail_at
+        self.inside, self.calls = 0, 0
+
+    def encode(self, raw):
+        self.calls += 1
+        if self.fail_at is not None and self.calls >= self.fail_at:
+            raise RuntimeError("a fake encode error")
+        self.time.now += self.call_s
+        self.inside += 1
+        out = max(0, self.inside - self.hold)
+        self.inside -= out
+        return [b"\xff\xd8"] * out
+
+    def flush(self):
+        out, self.inside = self.inside, 0
+        return [b"\xff\xd8"] * out
+
+
+def measure(encoder, time_, count, rate):
+    frames = [np.zeros((4, 4, 2), np.uint8)]
+    return product(ENCODER_MODULE).measure_rate(encoder, frames, count, rate, clock=time_.clock, sleep=time_.sleep,
+                                                cpu=lambda: 0.0)
+
+
+def test_t_cap_240_measure_rate_with_one_frame_held():
+    """T-CAP-240, 22.7 item 10: a fake that holds one frame, 2 ms for each call: 60 frames at 30 fps and at 60 fps,
+    120 with no pause. All frames come out, one is held at most, none is late; the unpaced result has `fps` and no
+    `late_frames`; the encode times are the virtual times of the calls."""
+    for count, rate in ((60, 30), (60, 60)):
+        time_ = VirtualTime()
+        result = measure(HoldingEncoder(time_), time_, count, rate)
+        assert (result["frames_in"], result["frames_out"], result["held_max"]) == (count, count, 1), result
+        assert result["late_frames"] == 0 and result["failure"] is None and "fps" not in result, result
+        assert result["encode_ms_p50"] == result["encode_ms_max"] == 2.0, result
+        assert time_.sleeps, "the paced rows did not wait between frames"
+    time_ = VirtualTime()
+    result = measure(HoldingEncoder(time_), time_, 120, None)
+    assert (result["frames_in"], result["frames_out"], result["held_max"]) == (120, 120, 1), result
+    assert "late_frames" not in result and not time_.sleeps, result
+    assert result["fps"] == pytest.approx(120 / (120 * 0.002), rel=1e-6), result
+
+
+def test_t_cap_241_measure_rate_counts_late_frames():
+    """T-CAP-241: a fake that holds two frames is late on each frame at 30 fps but the last two, which the flush gives
+    at once; a call of 40 ms is late on each frame at 30 fps; a call of 20 ms is on time at 30 fps and late on each
+    frame at 60 fps."""
+    time_ = VirtualTime()
+    result = measure(HoldingEncoder(time_, hold=2), time_, 60, 30)
+    assert (result["held_max"], result["late_frames"], result["frames_out"]) == (2, 58, 60), result
+    time_ = VirtualTime()
+    assert measure(HoldingEncoder(time_, call_s=0.040), time_, 60, 30)["late_frames"] == 60
+    time_ = VirtualTime()
+    assert measure(HoldingEncoder(time_, call_s=0.020), time_, 60, 30)["late_frames"] == 0
+    time_ = VirtualTime()
+    assert measure(HoldingEncoder(time_, call_s=0.020), time_, 60, 60)["late_frames"] == 60
+
+
+def test_t_cap_242_measure_rate_with_an_encode_that_raises():
+    """T-CAP-242: an `encode` that raises at its tenth call gives `failure` `RuntimeError` and `frames_in` 9; no
+    exception comes out."""
+    time_ = VirtualTime()
+    result = measure(HoldingEncoder(time_, fail_at=10), time_, 60, 30)
+    assert (result["failure"], result["frames_in"]) == ("RuntimeError", 9), result
+
+
+@pytest.mark.capture_timing  # real time: children, a limit of 1 s plus the kill
+def test_t_cap_243_the_rate_child_hangs_raises_or_crashes():
+    """T-CAP-243, 22.7 item 10: a fake opener whose encoder hangs, with a limit of 1 s: the call returns within
+    1 s + 2 s with `timed-out`. A fake opener that raises: `open_error` `RuntimeError` and no measured row. A fake
+    opener that ends its process with code 3: `crashed` with `exit_code` 3. No child is left."""
+    encoder = product(ENCODER_MODULE)
+    before = descendants()
+    t0 = time.perf_counter()
+    result = encoder.check_quick_sync_rate("NV12", 1280, 720, limit_s=1.0, opener=fakes.opener_hangs)
+    seconds = time.perf_counter() - t0
+    assert seconds <= 1.0 + 2.0, f"the rate check returned after {seconds:.2f} s"
+    assert (result["failure"], result["rows"]) == ("timed-out", {}), result
+    result = encoder.check_quick_sync_rate("NV12", 1280, 720, opener=fakes.opener_raises)
+    assert (result["failure"], result["open_error"], result["rows"]) == (None, "RuntimeError", {}), result
+    result = encoder.check_quick_sync_rate("NV12", 1280, 720, opener=fakes.opener_exits_3)
+    assert (result["failure"], result["exit_code"]) == ("crashed", 3), result
+    assert_no_new_child(before)
+
+
+@pytest.mark.capture_timing  # the real encode in a child: about 5 s on the development machine
+def test_t_cap_244_the_real_rate_check_of_one_case():
+    """T-CAP-244, 22.7 item 10: the real `check_quick_sync_rate("NV12", 1280, 720)`. Either Quick Sync does not open
+    here (`open_error`), or the three rows have all frames out, at most one frame held, and no failure."""
+    before = descendants()
+    result = product(ENCODER_MODULE).check_quick_sync_rate("NV12", 1280, 720)
+    assert result["failure"] is None, result
+    if result["open_error"] is None:
+        assert set(result["rows"]) == {"30", "60", "max"}, result
+        for row in result["rows"].values():
+            assert row["failure"] is None and row["frames_out"] == row["frames_in"] > 0, row
+            assert row["held_max"] <= 1, row
+    assert_no_new_child(before)

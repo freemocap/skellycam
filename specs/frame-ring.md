@@ -780,7 +780,10 @@ at 1080p, one thread; 3.17 and 7.11 ms with 8 processes at the same time
   [D N:80].
 - The BGR ring needs only a colour conversion [D N:57].
 - With Quick Sync, the conversion to BGR runs only when the BGR ring was requested, as ring work
-  that can be skipped [D N:84].
+  that can be skipped [D N:84]. Quick Sync is out of live capture until phase 8, the stage that removes
+  the lockstep gate [U Q1140] ([ADR-QT8V](../decisions/entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); [`windows-capture.md`](windows-capture.md)
+  13.2): until then each raw frame takes the `cv2.imencode` case, and the Quick Sync case below is the rule of
+  that later stage. The decode stage keeps its raw input (T-RING-47).
 - With `cv2.imencode`, the conversion runs on the path of the recorder for each frame, because that
   encoder takes BGR [D N:84].
 - The path of the recorder uses the own buffers of the camera process. Each ring gets a copy.
@@ -1245,8 +1248,9 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     T-RING-35 (arm64 CI) yet.
 68. The user decided on 2026-11-19 to add the arm64 CI job now ([ADR-7DE6](../decisions/entries/7DE6-arm64-ci-job-for-the-portable-frame-ring-tests.md)).
     The workflow `.github/workflows/ring-arm64.yml` has one job, `ring-portable`, on
-    `ubuntu-24.04-arm`. It runs on each push to `dom/native-jpeg` or `dom/integration`
-    ([ADR-S1DJ](../decisions/entries/S1DJ-decisions-of-the-user-on-the-ci-lane.md), Q915) that
+    `ubuntu-24.04-arm`. It runs on each push to the product branch `dom/native-jpeg`
+    ([ADR-S1DJ](../decisions/entries/S1DJ-decisions-of-the-user-on-the-ci-lane.md), Q915; the name:
+    [ADR-V7TV](../decisions/entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md)) that
     changes the ring, its tests, this spec, `pyproject.toml`, `uv.lock` or the workflow file, and by
     hand. It has no `pull_request` trigger. It installs uv `0.13.7`, the uv of the workflows
     (ADR-S1DJ, Q854), Python 3.13.18 and the `dev` group as `test.yml` does. It runs

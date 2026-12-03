@@ -4,7 +4,7 @@
 [`specs/recorder.md#0-how-to-read-this-spec`](../../specs/recorder.md#0-how-to-read-this-spec),
 [`specs/recorder.md#66-the-manifest`](../../specs/recorder.md#66-the-manifest),
 [`specs/recorder.md#122-test-list`](../../specs/recorder.md#122-test-list),
-[`specs/recorder.md#123-conformance-check-against-skellyfileformat`](../../specs/recorder.md#123-conformance-check-against-skellyfileformat),
+[`specs/recorder.md#123-conformance-check-against-skellyspecs`](../../specs/recorder.md#123-conformance-check-against-skellyspecs),
 [`specs/recorder.md#13-proposed-format-changes-one-list-for-the-recorder-and-the-player`](../../specs/recorder.md#13-proposed-format-changes-one-list-for-the-recorder-and-the-player),
 [`specs/player.md#0-how-to-read-this-spec`](../../specs/player.md#0-how-to-read-this-spec),
 [`specs/player.md#62-the-manifest`](../../specs/player.md#62-the-manifest),

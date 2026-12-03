@@ -6,7 +6,7 @@ name: Capture
 # with fake rings (specs/preview.md section 9.4, P7).
 on:
   push:
-    branches: [dom/native-jpeg, dom/integration]
+    branches: [dom/native-jpeg]
     paths:
       - "skellycam/core/camera/**"
       - "skellycam/core/camera_group/**"

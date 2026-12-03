@@ -357,3 +357,13 @@ def run_in_thread(target, *args):
     thread = threading.Thread(target=body, daemon=True)
     thread.start()
     return thread, box
+
+
+OLD_FIELD = "skellyfileformat"  # the first member name before the format was renamed (recorder.md 6.10)
+
+
+def old_name_take(folder, runs, monkeypatch, *, frames=20, **kwargs):
+    """A take written through the old code path: the writer with `FORMAT_FIELD` set to the old name (6.10)."""
+    with monkeypatch.context() as patch:
+        patch.setattr(rec_module("folder_files"), "FORMAT_FIELD", OLD_FIELD)
+        return simple_take(folder, runs, frames=frames, **kwargs)

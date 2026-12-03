@@ -1028,6 +1028,51 @@ def _quick_sync(stops):
                 exit_code=check.exit_code), None
 
 
+def _quick_sync_rate(rows, stops):
+    """3.6.2 [U Q1146]: the rate rows of full, one bounded product call for each case (cap 22.7 item 10), on a thread,
+    so that a cancel stops the wait at once (9.3); a rate child then ends at its own limit. The rows of a case that
+    did not end stay None: `_fill` gives them the stop. Returns the stop."""
+    from skellycam.core.camera.capture import encoder
+
+    done = []
+
+    def work():
+        for case in catalog.QUICK_SYNC_RATE_CASES:
+            if stops.cause() is not None:
+                return
+            done.append((case, encoder.check_quick_sync_rate(*case)))
+    thread = threading.Thread(target=work, name="certify quick sync rate", daemon=True)
+    thread.start()
+    while thread.is_alive() and stops.cause() is None:
+        thread.join(0.05)
+    for case, result in list(done):
+        rows.update(_rate_rows(case, result))
+    return stops.cause()
+
+
+def _rate_rows(case, result) -> dict:
+    """3.6.2: the three rows of one case from the answer of `check_quick_sync_rate`."""
+    out = {}
+    for (key, _), name in zip(catalog.QUICK_SYNC_RATE_SUFFIXES, catalog.quick_sync_rate_names(case)):
+        paced = key != "max"
+        numbers = result["rows"].get(key)
+        if result["failure"]:  # a hang, a crash or an error of the child call
+            out[name] = _row(name, "fail" if paced else "not-run", result["failure"], exit_code=result["exit_code"])
+        elif numbers is None:  # the open raised: no Quick Sync here
+            out[name] = _row(name, "not-run", "no-quick-sync", failure=result["open_error"])
+        else:
+            numbers = {k: v for k, v in numbers.items() if v is not None or k != "failure"}
+            if "failure" in numbers:
+                out[name] = _row(name, "fail" if paced else "not-run", numbers["failure"], **numbers)
+            elif not paced:
+                out[name] = _row(name, "record-only", None, **numbers)
+            elif numbers["late_frames"] <= catalog.QUICK_SYNC_LATE_MAX:
+                out[name] = _row(name, "pass", None, **numbers)
+            else:
+                out[name] = _row(name, "fail", "frames-late", **numbers)
+    return out
+
+
 def _detect_row(devices, seconds):
     return dict(name="detect", result="pass", reason=None,
                 numbers=dict(seconds=round(seconds, 2), cameras=sum(1 for d in devices if not d.virtual),
@@ -1155,6 +1200,9 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if catalog.QUICK_SYNC in rows and stop is None:  # 3.6.2 [U Q879]: also with no camera and after a failed detect
         reporter.send("running", rows, step=catalog.QUICK_SYNC)
         rows[catalog.QUICK_SYNC], stop = _quick_sync(stops)
+    if catalog.QUICK_SYNC_RATE[0] in rows and stop is None:  # 3.6.2 [U Q1146]: full, each system, also with no camera
+        reporter.send("running", rows, step=catalog.QUICK_SYNC_RATE[0])
+        stop = _quick_sync_rate(rows, stops)
     units = [Unit(label=c["label"], camera_id=c["raw"].camera_id, index=c["raw"].index, base=c["base"],
                   module=c["module"], device=c["raw"]) for c in context.units]
     facts = dict(touched=[], before={}, release={}, prior={})

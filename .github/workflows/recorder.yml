@@ -7,7 +7,7 @@ name: Recorder
 # (SKELLYCAM_NO_SKIP, unix-capture.md 4.11). The tests with the marker `pace` run in their own step (Q619).
 on:
   push:
-    branches: [dom/recorder, dom/integration]
+    branches: [dom/native-jpeg]
     paths:
       - "skellycam/core/take_recorder/**"
       - "skellycam/tests/take_recorder/**"
@@ -28,8 +28,8 @@ env:
   # unix-capture.md 4.11 [ADR-HQE5]: a skipped connection test fails the run (a module skip hid them on Linux).
   SKELLYCAM_NO_SKIP: skellycam/tests/take_recorder/test_connection.py
   # T-REC-37 exports the conformance tests of this commit (specs/recorder.md section 12.3).
-  SKELLYFILEFORMAT_DIR: ${{ github.workspace }}/.skellyfileformat
-  SKELLYFILEFORMAT_COMMIT: 24949df6c22093336c30b279c396ef593648de1e
+  SKELLYSPECS_DIR: ${{ github.workspace }}/.skellyspecs
+  SKELLYSPECS_COMMIT: cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd
 
 jobs:
   recorder-windows:
@@ -40,13 +40,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
-      - name: Check out skellyfileformat for T-REC-37
+      - name: Check out skellyspecs for T-REC-37
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: domisjustanumber/skellyfileformat
-          ref: ${{ env.SKELLYFILEFORMAT_COMMIT }}
-          path: .skellyfileformat
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
           persist-credentials: false
 
       - name: Install uv
@@ -104,13 +104,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
-      - name: Check out skellyfileformat for T-REC-37
+      - name: Check out skellyspecs for T-REC-37
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: domisjustanumber/skellyfileformat
-          ref: ${{ env.SKELLYFILEFORMAT_COMMIT }}
-          path: .skellyfileformat
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
           persist-credentials: false
 
       - name: Install uv
@@ -163,13 +163,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
-      - name: Check out skellyfileformat for T-REC-37
+      - name: Check out skellyspecs for T-REC-37
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: domisjustanumber/skellyfileformat
-          ref: ${{ env.SKELLYFILEFORMAT_COMMIT }}
-          path: .skellyfileformat
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
           persist-credentials: false
 
       - name: Install uv

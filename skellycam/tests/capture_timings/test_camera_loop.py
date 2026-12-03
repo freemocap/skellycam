@@ -303,18 +303,17 @@ def test_t_tim_23_the_clock_reads_of_each_frame(monkeypatch, tmp_path):
 
 
 def test_t_tim_23_the_clock_reads_of_a_raw_camera(monkeypatch, tmp_path):
-    """T-TIM-23 for a YUY2 camera with Quick Sync (5.3, 5.4 [ZEK6 11]): the limit counts the frames that the loop
-    takes. The fake Quick Sync encoder holds one frame, so the first frame gives no ring frame. One `jpeg_encode`
-    sample for each taken frame; at most 10 reads for each taken frame, with the hashes and a take."""
+    """T-TIM-23 for a YUY2 camera with the `cv2` encoder (5.3, 5.4 [ZEK6 11, U Q1144]): the limit counts the frames
+    that the loop takes. The encoder holds no frame, so each pass gives its ring frame (no held pass; before
+    2026-12-02 the fake Quick Sync encoder held the first frame). One `jpeg_encode` sample for each taken frame; at
+    most 10 reads in each pass, with the hashes and a take."""
     from skellycam.core.camera.capture import encoder as encoder_module
-    from skellycam.tests.capture.uncompressed import QuickSyncFake
 
     clock = VClock()
     source = ScriptSource(clock, raw=True, timing_steps=timings().MEDIA_FOUNDATION_STEPS)
     loop = make_loop(monkeypatch, clock, source)
-    QuickSyncFake(monkeypatch, available=True)
     loop.raw_format, loop.full_range = "YUY2", False
-    loop.encoder = encoder_module.FrameEncoder("YUY2", 640, 480, False, True)
+    loop.encoder = encoder_module.FrameEncoder("YUY2", 640, 480, False)
     switch_on(loop)
     start_take(loop, tmp_path)
     loop._arm_hashes("recording")
@@ -326,8 +325,8 @@ def test_t_tim_23_the_clock_reads_of_a_raw_camera(monkeypatch, tmp_path):
         loop._pass()
         passes.append((sum(ident == me for ident in reads) - before, loop.gate_count - ring_before))
     taken = source.frames - taken
-    assert taken == 11 and passes[0] == (4, 0), (taken, passes)  # Quick Sync holds the first frame: 4 reads
-    assert all(0 < count <= 10 for count, out in passes[1:]) and all(out == 1 for _, out in passes[1:]), passes
+    assert taken == 10 and len(passes) == 10, (taken, passes)  # no held pass
+    assert all(0 < count <= 10 and out == 1 for count, out in passes), passes
     end_take(loop)
     window = summary(loop)
     assert window["steps"]["jpeg_encode"]["n"] == taken
