@@ -808,7 +808,7 @@ async def test_t_cap_199_the_lifespan_starts_the_notifier_and_stops_it_before_th
 
 
 # ---------------------------------------------------------------------------
-# T-CAP-245 to T-CAP-260: the hung camera (7.6 items 3, 12 and 16 to 19; ADR-BFP7, ADR-K9S3)
+# T-CAP-245 to T-CAP-265: the hung camera (7.6 items 3, 12 and 16 to 19; ADR-BFP7, ADR-K9S3)
 # ---------------------------------------------------------------------------
 # The router endpoint and the manager run on one event loop (the lock binds to it): the async tests call the endpoint
 # function and the manager directly. The detection is a stand-in; a group is a stand-in with no camera process.
@@ -961,7 +961,9 @@ async def _detect(ns, new_only=False, user=True):
     request = Request({"type": "http", "method": "POST", "path": "/camera/detect", "headers": [], "query_string": b"",
                        "scheme": "http", "server": ("test", 80), "root_path": "", "app": None})
     try:
-        answer = await ns.router.cameras_detect_endpoint(request, new_only=new_only, user_act=user)
+        # the automatic call leaves `user_act` out: the default of the endpoint must be the automatic meaning
+        flags = dict(user_act=True) if user else {}
+        answer = await ns.router.cameras_detect_endpoint(request, new_only=new_only, **flags)
     except HTTPException as error:
         return error.status_code, {}
     return 200, {camera.camera_id: camera for camera in answer.cameras}
@@ -1299,8 +1301,9 @@ async def test_t_cap_252_an_apply_never_opens_a_hung_camera(hung_setup):
 
 
 async def test_t_cap_253_no_deadlock_on_the_detection_lock(hung_setup):
-    """T-CAP-253, 7.6 item 12 [U Q1158] [K9S3 7]: an apply and a rescan, a rescan and an apply detection, a Detect and
-    a rescan, a Detect and an apply each wait only for the other's detection; a rescan does not wait for an open."""
+    """T-CAP-253, 7.6 item 12 [U Q1158] [K9S3 7] [31CX 6]: an apply and a rescan, a rescan and an apply detection, a Detect
+    and a rescan, a Detect and an apply each wait only for the other's detection; an apply that waited needs no
+    detection of its own; a rescan does not wait for an open."""
     ns = hung_setup
     a, n = _camera("a"), _camera("n")
     rescan = lambda: _detect(ns, new_only=True)  # noqa: E731
@@ -1330,7 +1333,8 @@ async def test_t_cap_253_no_deadlock_on_the_detection_lock(hung_setup):
         results = await asyncio.wait_for(asyncio.gather(one, two), LIMIT_S)
         assert waited, (first, second)
         assert [result[0] for result in results] == [200, 200], results
-        assert len(detection.passes()) == 2, "each runs its own detection, one at a time"
+        # an apply that waited checks the stored result under the lock: it uses the detection it waited for [U Q1165]
+        assert len(detection.passes()) == (1 if second is apply else 2), "one detection at a time"
         assert not any(call["locked"] is False for call in detection.passes())
         assert not ns.manager.detect_lock.locked()
 
@@ -1577,7 +1581,7 @@ async def test_t_cap_260_each_exit_of_an_apply_clears_its_flag(hung_setup, tmp_p
 
 
 async def test_t_cap_261_an_automatic_detect_holds_each_held_camera(hung_setup):
-    """T-CAP-261, 7.6 items 13, 17 and 18 [U Q1161] [K9S3 10] (review finding 1): a Detect with no `user_act` (the
+    """T-CAP-261, 7.6 items 13, 17 and 18 [U Q1161] [31CX 6] (review finding 1): a Detect with no `user_act` (the
     effect of a UI that finds an empty list) holds each held camera, with the stored rows of the held cameras as
     `known`; a released camera stays released. The Detect of the user holds only the hung cameras and reads it."""
     ns = hung_setup
@@ -1597,7 +1601,8 @@ async def test_t_cap_261_an_automatic_detect_holds_each_held_camera(hung_setup):
     assert ns.manager.released_camera_ids == {r.camera_id}, "no automatic read of a released camera"
     status, rows = await _detect(ns, user=True)
     call = detection.passes()[-1]
-    assert status == 200 and call["hold"] == {b.camera_id} and call["known"] is None
+    assert status == 200 and call["hold"] == {a.camera_id, b.camera_id}, "the hung camera and the open camera [U Q1165]"
+    assert set(call["known"]) == {a.camera_id}
     assert rows[r.camera_id].modes_read and not ns.manager.released_camera_ids
 
 
@@ -1629,3 +1634,120 @@ async def test_t_cap_262_a_cancelled_rescan_keeps_the_hang(hung_setup):
     ns.manager.device_changed()
     status, rows = await _detect(ns, new_only=True)
     assert status == 200 and b.camera_id in detection.passes()[-1]["hold"] and rows[b.camera_id].hung
+
+
+def _kept(kwargs, *cameras):
+    """As `_listed`, and as the backend: a camera of `known` whose modes were read keeps that row (a copy)."""
+    known = kwargs.get("known") or {}
+    return [known[camera.camera_id].model_copy() if camera.camera_id in known and known[camera.camera_id].modes_read
+            else row for camera, row in zip(cameras, _listed(kwargs, *cameras))]
+
+
+async def test_t_cap_263_no_detection_reads_an_open_camera(hung_setup):
+    """T-CAP-263, 7.6 items 13, 17 and 19 [U Q1165] [31CX 6]: each detection holds each camera that is open in a
+    group and passes its stored row. A camera of a group that is `failed` or `dead` is not open: a Detect of the user
+    reads it (13D4 13). An open camera with no stored modes is not read: its row has `modes_read` and `needs_detect`
+    false. The row of an open camera after a Detect is its stored row."""
+    ns = hung_setup
+    a, o, f, d, b, n = (_camera(name) for name in "aofdbn")
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _kept(kwargs, a, o, f, d, b, n)))
+    group = await _group(ns, a, o, f, d)
+    statuses = group.cameras.orchestrator.camera_statuses
+    statuses[f.camera_id].state, statuses[d.camera_id].state = "failed", "dead"
+    stored = ns.manager.detected_cameras
+    stored[a.camera_id] = stored[a.camera_id].model_copy(update={"usb_link": "USB 3"})  # a mark of the stored row
+    stored[o.camera_id] = stored[o.camera_id].model_copy(update={"modes_read": False, "needs_detect": True})
+    stored_a = stored[a.camera_id].model_dump()
+    ns.manager.hung_camera_ids.add(b.camera_id)
+    status, rows = await _detect(ns, user=True)
+    call = detection.passes()[-1]
+    assert status == 200 and call["hold"] == {a.camera_id, o.camera_id, b.camera_id}, call["hold"]
+    assert set(call["known"]) == {a.camera_id, o.camera_id}, "the stored rows of the open cameras"
+    assert rows[a.camera_id].model_dump() == stored_a, "the row of an open camera is unchanged"
+    assert (rows[o.camera_id].modes_read, rows[o.camera_id].needs_detect, rows[o.camera_id].hung) == (False,) * 3
+    assert all(rows[c.camera_id].modes_read for c in (f, d, n)), "a failed or dead camera of a group is read"
+    assert rows[b.camera_id].hung and not rows[b.camera_id].modes_read
+    for name, run in (("automatic", lambda: _detect(ns, user=False)), ("rescan", lambda: _detect(ns, new_only=True))):
+        ns.manager.device_changed()
+        status, rows = await run()
+        assert status == 200 and {a.camera_id, o.camera_id} <= detection.passes()[-1]["hold"], name
+        assert rows[a.camera_id].model_dump() == stored_a, name
+    ns.manager.detected_cameras.pop(n.camera_id)
+    assert (await _apply(ns, a, n))[0] == 200
+    assert {a.camera_id, o.camera_id} <= detection.passes()[-1]["hold"], "the detection of an apply"
+
+
+async def test_t_cap_264_an_open_or_a_close_during_a_detect(hung_setup):
+    """T-CAP-264, 7.6 items 12 and 17 [U Q1165] [31CX 6]: an apply takes the lock also with no detection, so no
+    camera opens while a detection runs; the hold of a pass is the state at its start; a camera that an apply opens
+    is held from then until the apply ends; a camera that closes during a pass keeps its stored row in that pass."""
+    ns = hung_setup
+    a, m, p = _camera("a"), _camera("m"), _camera("p")
+    gate = threading.Event()
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _kept(kwargs, a, m, p), gate=gate))
+    group = await _group(ns, a)
+    ns.manager.detected_cameras.update({c.camera_id: c.model_copy(update={"modes_read": True}) for c in (m, p)})
+    ns.opened.clear()
+    detecting = asyncio.create_task(_detect(ns))
+    await _until(detection.started)
+    applying = asyncio.create_task(_apply(ns, a, m))
+    await asyncio.sleep(0.05)
+    assert not ns.opened and not applying.done(), "no open while a detection runs"
+    gate.set()
+    status, rows = await asyncio.wait_for(detecting, LIMIT_S)
+    assert status == 200 and detection.passes()[0]["hold"] == {a.camera_id}, "the state at the start of the pass"
+    assert (await asyncio.wait_for(applying, LIMIT_S))[0] == 200
+    assert ns.opened == [(m.camera_id, False)] and ns.manager.opening_camera_ids == set()
+
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _kept(kwargs, a, m, p)))
+    group.hold_open = threading.Event()
+    applying = asyncio.create_task(_apply(ns, a, m, p))
+    for _ in range(500):
+        if p.camera_id in dict(ns.opened):
+            break
+        await asyncio.sleep(0.01)
+    assert p.camera_id not in group.cameras.orchestrator.camera_statuses, "the open runs"
+    status, _ = await _detect(ns)
+    assert status == 200 and p.camera_id in detection.passes()[-1]["hold"], "a camera that an apply opens is held"
+    group.hold_open.set()
+    assert (await asyncio.wait_for(applying, LIMIT_S))[0] == 200 and ns.manager.opening_camera_ids == set()
+    group.hold_open = None
+
+    gate = threading.Event()
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _kept(kwargs, a, m, p), gate=gate))
+    detecting = asyncio.create_task(_detect(ns))
+    await _until(detection.started)
+    group.cameras.orchestrator.camera_statuses.pop(a.camera_id)  # the close of A during the pass
+    group.configs.pop(a.camera_id)
+    gate.set()
+    status, rows = await asyncio.wait_for(detecting, LIMIT_S)
+    assert status == 200 and a.camera_id in detection.passes()[0]["hold"] and rows[a.camera_id].modes_read
+    status, _ = await _detect(ns)
+    assert status == 200 and a.camera_id not in detection.passes()[-1]["hold"], "the next Detect reads it"
+
+
+async def test_t_cap_265_a_hung_camera_of_a_group_is_never_opened(hung_setup):
+    """T-CAP-265, 7.6 items 17 and 19 [U Q1165] [31CX 6]: the one path to a camera in both `hung_camera_ids` and the
+    configs of a group: a `failed` camera of a group that hangs in a Detect of the user. "Update Cameras" does not
+    pass it to the group: it stays closed with a `camera_hung` warning."""
+    ns = hung_setup
+    a, f = _camera("a"), _camera("f")
+    ns.use(Detection(ns.manager, lambda k, kwargs: _raise(_hang(f)) if k == 0 else _listed(kwargs, a, f)))
+    group = await _group(ns, a, f)
+    group.cameras.orchestrator.camera_statuses[f.camera_id].state = "failed"
+    status, rows = await _detect(ns)
+    assert status == 200 and rows[f.camera_id].hung and f.camera_id in group.configs
+    applied = []
+    apply = group.apply
+
+    async def recorded(configs, retry):
+        applied.append((set(configs), set(retry)))
+        return await apply(configs, retry)
+    group.apply = recorded
+    status, warnings = await _apply(ns, a, f, retry=[f.camera_id])
+    assert status == 200 and [w["camera_ids"] for w in warnings if w["kind"] == "camera_hung"] == [[f.camera_id]]
+    assert f.camera_id not in applied[-1][0], "the group never gets the hung camera"
+
+
+def _raise(error):
+    raise error
