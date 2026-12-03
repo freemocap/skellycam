@@ -120,10 +120,20 @@ test('T-REQ-128 the camera list scrolls inside the sidebar; the header and its b
     });
 });
 
-/** Each row, scrolled into view in turn: its box, the settings button and the hit test at its centre, the name, and
- * each chip. */
+/** Each row, scrolled into view in turn: its box, the settings button and the hit test at its centre, the name (with
+ * the width of it that shows: its box inside each box that clips it), and each chip. */
 const rowGeometry = (page: Page) => page.evaluate(() => {
     const box = (e: Element) => { const b = e.getBoundingClientRect(); return {left: b.left, top: b.top, right: b.right, bottom: b.bottom}; };
+    const shownWidth = (el: Element) => {
+        let {left, top, right, bottom} = box(el);
+        for (let e = el.parentElement; e; e = e.parentElement) {
+            const c = getComputedStyle(e);
+            if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+            const b = e.getBoundingClientRect();
+            [left, top, right, bottom] = [Math.max(left, b.left), Math.max(top, b.top), Math.min(right, b.right), Math.min(bottom, b.bottom)];
+        }
+        return right - left > 0.5 && bottom - top > 0.5 ? right - left : 0;
+    };
     return {
         panel: box(document.querySelector('.camera-config-sidebar-panel')!),
         rows: [...document.querySelectorAll('.camera-item-row')].map(row => {
@@ -135,7 +145,7 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
             return {
                 row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
-                name: {...box(name), text: (name.textContent ?? '').trim()},
+                name: {...box(name), text: (name.textContent ?? '').trim(), shown: shownWidth(name)},
                 chips: [...row.querySelectorAll('.camera-config-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
                                                                                   cut: c.scrollWidth > c.clientWidth + 0.5})),
             };
@@ -168,9 +178,9 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
                     if (!inside(c, r.row) || !inside(c, g.panel) || c.cut) faults.push(`${at}: the chip "${c.text}" (${fmt(c)}) overflows or is cut`);
                     if (overlap(c, r.name)) faults.push(`${at}: the chip "${c.text}" covers the name`);
                 }
-                // the name stays readable at these widths: at least 40 px of it shows (about five characters; the number
-                // "Cam <n>" keeps its room, Q1157), and the button covers none of it
-                if (r.name.right - r.name.left < 40) faults.push(`${at}: the name "${r.name.text}" shows only ${Math.round(r.name.right - r.name.left)} px`);
+                // the name stays readable at these widths: at least 40 px of it shows to the user (about four characters;
+                // the number "Cam <n>" keeps its room, Q1157), and the button covers none of it
+                if (r.name.shown < 40) faults.push(`${at}: the name "${r.name.text}" shows only ${r.name.shown.toFixed(1)} px`);
                 if (overlap(r.name, r.gear) || !inside(r.name, r.row)) faults.push(`${at}: the name "${r.name.text}" is covered by the settings button or leaves the row`);
             });
             // at normal widths the names line up in a column, as in the row the user approved (the number "Cam <n>" is at least 40 px wide)
@@ -232,11 +242,22 @@ test('T-REQ-130 the boxes "Connecting...", "Service Unavailable" and "Connect Ca
     });
 });
 
-/** The name of rows 0 to 3: its text, left edge, title and whether it is cut. */
+/** The number and the name of rows 0 to 3: the text, left edge, title, whether it is cut, and the width of it that
+ * shows (its box inside each box that clips it). */
 const shownTexts = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.camera-item-row')].slice(0, 4).map(row => {
-    const el = row.querySelector('.camera-settings-button > div:first-child p.text-white')!;
-    return {name: {text: (el.textContent ?? '').trim(), left: el.getBoundingClientRect().left,
-                   cut: el.scrollWidth > el.clientWidth, title: el.getAttribute('title')}};
+    const shown = (el: Element) => {
+        let {left, top, right, bottom} = el.getBoundingClientRect();
+        for (let e = el.parentElement; e; e = e.parentElement) {
+            const c = getComputedStyle(e);
+            if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+            const b = e.getBoundingClientRect();
+            [left, top, right, bottom] = [Math.max(left, b.left), Math.max(top, b.top), Math.min(right, b.right), Math.min(bottom, b.bottom)];
+        }
+        return {text: (el.textContent ?? '').trim(), left: el.getBoundingClientRect().left, cut: el.scrollWidth > el.clientWidth,
+                title: el.getAttribute('title'), width: right - left > 0.5 && bottom - top > 0.5 ? right - left : 0};
+    };
+    return {number: shown(row.querySelector('.camera-settings-button > div:first-child p.text-gray')!),
+            name: shown(row.querySelector('.camera-settings-button > div:first-child p.text-white')!)};
 }));
 
 test('T-REQ-129 at the default sidebar (24 %) the names line up at 1280 px and are not cut; the title has the full label', async () => {
@@ -254,6 +275,7 @@ test('T-REQ-129 at the default sidebar (24 %) the names line up at 1280 px and a
                 // the full label: a hover shows the whole name also when the row cuts or drops it
                 if (r.name.title !== `Camera ${i} · ${r.name.text.replace(/^·\s*/, '')}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.name.title)}, not "Camera ${i} · " and the full name`);
                 if (width === 1280 && r.name.cut) faults.push(`${at}: the name is cut`);
+                if (width === 800 && !(r.name.width > r.number.width)) faults.push(`${at}: the number shows ${Math.round(r.number.width)} px, the name only ${Math.round(r.name.width)} px`);
             });
             if (width === 1280) {
                 const lefts = rows.map(r => r.name.left);
@@ -316,8 +338,9 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
                 if (r.number.text !== `Cam ${i}` || r.number.cut || Math.abs(r.number.visible - r.number.width) > 0.5) faults.push(`${at}: the number "${r.number.text}" shows ${r.number.visible.toFixed(1)} of ${r.number.width.toFixed(1)} px${r.number.cut ? ', cut' : ''}, not "Cam ${i}" in full`);
                 // the name shows at least NAME_MIN px (an ellipsis ends a cut name), or nothing of it shows
                 if (r.name.visible > 0 && r.name.visible < NAME_MIN - 0.5) faults.push(`${at}: only ${r.name.visible.toFixed(1)} px of the name show`);
-                // what shows is on one line: a second line is a line height (14 px) lower; the margin is half of it
-                if (r.name.visible > 0 && Math.abs(r.name.middle - r.number.middle) > 7) faults.push(`${at}: the name is ${(r.name.middle - r.number.middle).toFixed(1)} px below the number, not on its line`);
+                // what shows is on one line: the middles of the two texts (the font sizes differ, the middles do not;
+                // 0.5 px measured on one line, 13.5 px on a second line)
+                if (r.name.visible > 0 && Math.abs(r.name.middle - r.number.middle) > 1.5) faults.push(`${at}: the name is ${(r.name.middle - r.number.middle).toFixed(1)} px below the number, not on its line`);
                 if (r.title !== `Camera ${i} · ${name}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.title)}, not "Camera ${i} · ${name}"`);
                 if (width === 1280 && i !== 4 && (r.name.cut || r.name.visible === 0)) faults.push(`${at}: the name does not show in full`);
             });
