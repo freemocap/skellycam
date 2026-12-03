@@ -1651,7 +1651,8 @@ first-read wait of its backend (about 1 s on Windows; the Kiyo Pro was measured 
   that fails for a reason that does not depend on the pace (for example a camera process that gives no
   answer, or wrong ring data) blocks [ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md).
   The `pace` tests: the times of T-UNX-26, the sample-minus-arrival value of T-UNX-76, the close time of
-  the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, and the rows of the gaps of
+  the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, the writer p99 after the reader
+  kill of T-RING-36 (Q960 [ADR-TG83](../decisions/entries/TG83-decision-of-the-user-on-the-t-ring-36-writer-p99.md)), and the rows of the gaps of
   the slow stop (`test_a_slow_stop_has_a_gap_only_on_the_last_row`), and the `give` waits of the short stall of
   T-REC-STALL (`test_t_rec_stall_short_has_no_give_wait`, Q905 [ADR-P3EZ](../decisions/entries/P3EZ-decision-of-the-user-on-the-give-wait-check-of-the-short-stall-test.md)), and the waits, the read count and the log lines of the slow holder of the status locks
   (`test_a_live_but_slow_holder_waits_once_and_logs_one_line`, Q917 [ADR-N7ZR](../decisions/entries/N7ZR-decisions-of-the-user-on-the-test-workflow-and-the-slow-holder-test.md)). The `give` waits of T-REC-36

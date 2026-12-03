@@ -102,6 +102,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [Q36X](entries/Q36X-choices-of-the-rename-to-dom-native-jpeg.md) | Choices of the rename lane: no `dom/player` or `dom/recorder` trigger, the `player-macos` condition, CI sentences of the specs, the merge tree | none | proposed |
 | [XCX0](entries/XCX0-choices-of-the-format-sync-to-skellyspecs.md) | Choices of the format sync to skellyspecs: checkout paths, the NV12 row, `FORMAT_FIELD`, the 409 text, the converter | `recorder` | proposed |
 | [E30T](entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md) | Choices of the Quick Sync lane: `FrameEncoder` with no Quick Sync, the twelve rate rows of full certify, the late frame, `no-quick-sync`, one child per case | none | proposed |
+| [2S74](entries/2S74-choices-of-the-flaky-tests-lane.md) | Flaky tests: T-RING-15 and T-RING-42 trace in a child process; T-PLAY-41 waits for a drawn tile; T-RING-36 split; T-RING-12 not changed | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

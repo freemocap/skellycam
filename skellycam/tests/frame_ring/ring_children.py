@@ -12,6 +12,7 @@ CHILD_DEADLINE_S = 60.0  # each child that waits to be killed ends by itself aft
 from skellycam.tests.frame_ring.ring_spec import (
     arrival_for,
     as_bytes,
+    bgr_payload,
     lap_payload,
     open_raw,
     paced_payload,
@@ -19,6 +20,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     raw_head,
     ring,
     ring_payload,
+    synthetic_payload,
     write_kwargs,
 )
 
@@ -169,6 +171,41 @@ def paced_writer(name, payload_size, fps, stop, ready, shape=None):
             delay = start + k * period - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
+    finally:
+        writer.close()
+
+
+def traced_writes(name, bgr, results):
+    """T-RING-15 and T-RING-42: 10 warm-up writes, then `tracemalloc` over 1,000 writes of preallocated payloads.
+    Gives the worst peak above the start of a write, the memory that stays and the count of threads.
+
+    A process of its own: `tracemalloc` counts the blocks of each thread of a process. In the test process, a
+    heartbeat thread that an earlier test left running added its blocks to the peak of a write (ADR-2S74).
+    """
+    import threading
+    import tracemalloc
+
+    writer = ring().FrameRingWriter.attach(name)
+    try:
+        payloads = [bgr_payload(k) if bgr else synthetic_payload(k, 200_000 + k) for k in range(8)]
+        arguments = [write_kwargs(k) for k in range(1010)]
+        for k in range(10):  # warm-up: first-touch pages, caches
+            writer.write(payloads[k % 8], **arguments[k])
+        worst = 0
+        tracemalloc.start()
+        try:
+            start = tracemalloc.get_traced_memory()[0]
+            for k in range(10, 1010):
+                payload = payloads[k % 8]
+                kwargs = arguments[k]
+                tracemalloc.reset_peak()
+                before = tracemalloc.get_traced_memory()[0]
+                writer.write(payload, **kwargs)
+                worst = max(worst, tracemalloc.get_traced_memory()[1] - before)
+            kept = tracemalloc.get_traced_memory()[0] - start
+        finally:
+            tracemalloc.stop()
+        results.put((worst, kept, threading.active_count()))
     finally:
         writer.close()
 

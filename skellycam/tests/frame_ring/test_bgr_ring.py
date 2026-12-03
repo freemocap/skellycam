@@ -14,12 +14,12 @@ child processes (ring_children.py) and the raw ring (ring_spec.RawRing) are shar
 import random
 import threading
 import time
-import tracemalloc
 
 import numpy as np
 import pytest
 
 from skellycam.tests.frame_ring import ring_children
+from skellycam.tests.pace import margin
 from skellycam.tests.frame_ring.ring_spec import (
     KILL_TRIALS,
     LAP_SECONDS,
@@ -330,12 +330,10 @@ def test_t_ring_36_writer_killed(cleanup, spawn, procs):
     assert hits >= 1, f"no kill hit the payload copy in {trial + 1} trials"
 
 
-@pytest.mark.ring_portable
-@pytest.mark.ring_slow
-def test_t_ring_36_reader_killed(cleanup, spawn, procs):
-    """T-RING-36 (T-RING-12 with BGR payloads), sections 6.1 and 10: kill a BGR reader in the
-    middle of a copy. Writer timing is unchanged (p99 within 10 %); the other readers are
-    unaffected. Each phase lasts TIMING_SECONDS (2 s; 10 s with SKELLYCAM_RING_FULL=1)."""
+def _bgr_reader_killed_run(cleanup, spawn, procs):
+    """The run of T-RING-36 (T-RING-12 with BGR payloads): kill a BGR reader in the middle of a copy. Gives the
+    writer p99 before and after the kill and the results of the other reader. Each phase lasts TIMING_SECONDS (2 s;
+    10 s with SKELLYCAM_RING_FULL=1)."""
     fr = ring()
     creator = cleanup.own(fr.FrameRingCreator.create(
         camera_id="timing", camera_index=0, pixel_format=fr.PixelFormat.BGR24, width=640,
@@ -357,12 +355,29 @@ def test_t_ring_36_reader_killed(cleanup, spawn, procs):
     stop.set()
     durations = timings.get(timeout=WAIT_TIMEOUT_S)
     survivor = survivor_results.get(timeout=WAIT_TIMEOUT_S)
-    before = np.percentile(durations[0], 99)
-    after = np.percentile(durations[1], 99)
-    assert after <= 1.10 * before, f"writer p99 {before / 1e3:.1f} us before, {after / 1e3:.1f} us after"
+    return np.percentile(durations[0], 99), np.percentile(durations[1], 99), survivor
+
+
+@pytest.mark.ring_portable
+@pytest.mark.ring_slow
+def test_t_ring_36_reader_killed(cleanup, spawn, procs):
+    """T-RING-36 (T-RING-12 with BGR payloads), sections 6.1 and 10: kill a BGR reader in the
+    middle of a copy. The other readers are unaffected. The writer p99 is in
+    `test_t_ring_36_the_writer_timing_is_unchanged_after_a_reader_kill` (Q960, ADR-TG83)."""
+    _, _, survivor = _bgr_reader_killed_run(cleanup, spawn, procs)
     assert survivor["wrong"] == 0
     assert not survivor["errors"], survivor["errors"][:3]
     assert survivor["ok_after_kill"] > 0
+
+
+@pytest.mark.pace  # Q960 (as Q619 for T-RING-12): two p99 values of real time; the tolerance of 10 % grows by the margin
+@pytest.mark.ring_portable
+@pytest.mark.ring_slow
+def test_t_ring_36_the_writer_timing_is_unchanged_after_a_reader_kill(cleanup, spawn, procs):
+    """T-RING-36 (T-RING-12 with BGR payloads), the bound of time: the writer p99 after the kill is within 10 %
+    (times the margin) of before."""
+    before, after, _ = _bgr_reader_killed_run(cleanup, spawn, procs)
+    assert after <= (1.0 + 0.10 * margin()) * before, f"writer p99 {before / 1e3:.1f} us before, {after / 1e3:.1f} us after"
 
 
 @pytest.mark.ring_portable
@@ -422,33 +437,21 @@ def test_t_ring_36_newest_under_load(cleanup, spawn, procs):
     assert last > 0
 
 
-def test_t_ring_42_bgr_writer_one_copy(cleanup):
+def test_t_ring_42_bgr_writer_one_copy(cleanup, spawn, procs):
     """T-RING-42, sections 5.5 and 5.7: `tracemalloc` over the BGR write step (the decode is not
     in it): 1,000 writes of preallocated arrays. No allocation of 1 KiB or more.
 
     As T-RING-15: the peak above the start of each write catches each block of 1 KiB or more,
-    and the memory that stays after 1,000 writes catches small blocks that stay.
+    and the memory that stays after 1,000 writes catches small blocks that stay. The writes run in
+    a child process with one thread (ring_children.traced_writes): tracemalloc counts the blocks of
+    each thread of a process (ADR-2S74).
     """
-    fr, _, writer, reader = _bgr_ring(cleanup, fps_num=60)
-    frames = [bgr_payload(k) for k in range(8)]
-    arguments = [write_kwargs(k) for k in range(1010)]
-    for k in range(10):  # warm-up: first-touch pages, caches
-        writer.write(frames[k % 8], **arguments[k])
-    _assert_bgr_ok(fr, reader.read(9), frames[1])
-    worst = 0
-    tracemalloc.start()
-    try:
-        start = tracemalloc.get_traced_memory()[0]
-        for k in range(10, 1010):
-            frame = frames[k % 8]
-            kwargs = arguments[k]
-            tracemalloc.reset_peak()
-            before = tracemalloc.get_traced_memory()[0]
-            writer.write(frame, **kwargs)
-            worst = max(worst, tracemalloc.get_traced_memory()[1] - before)
-        kept = tracemalloc.get_traced_memory()[0] - start
-    finally:
-        tracemalloc.stop()
+    fr, creator, _, reader = _bgr_ring(cleanup, fps_num=60)
+    results = spawn.Queue()
+    _start(spawn, procs, ring_children.traced_writes, creator.name, True, results)
+    worst, kept, threads = results.get(timeout=WAIT_TIMEOUT_S)
+    _assert_bgr_ok(fr, reader.read(1009), bgr_payload(1009 % 8))  # the last write of the child
+    assert threads == 1, f"{threads} threads in the writer process: tracemalloc counts the blocks of each"
     assert worst < 1024, f"one BGR write allocated {worst} bytes at its peak"
     assert kept < 1000 * 1024, f"{kept} bytes stay after 1,000 BGR writes"
 
