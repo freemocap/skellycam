@@ -47,6 +47,7 @@ class CameraDeviceInfo(BaseModel):
     virtual: bool = False  # ADR-PDD3 W5: detection shows a virtual camera; a request cannot select it
     modes_read: bool = False  # the native mode list was read: [] then means no mode at the floor (7.5)
     needs_detect: bool = False  # windows-capture.md 7.6 items 13, 14: a rescan did not read its modes
+    hung: bool = False  # 7.6 item 16: its mode read hung in this server process; no rescan or Detect reads it
     usb_link: str = "unknown"  # "USB 3", "USB 2", "USB 1" or "unknown"
     # unix-capture.md 4.2 item 8: the native backend, the identity source, and the result of certify for the model
     backend: str | None = None  # "v4l2", "avfoundation", "media-foundation"; None for the OpenCV detection

@@ -71,6 +71,7 @@ class CameraGroupManager:
     detected_changes: int | None = None  # 7.6 item 5: device_changes at the start of the last detection
     detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
     hung_camera_ids: set = field(default_factory=set)  # 7.6 item 16: a mode read hung; for the life of the server
+    released_camera_ids: set = field(default_factory=set)  # 7.6 item 18: a hung camera that was unplugged; still held
 
     @property
     def log_capture_times(self) -> bool:
@@ -197,24 +198,41 @@ class CameraGroupManager:
         if len(camera_groups) > 1:
             raise NotImplementedError("Cannot update multiple camera groups at once (yet).")
         camera_group = self.get_camera_group(next(iter(camera_groups))) if camera_groups else None
-        if camera_group is None:  # 2.4a item 7 [Z7F3]: no group yet, so no group flag; no wait between check and set
+        # 2.4a item 7 [Z7F3], windows-capture.md 7.6 item 19 [K9S3 6]: the 409 checks and the flag before any wait, and
+        # the flag into `flagged` in the same step, so that the `finally` clears it on each exit
+        if camera_group is None:  # no group yet, so no group flag
             if self.creating:
                 raise RequestRefused(409, REQUEST_RUNS)
             self.creating = True
             flagged.append(self)
-            closes = self.closes
+        else:
+            _check_busy(camera_group)
+            camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
+            flagged.append(camera_group)
+        closes = self.closes
         if any(camera_id not in self.detected_cameras for camera_id, config in camera_configs.items()
                if config.use_this_camera):
-            # 7.1, U17: the check needs the detection data, also to refuse a virtual camera (ADR-PDD3 W5)
-            self.detected_cameras = {camera.camera_id: camera
-                                     for camera in await asyncio.to_thread(detect_available_cameras)}
+            # 7.1, U17: the check needs the detection data, also to refuse a virtual camera (ADR-PDD3 W5); 7.6 item 19
+            # [U Q1158]: under the lock, with the stored result and the hold, and the hang rule of item 16
+            async with self.detect_lock:
+                self.detected_cameras = {camera.camera_id: camera for camera in await self.detect_cameras(
+                    detect_available_cameras, known=self.detected_cameras)}
+        if self.closes != closes:  # a close came during the wait or the detection: it ends this change (2.4a item 7)
+            raise RequestRefused(409, CLOSED_DURING_REQUEST)
+        hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160] [K9S3 5]: never opened
+                     text=f"Camera {camera_id} stopped responding when its modes were read: it stays closed. Unplug it "
+                          f"and plug it in again, or restart SkellyCam.")
+                for camera_id, config in camera_configs.items()
+                if config.use_this_camera and camera_id in self.hung_camera_ids]
+        camera_configs = {camera_id: config for camera_id, config in camera_configs.items()
+                          if not any(camera_id in item["camera_ids"] for item in hung)}
         if camera_group is not None:
             camera_group.adopt_search_results()
         warnings, rates_known = self._check_request(camera_configs, camera_group)
+        # 7.6 item 18: an attempt to open a released camera is the act of the user that reads it
+        self.released_camera_ids -= {camera_id for camera_id, config in camera_configs.items() if config.use_this_camera}
         before, counts = {}, {}  # camera-requests.md 2.4a [ADR-1T0S]: for the fall back to 30 fps
         if camera_group is not None:  # camera-requests.md 1.5 [AC5B]: each apply request of the user clears them
-            camera_group.request_runs = True  # 2.4a item 7: no wait since the check
-            flagged.append(camera_group)
             camera_group.clear_group_warnings()
             camera_group.fall_back_armed = None
             camera_group.request_count += 1  # 2.4a item 7: a fall back of an earlier request does not run
@@ -224,9 +242,7 @@ class CameraGroupManager:
         started = datetime.now(timezone.utc)
         carried = {}  # 11.3 [U Q1078]: the cameras that a carry puts into the new group, failed, never started
         if camera_group is None:
-            if self.closes != closes:  # a close came during the detection: it ends this change (2.4a item 7)
-                raise RequestRefused(409, CLOSED_DURING_REQUEST)
-            selected = {camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
+            selected ={camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
             # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
             # A camera of the memory that the request does not select is carried in the unselect state (8.3).
             carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in self.closed_failures.items()
@@ -248,7 +264,7 @@ class CameraGroupManager:
         # [Z7F3]: a failed camera that the request left alone is in the answer, but it is no failure of this request
         kept = {camera_id for item in warnings if item["kind"] == "camera_not_retried" for camera_id in item["camera_ids"]}
         kept |= set(carried)  # a carried camera takes no part in the fall back or the start_failure text [U Q1078]
-        for item in clamped:  # the main process owns it (camera-requests.md 1.5)
+        for item in clamped + hung:  # the main process owns it (camera-requests.md 1.5)
             logger.warning(item["text"])
             warnings.append(item)
             camera_group.add_group_warning(item)
@@ -354,18 +370,9 @@ class CameraGroupManager:
                                             for camera_id, config in selected.items()))
         if problems:  # one text once: the size floor and the mode choice can give the same reason [YQN1 3]
             raise RequestRefused(422, "; ".join(dict.fromkeys(problems)))
-        if camera_group is not None:
-            if camera_group.request_runs:  # camera-requests.md 2.4a item 7 [ADR-1T0S]
-                raise RequestRefused(409, REQUEST_RUNS)
+        if camera_group is not None:  # the 409 checks of the take and of `request_runs` ran before (`_check_busy`)
             statuses = camera_group.cameras.orchestrator.camera_statuses
-            recording = [camera_id for camera_id, status in list(statuses.items())
-                         if status.recording_in_progress.value]
-            if recording:  # D36
-                raise RequestRefused(409, "A recording runs: no change is possible; recording cameras: "
-                                          + ", ".join(recording))
-            if camera_group.take is not None or camera_group.take_busy:  # D36, 1.1 [G4]: also in a record start [GEH0]
-                raise RequestRefused(409, "A recording runs or starts: no change is possible")
-            blocked = [f"camera {camera_id} is {statuses[camera_id].state}"
+            blocked =[f"camera {camera_id} is {statuses[camera_id].state}"
                        for camera_id, config in camera_configs.items()
                        if camera_id in camera_group.configs
                        and (statuses[camera_id].state in ("starting", "waiting", "adjusting")
@@ -492,14 +499,55 @@ class CameraGroupManager:
                 for camera_id in group.camera_ids}
         return {**self.closed_diagnostics, **live}
 
-    def device_changed(self) -> None:
-        """A camera was plugged in or out (windows-capture.md 7.6 item 5): only the count changes, no camera opens."""
+    def device_changed(self, removed: frozenset = frozenset()) -> None:
+        """A camera was plugged in or out (windows-capture.md 7.6 item 5): only the count changes, no camera opens.
+        `removed`: the lower-case links of the removals; a hung camera among them becomes eligible (item 18)."""
         self.device_changes += 1
+        self._release({CameraDeviceInfo(index=0, name="", path=link).camera_id for link in removed})
+
+    def _release(self, camera_ids: set) -> None:
+        """7.6 item 18: a hung camera that was unplugged moves to `released_camera_ids`; it stays held."""
+        camera_ids = self.hung_camera_ids & set(camera_ids)
+        self.hung_camera_ids -= camera_ids
+        self.released_camera_ids |= camera_ids
+
+    async def detect_cameras(self, detect: Callable, *, known: dict | None = None, hold_all: bool = True,
+                             retry_after_s: float | int | None = None, **options) -> list:
+        """The passes of one detection; the caller holds `detect_lock` (7.6 items 12, 14, 16 to 18). `hold_all`
+        False (a Detect): only the hung cameras are held. `retry_after_s` (a rescan): one more read of a new camera
+        whose read failed. A first hang holds that camera and runs one more pass; a second hang raises."""
+        hung = retried = False
+        while True:
+            hold = self.held_camera_ids() if hold_all else set(self.hung_camera_ids)
+            try:
+                cameras = await asyncio.to_thread(detect, known=known, hold=hold, **options)
+            except CaptureFailure as failure:
+                camera_id = getattr(failure, "hung_camera_id", None)
+                if camera_id:
+                    self.hung_camera_ids.add(camera_id)
+                    self.released_camera_ids.discard(camera_id)
+                if not camera_id or hung:
+                    raise
+                hung = True
+                continue
+            if retry_after_s is not None and not retried and any(
+                    camera.needs_detect and camera.camera_id not in hold for camera in cameras):
+                retried = True
+                await asyncio.sleep(retry_after_s)
+                known = {camera.camera_id: camera for camera in cameras}
+                continue
+            break
+        self._release(self.hung_camera_ids - {camera.camera_id for camera in cameras})
+        if not hold_all:  # a Detect read it: an act of the user (item 18)
+            self.released_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
+        for camera in cameras:
+            camera.hung = camera.camera_id in self.hung_camera_ids
+        return cameras
 
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
-        or dead camera that the session keeps, and each camera whose mode read hung (item 16)."""
-        held = set(self.closed_failures) | self.hung_camera_ids
+        or dead camera that the session keeps, and each camera whose mode read hung or that was released (16, 18)."""
+        held = set(self.closed_failures) | self.hung_camera_ids | self.released_camera_ids
         for group in list(self.camera_groups.values()):
             held |= set(group.cameras.removed_failed) | set(group.cameras.orchestrator.camera_statuses)
         return held
@@ -522,6 +570,19 @@ class CameraGroupManager:
 
 
 _CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
+
+
+def _check_busy(camera_group: CameraGroup) -> None:
+    """The 409 checks of an apply request to a group before its flag and its wait (2.4a item 7, D36; windows-capture.md
+    7.6 item 19 [K9S3 6]): another change runs, a recording runs, or a take runs or starts."""
+    if camera_group.request_runs:  # camera-requests.md 2.4a item 7 [ADR-1T0S]
+        raise RequestRefused(409, REQUEST_RUNS)
+    recording = [camera_id for camera_id, status in list(camera_group.cameras.orchestrator.camera_statuses.items())
+                 if status.recording_in_progress.value]
+    if recording:  # D36
+        raise RequestRefused(409, "A recording runs: no change is possible; recording cameras: " + ", ".join(recording))
+    if camera_group.take is not None or camera_group.take_busy:  # D36, 1.1 [G4]: also in a record start [GEH0]
+        raise RequestRefused(409, "A recording runs or starts: no change is possible")
 
 
 def _request(camera_id: CameraIdString, config) -> CaptureRequest:

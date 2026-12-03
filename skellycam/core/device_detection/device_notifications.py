@@ -2,7 +2,8 @@
 
 `DeviceNotifier` registers with `CM_Register_Notification` of `cfgmgr32.dll` for the interface class
 `KSCATEGORY_VIDEO_CAMERA` (Q1064 of ADR-H6MG: no poll). The callback only schedules a call on the event loop; after a
-quiet time of `DEBOUNCE_S`, `on_change` runs once on the loop. On Linux and macOS nothing registers. The two
+quiet time of `DEBOUNCE_S`, `on_change(removed)` runs once on the loop, with the links of the removals of the burst
+(7.6 items 3, 4 and 18). On Linux and macOS nothing registers. The two
 `cfgmgr32` functions come in `api`, so the tests run with a fake on each OS (choices of ADR-13D4).
 """
 
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 DEBOUNCE_S = 1.0  # one rescan for a burst of notifications [ADR-13D4 item 4]
 KSCATEGORY_VIDEO_CAMERA = "{E5323777-F976-4F5B-9B55-B94699C46E44}"  # the class of each Media Foundation link (7.6)
 CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE = 0
+CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL = 1
+LINK_OFFSET = 24  # CM_NOTIFY_EVENT_DATA: FilterType, Reserved, then u.DeviceInterface: ClassGuid (16), SymbolicLink
 CR_SUCCESS = 0
 ERROR_SUCCESS = 0
 MAX_DEVICE_ID_LEN = 200
@@ -58,6 +61,18 @@ def _video_camera_filter() -> CM_NOTIFY_FILTER:
     return f
 
 
+def removal_link(action: int, event_data, event_data_size: int) -> str | None:
+    """7.6 item 3: the lower-case link of an interface removal. It reads no byte past `event_data_size`; None for
+    each other action, null data, another filter type, a size below 26 or a link with no null inside the size."""
+    if action != CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL or not event_data or event_data_size < LINK_OFFSET + 2:
+        return None
+    if ctypes.c_int.from_address(event_data).value != CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE:
+        return None
+    chars = (event_data_size - LINK_OFFSET) // 2
+    link, null, _ = ctypes.string_at(event_data + LINK_OFFSET, 2 * chars).decode("utf-16-le", "replace").partition("\0")
+    return link.lower() if null else None
+
+
 class DeviceNotifier:
     """One registration for the life of the server. `start` and `stop` run on the event loop of the server."""
 
@@ -69,6 +84,7 @@ class DeviceNotifier:
         self._timer = None
         self._handle = None
         self._stopping = False
+        self._removed = set()  # the removal links of the burst (7.6 item 4)
         self.c_callback = None  # held from the registration until the unregister returns (7.6 item 7)
 
     def start(self) -> bool:
@@ -108,19 +124,23 @@ class DeviceNotifier:
         """The callback, on a thread of the system: schedule one call on the loop and return (7.6 item 3)."""
         try:
             if not self._stopping:
-                self._loop.call_soon_threadsafe(self._restart_quiet_time)
+                self._loop.call_soon_threadsafe(self._restart_quiet_time,
+                                                removal_link(action, event_data, event_data_size))
         except Exception:  # a closed loop at the shutdown: nothing to do
             pass
         return ERROR_SUCCESS
 
-    def _restart_quiet_time(self) -> None:
+    def _restart_quiet_time(self, link: str | None = None) -> None:
         if self._stopping:
             return
+        if link:
+            self._removed.add(link)
         if self._timer is not None:
             self._timer.cancel()
         self._timer = self._loop.call_later(self._debounce_s, self._quiet_time_ended)
 
     def _quiet_time_ended(self) -> None:
         self._timer = None
+        removed, self._removed = frozenset(self._removed), set()
         if not self._stopping:
-            self._on_change()
+            self._on_change(removed)

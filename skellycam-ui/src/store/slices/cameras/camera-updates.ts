@@ -156,14 +156,23 @@ export function reopenConfigs<C>(selected: Record<string, C>, cameras: { id: str
 }
 
 /** The tick of a camera after a detection: the tick of the list, else, while cameras are open, ticked only when it is in
- * the group (Q1061: a new camera does not open by itself), else the stored tick, else ticked. A virtual camera never. */
+ * the group (Q1061: a new camera does not open by itself), else the stored tick, else ticked. A virtual camera and a hung
+ * camera never; a camera whose modes were not read only by the tick of the list (camera-requests.md 1.8) [K9S3 8]. */
 export function selectedAfterDetect(
-    camera: { virtual: boolean; existingSelected?: boolean; savedSelected?: boolean; inGroup: boolean },
+    camera: { virtual: boolean; existingSelected?: boolean; savedSelected?: boolean; inGroup: boolean;
+              needsDetect?: boolean; hung?: boolean },
     groupOpen: boolean,
 ): boolean {
-    if (camera.virtual) return false;
+    if (camera.virtual || camera.hung) return false;
     if (camera.existingSelected !== undefined) return camera.existingSelected;
+    if (camera.needsDetect) return false;
     return groupOpen ? camera.inGroup : camera.savedSelected ?? true;
+}
+
+/** The note of a row: a hung camera needs a replug or a restart (Q1159), else a camera whose modes were not read needs
+ * Detect (camera-requests.md 1.8) [K9S3 1]. */
+export function deviceRowNote(deviceInfo: { hung?: boolean; needsDetect?: boolean }): 'cameraHung' | 'modesNotRead' | null {
+    return deviceInfo.hung ? 'cameraHung' : deviceInfo.needsDetect ? 'modesNotRead' : null;
 }
 
 /** The changes that a detection while cameras are open sends at once: a camera of the group with a new number or name

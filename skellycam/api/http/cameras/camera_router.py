@@ -112,18 +112,6 @@ class StopRecordingResponse(BaseModel):
     inter_camera_grab_range_ms_stats: StatsSummary
 
 
-async def _rescan(manager, **options) -> list:
-    """windows-capture.md 7.6 items 6, 13, 14 (Q1060): the modes of new cameras only, no read of a held camera, and
-    one more read of a new camera whose read failed."""
-    held = manager.held_camera_ids()
-    cameras = await run_in_threadpool(detect_available_cameras, known=manager.detected_cameras, hold=held, **options)
-    if any(camera.needs_detect and camera.camera_id not in held for camera in cameras):
-        await asyncio.sleep(RETRY_AFTER_S)
-        cameras = await run_in_threadpool(detect_available_cameras, known={c.camera_id: c for c in cameras},
-                                          hold=held, **options)
-    return cameras
-
-
 @camera_router.post("/detect", summary="Detect available camera devices")
 async def cameras_detect_endpoint(
         request: Request,
@@ -136,20 +124,21 @@ async def cameras_detect_endpoint(
         if new_only and manager.recording():
             raise RequestRefused(409, RESCAN_IN_TAKE)
         async with manager.detect_lock:  # 7.6 item 12: one detection at a time
+            if new_only and manager.recording():  # 7.6 item 15: a take started while the request waited
+                raise RequestRefused(409, RESCAN_IN_TAKE)
             if new_only and manager.detected_changes == manager.device_changes:  # another client covered this change
                 return DetectedCamerasResponse(cameras=list(manager.detected_cameras.values()))
             before, manager.detected_changes = manager.detected_changes, manager.device_changes
             try:
-                options = {"backend_id": backend_id, "filter_virtual": filter_virtual}
-                cameras = await (_rescan(manager, **options) if new_only
-                                 else run_in_threadpool(detect_available_cameras, **options))
-            except BaseException as error:
+                # 7.6 items 6, 13, 14, 16, 17: a rescan reads only new cameras that are not held, with one retry; a
+                # Detect holds only the hung cameras
+                cameras = await manager.detect_cameras(
+                    detect_available_cameras, known=manager.detected_cameras if new_only else None, hold_all=new_only,
+                    retry_after_s=RETRY_AFTER_S if new_only else None, backend_id=backend_id,
+                    filter_virtual=filter_virtual)
+            except BaseException:
                 manager.detected_changes = before
-                if hung := getattr(error, "hung_camera_id", None):  # 7.6 item 16: never activated again by a rescan
-                    manager.hung_camera_ids.add(hung)
                 raise
-            if not new_only:  # 7.6 item 16: a Detect that reads a hung camera clears its hold
-                manager.hung_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
             # The last detection result, for the whole-request check of the apply request (7.1, U17)
             manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
             return DetectedCamerasResponse(cameras=cameras)
