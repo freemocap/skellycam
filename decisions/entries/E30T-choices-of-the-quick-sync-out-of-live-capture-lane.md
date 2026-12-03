@@ -48,11 +48,19 @@ item 10).
 9. The rows are "no verdict" checks with no `module`, also when `fail`: the product does not use Quick Sync now.
 10. No driver or adapter text: PyAV gives none, and the codec name is free text, which `numbers` cannot hold
     (3.2). The version of PyAV is the pin of the package.
-11. The plan adds 25 s (`RATE_SECONDS`): one run of the twelve rows through `run._quick_sync_rate` on the development
+11. The plan adds 25 s (`QUICK_SYNC_RATE_SECONDS`): one run of the twelve rows through `run._quick_sync_rate` on the development
     machine took 22.1 s (2026-12-02; each row `pass` or `record-only`, encode p99 under 4 ms on each paced row).
 12. T-CAP-240 to T-CAP-244 and T-CERT-175 to T-CERT-178. The fake self-tests stay: `QuickSyncFake` counts a call
     of `check_quick_sync` and of `quick_sync_works` (set with `raising=False`, so the stand-in module of the
     self-tests keeps working).
+
+13. The rate check has limits that the user should know (no change now): a slow Quick Sync that works gives
+    `timed-out`, not `frames-late`; see the [evidence](../evidence/E30T-quick-sync-rate-evidence.md).
+
+14. Open question for the user: T-CAP-68 (windows-capture.md 16.2, a hardware test that is not built and not in
+    Q1144) has the pass condition "Quick Sync is used on the development machine". That condition does not apply
+    while Quick Sync is out of live capture [U Q1140]. What must the test assert in its place? The lane did not
+    change the meaning of the test.
 
 ## Reason
 
@@ -66,13 +74,8 @@ item 10).
 
 ## Evidence
 
-- One run of the real rows through certify's own code (`run._quick_sync_rate`, no camera;
-  [`scripts/measure_quick_sync_rate_rows.py`](../scripts/measure_quick_sync_rate_rows.py)), development machine
-  (i7-14700K, Windows 11), PyAV 19.0.2, 2026-12-02: 22.1 s in all; each `@30` and `@60` row `pass` with
-  `late_frames` 0, `held_max` 1 and `frames_out` = `frames_in`; encode p50 / p99 0.73 to 0.95 / 1.01 to 1.67 ms at
-  720p and 1.61 to 2.40 / 2.03 to 3.62 ms at 1080p; open of an encoder 427 to 516 ms; unpaced `fps` 673 (YUY2 720p),
-  778 (NV12 720p), 240 (YUY2 1080p, one call of 19 ms) and 438 (NV12 1080p). A fact of this machine only; [NV]
-  elsewhere.
+- The run of the twelve real rows here (22.1 s, each paced row `pass`), phase 8 numbers, the limits of item
+  13: [evidence](../evidence/E30T-quick-sync-rate-evidence.md).
 
 ## Alternatives rejected
 

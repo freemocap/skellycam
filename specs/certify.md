@@ -1268,7 +1268,7 @@ whether Quick Sync keeps up with a camera rate on this system, for the re-introd
 - **The place and the time.** Level `full` only, on each system, right after `system:quick-sync` (on Windows) or
   `detect`. They need no camera, so they also run with no camera and after a `detect` that failed. About 5 s for
   each case on the development machine (the start of the child, three opens, 2 s + 1 s + the unpaced row): about
-  20 s in all, at most 60 s. The plan adds 25 s (`RATE_SECONDS`). The wait watches the cancel and the abandon, as
+  20 s in all, at most 60 s. The plan adds 25 s (`QUICK_SYNC_RATE_SECONDS`). The wait watches the cancel and the abandon, as
   `system:quick-sync` does: a cancel gives `not-run` `cancelled` to each row with no result at once; a rate child
   then ends at its own limit. A refused run gives `not-run` `cameras-busy`.
 - On each system the rows are [NV] until a report gives them.
