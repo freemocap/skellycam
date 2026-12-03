@@ -909,6 +909,22 @@ What the OpenCV source can do:
   - A camera with `needs_detect` (the rescan did not read its modes: a held camera with no stored modes, a camera
     whose read hung, or a read that failed twice) shows the line "Click Detect new cameras to read its modes." (`modesNotRead`, English only, Q948 of
     ADR-318R) [13D4 13, 14].
+  - A hung camera (`hung` true: its mode read hung in this server process, [cap 7.6 items 16, 17]), after a rescan
+    or a Detect. Marks: [U Q1155] and [U Q1156] are of
+    [ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md); [K9S3 n] is item n of
+    [ADR-K9S3](../decisions/entries/K9S3-choices-of-the-hung-camera-design-lane.md), proposed.
+    - The rescan answers 200, so the other cameras show at once and no error line shows [U Q1155]. A Detect lists
+      the other cameras and reports the hung one [U Q1156].
+    - Its row says that it needs a replug or an app restart [U Q1156]: "This camera stopped responding. Unplug it
+      and plug it in again, or restart SkellyCam." (`cameraHung`, English only, as `modesNotRead`). This line
+      replaces the line of `needs_detect` for that row, because a Detect does not read it [K9S3 1]. A pure
+      function `deviceRowNote(deviceInfo)` of `camera-updates.ts` gives `cameraHung`, `modesNotRead` or null, in
+      that order.
+    - Its checkbox is disabled, with the same text as its tooltip, and it is unticked, also with no group and a
+      stored tick. No request names it with `use_this_camera` true. The server also leaves it closed and answers
+      the warning `camera_hung` [cap 7.6 item 19] [K9S3 7].
+    - When it is unplugged, the next rescan drops its row. When it comes back, it is a new row with no `hung`,
+      and the rescan reads its modes [cap 7.6 item 18] [K9S3 5].
   - The rescan shows no dialog of the recording guard (it waits instead), and a failed rescan shows its error
     in the error line, as Detect does [13D4 17].
   - On Linux and macOS the server sends no new count, so no rescan runs: Detect stays manual [cap 7.6].
@@ -1169,6 +1185,9 @@ the text of a slow camera.
 | T-REQ-146 | ui-browser | The page `camera-list` with three cameras in a group. (A) The first live state already has `device_changes` 1 and `detected_changes` 0 (a camera came while no UI was connected). (B) The server is lost; a live state with `device_changes` 2 and `detected_changes` 1 comes after the reconnect. | (A) One `new_only` detection at once. (B) One `new_only` detection after the reconnect (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 | T-REQ-147 | ui-unit | `rateChoice` for three selected cameras at 1280x720 with 60 fps: a `ready` camera, a `failed` camera whose detection kept its modes, and a new camera; then the same with the `failed` camera's `supportedModes` empty (what a rescan that dropped its modes gave). | 60 fps stays offered (`can60` true, no reason); with the empty modes, `can60` is false with "has no 60 fps mode": the reason why the server keeps the stored modes of a held camera [cap 7.6 item 13]. |
 | T-REQ-148 | ui-browser | As T-REQ-142 with no recording in the live state. (A) `device_changes` 1; the server answers the rescan with 409 (a start of a recording runs, and the UI does not know it yet); then a live state with the recording, twice; then a live state with no recording. (B) `device_changes` 2; the rescan gets 409 again; then the answer of a start request and the answer of a stop request, with no live state between them. | (A) and (B): after the 409, no second detection while the start runs or the recording runs (no 409 loop); exactly one detection with `new_only=true` after the stop, and no second one when it is answered (1.8, automatic rescan) (Q1062) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
+| T-REQ-149 | ui-unit | `deviceRowNote` for a device with `hung` and `needsDetect`, with `hung` only, with `needsDetect` only, and with neither; the cameras thunk maps `hung` of the server to `deviceInfo.hung`. Prevents: a hung row that asks for a Detect that cannot help. | `cameraHung`, `cameraHung`, `modesNotRead`, null; the map keeps `hung` (1.8, automatic rescan) [K9S3 1]. |
+| T-REQ-150 | ui-browser | The page `camera-list` with three cameras in a group. `device_changes` 1; the rescan answers 200 with a new camera 4 that has `hung` and `needs_detect` and a new camera 5 with modes. Prevents: the other new cameras missing from the list, and a tick that opens a hung camera. | Cameras 4 and 5 are listed; no error line; row 4 says "This camera stopped responding. Unplug it and plug it in again, or restart SkellyCam." and not the `modesNotRead` line; its checkbox is disabled and unticked, with that text as its tooltip; a click on it sends no request; camera 5 can be ticked (1.8, automatic rescan) [U Q1155, Q1156] [K9S3 1, 7]. |
+| T-REQ-151 | ui-browser | The page `camera-list` with no group. Detect answers with cameras 1 and 2 and camera 3 with `hung` (stored settings tick it); Connect. Then a rescan whose answer has no camera 3; then a rescan with camera 3 and no `hung`. | Cameras 1 and 2 are ticked; camera 3 is listed unticked with its hung line and a disabled checkbox; the Connect request does not select camera 3. The second answer drops row 3; the third gives a new row 3 with no hung line and an enabled checkbox (1.8, automatic rescan) [U Q1156] [K9S3 5, 7]. |
 
 ## 2. Part 2: one frame rate for all cameras
 
