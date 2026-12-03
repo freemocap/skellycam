@@ -1878,6 +1878,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-205 | 3a | fake | Windows only: `detect_available_cameras(known=..., hold=...)` with a stand-in for `detect_media_foundation_cameras` that records its arguments (in the style of `test_the_device_list_looks_up_no_usb_link`). | The stand-in gets the same `known` and `hold` (7.6 item 13). |
 | T-CAP-206 | 3a | fake | Windows only: the detection of 7.1 in its child with a `FakeDetectionBackend` whose mode read of B hangs; then the same with B in `hold`. | The first detection raises `CaptureFailure` with `hung_camera_id` the `camera_id` of B; the second reads A and C, not B, and returns at once (7.6 item 16). |
 | T-CAP-207 | 3a | fake | A real `CameraGroupManager` behind the camera router; a stand-in detection: the first rescan raises a hang of camera B; then two rescans; then a Detect that reads B; then a rescan. | The hung rescan answers 500 and puts B in `hung_camera_ids`; each of the next two rescans gets B in `hold`, and the other cameras of its answer update; the Detect gets no `hold`, and its read of B clears the hold; the last rescan has no B in `hold` (7.6 item 16). |
+| T-CAP-208 | 3a | fake | Windows only: the camera router with a real `CameraGroupManager`, the real `detect_available_cameras` and the detection child that it spawns, with the `FakeDetectionBackend` of T-CAP-195 as the default `backend` (the parent pickles it to the child). (1) A Detect; a rescan with camera A in `closed_failures`; a rescan after the stored result loses camera D. (2) A rescan whose mode read of B hangs; then a rescan. | (1) The Detect reads each camera; the first rescan reads no camera, and A keeps its stored modes with no `needs_detect`; the second rescan reads only D (7.6 items 6, 13). (2) The first rescan answers 500 and `hung_camera_ids` is the `camera_id` of B; the second answers 200 and reads A and C, not B (7.6 item 16). The whole path from the endpoint to the child, as the third review of lane C ran it. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1893,7 +1894,7 @@ T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
-T-CAP-190 to T-CAP-207 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
+T-CAP-190 to T-CAP-208 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
 [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
 `skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
@@ -2200,6 +2201,7 @@ Reasons:
 | T-CAP-205 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-206 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-207 | runs | runs | runs |
+| T-CAP-208 | runs | not applicable (h) | not applicable (h) |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests

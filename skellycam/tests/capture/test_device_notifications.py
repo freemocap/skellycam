@@ -1,10 +1,10 @@
-"""T-CAP-190 to T-CAP-207: the device notifications of Windows and the rescan of new cameras only
+"""T-CAP-190 to T-CAP-208: the device notifications of Windows and the rescan of new cameras only
 (specs/windows-capture.md 7.6, Q1060, Q1062 and Q1064 of ADR-H6MG, choices of ADR-13D4).
 
 The OS boundary is the object `api` of `DeviceNotifier`: the two functions of `cfgmgr32.dll`. The tests give a fake
 `api` and call the callback directly, so they run on each OS with the platform read as Windows. The quiet time runs
 on a fake event loop with its own clock: no test of the notifier sleeps or reads the wall clock (review R2).
-T-CAP-195 and T-CAP-202 need the package `media_foundation/` (Windows only, U18). T-CAP-198 registers against the
+T-CAP-195, T-CAP-202 and T-CAP-208 need the package `media_foundation/` (Windows only, U18). T-CAP-198 registers against the
 real `cfgmgr32.dll` with no device event: it opens no camera, so it is safe on a CI runner with no camera.
 """
 
@@ -427,6 +427,75 @@ def test_t_cap_206_a_hung_mode_read_names_its_camera_and_a_hold_skips_it(tmp_pat
     found = detect.detect_media_foundation_cameras(backend=backend, known={}, hold={hung})
     assert _reads(log) == sorted([links[0], links[2]]), "B is not activated again"
     assert {x.camera_id: x.needs_detect for x in found}[hung]
+
+
+# ---------------------------------------------------------------------------
+# T-CAP-208: the real path from the endpoint to the detection child, with a fake backend
+# ---------------------------------------------------------------------------
+
+@pytest.fixture()
+def real_path(monkeypatch):
+    """The camera router with a real `CameraGroupManager` and the real `detect_available_cameras`; `use(backend)`
+    gives the fake backend to the detection child (the parent pickles the default of `backend` to the child)."""
+    import importlib
+
+    detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
+    fn = getattr(detect.detect_media_foundation_cameras, "__wrapped__", detect.detect_media_foundation_cameras)
+    manager = real_manager()
+    module = router_module()
+    monkeypatch.setattr(module, "get_or_create_camera_group_manager", lambda app: manager)
+    monkeypatch.setattr(module, "RETRY_AFTER_S", 0.1)
+    app = FastAPI()
+    app.include_router(module.camera_router, prefix="/skellycam")
+    with TestClient(app) as client:
+        yield client, manager, detect, lambda backend: monkeypatch.setitem(fn.__kwdefaults__, "backend", backend)
+
+
+@pytest.mark.capture_timing  # spawned detection children must answer within the 5 s limit; slow under load
+@WINDOWS_ONLY
+def test_t_cap_208_the_rescan_path_reads_only_new_cameras_and_keeps_held_modes(tmp_path, real_path):
+    """T-CAP-208, 7.6 items 6 and 13 (third review of lane C): router, `detect_available_cameras` and the spawned
+    child. A Detect reads each camera; a rescan reads none of the known ones and not the held one, and the held one
+    keeps its stored modes; a rescan after a camera leaves the stored result reads only that camera."""
+    client, manager, _, use = real_path
+    links, backend, log = _four_cameras(tmp_path)
+    use(backend)
+    first = client.post("/skellycam/camera/detect")
+    assert first.status_code == 200, first.text
+    assert _reads(log) == sorted(links), "a Detect reads each camera"
+    ids = [c["camera_id"] for c in first.json()["cameras"]]
+    manager.closed_failures = {ids[0]: ("dead", {"stage": "streaming", "reason": "test"})}
+    manager.device_changed()
+    second = client.post("/skellycam/camera/detect?new_only=true")
+    assert second.status_code == 200, second.text
+    assert _reads(log) == [], "known cameras are not read, the held one is not read"
+    rows = {c["camera_id"]: c for c in second.json()["cameras"]}
+    assert rows[ids[0]]["supported_modes"] and not rows[ids[0]]["needs_detect"], "held and stored: keeps its modes"
+    manager.detected_cameras.pop(ids[3])
+    manager.device_changed()
+    third = client.post("/skellycam/camera/detect?new_only=true")
+    assert third.status_code == 200, third.text
+    assert _reads(log) == [links[3]], "only the camera that is not in the stored result"
+
+
+@pytest.mark.capture_timing  # the hang lasts the bounded limit of 5 s (6.6)
+@WINDOWS_ONLY
+def test_t_cap_208_the_rescan_path_holds_a_hung_camera(tmp_path, real_path):
+    """T-CAP-208, 7.6 item 16: through the same real path, a rescan whose mode read of B hangs answers 500 and holds
+    B; the next rescan answers 200, reads A and C, and does not read B again."""
+    client, manager, detect, use = real_path
+    links = [fake_link(k) for k in range(3)]
+    log = tmp_path / "reads.txt"
+    use(FakeDetectionBackend(tuple((f"Camera {k}", links[k], ((1280, 720, 30, 1, "MJPG"),)) for k in range(3)),
+                             hang_link=links[1], read_log=str(log)))
+    manager.device_changed()
+    assert client.post("/skellycam/camera/detect?new_only=true").status_code == 500
+    assert manager.hung_camera_ids == {detect.camera_id_of(links[1])}
+    _reads(log)
+    manager.device_changed()
+    answer = client.post("/skellycam/camera/detect?new_only=true")
+    assert answer.status_code == 200, answer.text
+    assert _reads(log) == sorted([links[0], links[2]]), "the hung camera is not read again"
 
 
 # ---------------------------------------------------------------------------
