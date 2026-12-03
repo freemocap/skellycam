@@ -35,7 +35,9 @@ export const detectCameras = createAsyncThunk<
         const state = getState();
         const existingCameras = state.cameras.cameras;
 
-        const response = await backendFetch(serverUrls.endpoints.detectCameras, {
+        // windows-capture.md 7.6 item 6: the automatic rescan reads the modes only of new cameras (Q1060)
+        const url = serverUrls.endpoints.detectCameras + (request.newOnly ? '?new_only=true' : '');
+        const response = await backendFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(request),
@@ -107,6 +109,7 @@ export const detectCameras = createAsyncThunk<
                     supportedModes: serverCamera.supported_modes,
                     vendorId: serverCamera.vendor_id,
                     productId: serverCamera.product_id,
+                    needsDetect: Boolean(serverCamera.needs_detect),
                 },
                 metrics: existing?.metrics,
             };

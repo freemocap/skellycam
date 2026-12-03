@@ -202,4 +202,4 @@ task. Delete an item when its work is done. The PR that closes an item records t
   "Connecting..." and "Connect Cameras" boxes does nothing (`BasePanelLayout.tsx`, `onClose={() => {}}`). The user decides what it does.
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
-- **UI review 2, lane C** ([ADR-H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) Q1060 to Q1062, Q1064): rescan on `CM_Register_Notification`, no poll.
+- **Lane C** (hot-plug, [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md)): on `dom/hotplug`; the user answers 13D4 and plugs a camera in and out.

@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114 and T-REQ-115
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-142 to T-REQ-144 and T-REQ-148
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -15,6 +15,7 @@ import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/Cam
 import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
+import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera} from '@/store/slices/cameras/cameras-types';
@@ -103,8 +104,9 @@ const cameraList = {
 
     /** T-REQ-105, T-REQ-107, T-REQ-114, T-REQ-116, T-REQ-119: a live state with one group of the cameras `openIds`, each
      * `ready`, except each camera of `failed` (`failed`) and of `dead` (`dead`, device removed); a ticked failed camera
-     * shows "Update Cameras" (Q1052). `recording`: a take runs. */
-    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean} = {}): void {
+     * shows "Update Cameras" (Q1052). `recording`: a take runs. `deviceChanges`: `device_changes` of the live state
+     * (windows-capture.md 7.6; T-REQ-142 to T-REQ-144). */
+    group(openIds: string[], options: {failed?: string[]; dead?: string[]; recording?: boolean; deviceChanges?: number; detectedChanges?: number | null} = {}): void {
         const cams = store.getState().cameras.cameras.filter(c => openIds.includes(c.id));
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
         const failed = options.failed ?? [], dead = options.dead ?? [];
@@ -113,11 +115,18 @@ const cameraList = {
             : dead.includes(c.id) ? {state: 'dead', failure: {stage: 'streaming', reason: 'device removed'}, warnings: []}
             : {state: 'ready', warnings: []}}]));
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: Boolean(options.recording)};
-        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}}};
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}, device_changes: options.deviceChanges, detected_changes: options.detectedChanges ?? null}};
         store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
         // the group of the fake server is the group of this live state
         cameraList.server = {configs: {...configs}, failures: Object.fromEntries(Object.entries(cameras)
             .filter(([, camera]) => 'failure' in camera.status).map(([id, camera]) => [id, (camera.status as {failure: unknown}).failure]))};
+    },
+
+    /** T-REQ-142: a live state with no camera group and `device_changes` set. */
+    noGroup(deviceChanges: number, detectedChanges: number): void {
+        const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {}, device_changes: deviceChanges, detected_changes: detectedChanges}};
+        store.dispatch(serverStateReceived(message as unknown as AppStateMessage));
+        cameraList.server = {configs: {}, failures: {}};
     },
 
     /** The apply requests and detections that run (the store's count): 0 when each answer has arrived. */
@@ -135,20 +144,25 @@ const cameraList = {
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
     closedFailures: {} as Record<string, unknown>,
-    detects: [] as (() => void)[],
-    releaseDetect(i: number): void {
-        cameraList.detects[i]();
+    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number}) => void)[],
+    detectUrls: [] as string[],
+    /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`; T-REQ-148: `status`
+     * other than 200 refuses it (409: a recording runs on the server). */
+    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number} = {}): void {
+        cameraList.detects[i](change);
     },
     holdApplies(options: {leaveOut?: string[]} = {}): void {
         const real = window.fetch.bind(window);
         window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-            if (String(input).endsWith('/skellycam/camera/detect')) {
-                // T-REQ-125: Detect answers when the test releases it, with the cameras of the list
-                return new Promise<Response>(resolve => cameraList.detects.push(() => {
-                    const cameras = store.getState().cameras.cameras.map(c => ({
+            if (String(input).split('?')[0].endsWith('/skellycam/camera/detect')) {
+                // T-REQ-125, T-REQ-142: Detect answers when the test releases it, with the cameras of the list
+                cameraList.detectUrls.push(String(input));
+                return new Promise<Response>(resolve => cameraList.detects.push(({add = [], drop = [], status = 200} = {}) => {
+                    if (status !== 200) return resolve(new Response(JSON.stringify({detail: `refused ${status}`}), {status, headers: {'Content-Type': 'application/json'}}));
+                    const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
-                    }));
+                    })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect)}))];
                     resolve(new Response(JSON.stringify({cameras}), {status: 200, headers: {'Content-Type': 'application/json'}}));
                 }));
             }
@@ -196,6 +210,11 @@ const cameraList = {
                 resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));
             }}));
         };
+    },
+    /** T-REQ-148: the answer of a start (`running` true) or of a stop request of a recording, with no live state. */
+    recordingAnswer(running: boolean): void {
+        store.dispatch(running ? startRecording.fulfilled(undefined, 'camera-list-start', {recordingName: 'take', recordingDirectory: 'recordings'})
+            : stopRecording.fulfilled(null, 'camera-list-stop', undefined));
     },
     /** T-REQ-126: the websocket to the server is lost (serverDisconnected), as at a reload or a server restart. */
     disconnect(): void {
