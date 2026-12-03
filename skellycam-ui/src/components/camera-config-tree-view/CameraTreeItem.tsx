@@ -134,15 +134,14 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     onMouseDown={e => e.stopPropagation()}
                     title={isVirtual ? undefined : t('cameraSettings')}
                 >
-                    {/* Camera info row: the label "Camera <n> · <name>" */}
+                    {/* Camera info row: the label "Cam <n> · <name>" (Q1157) */}
                     <div className="flex flex-row items-center gap-1">
-                        {/* One line: the number (72 px, so the names line up) shows whole or wraps to the hidden second
-                            line; the name wins (1.8) [ADR-60YZ]. row-reverse with order -1 on the name puts the name first
-                            in the line order, so the number wraps, not the name; the DOM order stays number, name. */}
-                        <div className="text md" style={{ display: 'flex', flexFlow: 'row-reverse wrap', justifyContent: 'flex-end', minWidth: 0, height: '1lh', overflow: 'hidden' }}>
-                            <p className="text sm text-gray text-nowrap" style={{ flex: '0 0 72px', marginRight: 4 }}>Camera {camera.index}</p>
-                            {/* past the room left of the button it ends with an ellipsis; a hover shows the number too */}
-                            <p className="text md text-white text-nowrap" title={cameraLabel(camera)} style={{ order: -1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {/* One line: "Cam <n>" always shows (at least 40 px, so the names line up); the name takes the room
+                            left, with an ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */}
+                        <div className="text md" style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0, height: '1lh', overflow: 'hidden' }}>
+                            <p className="text sm text-gray text-nowrap" style={{ flex: 'none', minWidth: 40, marginRight: 4 }}>Cam {camera.index}</p>
+                            {/* a hover shows the full label */}
+                            <p className="text md text-white text-nowrap" title={cameraLabel(camera)} style={{ flex: '1 1 0', minWidth: 40, maxWidth: 'max-content', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 · {camera.name}
                             </p>
                         </div>
