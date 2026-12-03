@@ -25,12 +25,13 @@ import type {AppStateMessage} from '@/store/slices/connection/connection-types';
 export interface StartOptions {
     cameras: number;      // fake cameras, `Camera 0` to `Camera n-1`
     can60: boolean;       // each camera has a 60 fps mode at its size: no reason text under the selector
+    names?: Record<number, string>;  // T-REQ-129: the name of camera i in place of its default name
 }
 
 const NAMES = ['Logitech BRIO', 'Razer Kiyo Pro', 'HD Pro Webcam C920', 'USB Camera'];
 
-function seedCamera(i: number, can60: boolean): Camera {
-    const id = `cam${i}`, name = NAMES[i % NAMES.length];
+function seedCamera(i: number, can60: boolean, names: Record<number, string> = {}): Camera {
+    const id = `cam${i}`, name = names[i] ?? NAMES[i % NAMES.length];
     const config = createDefaultCameraConfig(id, i, name);
     const {width, height} = config.resolution;
     return {
@@ -86,7 +87,7 @@ const cameraList = {
     /** Seed the camera list and mount the page (once). */
     async start(options: StartOptions): Promise<void> {
         await i18n.changeLanguage('en');
-        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60));
+        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60, options.names));
         store.dispatch(detectCameras.fulfilled(cameras, 'camera-list-harness-seed', undefined));
         root ??= ReactDOM.createRoot(document.getElementById('root')!);
         root.render(<Page/>);

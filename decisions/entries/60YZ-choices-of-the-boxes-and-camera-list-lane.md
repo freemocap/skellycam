@@ -18,15 +18,20 @@ keeps the boxes as they are. The lane made these further choices:
    above and below keeps the first line, and so the row, at its old height.
 4. **The USB chip moves from the first line to the line of the other chips.** On the first line it was what pushed
    the button out of the sidebar. No cheap way keeps it there at normal widths.
-5. **The number "Camera <n>" has a basis of 72 px, and only it shrinks** (`flex: 0 1 72px`, `min-width: 0`, an
-   ellipsis). At normal widths the names line up in a column, as before. The name does not shrink (`flex: 0 0 auto`)
-   up to the room left of the button (`max-width: calc(100% - 28px)`: the button of 20 px and two gaps of 4 px); past
-   it, it ends with an ellipsis. So in a tight row the number gives way first, down to nothing, and the name keeps
-   every character until then (the user: the name is the main information). A shrink weight on the number alone
-   (`0 1000 72px`) was not enough: the name still lost a fraction of a pixel, and the ellipsis took two characters.
-   The name has its full text as its `title`, so a hover shows it; the checkbox keeps it in its accessible name. The
-   empty spacer between the name and the button goes (the button has `margin-left: auto`), which gives the name 4 px
-   more. The Tab order stays: the checkbox, then the settings button.
+5. **The number "Camera <n>" is 72 px wide. It shows in full or not at all.** The number and the name are in one box
+   of one line (`flex-wrap: wrap`, `overflow: hidden`, a height of `1lh`). When the number, the name and the button
+   do not fit in the first line, the number goes to the second line of that box, and that line is hidden. The name
+   then starts where the number starts. When the number shows in every row, the names line up in a column. When a
+   row has no room, the number of that row is hidden whole. A part of the number never shows. The name keeps every
+   character until the number is hidden (the user: the name is the main information). Past the room left of the
+   button, the name ends with an ellipsis. The box puts the name first in its line order (`row-reverse` and
+   `order: -1` on the name), so the number goes to the hidden line, not the name. The DOM order stays: the number,
+   then the name. The name has `Camera <n> · <name>` as its `title` (`cameraLabel`), so a hover shows the number and
+   the full name. The checkbox keeps the label in its accessible name. The empty spacer between the name and the
+   button goes (the button has `margin-left: auto`). The Tab order stays: the checkbox, then the settings button.
+   The first form of this item (`flex: 0 1 72px`: the number shrinks) left a part of the number, for example a 5 px
+   stub, and the names did not line up at 1024 px (review finding R1). The lane agent chose the box and the title
+   after that finding; the user did not decide them.
 6. **The `paddingRight: 24` of the exposure texts and the failure line goes.** It kept them clear of the old
    absolute button.
 7. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
@@ -47,6 +52,12 @@ keeps the boxes as they are. The lane made these further choices:
    "Service Unavailable", because one box shows in both states. So the warning and its "Learn how to set up" link
    do not show. Must the box show again at that change? Recommendation: yes; a small change in a later lane resets
    the dismissal when the title changes. This lane does not change the code.
+10. **Changes that the user was not told about (facts, not decisions).** The reviewer measured these at 1280 x 900
+    with the sidebar at 24 %, against the base of the lane:
+    - The sidebar is now 311 px wide. At the base it was about 372 px, because the rows of the base forced it wider.
+    - The icon buttons of the header wrap to a second line, so the list starts about 32 px lower.
+    - The right edge of the settings button is 4 px inside the row. At the base it was flush with the row.
+    - A hover on the name shows the native `title` of the name, not "Camera settings".
 
 ## Reason
 

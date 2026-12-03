@@ -26,9 +26,10 @@ async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
     }
 }
 
-/** Twelve fake cameras in a group, each `ready`; camera 1 has the warning chip "Add light". */
-async function seed(page: Page): Promise<void> {
-    await page.evaluate(n => window['camera-list'].start({cameras: n, can60: true}), N);
+/** Twelve fake cameras in a group, each `ready`; camera 1 has the warning chip "Add light". `names`: the name of
+ * camera i in place of its default name. */
+async function seed(page: Page, names: Record<number, string> = {}): Promise<void> {
+    await page.evaluate(([n, names]) => window['camera-list'].start({cameras: n, can60: true, names}), [N, names] as const);
     await page.evaluate(ids => window['camera-list'].group(ids), IDS);
     await page.evaluate(() => window['camera-list'].addLight('cam1'));
     await expect(page.locator('.camera-config-chip', {hasText: 'Add light'})).toHaveCount(1);
@@ -268,7 +269,8 @@ test('T-REQ-129 at the default sidebar (24 %) the name wins over the number; its
             const rows = await shownTexts(page);
             rows.forEach((r, i) => {
                 const at = `${width}x${height}, sidebar 24 %, row ${i} "${r.name.text}"`;
-                if (r.name.title !== r.name.text.replace(/^·\s*/, '')) faults.push(`${at}: the name has the title ${JSON.stringify(r.name.title)}, not the full name`);
+                // the full name, after the number: a hover shows the number also when the row hides it
+                if (r.name.title !== `Camera ${i} · ${r.name.text.replace(/^·\s*/, '')}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.name.title)}, not "Camera ${i} · " and the full name`);
                 if (width === 1280 && r.name.cut) faults.push(`${at}: the name is cut`);
                 if (width === 800) {
                     if (r.name.chars < BASE_800[i]) faults.push(`${at}: ${r.name.chars} characters of the name show, fewer than ${BASE_800[i]} at the base`);
@@ -279,6 +281,56 @@ test('T-REQ-129 at the default sidebar (24 %) the name wins over the number; its
                 const lefts = rows.map(r => r.name.left);
                 if (Math.max(...lefts) - Math.min(...lefts) > 0.5) faults.push(`1280 px, sidebar 24 %: the names do not start at one x: ${lefts.join(', ')}`);
             }
+        }
+        expect(faults, faults.join('\n')).toEqual([]);
+    });
+});
+
+/** Each row, scrolled into view in turn: the number "Camera <n>" (its text, the width of its text inside each box
+ * that clips it, and whether the text is cut in its own box) and the name (its text and title). */
+const numberShown = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.camera-item-row')].map(row => {
+    row.scrollIntoView({block: 'nearest'});
+    const number = row.querySelector('.camera-settings-button > div:first-child p.text-gray')!;
+    const name = row.querySelector('.camera-settings-button > div:first-child p.text-white')!;
+    const range = document.createRange();
+    range.selectNodeContents(number);
+    const text = range.getBoundingClientRect();
+    let [left, top, right, bottom] = [text.left, text.top, text.right, text.bottom];
+    for (let e: Element | null = number; e; e = e.parentElement) {
+        const c = getComputedStyle(e);
+        if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+        const b = e.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, b.left), Math.max(top, b.top), Math.min(right, b.right), Math.min(bottom, b.bottom)];
+    }
+    return {
+        text: (number.textContent ?? '').trim(), textWidth: text.width,
+        visible: right - left > 0.5 && bottom - top > 0.5 ? right - left : 0, cut: number.scrollWidth > number.clientWidth,
+        name: (name.textContent ?? '').trim().replace(/^·\s*/, ''), nameLeft: name.getBoundingClientRect().left,
+        title: name.getAttribute('title'),
+    };
+}));
+
+// about 30 characters with "· ": at 1280 px and the sidebar at 24 % the row has no room for the whole number
+const LONG = 'Logitech HD Webcam C930e Pro';
+
+test('T-REQ-129 the number of each row shows in full or not at all; the title of the name has the number and the name', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await seed(page, {4: LONG});
+        const faults: string[] = [];
+        for (const [width, height] of [[1024, 900], [1280, 900]]) {
+            await page.setViewportSize({width, height});
+            await page.evaluate(() => window['camera-list'].sidebar(24));
+            await page.waitForTimeout(150);
+            const rows = await numberShown(page);
+            expect(rows.length, 'twelve rows').toBe(N);
+            console.log(`${width}x${height}: ${rows.map((r, i) => `${i}:${r.visible > 0 ? 'number' : 'none'}@${r.nameLeft.toFixed(1)}`).join(' ')}`);
+            rows.forEach((r, i) => {
+                const at = `${width}x${height}, sidebar 24 %, row ${i} "${r.name}"`;
+                const full = r.text === `Camera ${i}` && !r.cut && Math.abs(r.visible - r.textWidth) <= 0.5;
+                if (r.visible > 0 && !full) faults.push(`${at}: ${r.visible.toFixed(1)} px of the number "${r.text}" (${r.textWidth.toFixed(1)} px) shows${r.cut ? ', cut' : ''}`);
+                if (r.title !== `Camera ${i} · ${r.name}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.title)}, not "Camera ${i} · ${r.name}"`);
+            });
         }
         expect(faults, faults.join('\n')).toEqual([]);
     });
