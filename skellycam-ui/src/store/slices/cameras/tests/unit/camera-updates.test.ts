@@ -257,3 +257,17 @@ test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera u
     assert.ok(Object.values(request ?? {}).every(config => config.use_this_camera), 'no close of a camera that is still found');
     assert.ok(!('n' in (request ?? {})), 'the new camera does not open');
 });
+
+test('T-REQ-149: the row note of a hung camera, and no default tick for a row whose modes were not read', async () => {
+    const { deviceRowNote, selectedAfterDetect } = await import('../../camera-updates.ts');
+    assert.equal(deviceRowNote({ hung: true, needsDetect: true }), 'cameraHung', 'Q1159: a Detect does not read it');
+    assert.equal(deviceRowNote({ hung: true }), 'cameraHung');
+    assert.equal(deviceRowNote({ needsDetect: true }), 'modesNotRead');
+    assert.equal(deviceRowNote({}), null);
+    const camera = { virtual: false, inGroup: false };
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true }, false), false, 'K9S3 8: no default tick');
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true, savedSelected: true }, false), false, 'no stored tick');
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true, existingSelected: true }, false), true, 'the tick of the list');
+    assert.equal(selectedAfterDetect({ ...camera, hung: true, existingSelected: true }, false), false, 'a hung camera never');
+    assert.equal(selectedAfterDetect(camera, false), true, 'as before');
+});

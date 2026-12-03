@@ -98,7 +98,9 @@ def mock_camera_group_manager():
     # Sync methods
     mgr.closing = False  # the preview sender of each connection reads it (preview-4b.md 3.2)
     mgr.detect_lock = asyncio.Lock()  # windows-capture.md 7.6 item 12: the detect endpoint holds it
-    mgr.hung_camera_ids = set()  # 7.6 item 16: a Detect clears the hold of a camera that it reads
+    # windows-capture.md 7.6 items 16 to 18: one pass of the detection that the router gives, with no hold
+    mgr.detect_cameras = AsyncMock(side_effect=lambda detect, known=None, hold_all=True, retry_after_s=None, **options:
+                                   detect(known=known, hold=set(), **options))
     mgr.to_state_dict = MagicMock(return_value={"camera_groups": {}})
     mgr.camera_groups = {}
     # capture-timings.md 6.3: the switch is off (the `capture_timings` message of the websocket encodes this body)
