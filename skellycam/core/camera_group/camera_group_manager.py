@@ -22,11 +22,12 @@ from skellycam.core.camera.capture.modes import (
     small_request_text,
 )
 from skellycam.core import capture_timings
+from skellycam.core.camera.camera_manager import CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
-from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, same_config
+from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -442,17 +443,35 @@ class CameraGroupManager:
             return  # `closing` stays False: else the payloads stay empty after a close with no group (sfn26)
         self.closing += 1
         try:
-            # sfn26 43e2b968a: a group whose close raises stays listed, so that a retry closes it
+            # sfn26 43e2b968a: a group whose close raises stays listed, so that a retry closes it. host-api.md 6: each
+            # group closes also after an earlier group raised; then one CamerasNotClosed names each camera
+            failures: dict = {}
+            texts = []
             for camera_group_id in list(self.camera_groups):
                 group = self.camera_groups.get(camera_group_id)
                 if group is None:  # a second close, or the teardown of a failed start, removed it first
                     continue
-                await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
-                await group.close()
+                try:
+                    await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
+                    rings = await group.close()
+                except Exception as error:
+                    texts.append(f"camera group {camera_group_id}: {error}")
+                    logger.error(f"Camera group {camera_group_id} did not close: {error}")
+                    named = error.failures if isinstance(error, CamerasNotClosed) else {
+                        camera_id: f"{type(error).__name__}: {error}" for camera_id in failure_keys(group)}
+                    for camera_id, text in (named or {f"group:{camera_group_id}": f"{type(error).__name__}: {error}"}).items():
+                        add_failure(failures, camera_id, text)
+                    continue
+                if isinstance(rings, dict) and rings:  # the processes ended: the group goes; the result names its rings
+                    texts.append(f"camera group {camera_group_id}: rings did not close: {rings}")
+                    for camera_id, text in rings.items():
+                        add_failure(failures, camera_id, text)
                 self.closed_diagnostics.update({camera_id: group.diagnostics(camera_id) for camera_id in group.camera_ids})
                 self.camera_groups.pop(camera_group_id, None)
                 self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
                 logger.info(f"Closed camera group ID: {camera_group_id}")
+            if texts:
+                raise CamerasNotClosed(failures, "; ".join(texts))
         finally:
             self.closing -= 1
 
@@ -529,17 +548,24 @@ def _request(camera_id: CameraIdString, config) -> CaptureRequest:
                           framerate=config.framerate, capture_fourcc=config.capture_fourcc)
 
 
-async def close_camera_groups_before_exit() -> None:
+async def close_camera_groups_before_exit() -> dict[str, str]:
     """An exit of the app (the shutdown endpoint, the lifespan end, Ctrl-C) stops a running take through the
     take level (recorder.md 8.1) and closes the camera groups before the kill flag ends the camera
     processes: else the manifest stays `recording` (third review S4, ADR-P5VE). Each wait of the stop and
-    of the close has its own limit, so the exit cannot hang."""
+    of the close has its own limit, so the exit cannot hang. Return {camera_id: error text} of each camera that did
+    not close, `{}` when each closed; never raise partway (host-api.md 6, Q1129)."""
     if _CAMERA_GROUP_MANAGER is None or not _CAMERA_GROUP_MANAGER.camera_groups:
-        return
+        return {}
+    groups = list(_CAMERA_GROUP_MANAGER.camera_groups.values())
     try:
         await _CAMERA_GROUP_MANAGER.close_all_camera_groups()
-    except Exception as error:
+    except CamerasNotClosed as error:  # each failure is logged where it happened
+        return error.failures
+    except Exception as error:  # host-api.md 6: never an empty result for a failed close
         logger.exception(f"The camera groups could not close before the exit: {error!r}")
+        return {camera_id: f"{type(error).__name__}: {error}"
+                for group in groups for camera_id in group.camera_ids or [f"group:{group.id}"]}
+    return {}
 
 
 close_camera_groups = close_camera_groups_before_exit  # the name FreeMoCap imports (recorder.md 9.4, Q1102)

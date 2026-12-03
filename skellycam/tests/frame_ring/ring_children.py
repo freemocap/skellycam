@@ -41,6 +41,25 @@ def lap_writer(name, base_size, stop, ready, shape=None):
         writer.close()
 
 
+def group_frame_toggler(name, value, stop, ready):
+    """T-RING-56: store -1 and `value` in turn into `first_group_frame`, unthrottled, through the typed view of the
+    product (`field_view`, one store for each value)."""
+    from skellycam.core.ipc.frame_ring.layout import FIRST_GROUP_FRAME_OFFSET, field_view
+
+    shm = open_raw(name)
+    view = field_view(shm.buf, FIRST_GROUP_FRAME_OFFSET, "q")
+    ready.set()
+    deadline = time.monotonic() + CHILD_DEADLINE_S
+    try:
+        while not stop.is_set() and time.monotonic() < deadline:
+            for _ in range(1000):
+                view[0] = value
+                view[0] = -1
+    finally:
+        view.release()
+        shm.close()
+
+
 def lap_reader(name, mode, base_size, stop, ready, results, shape=None):
     """T-RING-08: a reader at the oldest frame, the newest frame or by number."""
     fr = ring()
