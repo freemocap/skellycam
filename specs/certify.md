@@ -1050,6 +1050,14 @@ only the six checks of full (Q902, 3.6.1) are built; the other steps are not bui
   - `<model>:gate:no-hang` reads each `fail` row of the model. It fails with the reason `hung`, `crashed` or
     `stalled` [U Q627, MEE1 2]. A `device-removed` row does not fail it: the person removed the camera.
   - `details.cameras[]` of that unit names the row in `failed` (3.6.3).
+- **A camera that does not close [U Q1154].** The close of the group can raise `CamerasNotClosed` (host-api.md
+  6): a camera process still runs after the kill, or a ring did not close. The close step then still writes its
+  remaining rows, and then raises the same error. A camera of the error with no product failure code gets
+  `<label>:live-at-close` `fail` with the reason `CamerasNotClosed` (the class name, 15); a product failure code
+  wins (the rule above). Each other camera gets its row as with no error. The raise is a crash of the session, as
+  before: no record row (2.5), and phase G re-checks the cameras (8.3) [P [ADR-VV36](../decisions/entries/VV36-choices-of-the-rows-of-a-close-that-did-not-close.md)]. Before Q1154, the
+  close step raised at once: each `live-at-close` row was `not-run` `CamerasNotClosed`, and phase G gave
+  `camera-not-restored` to each camera.
 - **A camera that fails at the open [U Q648].** The open names `opens`, `rate` and `modes:granted:<base>` in its
   progress messages before the one apply, so each of the three keeps its own row. The camera has these three rows
   and one `<label>:not-reached` row.
@@ -4029,6 +4037,7 @@ tests only the self-check.
 | T-CERT-173 | 3 OS, fakes. A change of the frame size that stops the stream. | The controls row is `fail` `stalled` with `stage` `controls`; `camera-wedged`; no restore set. |
 | T-CERT-174 | 3 OS, fakes. The order of the controls and the restore; a control of a camera of the rate rows that does not come back; a control whose set returns true and does not change; a close that raises. | Each control change comes before the restore; `camera-not-restored` for the control that is not back; `_accepted` false for the set with no change; one restore and at most one `camera-not-restored` when the close raises. |
 | T-CERT-175 | 3 OS, a fake `check_quick_sync_rate` and a patched backend [U Q1146] ([ADR-E30T](../decisions/entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md), proposed). The plan of quick and of full on each backend. | Full lists the twelve rows `system:quick-sync-rate:...` in the order of 3.6.2, right after `system:quick-sync` on Windows and right after `detect` on Linux and macOS; quick lists none; `total` counts them; `seconds_estimate` of full is 25 s more than before. |
+| T-CERT-179 | 3 OS, fakes [U Q1154]. A quick run of two good fakes; at the close of the group, the ring of the first does not close (`close_and_unlink` raises `OSError`). | The first has `<label>:live-at-close` `fail` `CamerasNotClosed`, the second `pass`; the item of the first is `fail`; the session raised `CamerasNotClosed` (the log line of a failed session), and no record row is written; the report is valid. Catches: rows cut short by the raise; an error swallowed after the rows. |
 | T-CERT-176 | 3 OS, a full run with no camera and a fake `check_quick_sync_rate` that gives each answer: on time with one frame held; two late frames at 60 fps; an `encode` that raises at 30 fps; an open that raises; `timed-out`; `crashed` with exit code 3. | On time: `@30` and `@60` `pass` with the numbers of the fake, `:max` `record-only` with `fps`; late: `@60` `fail` `frames-late`; the raise: `@30` `fail` with the class name; the open: three rows `not-run` `no-quick-sync` with `failure`; `timed-out` and `crashed`: `@30` and `@60` `fail`, `:max` `not-run`, with `exit_code` 3 for the crash; each row has no `module`; the report is valid. |
 | T-CERT-177 | 3 OS. A full run of one fake camera that passes each check, with the rate answer `timed-out` (each rate row `fail` or `not-run`). | The item of the camera stays `pass`: each rate row is a "no verdict" check (3.6.10). |
 | T-CERT-178 | 3 OS. A cancel while the fake rate call of the second case still runs; a refused run. | The rows of the first case keep their results; each other rate row is `not-run` `cancelled`; the run returns within 2 s of the cancel. The refused run gives `not-run` `cameras-busy` on each rate row and calls no check. |
