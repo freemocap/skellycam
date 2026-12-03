@@ -1336,7 +1336,7 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
 
 - Each warning item has the same form: `kind`, `camera_ids`, `text`, and `control` where a control
   applies [agent 33]. The kinds are `auto_control`, `mixed_rate` (7.5), `ring_not_closed` (an apply answer only,
-  [`host-api.md`](host-api.md) 6, [ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 19, proposed), `control_change_failed`
+  [`host-api.md`](host-api.md) 6, [ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md) item 13, Q1151), `control_change_failed`
   (11.2), and `add_light`, `exposure_search_failed`, `no_manual_exposure` and `rate_fallback`
   ([`camera-requests.md`](camera-requests.md) 1.5, 2.4). On a native source, `auto_control` no longer comes for exposure.
 - Spare places (Q1055 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)): a group makes 4 spare statuses (`SPARE_PLACES` of `camera_manager.py`)
@@ -1928,7 +1928,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-223 | 3a | fake | Group 1 (a stand-in) whose close raises `CamerasNotClosed({"Z": ...})`, group 2 (a stand-in) that closes. `close_all_camera_groups()`; `DELETE /camera/group/close/all`. | `close_all_camera_groups` closes group 2, then raises one `CamerasNotClosed`, a `RuntimeError`, that carries `{"Z": ...}`; the route answers 500 with Z in its detail. Catches: a route that answers 200, a raise before group 2. |
 | T-CAP-224 | 3a | fake | `CameraOrchestrator` with A and B `ready` (gate counts 5 and 5, then 5 and 6) and C `waiting`; then also D `starting`. | With C `waiting` and no camera `starting`, `should_grab_by_id` is false for A, B and C; with D `starting`, A and B follow the count rule again (5.2). Catches: a gate that lets a camera take a frame while another camera joins. |
 | T-CAP-225 | 3a | fake | THREAD workers, with the spies; A and B `ready`; A `dead` (device removed), then B `dead` after more frames; one "apply again" of both; then a take. | Both values are 0 or more; the rule check of T-CAP-210 passes for both; when the values differ (the order of the two joins decides it), the ring with the lower value has frames whose group frame is below the value of the other ring (no partner). Catches: a join that makes the values disagree with the gate counts. |
-| T-CAP-226 | 3a | fake | Waits for the owner since 2026-12-02 (Quick Sync left live capture, [U Q1140]). It made a real `CameraLoop` of a YUY2 camera with the fake Quick Sync encoder (it held one frame) join the gate and take frames. | It asserted: at each ring write the gate count is `first_group_frame` plus the ring frame number, and the frame is the frame that the loop read one pass before. It cannot run now: `FrameEncoder` has no Quick Sync argument, and no live encoder holds a frame. The owner decides whether it goes or is made again with a stand-in encoder that holds a frame. |
+| T-CAP-226 | 3a | fake | Removed on 2026-12-03 [U Q1153] (Quick Sync left live capture, [U Q1140]); its row stays for the record. The item that brings Quick Sync back restates the pairing rule with a test [U Q1153]. It made a real `CameraLoop` of a YUY2 camera with the fake Quick Sync encoder (it held one frame) join the gate and take frames. | It asserted: at each ring write the gate count is `first_group_frame` plus the ring frame number, and the frame is the frame that the loop read one pass before. It cannot run now: `FrameEncoder` has no Quick Sync argument, and no live encoder holds a frame. |
 | T-CAP-227 | 3a | fake | THREAD workers; a group of A and B. `_close_rings([A, B])` where the reader close of A raises `OSError`; `_close_rings` where it raises a `BaseException` of the test; `_open_rings` of two cameras where the attach of the second reader raises. | Each call changes `ring_generation` by 1; the first records the failure of A and still closes B; the other two raise. Catches: a generation that a raise skips. |
 | T-CAP-228 | 3a | fake | THREAD workers; a group of A and B; the `close_and_unlink` of the ring of B raises `OSError("x")`; B goes `dead` (device removed), and the watch closes its ring; then `close_camera_groups()`. | It returns `{"B": "OSError: x"}`. Catches: a failure of the watch path that the close result loses. |
 | T-CAP-229 | 3a | fake | `CameraManager` with a stand-in worker of camera1 that gives "alive" after the kill; "apply again" of camera1 (`restart_camera`) with a new stand-in worker; then `close()`. | `close()` raises `CamerasNotClosed` with camera1 and the text of 6; the new worker is closed. Catches: an old process that a retry dropped. |
@@ -2280,7 +2280,7 @@ Reasons:
 | T-CAP-223 | runs | runs | runs |
 | T-CAP-224 | runs | runs | runs |
 | T-CAP-225 | runs | runs | runs |
-| T-CAP-226 | runs | runs | runs |
+| T-CAP-226 | removed [U Q1153] | removed [U Q1153] | removed [U Q1153] |
 | T-CAP-227 | runs | runs | runs |
 | T-CAP-228 | runs | runs | runs |
 | T-CAP-229 | runs | runs | runs |

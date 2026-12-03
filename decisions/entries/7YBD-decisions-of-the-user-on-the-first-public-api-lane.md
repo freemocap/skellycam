@@ -1,6 +1,6 @@
-# 7YBD — Decisions of the user on the first public-API lane, Q1129 to Q1133, Q1139 to Q1142 and Q1106 to Q1108
+# 7YBD — Decisions of the user on the first public-API lane, Q1129 to Q1133, Q1139 to Q1142, Q1151 to Q1153 and Q1106 to Q1108
 
-**Status:** accepted, 2026-12-02 (user; relayed by the supervisor).
+**Status:** accepted, 2026-12-02 (user; relayed by the supervisor). Items 13 to 15: 2026-12-03.
 
 ## Decision
 
@@ -42,6 +42,14 @@ Then the user wrote "Q1139 agree" to the final form of the question:
 12. **Q1139.** The label on each ring (the group frame of its first frame) is built now; no "newest frame number"
     call is built now; zero-copy reading and the newest-number read go on the list for after the 2.0.0 release; no
     promise is made about frame matching after the gate is removed. This replaces both parts of Q1108.
+
+On 2026-12-03 the user wrote "agree" to the recommendation of each of Q1151 to Q1153:
+
+13. **Q1151.** When a ring close fails during a camera change (an apply), the change goes on; the close of the
+    group reports the failure; the answer of the apply has a `ring_not_closed` warning. Yes.
+14. **Q1152.** A group close whose only failure is a ring reports it. Yes.
+15. **Q1153.** Delete T-CAP-226 and mark its spec row removed. The later item that brings Quick Sync back into live
+    capture restates the pairing rule with a test. Yes.
 
 ## Reason
 

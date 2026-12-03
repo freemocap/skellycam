@@ -44,7 +44,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Q938 ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 10), test first: a check child that answers "works" and does not end gives `works`
     false in `system:quick-sync`, one WARNING (22.7 item 5, T-CAP-175).
   - Phase 8: Quick Sync back in live capture
-    ([ADR-QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); evidence in ADR-E30T).
+    ([ADR-QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); evidence in ADR-E30T). It restates the pairing rule of `host-api.md` 5 with a test (Q1153, ADR-7YBD item 15).
   - Q949 ([ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 8), a small lane, test first: a camera loop keeps a failure that the stall watch already wrote.
   - Q948: a native speaker reviews the note and the size error line in es, zh-CN and ar before a release (22.2).
   - Phase 7: the parity table of section 16.7 of the spec is the to-do list for Linux and macOS

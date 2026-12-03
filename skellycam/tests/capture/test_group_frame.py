@@ -1,4 +1,4 @@
-"""T-CAP-210 to T-CAP-217, T-CAP-224 to T-CAP-227, T-CAP-231 and T-CAP-232: the group frame of the first frame of a
+"""T-CAP-210 to T-CAP-217, T-CAP-224, T-CAP-225, T-CAP-227, T-CAP-231 and T-CAP-232: the group frame of the first frame of a
 ring, the ring generation of a group and its snapshot (specs/windows-capture.md 5.2, 5.3; specs/frame-ring.md 7.9;
 specs/host-api.md 3 to 5; ADR-7YBD Q1130, Q1131; design ADR-241P).
 
@@ -515,31 +515,6 @@ def test_t_cap_225_each_camera_starts_again_at_one_time(monkeypatch, tmp_path):
         if first_a != first_b:
             low, high, frames = (first_a, first_b, frames_a) if first_a < first_b else (first_b, first_a, frames_b)
             assert any(low + k < high for k in frames.values()), "the lower ring has no frame alone"
-
-
-def test_t_cap_226_quick_sync_gives_the_count_to_the_frame_of_one_pass_before(monkeypatch):
-    """T-CAP-226, 5.3: a YUY2 camera with the Quick Sync fake (one frame held) joins and takes frames. At each ring
-    write the gate count is `first_group_frame` plus the ring frame number, and the frame is the frame that the
-    loop read one pass before."""
-    from skellycam.core.camera.capture import encoder as encoder_module
-    from skellycam.tests.capture.uncompressed import QuickSyncFake
-
-    clock = VClock()
-    source = ScriptSource(clock, raw=True)
-    loop = joining_loop(monkeypatch, clock, CameraOrchestrator.from_statuses({"own": CameraStatus()}), "own",
-                        source=source)
-    QuickSyncFake(monkeypatch, available=True)
-    loop.raw_format, loop.full_range = "YUY2", False
-    loop.encoder = encoder_module.FrameEncoder("YUY2", 640, 480, False, True)
-    loop._pass()
-    assert loop.ring_writer.first == 0
-    for _ in range(10):
-        loop._pass()
-    rows = loop.ring_writer.rows
-    assert len(rows) >= 8
-    for gate, k, sfn, frames in rows:
-        assert gate == loop.ring_writer.first + k
-        assert sfn == frames - 2, rows
 
 
 class _Stop(BaseException):

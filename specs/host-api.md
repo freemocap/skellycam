@@ -1,7 +1,7 @@
 # Host API specification: the public Python API for a host application
 
 Status: draft of the first public-API lane (`dom/host-api-1`), 2026-12-02. The user decided its subject
-(Q1129 to Q1133, Q1139 to Q1142, Q1106 to Q1108,
+(Q1129 to Q1133, Q1139 to Q1142, Q1151 to Q1153, Q1106 to Q1108,
 [ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)). The design of
 sections 2 to 6 is proposed
 ([ADR-241P](../decisions/entries/241P-choices-of-the-design-of-the-first-public-api-lane.md)). An independent
@@ -119,7 +119,8 @@ from.
   same gate count [P4]. The gate pairs by count, not by time. Thus the two frames can be up to about one frame
   period apart in time
   ([ADR-WWR1](../decisions/entries/WWR1-decision-of-the-user-on-frames-with-the-same-number.md), Q719). No live
-  JPEG encoder holds a frame: Quick Sync is out of live capture [U Q1140] [cap 13.2].
+  JPEG encoder holds a frame: Quick Sync is out of live capture [U Q1140] [cap 13.2]. The later item that brings
+  Quick Sync back restates this rule with a test [U Q1153].
 - To read the frame of camera B that pairs with frame `k` of camera A, when both values are 0 or more:
   `g = a.first_group_frame + k`, then `b.read(g - b.first_group_frame)`. A negative frame number means that the
   ring of B starts after that group frame: B has no frame for it.
@@ -181,11 +182,11 @@ from.
 - `_close_rings` keeps each ring failure, from any caller, in the group. It goes on with the next camera, and the
   apply or the watch that called it goes on: the key of the camera leaves `ring_infos`, and the camera can open again
   under a new ring name, while the old block stays (on Windows while a handle is open; on Linux until the app exits).
-  `CameraGroup.close` merges these failures into its result [P19, proposed: before this lane the exception came out
+  `CameraGroup.close` merges these failures into its result [U Q1151] [P19: before this lane the exception came out
   of the apply, the request answered 500 and the rest of the apply did not run]. An apply whose ring close failed
   answers with one warning item of the kind `ring_not_closed` (the form of [cap 11.3]: `kind`, `camera_ids`, `text`)
   that names each camera whose ring close failed in that apply, so that a caller of the apply learns it at once
-  [P19, proposed]. A failure of the watch is not in the warning of an apply. The skellycam UI does not show this
+  [U Q1151]. A failure of the watch is not in the warning of an apply. The skellycam UI does not show this
   warning yet.
 - `CameraManager.close` raises `CamerasNotClosed` (a `RuntimeError`) with the camera ids of the processes that
   still run after the kill. It keeps the old processes that a retry could not kill, and checks them at the close
@@ -193,11 +194,11 @@ from.
 - `CameraGroup.close` closes and unlinks the rings of each camera also when the close of the camera processes
   raised. A zombie keeps its own mapping [ring 7.5, A62]. The queues of that group then stay open, as [cap 5.9]
   says. When only a ring failed, the processes ended and the queues close; `CameraGroup.close` then returns the
-  ring failures, and the group leaves `camera_groups`, as a group that closed [P20, proposed].
+  ring failures [U Q1152], and the group leaves `camera_groups`, as a group that closed [P20].
 - `CameraGroupManager.close_all_camera_groups` closes each group, then raises one `CamerasNotClosed` that carries the
   dict of all groups when a camera failed to close [P7]. Thus `DELETE /camera/group/close/all` answers 500, and the
   close step of certify sees a raise. Before this lane, a close whose only failure was a ring was only logged: the
-  route answered 200 [P20, proposed]. A group whose close raised (a process that still runs, an error of the close
+  route answered 200 [U Q1152] [P20]. A group whose close raised (a process that still runs, an error of the close
   of its cameras) stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a). A group whose
   processes ended leaves the list: a later close gives `{}`, and a new apply makes a new group [P20].
 - Each failure is logged at the error level [P7].
@@ -231,10 +232,10 @@ The test rows are in the tables of the specs that own the code:
 
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
-- [cap 16.2]: T-CAP-210 to T-CAP-234 (the pairing for a camera in the group since its start and after each kind of
+- [cap 16.2]: T-CAP-210 to T-CAP-234, with no T-CAP-226 [U Q1153] (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
-  camera restarted at one time; a holding encoder (T-CAP-226, waits for the owner); a ring at -1 that ends `CLOSED`; the mode change; the warning of an
+  camera restarted at one time; a ring at -1 that ends `CLOSED`; the mode change; the warning of an
   apply; the keys of an error that names no camera).
 
 ## 9. Open points
