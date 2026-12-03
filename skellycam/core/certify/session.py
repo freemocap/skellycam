@@ -29,6 +29,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from skellycam.core.camera.camera_manager import CamerasNotClosed
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.modes import rates_equal
 from skellycam.core.camera.capture.source import CONTROL_NAMES, HASH_COUNT
@@ -803,7 +804,11 @@ class Session:
             return
         self.fact("closing", None)  # 9.3: from here the caller does not kill the tree before the close limit
         workers = dict(group.cameras.camera_workers)
-        await self.manager.close_all_camera_groups()
+        not_closed = None
+        try:
+            await self.manager.close_all_camera_groups()
+        except CamerasNotClosed as error:  # 3.6.1 [U Q1154]: the rows of the close first, then the raise
+            not_closed = error
         late = self.late_codes(group, workers)
         for label, (code, _, _) in late.items():
             if code in WEDGED:  # 2.3: a camera that hung or whose process ended at the close is wedged (replug)
@@ -831,8 +836,12 @@ class Session:
                 code, failure, data = late[unit.label]
                 reason = WEDGED.get(code, code)
                 self.done(row(name, "fail", reason, unit.module, **failure_facts(failure, data, code, reason)))
+            elif not_closed is not None and unit.camera_id in not_closed.failures:
+                self.done(row(name, "fail", type(not_closed).__name__, unit.module))
             else:
                 self.done(row(name, "pass", None, unit.module))
+        if not_closed is not None:
+            raise not_closed
 
     def late_codes(self, group, workers) -> dict:
         """label: (code, failure object, last dict) of each camera of `closing` with a product failure code after

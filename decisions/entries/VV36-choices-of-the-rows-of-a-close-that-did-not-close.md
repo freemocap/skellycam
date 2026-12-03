@@ -17,8 +17,8 @@ The user decided Q1154 ([ADR-73MF](73MF-decision-of-the-user-on-the-certify-clos
    no record row, and phase G re-checks the touched cameras.
 4. A camera of the error with no `live-at-close` row in the close (not in the cameras that the close judges), and a
    key `group:<id>`, get no row. The raise still shows the failure.
-5. A camera that closed now gets `live-at-close` `pass`, and its item can be `pass`. Before, both cameras were
-   `partial`. The camera of the error is `fail`, which is stronger than `partial`.
+5. A camera that closed now gets `live-at-close` `pass` (before: `not-run`). The item of the camera of the error is
+   `fail` (before: `partial`), which is stronger.
 
 ## Reason
 
