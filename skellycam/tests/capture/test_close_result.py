@@ -317,3 +317,64 @@ def test_t_cap_234_an_error_that_names_no_camera_is_never_all_closed(monkeypatch
                                  worker_registry=Mock(spec=WorkerRegistry))
     manager.camera_groups["g9"] = stand_in_group("g9", [], AsyncMock(side_effect=RuntimeError("y")))
     assert close_exit(manager, monkeypatch) == {"group:g9": "RuntimeError: y"}
+
+
+def ring_warnings(response):
+    return [item for item in response.json()["warnings"] if item["kind"] == "ring_not_closed"]
+
+
+def test_t_cap_233_a_second_failure_with_the_same_text_gets_a_warning(monkeypatch):
+    """T-CAP-233: untick B (its ring fails), tick B, untick B again (the new ring fails with the same text): each of
+    the two unticks answers one `ring_not_closed` item. The warning comes from the failures of that apply, not from a
+    change of the text."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        a, b = app.factory.camera_ids
+        ready_app_steps(app)
+        reals = [failing_ring(app.group, b)]
+        try:
+            first = app.apply([app.config(b, use_this_camera=False)])
+            assert first.status_code == 200 and len(ring_warnings(first)) == 1, first.text
+            assert app.apply([app.config(b)]).status_code == 200
+            app.wait_state(b, "ready")
+            reals.append(failing_ring(app.group, b))
+            third = app.apply([app.config(b, use_this_camera=False)])
+            assert third.status_code == 200 and len(ring_warnings(third)) == 1, third.text
+        finally:
+            for real in reals:
+                real()
+
+
+def test_t_cap_233_a_failure_of_the_watch_is_no_warning_of_an_apply(monkeypatch):
+    """T-CAP-233: the ring of B fails when the watch closes it after B died; a later apply (a live change of A) answers
+    no `ring_not_closed` item, and the close result still names B."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        a, b = app.factory.camera_ids
+        ready_app_steps(app)
+        real = failing_ring(app.group, b)
+        try:
+            app.factory.logs[b].arm()
+            app.wait(lambda: app.state(b) == "dead" and b not in app.group.ring_infos, "the watch closed B")
+            response = app.apply([app.config(a, exposure=-6)])
+            assert response.status_code == 200 and not ring_warnings(response), response.text
+            assert close_exit(app.manager, monkeypatch, app) == {b: "OSError: x"}
+        finally:
+            real()
+
+
+def test_t_cap_234_an_error_outside_the_camera_close_uses_the_same_keys(monkeypatch):
+    """T-CAP-234: the close of a group whose only camera A was unticked raises outside the close of its cameras (its
+    `await_take_end`): the result is keyed by A, as for an error of the camera close."""
+    with capture_app(monkeypatch, [FakeScript()]) as app:
+        (a,) = app.factory.camera_ids
+        ready_app_steps(app)
+        assert app.apply([app.config(a, use_this_camera=False)]).status_code == 200
+        group = app.group
+
+        async def failing():
+            raise ValueError("y")
+
+        group.await_take_end = failing
+        try:
+            assert close_exit(app.manager, monkeypatch, app) == {a: "ValueError: y"}
+        finally:
+            del group.await_take_end
