@@ -21,19 +21,16 @@ keeps the boxes as they are. The lane made these further choices:
 5. **The number "Camera <n>" is 72 px wide. It shows in full or not at all.** The number and the name are in one box
    of one line (`flex-wrap: wrap`, `overflow: hidden`, a height of `1lh`). When the number, the name and the button
    do not fit, the number goes to the hidden second line of that box, and the name starts where the number starts.
-   When the number shows in every row, the names line up in a column. The name keeps every
-   character until the number is hidden (the user: the name is the main information). Past the room left of the
-   button, the name ends with an ellipsis. The box puts the name first in its line order (`row-reverse` and
-   `order: -1` on the name), so the number goes to the hidden line, not the name. The DOM order stays: the number,
-   then the name. The name has `Camera <n> · <name>` as its `title` (`cameraLabel`), so a hover shows the number and
-   the full name. The checkbox keeps the label in its accessible name. The empty spacer between the name and the
-   button goes (the button has `margin-left: auto`). The Tab order stays: the checkbox, then the settings button.
-   The first form (`flex: 0 1 72px`) left a 5 px stub of the number at 1024 px (review finding R1). The lane agent
-   chose the box and the title; the user did not decide them. Measured on the harness page with twelve rows and the sidebar
-   at 24 %: at 1280 x 900 each number shows and the names start at one x; a name of 28 characters hides the number
-   of its row only. At 1024 x 900 and 800 x 600 no row has room for the number: each number is hidden, and the
-   names start at one x. Before the fix, at 1024 x 900 the rows "Logitech BRIO" and "USB Camera" showed their whole
-   number, and the other rows showed a part of it.
+   When the number shows in every row, the names line up. The name keeps every character until the number is hidden
+   (the user: the name is the main information); past the room left of the button it ends with an ellipsis.
+   `row-reverse` and `order: -1` on the name put the name first in the line order, so the number wraps, not the
+   name. The DOM order stays: the number, then the name. The name has `Camera <n> · <name>` as its `title`
+   (`cameraLabel`). The checkbox keeps the label in its accessible name. The button has `margin-left: auto`. The Tab
+   order stays. The first form (`flex: 0 1 72px`) left a 5 px stub of the number at 1024 px (review finding R1). The
+   lane agent chose the box and the title. Measured on the harness page, sidebar 24 %: at 1280 x 900 each number
+   shows and the names start at one x; a name of 28 characters hides the number of its row only. At 1024 x 900 and
+   800 x 600 each number is hidden, and the names start at one x. Before the fix, at 1024 x 900 the rows
+   "Logitech BRIO", "USB Camera" and row 1 ("Razer Kiyo Pro") showed their whole number; the other rows showed a part.
 6. **The `paddingRight: 24` of the exposure texts and the failure line goes.** It kept them clear of the old
    absolute button.
 7. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
@@ -54,12 +51,16 @@ keeps the boxes as they are. The lane made these further choices:
    "Service Unavailable", because one box shows in both states. So the warning and its "Learn how to set up" link
    do not show. Must the box show again at that change? Recommendation: yes; a small change in a later lane resets
    the dismissal when the title changes. This lane does not change the code.
-10. **Changes that the user was not told about (facts, not decisions).** The reviewer measured these at 1280 x 900
-    with the sidebar at 24 %, against the base of the lane:
-    - The sidebar is now 311 px wide. At the base it was about 372 px, because the rows of the base forced it wider.
+10. **Changes that the user was not told about (facts, not decisions).** Reviewers measured the first four at
+    1280 x 900, sidebar 24 %, against the base of the lane:
+    - `.camera-config-sidebar-panel` is 302 px wide. A review gave about 372 px for the sidebar at the base (the
+      rows of the base forced it wider) and did not record the element.
     - The icon buttons of the header wrap to a second line, so the list starts about 32 px lower.
     - The right edge of the settings button is 4 px inside the row. At the base it was flush with the row.
     - A hover on the name shows the native `title` of the name, not "Camera settings".
+    - When the number is hidden, the row reads "· <name>", with a leading dot. Two cameras of one model then read
+      the same (at 1024 px the harness rows 0, 4 and 8 all read "· Logitech BRIO"). Only the hover and the checkbox
+      label tell them apart.
 
 ## Reason
 

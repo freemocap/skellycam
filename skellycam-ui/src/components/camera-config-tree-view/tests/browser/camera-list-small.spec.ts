@@ -287,7 +287,7 @@ test('T-REQ-129 at the default sidebar (24 %) the name wins over the number; its
 });
 
 /** Each row, scrolled into view in turn: the number "Camera <n>" (its text, the width of its text inside each box
- * that clips it, and whether the text is cut in its own box) and the name (its text and title). */
+ * that clips it, and whether the text is cut in its own box) and the name (its text, title and the top of its text). */
 const numberShown = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.camera-item-row')].map(row => {
     row.scrollIntoView({block: 'nearest'});
     const number = row.querySelector('.camera-settings-button > div:first-child p.text-gray')!;
@@ -302,8 +302,10 @@ const numberShown = (page: Page) => page.evaluate(() => [...document.querySelect
         const b = e.getBoundingClientRect();
         [left, top, right, bottom] = [Math.max(left, b.left), Math.max(top, b.top), Math.min(right, b.right), Math.min(bottom, b.bottom)];
     }
+    range.selectNodeContents(name);
+    const nameTextTop = range.getBoundingClientRect().top;
     return {
-        text: (number.textContent ?? '').trim(), textWidth: text.width,
+        text: (number.textContent ?? '').trim(), textWidth: text.width, textTop: text.top, nameTextTop,
         visible: right - left > 0.5 && bottom - top > 0.5 ? right - left : 0, cut: number.scrollWidth > number.clientWidth,
         name: (name.textContent ?? '').trim().replace(/^·\s*/, ''), nameLeft: name.getBoundingClientRect().left,
         title: name.getAttribute('title'),
@@ -324,11 +326,15 @@ test('T-REQ-129 the number of each row shows in full or not at all; the title of
             await page.waitForTimeout(150);
             const rows = await numberShown(page);
             expect(rows.length, 'twelve rows').toBe(N);
-            console.log(`${width}x${height}: ${rows.map((r, i) => `${i}:${r.visible > 0 ? 'number' : 'none'}@${r.nameLeft.toFixed(1)}`).join(' ')}`);
+            console.log(`${width}x${height}: ${rows.map((r, i) => `${i}:${r.visible > 0 ? `number(dy ${(r.textTop - r.nameTextTop).toFixed(1)})` : 'none'}@${r.nameLeft.toFixed(1)}`).join(' ')}`);
             rows.forEach((r, i) => {
                 const at = `${width}x${height}, sidebar 24 %, row ${i} "${r.name}"`;
                 const full = r.text === `Camera ${i}` && !r.cut && Math.abs(r.visible - r.textWidth) <= 0.5;
                 if (r.visible > 0 && !full) faults.push(`${at}: ${r.visible.toFixed(1)} px of the number "${r.text}" (${r.textWidth.toFixed(1)} px) shows${r.cut ? ', cut' : ''}`);
+                // a number that shows is on the line of the name, not on a line under it (spec 1.8)
+                if (r.visible > 0 && Math.abs(r.textTop - r.nameTextTop) > 1.5) faults.push(`${at}: the number shows ${(r.textTop - r.nameTextTop).toFixed(1)} px below the top of the name, not on its line`);
+                // at 1280 px each row has room for its number, except the row of the long name
+                if (width === 1280 && i !== 4 && !(r.visible > 0 && full)) faults.push(`${at}: the number does not show in full`);
                 if (r.title !== `Camera ${i} · ${r.name}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.title)}, not "Camera ${i} · ${r.name}"`);
             });
         }
