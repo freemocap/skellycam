@@ -61,7 +61,6 @@ These entries are `accepted`.
 | [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
 | [3M79](entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md) | Q1098 to Q1104: merge upstream `development` to our side; port PortAudio on demand; no Rust; only the `close_camera_groups` alias; the import rule | accepted |
 | [7YBD](entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md) | Q1129 to Q1133, Q1139 to Q1142, Q1151 to Q1153, Q1106 to Q1108: close result, first group frame, ring generation, probe pattern, ring failures, no T-CAP-226 | accepted |
-| [73MF](entries/73MF-decision-of-the-user-on-the-certify-close-step-after-a-ring-that-does-not-close.md) | Q1154: after a ring that does not close, the certify close step writes its remaining rows, then raises | accepted |
 | [V7TV](entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md) | Q1094 to Q1097, Q1134: the product branch is `dom/native-jpeg` in the main folder; `dom/integration` retired; old entries keep their mentions | accepted |
 
 ### Proposed

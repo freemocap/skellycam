@@ -1,6 +1,9 @@
 # 73MF — Decision of the user on the certify close step after a ring that does not close, Q1154
 
-**Status:** accepted, 2026-12-03 (user; relayed by the supervisor).
+**Status:** absorbed into
+[`specs/certify.md#361-rules-of-the-rows`](../../specs/certify.md#361-rules-of-the-rows),
+[`specs/host-api.md#6-close-at-exit-u-q1129`](../../specs/host-api.md#6-close-at-exit-u-q1129),
+2026-12-03 (commit to dom/certify-close; was accepted, 2026-12-03 (user, Q1154; relayed by the supervisor)).
 
 ## Decision
 
