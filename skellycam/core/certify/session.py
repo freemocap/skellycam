@@ -808,6 +808,9 @@ class Session:
         try:
             await self.manager.close_all_camera_groups()
         except CamerasNotClosed as error:  # 3.6.1 [U Q1154]: the rows of the close first, then the raise
+            if not any(unit.camera_id in error.failures and f"{unit.label}:{catalog.LIVE}" not in self.results
+                       for unit in self.closing):
+                raise  # [P VV36 item 4]: no judged camera to name; else each row would read `pass`
             not_closed = error
         late = self.late_codes(group, workers)
         for label, (code, _, _) in late.items():
@@ -826,7 +829,8 @@ class Session:
             elif data.get("restore_ok") is False or (
                     unit.label in self.failed and (self.failed[unit.label] or data.get("fail_code")) in WEDGE_CODES
                     and data.get("restore_ok") is not True
-                    and any(data.get(f"{name}_before_auto") is not None for name in CONTROL_NAMES)):
+                    and any(data.get(f"{name}_before_auto") is not None for name in CONTROL_NAMES)) or (
+                    not_closed is not None and unit.camera_id in not_closed.failures):  # [P VV36 item 3]: no reopen
                 self.fact("release", (unit.label, "camera-not-restored"))
         for unit in self.closing:  # 3.6.2 [U Q646]: the camera gave no product failure code up to the end of the close
             name = f"{unit.label}:{catalog.LIVE}"
