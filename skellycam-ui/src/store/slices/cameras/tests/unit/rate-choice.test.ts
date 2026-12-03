@@ -102,7 +102,7 @@ test('T-REQ-95: withChosenRate gives each detected camera the current choice (ca
 test('T-REQ-147: a failed camera whose rescan kept its modes keeps 60 fps offered; empty modes would drop it', () => {
     const at60 = [{ width: 1280, height: 720, framerates: [30, 60] }];
     const cam = (index: number, modes: typeof at60) => ({
-        index, name: `Camera ${index}`, selected: true,
+        id: `cam${index}`, index, name: `Camera ${index}`, selected: true,
         desiredConfig: { framerate: 60, resolution: { width: 1280, height: 720 } },
         deviceInfo: { supportedModes: modes },
     });
