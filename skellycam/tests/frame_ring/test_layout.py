@@ -73,7 +73,7 @@ def test_t_ring_01_layout_matches_tables_3_3_and_3_4():
         # Reserved bytes are pad bytes in the format: unpack gives the named fields in table order.
         assert list(struct.unpack(fmt, buf)) == values
     assert fr.MAGIC == b"SKR2"
-    assert fr.LAYOUT_VERSION == 1
+    assert fr.LAYOUT_VERSION == 2  # 3.9: the field first_group_frame (ADR-241P item 16)
     assert int(fr.PixelFormat.JPEG) == 1 and int(fr.PixelFormat.BGR24) == 2
     expected_flags = dict(OVERSIZE=OVERSIZE, CAPTURE_ERROR=CAPTURE_ERROR, NO_SOI_EOI=NO_SOI_EOI,
                           DECODE_ERROR=DECODE_ERROR, DISCONTINUITY=DISCONTINUITY,
@@ -103,7 +103,8 @@ def test_t_ring_02_independent_parser_reads_what_the_writer_was_given(cleanup):
     slot_count = 30  # ceil(1.0 x 30000 / 1001) = 30
     capacity = 925_696  # table 3.6, 1280x720
     assert h["magic"] == b"SKR2"
-    assert h["layout_version"] == 1
+    assert h["layout_version"] == 2
+    assert h["first_group_frame"] == -1  # 7.9: no camera joined the gate
     assert h["header_size"] == 4096
     assert h["pixel_format"] == 1
     assert h["slot_count"] == slot_count

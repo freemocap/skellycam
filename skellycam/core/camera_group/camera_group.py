@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 
 from skellycam import __version__
 from skellycam.core import capture_timings
-from skellycam.core.camera.camera_manager import CameraManager
+from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
 from skellycam.core.camera.camera_worker import CameraState
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.source import COUNTER_KEYS
@@ -117,6 +117,16 @@ class CameraGroupState(BaseModel):
     recording_in_progress: bool  # only for `take_state` "recording" (recorder.md 8.4)
     take_state: str = "none"  # "none", "recording" or "ended_with_error" (recorder.md 8.4)
     ended_take_summary: dict | None = None  # take_error, camera_id and summary while "ended_with_error"
+    ring_generation: int = 0  # host-api.md 3: one more at each change of the ring infos
+
+
+def failure_keys(group) -> list:
+    """host-api.md 6: the keys of an error that names no camera: the cameras of the group, else the unticked and the
+    left processes, else `group:<group id>`, so that a failed close never reads as all closed. `cameras` by getattr:
+    a stand-in group of a test has none."""
+    cameras = getattr(group, "cameras", None)
+    left = (list(cameras.removed_workers) + [worker.camera_id for worker in cameras.lost_workers]) if cameras else []
+    return list(group.camera_ids) or left or [f"group:{group.id}"]
 
 
 @dataclass
@@ -126,7 +136,9 @@ class CameraGroup:
     cameras: CameraManager
     rings: dict[CameraIdString, FrameRingCreator] = field(default_factory=dict)
     ring_infos: dict[CameraIdString, CameraRingInfo] = field(default_factory=dict)
-    ring_readers: dict[CameraIdString, FrameRingReader] = field(default_factory=dict)
+    ring_readers: dict[CameraIdString, FrameRingReader] = field(default_factory=dict)  # not for hosts (host-api.md 2)
+    ring_generation: int = 0  # host-api.md 3: one more at each call that changes `ring_infos`
+    close_failures: dict = field(default_factory=dict)  # host-api.md 6: camera_id -> text of a ring that did not close
     started: bool = False
     recording_ids: list = field(default_factory=list)
     finished: list = field(default_factory=list)  # the result messages that the watch took from their queue
@@ -254,6 +266,7 @@ class CameraGroup:
         way (11.3). With no spare left it is left out: the warnings then have one `cameras_left_out` item.
         """
         statuses = self.cameras.orchestrator.camera_statuses
+        failed_rings: dict = {}  # host-api.md 6: the ring failures of this apply, for its warning item
         restart, changed, removed, left_out, left = [], {}, [], [], []
         for camera_id, config in requested.items():
             if camera_id not in self.configs:
@@ -288,11 +301,11 @@ class CameraGroup:
         for camera_id in removed:
             await asyncio.to_thread(self._spawn, self.cameras.remove_camera, camera_id)
             with self._ring_lock:
-                self._close_rings([camera_id])
+                failed_rings.update(self._close_rings([camera_id]))
             del self.configs[camera_id]
         for camera_id in restart:
             with self._ring_lock:
-                self._close_rings([camera_id])
+                failed_rings.update(self._close_rings([camera_id]))
             await asyncio.to_thread(self._spawn, self.cameras.restart_camera, camera_id, requested[camera_id])
         if changed:
             self.ipc.pubsub.topics[TopicTypes.UPDATE_CAMERA_SETTINGS].publish(
@@ -302,7 +315,7 @@ class CameraGroup:
         configs, warnings = await self._await_results(restart + list(changed))
         new_rings = {camera_id: config for camera_id, config in configs.items() if camera_id in reopened}
         with self._ring_lock:
-            self._close_rings(list(new_rings))  # a new mode gets a new ring under a new name (ring 7.5)
+            failed_rings.update(self._close_rings(list(new_rings)))  # a new mode gets a new ring under a new name (ring 7.5)
             self._open_rings(new_rings)
         self.configs.update(configs)
         await self._await_settled(list(new_rings))
@@ -316,6 +329,10 @@ class CameraGroup:
                     f"name {'it' if len(left) == 1 else 'them'} in retry_camera_ids to open {'it' if len(left) == 1 else 'them'} again")
             warnings.append(dict(kind="camera_not_retried", camera_ids=left, text=text))
             logger.warning(text)
+        if failed_rings:  # host-api.md 6 [ADR-241P item 19, proposed]: the apply goes on; its caller learns it now
+            warnings.append(dict(kind="ring_not_closed", camera_ids=sorted(failed_rings), text="; ".join(
+                f"The frame ring of camera {camera_id} did not close: {text}"
+                for camera_id, text in sorted(failed_rings.items()))))
         logger.info(f"Applied camera configs - {list(requested.keys())}")
         return self._failures(reopened + left), warnings
 
@@ -572,24 +589,48 @@ class CameraGroup:
         the camera processes (spec 7.1 and 7.3)."""
         if not configs:
             return
-        for camera_id, ring in create_session_rings(configs).items():
-            self.rings[camera_id] = ring
-            self.ring_readers[camera_id] = FrameRingReader.attach(ring.name)
-            self.ring_infos[camera_id] = camera_ring_info(configs[camera_id], ring)
+        before = dict(self.ring_infos)
+        try:
+            for camera_id, ring in create_session_rings(configs).items():
+                self.rings[camera_id] = ring
+                self.ring_readers[camera_id] = FrameRingReader.attach(ring.name)
+                self.ring_infos[camera_id] = camera_ring_info(configs[camera_id], ring)
+        finally:
+            if self.ring_infos != before:  # host-api.md 3: also when the call raised after a change
+                self.ring_generation += 1
         self.ipc.publish_shm_message(ring_infos=dict(self.ring_infos))
 
-    def _close_rings(self, camera_ids: list) -> None:
+    def _close_rings(self, camera_ids: list) -> dict:
         """Close the reader, then set `closed`, close and unlink the ring of each camera (spec 7.4).
 
         A writer that has not detached keeps the block: a POSIX mapping stays after an unlink, and
-        Windows frees the block when its last handle closes (spec 7.7)."""
-        for camera_id in camera_ids:
-            reader, ring = self.ring_readers.pop(camera_id, None), self.rings.pop(camera_id, None)
-            self.ring_infos.pop(camera_id, None)
-            if reader is not None:
-                reader.close()
-            if ring is not None:
-                ring.close_and_unlink()
+        Windows frees the block when its last handle closes (spec 7.7). A failure is logged and kept in
+        `close_failures` for the close result, and the next camera still closes (host-api.md 6). Return the failures
+        of this call."""
+        before, failed = dict(self.ring_infos), {}
+        try:
+            for camera_id in camera_ids:
+                reader, ring = self.ring_readers.pop(camera_id, None), self.rings.pop(camera_id, None)
+                self.ring_infos.pop(camera_id, None)
+                for close in (reader.close if reader else None, ring.close_and_unlink if ring else None):
+                    if close is None:
+                        continue
+                    try:
+                        close()
+                    except Exception as error:
+                        text = f"{type(error).__name__}: {error}"
+                        logger.error(f"The frame ring of camera {camera_id} did not close: {text}")
+                        add_failure(self.close_failures, camera_id, text)
+                        add_failure(failed, camera_id, text)
+        finally:
+            if self.ring_infos != before:  # host-api.md 3: also when the call raised after a change
+                self.ring_generation += 1
+        return failed
+
+    def ring_snapshot(self) -> tuple[int, dict[CameraIdString, CameraRingInfo]]:
+        """host-api.md 3: the ring generation and a copy of `ring_infos`, from one moment, on any thread."""
+        with self._ring_lock:
+            return self.ring_generation, dict(self.ring_infos)
 
     @property
     def camera_ids(self) -> list[CameraIdString]:
@@ -928,7 +969,9 @@ class CameraGroup:
         logger.error(f"Camera {camera_id} failed during recording: disk stall")
         return ended
 
-    async def close(self) -> None:
+    async def close(self) -> dict:
+        """Close the group. Return {camera_id: text} of each ring that did not close, after the processes ended
+        and the queues closed; raise `CamerasNotClosed` when a camera process did not close (host-api.md 6)."""
         logger.debug("Closing camera group")
 
         if self.take is not None:  # the take, not the status flags: a hard-ended process leaves its flag set
@@ -945,18 +988,30 @@ class CameraGroup:
         with self._ring_lock:
             for ring in self.rings.values():
                 ring.set_closed()
+        failures: dict = {}  # host-api.md 6: the cameras that did not close
+        cameras_closed, camera_error = False, None
         try:
             await asyncio.to_thread(self._close_cameras)  # the joins take seconds: not on the loop
+            cameras_closed = True
+        except CamerasNotClosed as error:
+            failures.update(error.failures)
+            camera_error = error
+        except Exception as error:  # an error that names no camera: each camera of the group has its text
+            camera_error = error
+            logger.exception(f"Camera group {self.id}: the close of the cameras failed: {error!r}")
+            for camera_id in failure_keys(self):
+                add_failure(failures, camera_id, f"{type(error).__name__}: {error}")
         finally:
             self._stop_watch.set()
             self._take_diagnostics()  # a dict that came after the last round of the watch
-
-        try:
-            with self._ring_lock:
+            with self._ring_lock:  # also after a raise: a camera that runs on keeps its own mapping (ring 7.5)
                 self._close_rings(list(self.rings))
-        except Exception as e:
-            logger.error(f"Error closing the frame rings: {type(e).__name__} - {e}")
-        logger.success("Frame rings closed and unlinked.")
+            logger.success("Frame rings closed and unlinked.")
+        for camera_id, text in self.close_failures.items():  # each ring failure since the start (host-api.md 6)
+            add_failure(failures, camera_id, text)
+        self.close_failures = {}
+        if not cameras_closed:  # windows-capture.md 5.9: a close that raises keeps the queues
+            raise CamerasNotClosed(failures, f"Camera group {self.id}: {camera_error}")
 
         # windows-capture.md 5.9: the queues close last, when no camera writes and the watch reads no more
         watch = self._watch_thread
@@ -967,7 +1022,11 @@ class CameraGroup:
             self.ipc.setup_failures.close()
         else:
             logger.error(f"Camera group {self.id}: the watch did not end in 2 s; its queues stay open")
+        if failures:  # only rings failed: the processes ended and the queues closed (host-api.md 6)
+            logger.error(f"Camera group {self.id} closed; rings did not close: {failures}")
+            return failures
         logger.success("Camera group closed successfully.")
+        return {}
 
     def add_group_warning(self, item: dict) -> None:
         """An item of the main process (`start_failure`; `rate_fallback` of step 4) in the status of each camera that
@@ -1119,4 +1178,5 @@ class CameraGroup:
             recording_in_progress=take_state == "recording",  # also when each camera died during the take
             take_state=take_state,
             ended_take_summary=self.ended_take_summary if take_state == "ended_with_error" else None,
+            ring_generation=self.ring_generation,
         )

@@ -116,7 +116,7 @@ class FrameRingCreator:
                          pixel_format, count, capacity, TABLE_OFFSET, payload_offset(count), total,
                          width, height, fps_num, fps_den, camera_id.encode("ascii", "replace")[:16],
                          camera_index, os.getpid(), utc_ns, perf_ns, time.localtime().tm_gmtoff, 0,
-                         round(history_s * 1000), -1, *[0] * 8)
+                         round(history_s * 1000), -1, -1, *[0] * 8)  # first_group_frame -1 (7.9), head -1
         shm.buf[:len(header)] = header
         with field_view(shm.buf, TABLE_OFFSET, "q", NUMBER_STRIDE * count) as numbers:
             for slot in range(count):
