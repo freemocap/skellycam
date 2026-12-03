@@ -298,16 +298,20 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
         // rows 0 and 8 are both "Logitech BRIO", rows 1, 5 and 9 "Razer Kiyo Pro"; row 4 has the long name
         await seed(page, {4: LONG});
         const faults: string[] = [];
-        for (const [width, height] of [[1280, 900], [1024, 900], [800, 600]]) {
+        // the sidebar at 24 % (its default), then at 20 % at 800 px: about 60 px for the label, too narrow for the name
+        for (const [width, height, size] of [[1280, 900, 24], [1024, 900, 24], [800, 600, 24], [800, 600, 20]]) {
             await page.setViewportSize({width, height});
-            await page.evaluate(() => window['camera-list'].sidebar(24));
+            await page.evaluate(s => window['camera-list'].sidebar(s), size);
             await page.waitForTimeout(150);
             const rows = await labelShown(page);
             expect(rows.length, 'twelve rows').toBe(N);
-            console.log(`${width}x${height}: ${rows.map((r, i) => `${i}:${r.number.visible.toFixed(1)}+${r.name.visible.toFixed(1)}@${r.name.left.toFixed(1)}`).join(' ')}`);
+            console.log(`${width}x${height}@${size}: ${rows.map((r, i) => `${i}:${r.number.visible.toFixed(1)}+${r.name.visible.toFixed(1)}@${r.name.left.toFixed(1)}`).join(' ')}`);
             rows.forEach((r, i) => {
                 const name = r.name.text.replace(/^·\s*/, '');
-                const at = `${width}x${height}, sidebar 24 %, row ${i} "${name}"`;
+                const at = `${width}x${height}, sidebar ${size} %, row ${i} "${name}"`;
+                // at the default sidebar each name shows; at 20 % no name shows, and "Cam <n>" stays
+                if (size === 24 && r.name.visible === 0) faults.push(`${at}: the name does not show`);
+                if (size === 20 && r.name.visible > 0) faults.push(`${at}: ${r.name.visible.toFixed(1)} px of the name show; the row has no room for ${NAME_MIN} px`);
                 // the number always shows, whole: "Cam <n>" at each width (Q1157)
                 if (r.number.text !== `Cam ${i}` || r.number.cut || Math.abs(r.number.visible - r.number.width) > 0.5) faults.push(`${at}: the number "${r.number.text}" shows ${r.number.visible.toFixed(1)} of ${r.number.width.toFixed(1)} px${r.number.cut ? ', cut' : ''}, not "Cam ${i}" in full`);
                 // the name shows at least NAME_MIN px (an ellipsis ends a cut name), or nothing of it shows
@@ -320,7 +324,7 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
             // two cameras of one model: what their rows show differs at each width
             const shown = rows.map(r => r.number.visible > 0 ? r.number.text : '');
             rows.forEach((r, i) => rows.forEach((s, j) => {
-                if (i < j && r.name.text === s.name.text && shown[i] === shown[j]) faults.push(`${width}x${height}: rows ${i} and ${j} ("${r.name.text}") show the same number "${shown[i]}"`);
+                if (i < j && r.name.text === s.name.text && shown[i] === shown[j]) faults.push(`${width}x${height}@${size}: rows ${i} and ${j} ("${r.name.text}") show the same number "${shown[i]}"`);
             }));
         }
         expect(faults, faults.join('\n')).toEqual([]);

@@ -28,7 +28,9 @@ keeps the boxes as they are. The lane made these further choices:
    `min-width: 40px` and `max-width: max-content`: it takes the room that is left, up to its full width, with an
    ellipsis. When less than 40 px is left, it goes to the hidden second line, and the row reads "Cam <n>". The
    40 px (about four characters) is the choice of the lane. Earlier forms of this item (a 72 px number that shrank,
-   then one that hid) are replaced.
+   then one that hid) are replaced. Measured on the harness page (twelve rows): "Cam <n>" is 31.6 to 38.7 px; at
+   24 % the names start at one x at 1280, 1024 and 800 px, and at 800 px each name shows 46.7 px; at 800 px with the
+   sidebar at 20 % no name shows and each "Cam <n>" shows in full.
 6. **The `paddingRight: 24` of the exposure texts and the failure line goes.** It kept them clear of the old
    absolute button.
 7. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
