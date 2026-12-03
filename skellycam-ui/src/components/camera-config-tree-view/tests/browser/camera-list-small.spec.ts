@@ -193,14 +193,16 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
     });
 });
 
-// two-digit numbers with wide digits (the digits of Inter differ in width): the minimum sidebar must hold the widest
+// numbers with wide digits (the digits of Inter differ in width): the minimum sidebar must hold the widest; "Cam 400"
+// is the widest measured (48.5 px, 60YZ item 7)
 const WIDE = [88, 99, 80, 66, 90, 68, 86, 96, 60, 69, 98, 89];
-const WIDE_ROWS = [...WIDE].sort((a, b) => a - b);  // the list shows the cameras in the order of their numbers
+const WIDE3 = [100, 111, 200, 300, 400, 500, 600, 700, 800, 900, 888, 999];
 
-test('T-REQ-129 with the sidebar dragged to its minimum (a width in pixels), each row shows a whole "Cam <n>", its checkbox, and a settings button that a click opens', async () => {
+for (const [digits, numbers] of [['two', WIDE], ['three', WIDE3]] as const) test(`T-REQ-129 with the sidebar dragged to its minimum (a width in pixels), each row shows a whole "Cam <n>" (${digits} digits), its checkbox, and a settings button that a click opens`, async () => {
     test.setTimeout(120_000);
+    const WIDE_ROWS = [...numbers].sort((a, b) => a - b);  // the list shows the cameras in the order of their numbers
     await withPage(async page => {
-        await seed(page, {}, Object.fromEntries(WIDE.map((n, i) => [i, n])));
+        await seed(page, {}, Object.fromEntries(numbers.map((n, i) => [i, n])));
         const faults: string[] = [];
         const panels: number[] = [];
         for (const [width, height] of [[1280, 900], [1024, 900], [800, 600]]) {
