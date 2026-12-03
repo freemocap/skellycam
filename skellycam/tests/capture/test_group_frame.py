@@ -273,7 +273,8 @@ def test_t_cap_214_the_generation_at_each_event(monkeypatch):
         assert app.apply([app.config(a), app.config(b)]).status_code == 200
         app.wait_state(b, "ready")
         group = app.group
-        steps = [group.ring_generation]
+        # host-api.md 3: read the generation and the keys together; the watch drops a key before its ring closes
+        steps = [group.ring_snapshot()[0]]
 
         def step(apply=None, wait=None):
             if apply is not None:
@@ -281,19 +282,19 @@ def test_t_cap_214_the_generation_at_each_event(monkeypatch):
                 assert response.status_code == 200, response.text
             if wait is not None:
                 app.wait(wait, "the event")
-            steps.append(group.ring_generation)
+            steps.append(group.ring_snapshot()[0])
 
         app.factory.logs[b].arm()
-        step(wait=lambda: app.state(b) == "dead" and b not in group.ring_infos)
+        step(wait=lambda: app.state(b) == "dead" and b not in group.ring_snapshot()[1])
         step(lambda: app.apply([app.config(b)], retry=[b]), lambda: app.state(b) == "ready")
-        step(lambda: app.apply([app.config(b, use_this_camera=False)]), lambda: b not in group.ring_infos)
+        step(lambda: app.apply([app.config(b, use_this_camera=False)]), lambda: b not in group.ring_snapshot()[1])
         step(lambda: app.apply([app.config(b)]), lambda: app.state(b) == "ready")
         step(lambda: app.apply([app.config(c)]), lambda: app.state(c) == "ready")
         step(lambda: app.apply([app.config(b, width=1280, height=720)]), lambda: app.state(b) == "ready")
         step(lambda: app.apply([app.config(b, width=1280, height=720, exposure=-6)]))
         step(lambda: app.apply([app.config(b, width=1280, height=720, exposure=-6)]))
         app.client.delete("/skellycam/camera/group/close/all")
-        steps.append(group.ring_generation)
+        steps.append(group.ring_snapshot()[0])
         assert [after - before for before, after in zip(steps, steps[1:])] == [1, 1, 1, 1, 1, 2, 0, 0, 1], steps
         assert steps[0] == 1
 
