@@ -10,7 +10,8 @@ Ported from `dom/3bc-tests` (ADR-3WCA) to `dom/native-jpeg` (ADR-0Z2F port choic
 - `jpeg_chroma(jpeg)` and `jpeg_quant_tables(jpeg)` read the SOF and DQT segments. `Q90_TABLES` are
   the tables of a `cv2.imencode` JPEG at quality 90.
 - `FakeQuickSyncEncoder` and `QuickSyncFake`: the Quick Sync check and encoder of the product module
-  `capture.encoder` (ADR-3WCA) replaced in this process (THREAD workers). No Intel GPU is needed.
+  `capture.encoder` (ADR-3WCA) replaced in this process (THREAD workers). No Intel GPU is needed. Since Q1140 live
+  capture never uses them; T-CAP-150 uses the fake to show it (ADR-QT8V).
 - `BgrImages`: a copy of each BGR ring image, by source frame number. The `Spies` of
   `capture_session` keep only the hash of a BGR image.
 - `stop_line_count(messages, camera_id, word)`: the count of a stop line with another word than
@@ -21,6 +22,7 @@ import importlib
 import re
 import struct
 import threading
+import types
 
 import cv2
 import numpy as np
@@ -231,11 +233,11 @@ class FakeQuickSyncEncoder:
 
 
 class QuickSyncFake:
-    """Replaces `quick_sync_works` (the central check of 13.2) and `open_quick_sync_encoder` of the
-    product module `capture.encoder` (ADR-3WCA), with `monkeypatch`. `module` is the product module;
-    a self-test gives a stand-in.
+    """Replaces `check_quick_sync` (22.7), `quick_sync_works` (the old central check of 13.2) and
+    `open_quick_sync_encoder` of the product module `capture.encoder` (ADR-3WCA), with `monkeypatch`.
+    `module` is the product module; a self-test gives a stand-in.
 
-    - `available`: the result of the check. `checks`: the number of check calls.
+    - `available`: the result of the check. `checks`: the number of check calls, of either name.
     - `encoders`: each `FakeQuickSyncEncoder` that the product opened, in order.
     - `fail_when`: a callable with no argument; the first `encode` call for which it gives true raises.
       `failures` counts the raised failures.
@@ -264,13 +266,20 @@ class QuickSyncFake:
                 self.module = None
                 return
         self.module = module
-        monkeypatch.setattr(self.module, "quick_sync_works", self._check)
+        # raising=False: live code has no `quick_sync_works` since Q1140, and the stand-in has no `check_quick_sync`
+        monkeypatch.setattr(self.module, "quick_sync_works", self._check, raising=False)
+        monkeypatch.setattr(self.module, "check_quick_sync", self._check_child, raising=False)
         monkeypatch.setattr(self.module, "open_quick_sync_encoder", self._open)
 
     def _check(self):
         with self._lock:
             self.checks += 1
         return self.available
+
+    def _check_child(self, **kwargs):
+        works = self._check()
+        return types.SimpleNamespace(works=works, failure=None if works else "no-jpeg", check_ms=0.0, encode_ms=0.0,
+                                     exit_code=None)
 
     def _open(self, fmt, width, height, *, quality):
         assert self.available, "the product opened a Quick Sync encoder after a check that gave False"

@@ -1,6 +1,6 @@
 """Fake checks for the Quick Sync check child (specs/windows-capture.md 22.7). A `spawn` child imports its target by
-name, so each fake is a function of this module. Each one stands for the encode of the test frame: it gives True for
-a JPEG and False for no JPEG."""
+name, so each fake is a function of this module. Each check stands for the encode of the test frame: it gives True for
+a JPEG and False for no JPEG. Each `opener_*` stands for the open of the encoder of the rate check (item 10)."""
 
 import os
 import sys
@@ -42,3 +42,29 @@ def answers_then_hangs_at_exit():
     child gives its answer and then does not end."""
     threading.Thread(target=time.sleep, args=(60,), daemon=False).start()
     return True
+
+
+# Fake openers of the rate check (22.7 item 10, T-CAP-243): each stands for `open_quick_sync_encoder`.
+
+class _HangingEncoder:
+    def encode(self, raw):
+        time.sleep(60)
+        return []
+
+    def flush(self):
+        return []
+
+    def close(self):
+        pass
+
+
+def opener_hangs(fmt, width, height, *, quality):
+    return _HangingEncoder()
+
+
+def opener_raises(fmt, width, height, *, quality):
+    raise RuntimeError("a fake open error: no Quick Sync")
+
+
+def opener_exits_3(fmt, width, height, *, quality):
+    os._exit(3)
