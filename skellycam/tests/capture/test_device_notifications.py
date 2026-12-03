@@ -1264,12 +1264,25 @@ async def test_t_cap_251_the_apply_detection_takes_the_lock_and_the_hold(hung_se
 
 async def test_t_cap_252_an_apply_never_opens_a_hung_camera(hung_setup):
     """T-CAP-252, 7.6 items 18 and 19 [U Q1160, Q1161] [K9S3 5]: a hung camera is not opened by an apply, also with
-    `retry_camera_ids`; the answer warns `camera_hung`. After a release, a tick opens it and it leaves the set."""
+    `retry_camera_ids`; the answer warns `camera_hung`. An apply with no group that selects only the hung camera
+    selects no camera: 422. After a release, a tick opens it and it leaves the set."""
+    from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
+
     ns = hung_setup
     a, b = _camera("a"), _camera("b")
     ns.use(Detection(ns.manager, lambda k, kwargs: _listed(kwargs, a, b)))
     ns.manager.detected_cameras = {c.camera_id: c.model_copy(update={"modes_read": True}) for c in (a, b)}
     ns.manager.hung_camera_ids.add(b.camera_id)
+    from skellycam.core.camera_group.camera_group import RequestRefused
+
+    stub, ns.manager._check_request = ns.manager._check_request, CameraGroupManager._check_request.__get__(ns.manager)
+    unread = ns.manager.detected_cameras[b.camera_id]  # unread modes: the real check would let B open
+    ns.manager.detected_cameras[b.camera_id] = unread.model_copy(update={"modes_read": False})
+    with pytest.raises(RequestRefused) as refused:
+        await ns.manager.create_or_update_camera_group({b.camera_id: _config(b, 0)})
+    assert (refused.value.status_code, refused.value.detail) == (422, "The request selects no camera")
+    assert ns.opened == [] and not ns.manager.camera_groups and not ns.manager.creating
+    ns.manager._check_request, ns.manager.detected_cameras[b.camera_id] = stub, unread
     for retry in ((), (), (b.camera_id,)):  # no group, then the group, then "Update Cameras"
         status, warnings = await _apply(ns, a, b, retry=retry)
         hung = [w for w in warnings if w["kind"] == "camera_hung"]

@@ -25,7 +25,7 @@ The user decided Q1150, Q1155, Q1156 and Q1158 to Q1163 in
 4. **The detection of an apply request** passes the stored result as `known`, `held_camera_ids()` as the hold, and
    follows the hang rule of 7.6 item 16. It does not change `detected_changes`.
 5. **The warning of Q1160** has the kind `camera_hung` and the text of 7.6 item 19. It also covers a camera that
-   hung in the detection of the same request.
+   hung in the detection of the same request. A request with no group that selects only hung cameras gets 422.
 6. **The order of an apply (the mechanism of Q1162).** For an existing group, the 409 checks of the take and of
    `request_runs` run, and `request_runs` is set, before the wait for `detect_lock`; a record start then refuses.
    These checks move out of `_check_request`, which would else refuse the flag of its own request. The group goes
