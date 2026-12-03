@@ -1028,8 +1028,6 @@ class CameraGroup:
         logger.success("Camera group closed successfully.")
         return {}
 
-
-
     def add_group_warning(self, item: dict) -> None:
         """An item of the main process (`start_failure`; `rate_fallback` of step 4) in the status of each camera that
         it names (camera-requests.md 1.5) [AC5B]."""
