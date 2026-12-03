@@ -194,13 +194,13 @@ from.
 - `CameraGroup.close` closes and unlinks the rings of each camera also when the close of the camera processes
   raised. A zombie keeps its own mapping [ring 7.5, A62]. The queues of that group then stay open, as [cap 5.9]
   says. When only a ring failed, the processes ended and the queues close; `CameraGroup.close` then returns the
-  ring failures [U Q1152], and the group leaves `camera_groups`, as a group that closed [P20].
+  ring failures, and the group leaves `camera_groups`, as a group that closed [U Q1152].
 - `CameraGroupManager.close_all_camera_groups` closes each group, then raises one `CamerasNotClosed` that carries the
   dict of all groups when a camera failed to close [P7]. Thus `DELETE /camera/group/close/all` answers 500, and the
   close step of certify sees a raise. Before this lane, a close whose only failure was a ring was only logged: the
-  route answered 200 [U Q1152] [P20]. A group whose close raised (a process that still runs, an error of the close
+  route answered 200 [U Q1152]. A group whose close raised (a process that still runs, an error of the close
   of its cameras) stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a). A group whose
-  processes ended leaves the list: a later close gives `{}`, and a new apply makes a new group [P20].
+  processes ended leaves the list: a later close gives `{}`, and a new apply makes a new group [U Q1152].
 - Each failure is logged at the error level [P7].
 - Time: the joins of `CameraManager.close` run one camera after the other. A camera that does not end takes up to
   3 s (its own end), 3 s (after the terminate) and 2 s (after the kill), after the wait for a save of a take

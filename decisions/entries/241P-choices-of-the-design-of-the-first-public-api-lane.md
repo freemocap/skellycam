@@ -44,8 +44,8 @@ choices with [Pn] or "ADR-241P item n":
 18. A new spec `specs/host-api.md`; tests T-RING-52 to 57 and T-CAP-210 to 234 (T-CAP-226 removed, Q1153).
 19. A failed ring close in an apply or in the watch logs; the key leaves `ring_infos` (the block can stay). The user
     decided the rest (Q1151, ADR-7YBD item 13); the UI does not show the warning yet. Before: the apply answered 500.
-20. A group whose only close failure is a ring leaves the list. The user decided the report (Q1152, ADR-7YBD item
-    14): route 500, a raise in certify, the host's result. Before: only logged.
+20. A group close whose only failure is a ring: the user decided it (Q1152, ADR-7YBD item 14): the report (route
+    500, a raise in certify, the host's result), and the group leaves the list. Before: only logged.
 21. An error that names no camera, when the group has no camera in its configs: keyed by the unticked and left
     processes, else `group:<group id>`.
 

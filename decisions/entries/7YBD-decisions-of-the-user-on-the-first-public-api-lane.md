@@ -43,13 +43,21 @@ Then the user wrote "Q1139 agree" to the final form of the question:
     call is built now; zero-copy reading and the newest-number read go on the list for after the 2.0.0 release; no
     promise is made about frame matching after the gate is removed. This replaces both parts of Q1108.
 
-On 2026-12-03 the user wrote "agree" to the recommendation of each of Q1151 to Q1153:
+On 2026-12-03 the user wrote "agree" to the recommendation of each of Q1151 to Q1153. The question and the
+recommendation, as he saw them:
 
-13. **Q1151.** When a ring close fails during a camera change (an apply), the change goes on; the close of the
-    group reports the failure; the answer of the apply has a `ring_not_closed` warning. Yes.
-14. **Q1152.** A group close whose only failure is a ring reports it. Yes.
-15. **Q1153.** Delete T-CAP-226 and mark its spec row removed. The later item that brings Quick Sync back into live
-    capture restates the pairing rule with a test. Yes.
+13. **Q1151.** "When closing one camera's ring fails during a camera change, such as an untick, a retry or a mode
+    change, should the change carry on and the failure be reported when the cameras are finally closed? Before, the
+    request failed there and then with an error, and the rest of that change was skipped." Recommendation: "Yes,
+    with one addition: the response to that change should also carry a warning, so the UI shows it at the time and
+    not only in a log. The camera can be reopened either way, since it gets a new ring." Agreed.
+14. **Q1152.** "When the only failure in closing a group is a ring, should the close report it? That means an error
+    from the close request, the camera named in the result a host receives, and a failed step in certify. Before,
+    it was only logged." Recommendation: "Yes. A leaked ring is a real close failure, and a host can only act on
+    what it is told. The group still leaves the list, which is the fix above." Agreed.
+15. **Q1153.** About T-CAP-226: "Delete it? The alternative is to rewrite it with a test-only stand-in encoder that
+    holds one frame." Recommendation: "Yes, delete it. ... The phase 8 item that brings Quick Sync back must state
+    the pairing rule again and bring a test with it." Agreed.
 
 ## Reason
 
