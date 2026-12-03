@@ -290,8 +290,8 @@ export const PLANS: Record<string, () => TakePlan> = {
         p.extraFiles = [
             {path: `${MEDIA}/${p.rec}.lonely.mkv`, content: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80])},
             {path: `${MEDIA}/${p.rec}.audio.m4a`, content: new Uint8Array(64)},
-            {path: `${MEDIA}/${p.rec}.audio.csv`, content: '# skellyfileformat=audio_timing\n# format_version=2.0\n'},
-            {path: `${MEDIA}/${p.rec}.e0e0e0.csv.tmp`, content: '# skellyfileformat=video_timing\n'},
+            {path: `${MEDIA}/${p.rec}.audio.csv`, content: '# skellyspecs=audio_timing\n# format_version=2.0\n'},
+            {path: `${MEDIA}/${p.rec}.e0e0e0.csv.tmp`, content: '# skellyspecs=video_timing\n'},
             {path: `${MEDIA}/${p.rec}.e0e0e0.mkv.tmp`, content: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])},
         ];
         return p;

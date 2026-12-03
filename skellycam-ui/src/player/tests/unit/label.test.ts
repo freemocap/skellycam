@@ -25,7 +25,7 @@ function infoText(plan: TakePlan, configs: Config[], over: Record<string, unknow
                      os_device_id: null, backend: 'media_foundation', os_index: cfg.os_index},
         };
     });
-    return JSON.stringify({skellyfileformat: 'capture_info', format_version: '2.0', format_prerelease: 1, writer: 'fixture 1.0.0',
+    return JSON.stringify({skellyspecs: 'capture_info', format_version: '2.0', format_prerelease: 1, writer: 'fixture 1.0.0',
         take_uuid: plan.takeUuid, camera_configs, audio: null, ...over}, null, 2) + '\n';
 }
 
@@ -118,9 +118,9 @@ test('T-PLAY-84 the file-level fallbacks of the label', async t => {
     const cases: [string, TakePlan, string?][] = [];
     const missing = defaultTake('fall_missing');
     cases.push(['missing', missing]);
-    cases.push(['not JSON', withInfo('fall_not_json', '{"skellyfileformat": "capture_info", ')]);
+    cases.push(['not JSON', withInfo('fall_not_json', '{"skellyspecs": "capture_info", ')]);
     cases.push(['another take_uuid', withInfo('fall_uuid', p => infoText(p, USABLE, {take_uuid: 'ffffffffffffffffffffffffffffffff'}))]);
-    cases.push(['another skellyfileformat', withInfo('fall_kind', p => infoText(p, USABLE, {skellyfileformat: 'processing_info'}))]);
+    cases.push(['another skellyspecs', withInfo('fall_kind', p => infoText(p, USABLE, {skellyspecs: 'processing_info'}))]);
     cases.push(['camera_configs not an object', withInfo('fall_configs', p => infoText(p, USABLE, {camera_configs: [1, 2]}))]);
     const faulty = withInfo('fall_fault', p => infoText(p, USABLE));
     cases.push(['a read that fails', faulty, `${faulty.rec}_info.json`]);

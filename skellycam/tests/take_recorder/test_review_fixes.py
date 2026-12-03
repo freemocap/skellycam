@@ -179,7 +179,7 @@ def test_item_5_a_short_sof_segment(tmp_path, runs):
 
 def write_sidecar(path, rows):
     """A sidecar written by the test: (arrival_ns or None, missing) for each row."""
-    lines = [b"# skellyfileformat=video_timing\n", (",".join(sidecar_check.COLUMNS) + "\n").encode()]
+    lines = [b"# skellyspecs=video_timing\n", (",".join(sidecar_check.COLUMNS) + "\n").encode()]
     for k, (arrival, missing) in enumerate(rows):
         lines.append(sidecar_check.make_row(k, None if arrival is None else k, arrival, None,
                                             sidecar_check.MISSING if missing else 0, 10 * k, 10))

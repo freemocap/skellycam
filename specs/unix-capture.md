@@ -1572,7 +1572,8 @@ The signal and the watch [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-thi
   `pytest.skip(..., allow_module_level=True)`, `pytest.importorskip`). Before, a module skip of
   that file (the connection tests before the connection commit) made the run green on each system,
   and the first run of these tests on Linux came three days after the code [ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md).
-  The capture and recorder workflows also run on each push to `dom/integration`.
+  The capture and recorder workflows also run on each push to the product branch `dom/native-jpeg`
+  [ADR-V7TV](../decisions/entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md).
 
 ### 4.12 The start method of a camera process [A]
 

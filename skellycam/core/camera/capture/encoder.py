@@ -1,16 +1,15 @@
 """The JPEG encode at capture of a YUY2 or NV12 frame (specs/windows-capture.md, sections 13.2 and 22.2; the names of
 ADR-3WCA items 6 and 7, which section 22.6 states).
 
-Quick Sync (`mjpeg_qsv` through PyAV) where the check of 13.2 (in its child, 22.7) gave true, else `cv2.imencode`. Both at
-quality 90 with the chroma of the source. The JPEG is always full range [V6]: Quick Sync takes its input as full
-range, so a limited-range frame gets the range-expanding table first; `cv2` converts with the decided range.
+Live capture uses `cv2.imencode` only (`cv2_jpeg`, `FrameEncoder`), at quality 90 with the chroma of the source and a
+full-range JPEG [V6] (Q1140, Q1143, ADR-QT8V). Quick Sync (`mjpeg_qsv` through PyAV) stays here for certify only: the
+check of 22.7 (`system:quick-sync`) and the rate check of 22.7 item 10 (`system:quick-sync-rate:...`, Q1146). Its
+re-introduction in live capture belongs to phase 8, the removal of the lockstep gate.
 """
 
 import logging
-import sys
 import time
-from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from fractions import Fraction
 
 import cv2
@@ -18,18 +17,17 @@ import numpy as np
 
 from skellycam.core.camera.capture import bounded as capture_bounded
 from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S, CaptureFailure
-from skellycam.core.ipc.frame_ring.decode import map_levels, raw_to_bgr
+from skellycam.core.ipc.frame_ring.decode import raw_to_bgr
 
 logger = logging.getLogger(__name__)
 QUICK_SYNC_LIMIT_S = BOUNDED_CALL_LIMIT_S  # 22.7 item 3: the limit of the detection calls, from the child start
+RATE_LIMIT_S = 15.0  # 22.7 item 10: the hard limit of one rate child (certify.md 3.6.2) [ADR-E30T]
+RATE_ROWS = (("30", 30, 60), ("60", 60, 60), ("max", None, 120))  # certify.md 3.6.2: (key, rate or unpaced, frames)
 
 QUALITY = 90  # notes: Encoder settings, one setting for both encoders
 ASYNC_DEPTH = 2  # Quick Sync holds one frame [notes: Encoder settings]
 _SAMPLING = {"YUY2": cv2.IMWRITE_JPEG_SAMPLING_FACTOR_422, "NV12": cv2.IMWRITE_JPEG_SAMPLING_FACTOR_420}
 _PIX_FMT = {"YUY2": "yuyv422", "NV12": "nv12"}
-_LEVELS = np.arange(256, dtype=np.float64)
-TO_FULL_Y = np.clip(np.rint((_LEVELS - 16) * 255 / 219), 0, 255).astype(np.uint8)  # the range-expanding table [V6]
-TO_FULL_C = np.clip(np.rint(128 + (_LEVELS - 128) * 255 / 224), 0, 255).astype(np.uint8)
 
 
 def raw_shape(fmt: str, width: int, height: int) -> tuple:
@@ -151,78 +149,114 @@ def check_quick_sync(*, limit_s: float = QUICK_SYNC_LIMIT_S, check=None) -> Quic
     return QuickSyncCheck(works, failure, (times.get("answer", time.perf_counter()) - t0) * 1e3, encode_ms, exit_code)
 
 
-def quick_sync_works() -> bool:
-    """The central check of 13.2 (ADR-3WCA item 6), through the check child of 22.7. Never on macOS [notes: JPEG
-    encoder]. Each answer other than a JPEG gives False."""
-    if sys.platform == "darwin":
-        return False
-    return check_quick_sync().works
+def _rate_frames(fmt: str, width: int, height: int) -> list:
+    """certify.md 3.6.2: two synthetic raw frames, made in memory: a horizontal ramp of 16 to 235 with a fixed noise."""
+    shape = raw_shape(fmt, width, height)
+    rng = np.random.default_rng(0)
+    ramp = np.linspace(16, 235, shape[1], dtype=np.float32).reshape((1, shape[1]) + (1,) * (len(shape) - 2))
+    return [np.clip(ramp + rng.normal(0, 8, shape), 16, 235).astype(np.uint8) for _ in range(2)]
+
+
+def measure_rate(encoder, frames, count: int, rate, *, clock=time.perf_counter, sleep=time.sleep,
+                 cpu=time.process_time) -> dict:
+    """certify.md 3.6.2: give `count` frames to `encoder.encode`, one each 1 / `rate` s (`rate` None: no pause), then
+    flush. Frame k is late when its JPEG comes out after `t0 + (k + 2) / rate`, or never. Never raises for an
+    `encode` or `flush` that raises: `failure` is its class name."""
+    period = 1.0 / rate if rate else 0.0
+    out_at, calls, held_max, failure = [], [], 0, None
+    c0, t0 = cpu(), clock()
+    try:
+        for k in range(count):
+            if period and (wait := t0 + k * period - clock()) > 0:
+                sleep(wait)
+            start = clock()
+            jpegs = encoder.encode(frames[k % len(frames)])
+            end = clock()
+            calls.append(end - start)
+            out_at += [end] * len(jpegs)
+            held_max = max(held_max, len(calls) - len(out_at))
+        tail = encoder.flush()
+        out_at += [clock()] * len(tail)
+    except Exception as error:
+        failure = type(error).__name__
+    elapsed, cpu_s, n = clock() - t0, cpu() - c0, len(calls)
+    ms = np.array(calls) * 1e3
+    result = dict(frames_in=n, frames_out=len(out_at), held_max=held_max,
+                  encode_ms_p50=round(float(np.percentile(ms, 50)), 2) if n else None,
+                  encode_ms_p99=round(float(np.percentile(ms, 99)), 2) if n else None,
+                  encode_ms_max=round(float(ms.max()), 2) if n else None,
+                  cpu_ms_per_frame=round(cpu_s * 1e3 / n, 2) if n else None, failure=failure)
+    if period:
+        result["late_frames"] = sum(1 for k in range(n) if k >= len(out_at) or out_at[k] > t0 + (k + 2) * period)
+    else:
+        result["fps"] = round(n / elapsed, 1) if elapsed > 0 else None
+    return result
+
+
+def _rate_in_child(fmt, width, height, opener, sender) -> None:
+    """The rate child (22.7 item 10): each row of `RATE_ROWS` with a new encoder. One message ("ok", {rows,
+    open_error}) or ("error", class name)."""
+    try:
+        frames, rows, open_error = _rate_frames(fmt, width, height), {}, None
+        for key, rate, count in RATE_ROWS:
+            t0 = time.perf_counter()
+            try:
+                encoder = (opener or open_quick_sync_encoder)(fmt, width, height, quality=QUALITY)
+            except Exception as error:  # no Intel GPU, no driver, an FFmpeg with no QSV, macOS
+                open_error = type(error).__name__
+                break
+            open_ms = round((time.perf_counter() - t0) * 1e3, 1)
+            try:
+                rows[key] = dict(measure_rate(encoder, frames, count, rate), open_ms=open_ms)
+            finally:
+                encoder.close()
+    except Exception as error:
+        sender.send(("error", type(error).__name__))
+    else:
+        sender.send(("ok", dict(rows=rows, open_error=open_error)))
+
+
+def check_quick_sync_rate(format: str, width: int, height: int, *, limit_s: float = RATE_LIMIT_S,  # noqa: A002
+                          opener=None) -> dict:
+    """The Quick Sync rate of one format and size, in a child with a hard limit (22.7 item 10; certify.md 3.6.2).
+    Never raises an `Exception`; opens no camera and writes no file."""
+    out = dict(failure=None, exit_code=None, open_error=None, rows={})
+    try:
+        kind, value = capture_bounded.in_child("quick sync rate", "the Quick Sync rate process", _rate_in_child,
+                                               (format, width, height, opener), limit_s=limit_s,
+                                               name="skellycam quick sync rate")
+        if kind == "ok":
+            out.update(value)
+        else:
+            out["failure"] = value
+    except CaptureFailure as error:
+        out["failure"] = "timed-out" if error.code == "hung" else "crashed"
+        out["exit_code"] = getattr(error, "exit_code", None)
+    except Exception as error:  # the child did not start, or its answer is not a result
+        out["failure"] = type(error).__name__
+    if out["failure"]:
+        logger.warning(f"Quick Sync rate check {format} {width}x{height}: {out['failure']}")
+    return out
 
 
 class FrameEncoder:
-    """The encode of one open of a camera in YUY2 or NV12 (13.2, 22.2 [V3]).
+    """The encode of one open of a camera in YUY2 or NV12 (13.2, 22.2 [V3]): `cv2.imencode` only [U Q1143].
 
-    `feed(frame)` gives the frames whose JPEG is ready, in the order of the source: (frame, JPEG, BGR image or None).
-    A raw frame of the wrong length is not encoded; its JPEG is `b""` (the loop flags it). Quick Sync holds a frame,
-    so a frame can come out one call later. When Quick Sync fails, `cv2.imencode` encodes the held frames again from
-    their raw frames and each later frame; the first frame out after the event gets the discontinuity [ring 4]. A
-    call that gives no JPEG while more than `ASYNC_DEPTH` frames wait is a failure too (Q878): else the camera would
-    publish nothing and hold the lockstep gate of each other camera. The queue only grows in a call with no JPEG, so
-    it never holds more than `ASYNC_DEPTH` + 1 frames behind a held frame."""
+    `feed(frame)` gives the frames whose JPEG is ready, in the order of the source: (frame, JPEG, BGR image). Today
+    that is the frame of the call, in that call: the encoder holds no frame. A raw frame of the wrong length is not
+    encoded; its JPEG is `b""` and its BGR image None (the loop flags it). The list form and `close` stay, so that the
+    re-introduction of Quick Sync at phase 8 changes no loop code (22.6 item 7)."""
 
-    def __init__(self, fmt: str, width: int, height: int, full_range: bool, quick_sync: bool):
+    name = "cv2"  # the status field `jpeg_encoder` (22.2 [V3, U Q1145])
+
+    def __init__(self, fmt: str, width: int, height: int, full_range: bool):
         self.format, self.width, self.height, self.full_range = fmt, width, height, full_range
-        self.fallbacks = 0
-        self.error: str | None = None  # the text of the last Quick Sync failure
-        self._queue: deque[list] = deque()  # [frame, JPEG or None, BGR or None], in source order
-        self.quick_sync = open_quick_sync_encoder(fmt, width, height, quality=QUALITY) if quick_sync else None
-
-    @property
-    def name(self) -> str:
-        """The status field `jpeg_encoder` (22.2 [V3])."""
-        return "quick_sync" if self.quick_sync is not None else "cv2"
 
     def feed(self, frame) -> list[tuple]:
-        raw = frame.payload
-        good = raw.shape == raw_shape(self.format, self.width, self.height)
-        entry = [frame, None if good else b"", None]
-        self._queue.append(entry)
-        if good and self.quick_sync is None:
-            entry[1], entry[2] = cv2_jpeg(raw, self.format, self.full_range)
-        elif self.quick_sync is not None:
-            jpegs = []
-            try:
-                if good:
-                    jpegs = self.quick_sync.encode(raw if self.full_range else map_levels(raw, self.format, TO_FULL_Y,
-                                                                                         TO_FULL_C))
-            except Exception as error:
-                self._fall_back(error)
-            else:
-                for jpeg, held in zip(jpegs, [e for e in self._queue if e[1] is None]):
-                    held[1] = jpeg
-                # Q878: more than its depth held and none given back. A short frame behind a held frame counts too
-                # [ZEK6 16]: else frames of the wrong length could pile up behind it.
-                if not jpegs and len(self._queue) > ASYNC_DEPTH and self._queue[0][1] is None:
-                    self._fall_back(RuntimeError(f"no JPEG came out for {len(self._queue)} frames"))
-        ready = []
-        while self._queue and self._queue[0][1] is not None:
-            ready.append(tuple(self._queue.popleft()))
-        return ready
-
-    def _fall_back(self, error: Exception) -> None:
-        self.fallbacks += 1
-        self.error = f"{type(error).__name__}: {error}"
-        self.close()
-        for entry in self._queue:
-            if entry[1] is None:
-                entry[1], entry[2] = cv2_jpeg(entry[0].payload, self.format, self.full_range)
-        self._queue[0][0] = replace(self._queue[0][0], discontinuity=True)
+        if frame.payload.shape != raw_shape(self.format, self.width, self.height):
+            return [(frame, b"", None)]
+        jpeg, bgr = cv2_jpeg(frame.payload, self.format, self.full_range)
+        return [(frame, jpeg, bgr)]
 
     def close(self) -> None:
-        """Frames that the encoder still holds are dropped: the loop gave them no frame number yet."""
-        encoder, self.quick_sync = self.quick_sync, None
-        if encoder is not None:
-            try:
-                encoder.close()
-            except Exception as error:  # a failed device; the close goes on
-                logger.debug(f"Quick Sync encoder close: {type(error).__name__}: {error}")
+        """Nothing to release: `cv2.imencode` holds no frame and no device."""

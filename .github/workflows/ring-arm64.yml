@@ -2,7 +2,7 @@ name: Ring on arm64
 
 on:
   push:
-    branches: [dom/native-jpeg, dom/integration]
+    branches: [dom/native-jpeg]
     paths:
       - "skellycam/core/ipc/frame_ring/**"
       - "skellycam/tests/frame_ring/**"

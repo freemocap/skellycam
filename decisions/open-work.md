@@ -39,11 +39,12 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Open: section 15 must name the macOS timing step (BM73 7); item 90 of section 18 is stale.
   - The `README.md` of `skellycam/tests/reference_recordings/` still names the deleted tests of the
     phase 2 loop (W8); it changes after the redaction decision of that file.
-  - Step 3b (section 22, merged). No test of the real `QuickSyncEncoder` or of the raw path
-    of Media Foundation; 22.5 not run. The Quick Sync check is [NV] off the development machine until a certify
-    report gives `system:quick-sync` (22.7). Q809: the 3c tests of `dom/3bc-tests` come later.
-  - Q938 ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 10), test first: a Quick Sync check child that answers "works" and then does not end counts as
-    "does not work", with one WARNING line (22.7 item 5, T-CAP-175).
+  - Step 3b (section 22, merged). No test of the raw path of Media Foundation; 22.5 not run. Quick Sync is [NV]
+    elsewhere until a certify report (22.7). Q809: the 3c tests of `dom/3bc-tests` come later.
+  - Q938 ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 10), test first: a check child that answers "works" and does not end gives `works`
+    false in `system:quick-sync`, one WARNING (22.7 item 5, T-CAP-175).
+  - Phase 8: Quick Sync back in live capture
+    ([ADR-QT8V](entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md); evidence in ADR-E30T).
   - Q949 ([ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 8), a small lane, test first: a camera loop keeps a failure that the stall watch already wrote.
   - Q948: a native speaker reviews the note and the size error line in es, zh-CN and ar before a release (22.2).
   - Phase 7: the parity table of section 16.7 of the spec is the to-do list for Linux and macOS
@@ -85,7 +86,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Phase 4 (live preview)** ([`specs/preview.md`](../specs/preview.md), [`specs/preview-4b.md`](../specs/preview-4b.md);
   [ADR-BPP8](entries/BPP8-answers-of-the-user-q864-to-q873-on-the-step-4b-code.md)). Open: M-PRV-4 on Linux
   ([ADR-HDC9](entries/HDC9-measurements-m-prv-1-to-m-prv-5-of-the-preview-sender.md)).
-- **The `sfn26` integration on `dom/integration`**
+- **The `sfn26` integration on `dom/native-jpeg`**
   ([ADR-EQY4](entries/EQY4-base-the-work-on-upstream-sfn26-without-rust.md),
   [ADR-6T78](entries/6T78-choices-of-the-sfn26-integration.md)). Open:
   - The DirectShow open order of `sfn26` (item 1 of ADR-6T78) waits for a check on the cameras.
@@ -93,7 +94,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Not verified: real cameras, Linux, macOS and the installer build.
 - **The certify run of skellycam.** The spec [`specs/certify.md`](../specs/certify.md) is draft 3. The code is in `skellycam/core/certify/` (section 19 of the
   spec). Open: the checks that are `not-run`
-  `not-built` (the status line of the spec). Not decided: FC1C items 4 and 13, HQE5 items 2 and 3
+  `not-built` (the status line of the spec); [NV] of 10.8. Not decided: FC1C items 4 and 13, HQE5 items 2 and 3
   ([ADR-6YGH](entries/6YGH-acceptance-of-the-as-built-choices-of-fix-lanes-4-and-5-and-of-certify.md)). Q941
   ([ADR-6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) item 13), low priority: a lane measures the wait of quick for the hash set (3.6.1), then removes it.
 - **Certify report fields, decided 2026-11-23, not built**

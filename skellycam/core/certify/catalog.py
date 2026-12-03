@@ -9,6 +9,7 @@ import json
 import os
 import platform
 import re
+import unicodedata
 from pathlib import Path
 
 from skellycam.core.camera.capture import camera_checks
@@ -32,6 +33,20 @@ FULL_ONLY = ("native-jpeg:not-reencoded", "native-jpeg:source-equals-ring", "set
 CLOCK = ("clock:base", "clock:before-arrival", "clock:near-arrival", "sequence", "time-gaps")  # 10.2, 10.6
 LIVE = "live-at-close"  # 3.6.2 [U Q646]: the last check of each camera [ADR-0Z6Q item 15]
 QUICK_SYNC = "system:quick-sync"  # 3.6.2 [U Q879]: record-only, both levels, Windows, right after `detect`
+# 3.6.2 [U Q1146, ADR-E30T]: the Quick Sync rate rows of full, each system: the cases in order, the rows of a case
+QUICK_SYNC_RATE_CASES = (("YUY2", 1280, 720), ("NV12", 1280, 720), ("YUY2", 1920, 1080), ("NV12", 1920, 1080))
+QUICK_SYNC_RATE_SUFFIXES = (("30", "@30"), ("60", "@60"), ("max", ":max"))  # (key of the product result, suffix)
+QUICK_SYNC_LATE_MAX = 1  # `details.limits` `quick_sync_late_max`: not calibrated
+QUICK_SYNC_RATE_SECONDS = 25  # the plan adds this to full (16)
+
+
+def quick_sync_rate_names(case) -> list:
+    """The three rows of one case of the rate check, in the order of `QUICK_SYNC_RATE_SUFFIXES`."""
+    fmt, width, height = case
+    return [f"system:quick-sync-rate:{fmt}:{width}x{height}{suffix}" for _, suffix in QUICK_SYNC_RATE_SUFFIXES]
+
+
+QUICK_SYNC_RATE = tuple(name for case in QUICK_SYNC_RATE_CASES for name in quick_sync_rate_names(case))
 TAKE = tuple(f"group:take:{c}" for c in ("finished", "csv-rows", "no-missing", "frame-count", "rate"))
 # with the retry alone of 4.2; the quick checks of 3.6.11 and 3.6.12 (Q822)
 QUICK_NOT_BUILT = ("group:open", "system:recording-space", "system:memory", "system:camera-access", "group:in-step",
@@ -80,11 +95,22 @@ REASON_CODES = (
     "too-few-frames", "frame-not-decodable", "fat-disk", "disk-stall", "write-error", "clock-base-differs",
     "clock-unknown", "sample-after-arrival", "sample-too-early", "sequence-unreliable", "no-sequence", "has-sequence", "frame-gaps",
     "gate-check-failed", "gate-check-not-run", "no-manual-exposure", "prior-failure", "prior-check-failed",
-    "camera-wedged", "camera-not-restored", "not-deleted", "no-frame",
+    "camera-wedged", "camera-not-restored", "not-deleted", "no-frame", "no-quick-sync", "frames-late",
     # the product failure codes of unix-capture.md 4.6.3 that a failed open gives as its reason
     "not-found", "no-access", "no-permission", "usb-bandwidth", "no-mode", "below-floor", "open-failed",
     "first-frame-timeout", "not-ready", "control-failed", "device-removed", "stalled",
     "previous-process-alive", "stream-error", "format-changed", "start-method-fork")
+# 10.8 [U Q1065 to Q1076]: the block of the OpenCV source
+OPENCV_DETECT = "opencv:detect"
+OPENCV_RATE = ("opencv-rate:auto", "opencv-rate:sweep", "opencv-rate:chosen")
+OPENCV_CONTROLS = "opencv-controls"
+OPENCV_SECONDS = 40  # 10.8: the plan adds this for each camera of the block
+KIYO_PRO = "1532:0e05"  # 8.1: last
+# 9.4 rule 2: the Apple device words, tested in this order, and their class texts
+APPLE_CLASSES = (("ipad", "iPad used as camera"), ("iphone", "iPhone used as camera"),
+                 ("continuity", "iPhone used as camera"), ("macbook", "Mac built-in camera"),
+                 ("imac", "Mac built-in camera"), ("facetime", "Mac built-in camera"))
+PHONE_CLASSES = ("iPhone used as camera", "iPad used as camera")  # 10.8 [U Q1076]: the controls row
 RISK = ("The full run opens each camera many times and at each of its modes. A camera can stop answering until it is "
         "unplugged and plugged in again. The run puts back the settings of each camera at the end.")
 RISK_MACOS = ("The last part of the full run sends direct USB requests to each camera model and can make a camera stop "
@@ -177,8 +203,10 @@ def planned_checks(level: str, units: list, backend: str) -> list:
     for lab, _, module in units:
         models.setdefault(lab.rsplit(".", 1)[0], module)
     out = [("detect", None)]
-    if backend == "media-foundation":  # 3.6.2 [U Q879]: the product runs the check only for this source
+    if backend == "media-foundation":  # 3.6.2 [U Q879]: the row stays on this source only
         out.append((QUICK_SYNC, None))
+    if level == "full":  # 3.6.2 [U Q1146]: each system
+        out += [(name, None) for name in QUICK_SYNC_RATE]
     for step in ("detect", "open", "ready", "settings"):
         out += [(name, module) for _, module, names in by_unit for name in names[step]]
     if units:
@@ -231,7 +259,51 @@ def seconds_estimate(level: str, cameras: int, models: int) -> int:
     """4.7 for quick (0 with no camera to check); 16 for full."""
     if level == "quick":
         return min(30, -(-(80 + cameras) // 4) + 10) if cameras else 0
-    return 265 + 100 * models
+    return 265 + QUICK_SYNC_RATE_SECONDS + 100 * models
+
+
+# ----- the block of the OpenCV source (10.8) -----
+
+def apple_class(name: str) -> str | None:
+    """9.4 rule 2: the class text of a name with an Apple device word as a whole word (a run of letters or a run of
+    digits, after NFKC and case folding), else None."""
+    words = set(re.findall(r"[^\W\d_]+|\d+", unicodedata.normalize("NFKC", name or "").casefold()))
+    return next((text for word, text in APPLE_CLASSES if word in words), None)
+
+
+def opencv_units(devices, private_terms=(), keep=None) -> list:
+    """10.8 [U Q1074]: the cameras of the block in run order: the first unit of each model with USB ids and each unit
+    with no USB ids, no virtual camera, the Kiyo Pro last. `keep(label, device)` (the option `cameras`, 2.4) leaves
+    out each other camera before that choice; the labels count each camera. Each is {label, device, name, kind};
+    `kind` is `phone` for an iPhone or an iPad used as a camera (the controls row), else `rate`."""
+    out, counts, seen = [], {}, set()
+    for device in devices:
+        if device.virtual:
+            continue
+        model = model_name("opencv", device.vendor_id, device.product_id)
+        n = counts.get(model, 0)
+        counts[model] = n + 1
+        key = device_key(device)
+        if (keep is not None and not keep(f"{model}.{n}", device)) or (key is not None and model in seen):
+            continue
+        seen.add(model)
+        apple = apple_class(device.name)  # before "no USB ids": the OpenCV detection of macOS often gives none
+        name = apple or ("Camera (no USB id)" if key is None else clean_name(device.name, key, private_terms))
+        out.append(dict(label=f"{model}.{n}", device=device, name=name, kind="phone" if apple in PHONE_CLASSES else "rate"))
+    return sorted(out, key=lambda unit: kiyo_pro(unit["device"]))
+
+
+def kiyo_pro(device) -> bool:
+    """8.1: the Kiyo Pro by its USB id, or with no USB ids by the words `Kiyo Pro` in its name."""
+    key = device_key(device)
+    return key == KIYO_PRO or (key is None and "kiyo pro" in " ".join((device.name or "").casefold().split()))
+
+
+def opencv_names(unit_label: str, kind: str) -> list:
+    """The rows of one camera of the block (10.8): the rate rows and the controls row (Q1082), or for an iPhone or an
+    iPad only the controls row (Q1076)."""
+    return [f"{unit_label}:{c}" for c in (OPENCV_CONTROLS,) if kind == "phone"] or [
+        f"{unit_label}:{c}" for c in OPENCV_RATE + (OPENCV_CONTROLS,)]
 
 
 # ----- the summary item and the gate (3.3, 3.4, 11.3) -----

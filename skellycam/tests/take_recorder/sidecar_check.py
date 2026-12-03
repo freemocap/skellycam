@@ -10,7 +10,7 @@ import zlib
 from dataclasses import dataclass, field
 
 HEADER_KEYS = (
-    "skellyfileformat", "format_version", "format_prerelease", "writer", "take_uuid", "take_start_host_ns",
+    "skellyspecs", "format_version", "format_prerelease", "writer", "take_uuid", "take_start_host_ns",
     "take_start_utc_ns", "utc_offset_min", "clock", "clock_hz", "group_size", "audio_count", "group_position",
     "camera_key", "camera_label", "nominal_rate", "display_rotation",
 )

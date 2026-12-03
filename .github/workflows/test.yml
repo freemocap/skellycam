@@ -1,13 +1,13 @@
 name: Tests
 
 # The whole test suite of the package, ruff and the typecheck of the UI. A pull request to main or development
-# runs them on Windows, Linux and macOS. A push to dom/integration runs them on Windows and Linux [ADR-PA3A]: on a
+# runs them on Windows, Linux and macOS. A push to dom/native-jpeg runs them on Windows and Linux [ADR-PA3A]: on a
 # push, the macOS job runs only by hand, as in capture.yml (ADR-N14T) [ADR-QF7V].
 on:
   pull_request:
     branches: [main, development]
   push:
-    branches: [dom/integration]
+    branches: [dom/native-jpeg]
     paths-ignore:
       - "decisions/**"
       - "specs/**"
