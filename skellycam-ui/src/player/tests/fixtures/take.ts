@@ -154,7 +154,7 @@ function fmt(v: bigint | null | undefined): string {
 
 function headerValues(plan: TakePlan, cam: CameraPlan): Record<string, string> {
     const v: Record<string, string> = {
-        skellyfileformat: 'video_timing', format_version: '2.0', format_prerelease: '1', writer: 'fixture 1.0.0',
+        skellyspecs: 'video_timing', format_version: '2.0', format_prerelease: '1', writer: 'fixture 1.0.0',
         take_uuid: plan.takeUuid, take_start_host_ns: plan.takeStartHost.toString(),
         take_start_utc_ns: '1795000000000000000', utc_offset_min: '0', clock: 'windows_qpc', clock_hz: '',
         group_size: String(plan.groupSize), audio_count: '0', group_position: String(cam.position),
@@ -274,11 +274,11 @@ export function writeTake(root: string, plan: TakePlan): BuiltTake {
 }
 
 export function manifestText(plan: TakePlan): string {
-    if (plan.manifest === 'not_json') return '{"skellyfileformat": "recording_manifest", ';
-    if (plan.manifest === 'not_manifest') return JSON.stringify({skellyfileformat: 'capture_info', format_version: '2.0'}, null, 2) + '\n';
+    if (plan.manifest === 'not_json') return '{"skellyspecs": "recording_manifest", ';
+    if (plan.manifest === 'not_manifest') return JSON.stringify({skellyspecs: 'capture_info', format_version: '2.0'}, null, 2) + '\n';
     const takeUuid = plan.manifest === 'other_uuid' ? 'ffffffffffffffffffffffffffffffff' : plan.takeUuid;
     const m = {
-        skellyfileformat: 'recording_manifest', format_version: '2.0', format_prerelease: 1, writer: 'fixture 1.0.0',
+        skellyspecs: 'recording_manifest', format_version: '2.0', format_prerelease: 1, writer: 'fixture 1.0.0',
         take_uuid: takeUuid, recording_name: plan.rec, purpose: 'motion_capture',
         state: plan.manifest === 'recording' ? 'recording' : 'finished',
         cameras: plan.cameras.filter(c => !c.noCsv || !c.noMkv).map((c, i) => ({

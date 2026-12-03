@@ -42,9 +42,10 @@ test('T-PLAY-41 rotations: the quadrants at the upright corners', async ({harnes
     await h.page.evaluate(folder => window.harness.openPlayer(folder), built.dir);
     for (const [i, cam] of built.plan.cameras.entries()) {
         // the quadrants of the same reading as the barcode: a second read could come between a resize of the canvas,
-        // which clears it, and the redraw of the tile
+        // which clears it, and the redraw of the tile. `black: false`: a tile not drawn yet is black, and black reads
+        // as camera 0, position 0, the barcode of camera 0 (openPlayer returns before the first draw)
         let r = await h.page.evaluate(n => window.harness.readPlayerTile(n), i);
-        await expect.poll(async () => (r = await h.page.evaluate(n => window.harness.readPlayerTile(n), i))).toMatchObject({camera: cam.index, position: 0});
+        await expect.poll(async () => (r = await h.page.evaluate(n => window.harness.readPlayerTile(n), i))).toMatchObject({camera: cam.index, position: 0, black: false});
         r.quadrants.forEach((q: Rgb, j: number) => expect(near(q, ycbcrToRgb(QUADRANTS[j])), `rotation ${cam.rotation} quadrant ${j}: ${q}`).toBe(true));
     }
     await h.page.evaluate(() => window.harness.closePlayer());

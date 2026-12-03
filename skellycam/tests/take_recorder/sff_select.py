@@ -1,5 +1,5 @@
 """A pytest plugin for T-REC-37 (specs/recorder.md, section 12.3): in the conformance tests of
-skellyfileformat, keep only the test functions that use the fixture `writer` and not `reader`.
+skellyspecs, keep only the test functions that use the fixture `writer` and not `reader`.
 
 T-REC-37 loads it with `-p skellycam.tests.take_recorder.sff_select`. It runs before the hook of the
 conformance `conftest.py` (`tryfirst`), so that hook sees only the kept tests.

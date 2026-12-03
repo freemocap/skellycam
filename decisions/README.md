@@ -58,7 +58,9 @@ These entries are `accepted`.
 | [6PJ2](entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md) | Q929 to Q941: merge and push rule; Q931 pace split; Q934 a second Ctrl-C; Q938 Quick Sync hang; VTW3, KXQ9, 4W3H accepted; 8CP7 absorbed | accepted |
 | [318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) | Q942 to Q955: SKZ8, W3VD, FP47, CM9S, C47T and WP77 (in part) accepted; three locales; Q950 marks; later lanes; Q946 open | accepted |
 | [0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md) | Q1077 to Q1081: ticks as events and the last tick wins, a failed camera never reopened by a tick, Detect while open, 4 places, the warning line | accepted |
-| [H6MG](entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md) | Q1048 to Q1063: second UI review; lane A (icon, header, tooltip layer, tile checkbox, drop-downs, settings button, fps); lanes B, C later; Q1059 open | accepted |
+| [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | accepted |
+| [3M79](entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md) | Q1098 to Q1104: merge upstream `development` to our side; port PortAudio on demand; no Rust; only the `close_camera_groups` alias; the import rule | accepted |
+| [V7TV](entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md) | Q1094 to Q1097, Q1134: the product branch is `dom/native-jpeg` in the main folder; `dom/integration` retired; old entries keep their mentions | accepted |
 
 ### Proposed
 
@@ -91,9 +93,15 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md) | Choices of the recently opened folders lane: the empty-list dialog folder, when a take opens, the file rules, the check, the four calls | none | proposed |
 | [4DP0](entries/4DP0-choices-of-the-recently-opened-errors-lane.md) | Choices of the Q1001 lane: the error codes of "missing" and "cannot open", the walk with a parent that cannot be read, the message, the seams | none | proposed |
 | [1BG9](entries/1BG9-choices-of-the-lane-of-the-answers-q979-to-q982.md) | Choices of the Q979 to Q982 lane: the kit commit changes only its message, skellycam keeps the pin and the pending block, no fetch | none | proposed |
-| [XJB0](entries/XJB0-choices-of-the-slow-flag-lane.md) | Choices of the slow flag lane: the attribute `counts_delivered_frames`, each OS, the search with no verdict, the line of 10.7, no UI change, the pull fake | `capture` | proposed |
+| [G770](entries/G770-choices-of-the-certify-opencv-rate-lane.md) | Certify OpenCV block choices | `certify` | proposed |
 | [6YX0](entries/6YX0-choices-of-the-tick-to-open-lane.md) | Choices of the tick-to-open lane that wait: the answered membership, the row texts, the spare status, carried failures at a reopen, Q1053 configs | `skellycam_ui` | proposed |
 | [60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md) | Choices of the camera list lane: the list box scrolls, `h-full`, gear on the first line, USB chip moved, 72 px number basis, test sizes, `ConnectionPrompts` | `skellycam_ui` | proposed |
+| [13D4](entries/13D4-choices-of-the-hot-plug-lane.md) | Choices of the hot-plug lane: `cfgmgr32` seam, camera class, 1 s quiet time, two counts in the state, `new_only` detection, hold of failed cameras, one retry | `skellycam.core.device_detection` | proposed |
+| [SE4P](entries/SE4P-choices-of-the-upstream-development-merge-lane.md) | Choices of the upstream merge lane: `-s ours`, the 23 files of the real delta, the forms of the two ports, the OpenCV exposure order, UTF-8 | none | proposed |
+| [Q36X](entries/Q36X-choices-of-the-rename-to-dom-native-jpeg.md) | Choices of the rename lane: no `dom/player` or `dom/recorder` trigger, the `player-macos` condition, CI sentences of the specs, the merge tree | none | proposed |
+| [XCX0](entries/XCX0-choices-of-the-format-sync-to-skellyspecs.md) | Choices of the format sync to skellyspecs: checkout paths, the NV12 row, `FORMAT_FIELD`, the 409 text, the converter | `recorder` | proposed |
+| [E30T](entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md) | Choices of the Quick Sync lane: `FrameEncoder` with no Quick Sync, the twelve rate rows of full certify, the late frame, `no-quick-sync`, one child per case | none | proposed |
+| [2S74](entries/2S74-choices-of-the-flaky-tests-lane.md) | Flaky tests: T-RING-15 and T-RING-42 trace in a child process; T-PLAY-41 waits for a drawn tile; T-RING-36 split; T-RING-12 not changed | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

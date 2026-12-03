@@ -1,6 +1,6 @@
 # XJB0 — Choices of the slow flag lane
 
-**Status:** proposed, 2026-12-01 (agent of the lane `dom/slow-flag-triage`; the user did not decide these points).
+**Status:** accepted, 2026-12-01 (user, Q1065, [ADR-V54P](V54P-opencv-block-decisions.md)); proposed, 2026-12-01 (agent of `dom/slow-flag-triage`).
 
 ## Decision
 

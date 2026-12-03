@@ -180,6 +180,13 @@ export function pendingAfterDetect(
     ];
 }
 
+/** Whether the automatic rescan runs now (camera-requests.md 1.8; windows-capture.md 7.6): the live state shows a
+ * device change since the last detection of the server (`detected`), this UI did not start a detection at this count
+ * (`seen`), and no detection, apply or recording blocks it (Q1062) [ADR-13D4]. */
+export function autoRescanDue(changes: number | null, detected: number | null, seen: number | null, blocked: boolean): boolean {
+    return changes !== null && changes !== detected && changes !== seen && !blocked;
+}
+
 /** After a failed selection request: a 409 puts the sent cameras back, to go at the next live state; any other failure
  * is not sent again (no loop) [ADR-6YX0]. */
 export function pendingAfterReject(pending: string[], sentIds: string[], code: string | undefined): string[] {

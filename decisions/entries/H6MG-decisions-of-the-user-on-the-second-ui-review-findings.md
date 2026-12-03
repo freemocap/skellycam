@@ -1,6 +1,14 @@
 # H6MG — Decisions of the user on the second UI review findings, Q1048 to Q1064
 
-**Status:** accepted, 2026-12-01 (user, Q1048 to Q1064, relayed by the supervisor).
+**Status:** absorbed into
+[`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui),
+[`specs/camera-requests.md#19-edge-cases`](../../specs/camera-requests.md#19-edge-cases),
+[`specs/preview-4b.md#56-the-grid-and-the-camera-list`](../../specs/preview-4b.md#56-the-grid-and-the-camera-list),
+[`specs/player.md#84-the-label-and-the-overlay-e6-agent-24`](../../specs/player.md#84-the-label-and-the-overlay-e6-agent-24),
+[`specs/player-legacy.md#64-the-frame-to-time-map-agent-16-q711-yes`](../../specs/player-legacy.md#64-the-frame-to-time-map-agent-16-q711-yes),
+[`specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves`](../../specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves),
+[`specs/windows-capture.md#113-auto-mode-at-record-start-d37`](../../specs/windows-capture.md#113-auto-mode-at-record-start-d37), 2026-12-02 (commit to dom/hotplug; was
+accepted, 2026-12-01 (user, Q1048 to Q1064, relayed by the supervisor)).
 
 ## Decision
 

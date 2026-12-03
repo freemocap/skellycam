@@ -578,11 +578,14 @@ def test_the_session_child_sets_the_native_source(monkeypatch, tmp_path):
     assert "SKELLYCAM_WINDOWS_CAPTURE" not in os.environ
 
 
-def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeypatch, tmp_path):
+@pytest.mark.parametrize("level", ["quick", "full"])
+def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeypatch, tmp_path, level):
     """T-CERT-32 in part, 2.1, 2.2: with `SKELLYCAM_WINDOWS_CAPTURE`, `SKELLYCAM_LINUX_CAPTURE` and
     `SKELLYCAM_MACOS_CAPTURE` set to `opencv` and no source factory of the test (the real factory of the product),
-    each open creates the native source, and the OpenCV source is never created. The native source is a fake in
-    place of `MediaFoundationSource`, so no camera opens."""
+    each open of the session creates the native source, and the session never creates the OpenCV source. The
+    native source is a fake in place of `MediaFoundationSource`, so no camera opens. In `full` the block of 10.8
+    (Q1066, Q1073) creates its own sources, through the seam `opencv` here, only after the last open of the
+    session."""
     if sys.platform != "win32":
         pytest.skip("Linux and macOS have no native source before phase 7 (Q777, session Q49)")
     for name in ("SKELLYCAM_WINDOWS_CAPTURE", "SKELLYCAM_LINUX_CAPTURE", "SKELLYCAM_MACOS_CAPTURE"):
@@ -604,9 +607,22 @@ def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeyp
         native.MediaFoundationSource = lambda: created.append("native") or factory(local.config)
         monkeypatch.setattr(opencv, "OpenCVSource", lambda config: created.append("opencv") or factory(config))
         app.manager.source_factory = None
-        report = run_with(app, tmp_path)
+        block = dict(devices=factory.device_infos(), thread=True,
+                     factory=lambda config: created.append("block") or factory(config))
+        rechecks = []  # the re-check of 8.3 after the block: Media Foundation in a child, which a test cannot open
+        monkeypatch.setattr(product(RUN), "_recheck", lambda unit, before, *args: rechecks.append(
+            (unit.camera_id, sorted(before))) or "healthy")
+        report = run_with(app, tmp_path, level=level, opencv=block)  # quick: the seam is given, the level decides
     assert_valid(report)
-    assert created and set(created) == {"native"}, created
+    session = [c for c in created if c != "block"]
+    assert session and set(session) == {"native"}, created
+    if level == "full":
+        assert "block" in created and "native" not in created[created.index("block"):], created
+        # the block re-checks each camera with the first "before" values of the session, and the report has its result
+        assert sorted(camera_id for camera_id, _ in rechecks) == sorted(factory.camera_ids), rechecks
+        assert all(names for _, names in rechecks) and report["cleanup"] == [], (rechecks, report["cleanup"])
+    else:
+        assert "block" not in created and not rechecks, (created, rechecks)
     assert os.environ["SKELLYCAM_WINDOWS_CAPTURE"] == "opencv", "the thread session did not put the setting back"
     first, _ = labels(factory.device_infos())
     assert by_name(report)[f"{first}:opens"]["result"] == "pass"

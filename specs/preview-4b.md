@@ -1384,7 +1384,7 @@ these headings, each with the facts of 4b:
 13. **Two label forms.** The demo wrote `Camera 1 (USB Camera)` in the server reasons. Resolved: one
     form, `Camera 1 · USB Camera` [Q13] (5.4).
 14. **The label in the player.** The player shows `camera_label` of the take, which is 6 to 8 hex
-    characters or `cam<N>` by the format (SFF-720, SFF-753 of `../skellyfileformat/spec/SPEC.md`).
+    characters or `cam<N>` by the format (SFF-720, SFF-753 of `../skellyspecs/recording-files/SPEC.md`).
     Resolved: the player shows `Camera <os_index> · <os_name>` from the take [Q11]. Still open: the
     `os_index` of a take can differ from the list number (section 12.2). Q14.
 15. **The PR target.** A1 said `development-streaming`. Resolved: upstream `development` [PR].

@@ -9,7 +9,7 @@ import clsx from "clsx";
 import { serverUrls } from "@/services/server/server-helpers/server-urls";
 import { backendFetch } from "@/services/electron-ipc/backend-fetch";
 import { useElectronIPC } from "@/services";
-import { folderNameOf, recentOpenMessage, routeTake, trimFolder } from "./take-route";
+import { folderNameOf, openRoute, recentOpenMessage, trimFolder } from "./take-route";
 import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "../../player/index.ts";
 import { useTranslation } from "react-i18next";
 import ButtonSm from "../ui-components/ButtonSm";
@@ -30,6 +30,7 @@ interface RecordingEntry {
   total_frames?: number;
   duration_seconds?: number;
   fps?: number;
+  open_error?: string | null; // the backend text shown instead of an open (a take with the old in-file name)
 }
 
 /** Shape passed up to the parent when a recording is loaded */
@@ -274,8 +275,13 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
 
       setNeedsPick(false);
       try {
-        // L1: a take folder of the new format opens in the canvas player, before any backend video call
-        const route = recording.path ? await routeTake(recording.path) : "video";
+        // L1: a take folder of the new format opens in the canvas player, before any backend video call; a listed take
+        // with `open_error` does not open (player.md 10)
+        const route = await openRoute(recording);
+        if (typeof route === "object") {
+          setError(route.error);
+          return;
+        }
         if (route === "canvas") {
           onRecordingLoaded([], recording.name, recording.path, recording.fps ?? undefined);
           opened = true;

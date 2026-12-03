@@ -195,6 +195,10 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         </p>
                     )}
 
+                    {camera.deviceInfo.needsDetect && (  // windows-capture.md 7.6 items 13, 14 (camera-requests.md 1.8)
+                        <p className="text sm text-gray">{t('modesNotRead')}</p>
+                    )}
+
                     {showRetryHint && (
                         <p id={`${rowId}-hint`} className="text sm text-gray">{t('clickUpdateCamerasToRetry')}</p>
                     )}

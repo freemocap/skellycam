@@ -138,7 +138,7 @@ class Take:
         camera, key, label = self.cameras[position], self.keys[position], self.labels[position]
         num, den = camera.nominal_rate
         header = (
-            ("skellyfileformat", "video_timing"), ("format_version", folder_files.FORMAT_VERSION),
+            (folder_files.FORMAT_FIELD, "video_timing"), ("format_version", folder_files.FORMAT_VERSION),
             ("format_prerelease", folder_files.FORMAT_PRERELEASE), ("writer", self.writer),
             ("take_uuid", self.take_uuid), ("take_start_host_ns", self.take_start_host_ns),
             ("take_start_utc_ns", self.take_start_utc_ns), ("utc_offset_min", self.utc_offset_min),

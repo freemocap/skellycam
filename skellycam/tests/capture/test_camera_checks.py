@@ -161,7 +161,7 @@ def test_t_unx_74_windows_detection_gives_the_fields(monkeypatch, tmp_path):
     checks = product(CHECKS_MODULE)
     devices = [detect.MediaFoundationDeviceInfo(index=index, name=f"Fake camera {index}", path=fake_link(index),
                                                 vendor_id=0xFEED, product_id=index) for index in range(2)]
-    monkeypatch.setattr(detect, "detect_media_foundation_cameras", lambda modes=True: devices)
+    monkeypatch.setattr(detect, "detect_media_foundation_cameras", lambda modes=True, **_: devices)
     monkeypatch.setattr(detection, "_add_usb_links", lambda cameras: cameras)
     monkeypatch.setattr(default_paths, "get_default_skellycam_base_folder_path", lambda: str(tmp_path))
     write(tmp_path / "camera_checks.json", [row(device="feed:0000", backend="media-foundation",

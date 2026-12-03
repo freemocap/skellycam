@@ -1,5 +1,5 @@
 """Frame ring writer and reader in one process: T-RING-05, 06, 07, 10, 15, 16, 20, 21, 22, 24
-(specs/frame-ring.md, sections 4 to 6 and 12)."""
+(specs/frame-ring.md, sections 4 to 6 and 12). The traced writes of T-RING-15 run in a child process."""
 
 import logging
 import re
@@ -7,12 +7,15 @@ import tracemalloc
 
 import pytest
 
+from skellycam.tests.frame_ring import ring_children
+from skellycam.tests.frame_ring.test_concurrency import _start
 from skellycam.tests.frame_ring.ring_spec import (
     CAPTURE_ERROR,
     DECODE_ERROR,
     DISCONTINUITY,
     NO_SOI_EOI,
     OVERSIZE,
+    WAIT_TIMEOUT_S,
     arrival_for,
     new_ring,
     open_raw,
@@ -129,32 +132,20 @@ def test_t_ring_10_bit_flip_after_commit_is_corrupt(cleanup, where):
     assert read.payload is None
 
 
-def test_t_ring_15_writer_one_copy(cleanup):
+def test_t_ring_15_writer_one_copy(cleanup, spawn, procs):
     """T-RING-15, section 5.7 [A25]: `tracemalloc` over 1,000 synthetic writes with preallocated
     payloads. No allocation of 1 KiB or more in the write path; under 1 KiB in total per frame.
 
     tracemalloc cannot sum short-lived blocks. The test checks the peak above the start of each
     write (this catches each block of 1 KiB or more) and the memory that stays after 1,000 writes.
+    The writes run in a child process with one thread (ring_children.traced_writes): tracemalloc
+    counts the blocks of each thread of a process (ADR-2S74).
     """
-    _, _, writer, _ = new_ring(cleanup, fps_num=60)
-    payloads = [synthetic_payload(k, 200_000 + k) for k in range(8)]
-    arguments = [write_kwargs(k) for k in range(1010)]
-    for k in range(10):  # warm-up: first-touch pages, caches
-        writer.write(payloads[k % 8], **arguments[k])
-    worst = 0
-    tracemalloc.start()
-    try:
-        start = tracemalloc.get_traced_memory()[0]
-        for k in range(10, 1010):
-            payload = payloads[k % 8]
-            kwargs = arguments[k]
-            tracemalloc.reset_peak()
-            before = tracemalloc.get_traced_memory()[0]
-            writer.write(payload, **kwargs)
-            worst = max(worst, tracemalloc.get_traced_memory()[1] - before)
-        kept = tracemalloc.get_traced_memory()[0] - start
-    finally:
-        tracemalloc.stop()
+    _, creator, _, _ = new_ring(cleanup, fps_num=60)
+    results = spawn.Queue()
+    _start(spawn, procs, ring_children.traced_writes, creator.name, False, results)
+    worst, kept, threads = results.get(timeout=WAIT_TIMEOUT_S)
+    assert threads == 1, f"{threads} threads in the writer process: tracemalloc counts the blocks of each"
     assert worst < 1024, f"one write allocated {worst} bytes at its peak"
     assert kept < 1000 * 1024, f"{kept} bytes stay after 1,000 writes"
 

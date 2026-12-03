@@ -6,7 +6,7 @@ differs is a failure of T-REC-37. When the pinned format commit changes, this ta
 same commit as the new pin.
 """
 
-SFF_COMMIT = "24949df6c22093336c30b279c396ef593648de1e"
+SFF_COMMIT = "cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd"
 
 EXPECTED = [
     ("test_sft_705_names_and_layout[file_of_another_take]", "pass", ""),
@@ -26,6 +26,7 @@ EXPECTED = [
     ("test_sft_708_manifest", "fail", "it records audio (5b); add_warning has no call in 5a"),
     ("test_sft_711_camera_file[two_cameras]", "fail", "it records audio (5b)"),
     ("test_sft_712_jpeg_bytes[raw_source]", "fail", "raw YUYV input; the recorder takes JPEG only (3b encodes in the loop)"),
+    ("test_sft_712_jpeg_bytes[raw_source_nv12]", "fail", "raw NV12 input; the recorder takes JPEG only (3b encodes in the loop)"),
     ("test_sft_715_common_csv_rules[mono_as_g1]", "fail", "it records audio (5b)"),
     ("test_sft_715_common_csv_rules[stereo_as_g2]", "fail", "it records audio (5b)"),
     ("test_sft_717_filled_bit_provisional", "skip", "provisional in the format"),

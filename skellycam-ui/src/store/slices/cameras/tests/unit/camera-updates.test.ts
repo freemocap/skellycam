@@ -228,3 +228,32 @@ test('T-REQ-125: the ticks of the current list stay over the ticks of a detectio
     assert.deepEqual(kept.map(cam => [cam.id, cam.selected, cam.desiredConfig.use_this_camera]),
         [['a', false, false], ['b', true, true], ['n', true, true]]);
 });
+
+test('T-REQ-140: a rescan runs while the live state shows a change since the last detection, once for each UI', async () => {
+    const { autoRescanDue } = await import('../../camera-updates.ts');
+    assert.equal(autoRescanDue(null, null, null, false), false, 'no live state yet');
+    assert.equal(autoRescanDue(2, 2, null, false), false, 'no change since the last detection (also of another UI)');
+    assert.equal(autoRescanDue(3, 2, null, false), true, 'a change, also in the first live state of a connection');
+    assert.equal(autoRescanDue(3, 2, 3, false), false, 'this UI already rescanned for 3');
+    assert.equal(autoRescanDue(3, 2, null, true), false, 'a detection, an apply or a recording runs: it waits (Q1062)');
+    assert.equal(autoRescanDue(3, null, null, false), true, 'no detection yet on this server');
+    assert.equal(autoRescanDue(null, 2, null, false), false, 'an older server with no count');
+});
+
+test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera unticked, no open of a failed camera', async () => {
+    const { selectedAfterDetect, pendingAfterDetect, selectionRequest } = await import('../../camera-updates.ts');
+    const fresh = selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, true);
+    assert.equal(fresh, false, 'Q1061: a new camera is listed unticked while cameras are open');
+    const group = { a: cfg('a'), f: cfg('f') };
+    const cameras = [
+        row('a', { index: 1 }),
+        row('f', { index: 2, connectionStatus: 'error', failure: 'streaming: device removed' }),
+        row('n', { selected: fresh, inGroup: false, connectionStatus: 'available', index: 0 }),
+    ];
+    const pending = pendingAfterDetect(cameras, ['a', 'f']);
+    const request = selectionRequest(cameras, group, pending, false);
+    assert.deepEqual(Object.keys(request ?? {}), ['a'], 'only the ready camera, as a live change (Q1078: not the failed one)');
+    assert.equal(request?.a.camera_id, 'a');
+    assert.ok(Object.values(request ?? {}).every(config => config.use_this_camera), 'no close of a camera that is still found');
+    assert.ok(!('n' in (request ?? {})), 'the new camera does not open');
+});

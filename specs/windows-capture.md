@@ -586,6 +586,8 @@ Measured: stop to released took 272 to 1,122 ms on the four test cameras
 - The main process keeps the last detection result, by `camera_id`, for the whole-request check of
   8.3 and 7.5 [U17]. When that result does not hold each selected camera of a request, the apply
   request runs the detection first [agent 79].
+- The automatic rescan after a device notification reads the modes only of the cameras that this result
+  does not hold (7.6 item 6) [U Q1060].
 
 ### 7.2 `camera_id` [D11]
 
@@ -725,6 +727,158 @@ fields of `CameraMode` [ring 9] plus the rounded rate:
   cameras run at 30 fps, and a request asks one of them for 60. The one-rate rule refuses the
   request, and all three cameras keep running at 30 [U10].
 - **H.264** [D4]: never chosen and never opened.
+
+### 7.6 Device notifications: a rescan when a camera arrives or leaves
+
+Marks of this section: **[U Qn]** is answer Qn of the user of 2026-12-01
+([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
+**[13D4 n]** is item n of [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md), a choice of
+the agent that the user did not decide (proposed). The UI side is in
+[`camera-requests.md`](camera-requests.md) 1.8 ("Automatic rescan").
+
+Rules of the user:
+
+- On Windows, the server learns that a camera is plugged in or out through `CM_Register_Notification`.
+  No periodic check of the device list runs [U Q1064] (it replaces the check each 2 s of Q1059).
+- When the registration fails at the start, the server logs it, and Detect is the only way to rescan
+  [U Q1064].
+- An automatic rescan reads the modes only of a camera that was plugged in. Detect keeps the full scan of
+  7.1 [U Q1060].
+- On Linux and macOS this section adds nothing: the feature is absent there, and Detect stays the only way
+  to rescan (Q1059 put Linux and macOS later).
+
+Rules of this spec:
+
+1. The module `skellycam/core/device_detection/device_notifications.py` has the class
+   `DeviceNotifier(on_change, *, api=None, debounce_s=DEBOUNCE_S)`. `api` is an object with the two
+   functions `CM_Register_Notification` and `CM_Unregister_Notification`. With `api` None, `start` loads
+   them from `cfgmgr32.dll` with `ctypes`. No new dependency comes. The tests give a fake `api` and call
+   the callback directly, on each OS [13D4 1].
+2. The filter: one registration, `CM_NOTIFY_FILTER` with `FilterType` `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE`,
+   `Flags` 0, `Reserved` 0 and the interface class `KSCATEGORY_VIDEO_CAMERA`
+   `{E5323777-F976-4F5B-9B55-B94699C46E44}`. Each Media Foundation link of the four test cameras ends with
+   that class [M `research/frame_ring_buffer/yuy2_range/results/*.json`]. The product reads that class in
+   the link too (`create_cv2_video_capture.py`). `KSCATEGORY_CAPTURE` and `KSCATEGORY_VIDEO` are not
+   registered: a camera driver registers its camera interface under `KSCATEGORY_VIDEO_CAMERA`, and the two
+   others only for DirectShow [13D4 2].
+3. The callback is small. It does not read the event data. It schedules one call on the event loop of the
+   server (`loop.call_soon_threadsafe`) and returns `ERROR_SUCCESS` (0). It does not block, it never calls
+   `CM_Unregister_Notification`, and it catches each exception. After `stop` starts, it does nothing
+   [13D4 3].
+4. On the event loop, each notification starts the quiet time of `DEBOUNCE_S` (1.0 s) again. When the quiet
+   time ends, `on_change()` runs one time. Thus a burst (one camera with more than one interface, or a
+   removal and an arrival of one re-plug) gives one rescan [13D4 4].
+5. The signal is a state, not an event. `on_change` is `CameraGroupManager.device_changed`: it adds 1 to
+   `device_changes`. `detected_changes` is the value of `device_changes` at the start of the last detection that
+   succeeded (of Detect or of the rescan; the detection inside an apply request does not count); it is null
+   before the first one. `to_state_dict()` holds both, so the `app_state` message of each websocket carries
+   them. When they differ, a camera came or went since the last detection: a UI that connects later, or after a
+   lost connection, sees that and rescans ([`camera-requests.md`](camera-requests.md) 1.8). At a notification
+   the server opens, closes and detects no camera [13D4 5].
+6. `POST /camera/detect?new_only=true`: the detection takes the last detection result of 7.1 as `known`. A
+   camera whose link (in lower case) is in `known` with `modes_read` true, and whose USB link now
+   (`usb_link(path)`) is the `usb_link` recorded at that read, keeps `supported_modes`, `capture_modes` and
+   `modes_read` of `known`, and its device is not activated. Each other camera is read as in 7.1, except the
+   cameras of item 13. With no flag, the full scan of 7.1 runs [U Q1060]. The result replaces the last
+   detection result, as for Detect [13D4 6]. The USB link check matters because the link of a camera with a
+   USB serial number is the same on each port: a camera moved from a USB 3 port to a USB 2 port (also inside
+   the quiet time) has other modes. Other facts can change across a re-plug of one link and are not checked: a
+   firmware update can change the mode list, and only Detect reads it again. The number and the name come from
+   the enumeration at each detection [13D4 15].
+7. Start and stop: the lifespan of the app starts the registration after the start-up, before it serves,
+   and stops it first at the shutdown, before the close of the camera groups, also when the lifespan ends with
+   an exception (`try`/`finally`). `stop` sets the stop flag, cancels a quiet time that runs, then calls
+   `CM_Unregister_Notification` one time, on the thread of the event loop, never in the callback. The `ctypes`
+   callback object stays referenced from the registration until `CM_Unregister_Notification` returns. A second
+   `stop` finds no handle and does nothing. No Python thread is made [13D4 7].
+8. Failure: when `cfgmgr32.dll` or a function cannot load, or `CM_Register_Notification` returns a code other
+   than `CR_SUCCESS` (0), the feature is off for the run: one log line at WARNING, "Device notifications
+   are off (<reason>): use Detect to find a camera that is plugged in or out.", and no retry. The server
+   runs on [U Q1064] [13D4 8].
+9. Off Windows, `start` registers nothing, loads nothing, writes no WARNING line and returns false [13D4 9].
+10. A camera that is open and is unplugged: the server does nothing more than for an arrival. The camera
+    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. The UI
+    rescan then closes it, as a Detect does (Q1079 of
+    [ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)) [13D4 10].
+11. A camera that is plugged in again is the camera of its link (7.2): the same link gives the same
+    `camera_id`. The link holds the device instance ID. A USB device with a serial number keeps one instance
+    ID on each port; with no serial number, the PnP manager adds information about the parent, so the ID
+    depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras]. A `dead` camera that is
+    plugged in again with the same link is the case of 8.3: its row went at the rescan that closed it, so it
+    comes back as a new row, unticked while cameras are open; a tick does not open it while the group lives,
+    because the group holds it in `removed_failed` (the answer names it in `camera_not_retried`); only "Update
+    Cameras" (`retry_camera_ids`) opens it [U Q1078]; after Close All and Connect it is a plain new open (11.3,
+    [ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md), proposed) (T-CAP-183, T-REQ-145).
+12. One detection at a time: the endpoint takes `detect_lock` of the manager for each detection. A
+    `new_only` request that finds `detected_changes` equal to `device_changes` (another client started a
+    detection for this change) runs no detection and answers the last detection result. Thus two UIs that see
+    one change send two requests, and one detection runs: the second request waits for the first and gets its
+    result. A detection that fails puts `detected_changes` back to its value before [13D4 12].
+13. Hardware safety: a `new_only` rescan does not activate a camera that this server session holds
+    (`held_camera_ids()`): each camera of a group, also an open one (whether a mode read of an open camera
+    disturbs its stream is not known [NV], so it is not read), a camera in `removed_failed` of a group, a camera
+    of `closed_failures`, and a camera whose mode read hung (item 16). A held camera whose stored modes pass
+    item 6 keeps them, because a copy activates nothing: a `failed` camera that stays plugged in keeps its
+    60 fps modes, so the rate choice of 2.5 of `camera-requests.md` does not drop the group to 30 fps. A held
+    camera with no such modes is listed with `modes_read` false and `needs_detect` true. Its modes are read only
+    by a Detect or by "Update Cameras". Thus a wedged Kiyo Pro that drops off USB and comes back (its row and
+    its stored modes went at the rescan that closed it) is not activated with no action of the user
+    [13D4 13].
+14. A new camera whose mode read fails in a `new_only` rescan: the same request reads it one more time after
+    `RETRY_AFTER_S` (2 s), with the result of the first pass as `known`, so only the cameras that still have no
+    modes are read. One retry for each request, never more; no timer stays. If the second read also fails, the
+    camera has `needs_detect` true, and its row says that Detect is needed (`camera-requests.md` 1.8)
+    [13D4 14].
+15. During a recording, `POST /camera/detect?new_only=true` answers HTTP 409 "A recording runs: the rescan
+    waits until it ends" (Q1062). The UI already waits; this rule keeps another client, or a UI with a late
+    state, from reading modes during a take. Detect with no flag is not changed [13D4 16].
+16. A camera whose mode read hung: when a detection ends because its child hung or ended (a bounded call of 6.6
+    passed its limit, the child gave no answer and was ended, or it crashed), the camera that the child was
+    reading goes into `hung_camera_ids` of the manager for the life of the server process. The child names the
+    link in its `alive` message before each mode read. Item 13 holds the camera, and its row says that Detect is
+    needed. A Detect (an act of the user) may read it, and a Detect that reads its modes clears the hold. The
+    request in which it hung answers HTTP 500, as a failed Detect. An ordinary read error is not a hang. The
+    user did not rule on this case (the rule "a camera that hung is never opened or revived without an act of the
+    user" applies) [13D4 19].
+
+Evidence notes (read on learn.microsoft.com on 2026-12-02):
+
+- `CM_Register_Notification(PCM_NOTIFY_FILTER pFilter, PVOID pContext, PCM_NOTIFY_CALLBACK pCallback,
+  PHCMNOTIFICATION pNotifyContext)` returns `CR_SUCCESS` or a `CR_` error code. Minimum client: Windows 8.
+  DLL: `CfgMgr32.dll`. The callback is `DWORD CALLBACK (HCMNOTIFICATION hNotify, PVOID Context,
+  CM_NOTIFY_ACTION Action, PCM_NOTIFY_EVENT_DATA EventData, DWORD EventDataSize)`. It returns
+  `ERROR_SUCCESS`, except `ERROR_CANCELLED` for a query remove, and no other value. "Be sure to handle Plug
+  and Play device events as quickly as possible." A blocking operation goes to another thread. The function
+  does not notify existing interfaces. A handle is closed with `CM_Unregister_Notification`.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_register_notification>
+- `CM_Unregister_Notification(HCMNOTIFICATION NotifyContext)`: "Do not call CM_Unregister_Notification from a
+  notification callback. Doing so may cause a deadlock because CM_Unregister_Notification waits for pending
+  callbacks to finish." Notifications can still come until it is called.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_unregister_notification>
+- `CM_NOTIFY_FILTER`: `cbSize`, `Flags`, `FilterType`, `Reserved` (set to 0), then a union of
+  `DeviceInterface.ClassGuid` (a `GUID`), `DeviceHandle.hTarget` (a `HANDLE`) and
+  `DeviceInstance.InstanceId[MAX_DEVICE_ID_LEN]` (`WCHAR`). For `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE`,
+  `ClassGuid` is the interface class.
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/ns-cfgmgr32-cm_notify_filter>
+- `CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL` is 0 (an interface of the filter is enabled), and
+  `CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL` is the next value, 1 (it is disabled).
+  <https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/ne-cfgmgr32-cm_notify_action>
+- `MAX_DEVICE_ID_LEN` is 200 in `cfgmgr32.h`, and an instance ID with no unique ID of the bus gets the
+  information of the parent. <https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/irp-mn-query-id>
+- `KSCATEGORY_VIDEO_CAMERA` is `{E5323777-F976-4f5b-9B55-B94699C46E44}`.
+  <https://learn.microsoft.com/en-us/windows-hardware/drivers/install/kscategory-video-camera>. A camera
+  driver registers under `KSCATEGORY_VIDEO_CAMERA` "so it can be enumerated", and under `KSCATEGORY_VIDEO`
+  (`{6994AD05-93EF-11D0-A3CC-00A0C9223196}`) and `KSCATEGORY_CAPTURE` (`{65E8773D-8F56-11D0-A3B9-00A0C9223196}`)
+  for DirectShow applications.
+  <https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/frame-server-custom-media-source>
+- The registration takes no window handle (the signature above), unlike `RegisterDeviceNotification`.
+- [NV] Not stated on these pages: the thread of the callback (a thread of the system thread pool), the
+  numeric values of `CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE` (0) and of `CR_SUCCESS` (0) (the page of
+  `CM_NOTIFY_FILTER_TYPE` gave 404), the delivery of a notification to a console process with no message
+  loop, and the behaviour in a PyInstaller build (`cfgmgr32.dll` is a system DLL, not bundled). T-CAP-198
+  checks the registration and its codes in a console process; the manual plug check of the user checks the
+  delivery. [NV] The category that `MFEnumDeviceSources` enumerates is not named on its pages; the links of
+  the test cameras show `KSCATEGORY_VIDEO_CAMERA`.
 
 ## 8. Camera states
 
@@ -1315,17 +1469,22 @@ test list of the encode at capture (2026-11-25).
   `(height x 3 / 2, width)` uint8, as `DecodeInput` expects [ring 8.7].
 - A raw frame whose length is not the expected size is not encoded. Its slot is flagged
   `CAPTURE_ERROR` [agent 36]. Whether the contiguous buffer has row padding is [NV].
-- The JPEG encoder runs at capture, also when not recording [notes: Uncompressed modes]. The settings
-  are those of the notes: quality 90, the chroma of the source, Quick Sync at depth 2
-  [notes: Encoder settings].
-- The main process checks for Quick Sync one time per app run, only if a camera of the session is in
-  an uncompressed mode, and tells the camera processes [notes: Encoder check]. The encode of the check
-  runs in a child process with a time limit (22.7) [U Q879]. The check ran on the development machine
-  only; on each other machine the check and the encoder are [NV] until a certify report gives them: the
-  record-only check `system:quick-sync` ([`certify.md`](certify.md) 3.6.2) reports them.
-- An encoder that fails during a take is replaced by `cv2.imencode`, the held frames are encoded
-  again from the raw frames, and the first frame after the event gets `DISCONTINUITY` [notes: Encoder
-  check] [ring 4].
+- The JPEG encoder runs at capture, also when not recording [notes: Uncompressed modes]. It is the
+  software encoder `capture.encoder.cv2_jpeg` (`cv2.imencode`): quality 90, the chroma of the source and
+  the full range of 22.2 [V6]. It is the only encoder of live capture, the same software route as each
+  other encode [U Q1140, Q1143]
+  ([ADR-QT8V](../decisions/entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md)). It gives
+  the JPEG of a frame in the pass that read the frame, and holds no frame.
+- Quick Sync is out of live code [U Q1140]. Live capture never checks for Quick Sync and never opens its
+  encoder. The encoder and the check of 22.7 stay in `capture.encoder`, used only by certify and its
+  tests: `system:quick-sync` and the rows `system:quick-sync-rate:...` ([`certify.md`](certify.md) 3.6.2)
+  tell whether Quick Sync works on each system [U Q1140, Q1146]. They are [NV] off the development
+  machine until a certify report gives those rows. This change comes before the merge of the first
+  public-API lane [U Q1147].
+- The re-introduction of Quick Sync in live capture belongs to the stage that removes the lockstep gate
+  (phase 8) [U Q1140]. Until then the Quick Sync rules of the notes (depth 2, one frame held, one check
+  for each app run, the fallback during a take) [notes: Encoder check, Encoder settings] do not apply to
+  live capture.
 - The recorder takes the encoded JPEG. A BGR conversion runs only for a BGR ring [ring 8.7].
 
 ### 13.3 Range rule
@@ -1343,6 +1502,15 @@ test list of the encode at capture (2026-11-25).
   range `full` or `limited` (`<why>`)". A change of `input_range` does not reopen the camera [U Q887].
 
 ## 14. The OpenCV source
+
+The retry count of an open [U Q1091, [ADR-V54P](../decisions/entries/V54P-opencv-block-decisions.md)]: `OpenCVSource.open_retries` is the count of retries
+of a failed open or a failed first read (`retry_count` of `create_cv2_video_capture`). Its default is 5, and with
+the default the source makes the same call as before the setting existed. Only the probe of
+[`certify.md`](certify.md) 10.8 sets 0 on its own source, so that a camera that gives no first frame is opened one
+time, not six times. The user accepted this change of capture code, which departs from the letter of Q1068 ("no
+capture code change"). The stated risk: with a single open, a healthy camera whose first frame comes later than the
+first-read wait of its backend (about 1 s on Windows; the Kiyo Pro was measured at 0.82 to 0.91 s) is reported
+"wedged, please replug" falsely.
 
 ### 14.1 Linux and macOS [D46]
 
@@ -1465,7 +1633,8 @@ test list of the encode at capture (2026-11-25).
   that fails for a reason that does not depend on the pace (for example a camera process that gives no
   answer, or wrong ring data) blocks [ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md).
   The `pace` tests: the times of T-UNX-26, the sample-minus-arrival value of T-UNX-76, the close time of
-  the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, and the rows of the gaps of
+  the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, the writer p99 after the reader
+  kill of T-RING-36 (Q960 [ADR-TG83](../decisions/entries/TG83-decision-of-the-user-on-the-t-ring-36-writer-p99.md)), and the rows of the gaps of
   the slow stop (`test_a_slow_stop_has_a_gap_only_on_the_last_row`), and the `give` waits of the short stall of
   T-REC-STALL (`test_t_rec_stall_short_has_no_give_wait`, Q905 [ADR-P3EZ](../decisions/entries/P3EZ-decision-of-the-user-on-the-give-wait-check-of-the-short-stall-test.md)), and the waits, the read count and the log lines of the slow holder of the status locks
   (`test_a_live_but_slow_holder_waits_once_and_logs_one_line`, Q917 [ADR-N7ZR](../decisions/entries/N7ZR-decisions-of-the-user-on-the-test-workflow-and-the-slow-holder-test.md)). The `give` waits of T-REC-36
@@ -1642,12 +1811,12 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-60 | 3a | hardware | The comparison run of 16.4 [D48]. | 16.4. |
 | T-CAP-61 | 3b | fake | Request YUY2 and NV12 where the fake lists native and synthesized types. | Native types are chosen; a synthesized NV12 is never chosen; a missing format fails at `set mode`. |
 | T-CAP-62 | 3b | fake | YUY2 and NV12 fakes with `cv2.imencode`. | The ring gets a q90 JPEG with the chroma of the source (4:2:2 from YUY2, 4:2:0 from NV12). |
-| T-CAP-63 | 3b | fake | Sessions with and without an uncompressed camera; count the Quick Sync checks. | One check per app run, only with an uncompressed camera; each camera process gets the result. |
-| T-CAP-64 | 3b | fake | The encoder fails at frame 200 of a take. | Later frames use `cv2.imencode`; held frames are encoded from the raw frames; no frame is lost; the first frame after the event has `DISCONTINUITY`; the event is counted and logged. |
+| T-CAP-63 | 3b | fake | Sessions with and without an uncompressed camera; count the Quick Sync checks. | No check runs; each uncompressed camera shows `jpeg_encoder` "cv2" [U Q1144]. Before 2026-12-02: one check per app run, only with an uncompressed camera; each camera process gets the result. |
+| T-CAP-64 | 3b | fake | Removed on 2026-12-02 with the Quick Sync path of live capture [U Q1144]; its row stays for the record. The encoder fails at frame 200 of a take. | Later frames use `cv2.imencode`; held frames are encoded from the raw frames; no frame is lost; the first frame after the event has `DISCONTINUITY`; the event is counted and logged. |
 | T-CAP-65 | 3b | fake | Warm-up frames with 0.5 % and 2 % of Y values outside 16 to 235, with the OS flag "limited". | 0.5 %: limited; 2 %: full; the decision does not change later in the session; the log holds it (note of 2026-11-20). |
 | T-CAP-66 | 3b | fake | A YUY2 frame that is 100 bytes short. | Not encoded; slot flagged `CAPTURE_ERROR`. |
-| T-CAP-67 | 3b | fake | Record in YUY2 with Quick Sync on and the BGR ring off. | The recorder gets the encoded JPEG (note of 2026-11-20). |
-| T-CAP-68 | 3b | hardware | YUY2 640x480 at 30 on the C922 and the C930e; YUY2 1280x720 at 30 on the Kiyo Pro; NV12 1280x720 at 30 on the generic camera. | Each reaches `ready` or fails with a reason; the range decision agrees with the yuy2_range evidence; Quick Sync is used on the development machine. |
+| T-CAP-67 | 3b | fake | Record in YUY2 with the BGR ring off (before 2026-12-02: with Quick Sync on) [U Q1144]. | The recorder gets the encoded JPEG (note of 2026-11-20): the `cv2` JPEG, with the same bytes as the ring frame. |
+| T-CAP-68 | 3b | hardware | YUY2 640x480 at 30 on the C922 and the C930e; YUY2 1280x720 at 30 on the Kiyo Pro; NV12 1280x720 at 30 on the generic camera. | Each reaches `ready` or fails with a reason; the range decision agrees with the yuy2_range evidence; Quick Sync is used on the development machine. The Quick Sync condition does not apply while Quick Sync is out of live capture [U Q1140]; what the test asserts in its place waits for the answer of the user (item 14 of [ADR-E30T](../decisions/entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md)). |
 | T-CAP-69 | 3b | hardware | The 3b recording of 2.2 item 3. | 2.2 item 3. |
 | T-CAP-70 | 3b | fake | A group with one fake in YUY2 at a mode rate of 30 and one in MJPG at 60. | The apply fails and opens no camera (D18 with D19). |
 | T-CAP-71 | 3c | fake | Build `capture_modes` from the native types of T-CAP-25. | The JSON of 7.4: MJPG and YUY2 both listed, MJPG first; H.264 and RAW `selectable: false` with "never opened"; modes below 29.97 fps `selectable: false` with "below 30 fps"; synthesized NV12 left out. |
@@ -1706,6 +1875,25 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-185 | 3a | fake | The restore folder of `unix-capture.md` 4.7.1 (a fake on each OS); A `ready`; B, with its own exposure in auto, joins through a spare. | B's camera process writes B's restore file at its first set: the identity of a joining camera reaches its process (11.3). |
 | T-CAP-186 | 3a | fake | A and B `ready`; B is `dead` (device removed); a close of all groups; an apply of A and B with `carry_failures` true; an untick and a tick of B; then a retry of B. Then: with no `carry_failures`; with `carry_failures` and B in `retry_camera_ids`; a plain connect between two closes; B unticked while `dead` before the close and not in the request; one carried camera, then 4 new cameras; 5 `dead` cameras carried; the restore folder. | With the flag: B is in the group, `dead` with its failure, with no camera process and no open of the fake, and the live state lists it; A opens; the untick and the tick keep it `dead`; the retry opens B exactly once, and it is `ready`. With no flag, B opens. With B in the retry list, B opens. After a plain connect the memory is gone, and B opens at a carry. The unticked B is in the unselect state, and a later select keeps it `dead`. The 4 new cameras join with no `cameras_left_out`. Each of the 5 is in the group, `dead`, with no `cameras_left_out`. The carried camera has the identity of its restore file (11.3) [U Q1078]. |
 | T-CAP-183 | 3a | fake | Two fakes `ready`; B is `dead` (device removed, a wedge code); an unselect of B, then a select of B with no retry list; then a select of B in `retry_camera_ids`. | After the select: B is in the group, `dead` with its failure, its process does not start (no new open), and the answer has `camera_not_retried` for B; after the retry B opens and is `ready`; A gets no new open (8.3). |
+| T-CAP-190 | 3a | fake | `DeviceNotifier` with a fake `api` and a fake event loop with its own clock (no sleep, no wall clock), quiet time 0.2 s, on each OS with the platform read as Windows. One arrival; the clock at 0.1 s, then 0.2 s; a burst of 3 arrivals and 2 removals 20 ms apart on the fake clock; one removal; two arrivals 0.4 s apart. | The filter has `cbSize`, `FilterType` 0, `Flags` 0, `Reserved` 0 and the class `KSCATEGORY_VIDEO_CAMERA`; no `on_change` at 0.1 s, one at 0.2 s; one for the burst, due 0.2 s after its last notification; one for the removal; two for the two arrivals (7.6 items 2, 4). |
+| T-CAP-191 | 3a | fake | As T-CAP-190; the callback is called from another thread. | Each call returns 0; the callback thread only hands one call to the loop (`call_soon_threadsafe`); `on_change` runs only when the loop runs, on the thread of the loop, never on the thread of the callback (7.6 item 3). |
+| T-CAP-192 | 3a | fake | As T-CAP-190; the fake `CM_Register_Notification` returns 3; then an `api` whose load raises `OSError`. | `start` returns false; one WARNING line that starts "Device notifications are off" and names the code or the error; `stop` calls no `CM_Unregister_Notification`; the server state still reads (`to_state_dict`), with `device_changes` 0 (7.6 item 8) [U Q1064]. |
+| T-CAP-193 | 3a | fake | As T-CAP-190: one arrival, then `stop` before the quiet time ends; the fake `CM_Unregister_Notification` calls the callback while it runs; a callback after `stop`; a second `stop`; the fake clock past the quiet time; the count of Python threads before `start` and after `stop`. | No `on_change`; the quiet time is cancelled; `CM_Unregister_Notification` is called once, with the handle of the registration, on the thread of the loop, not on a callback thread; the callback object given to the registration is still held while it runs; the callbacks during and after `stop` return 0 and hand nothing to the loop; the thread count is the same (7.6 items 3, 7). |
+| T-CAP-194 | 3a | fake | `DeviceNotifier` with a fake `api`, with the platform read as Linux, then as macOS. | `start` returns false; the fake gets no call; no WARNING line (7.6 item 9). |
+| T-CAP-195 | 3a | fake | Windows only (the package `media_foundation/`, [U18]): the detection of 7.1 in its child, with a `FakeDetectionBackend` that logs each `native_modes` call to a file. `known`: cameras A and B with `modes_read` true, camera C with `modes_read` false; the devices are A, B, C and a new camera D. Then no `known`. Then `known` again, with the USB link of A now different from the link recorded at its read (A moved to a USB 2 port). | With `known`: `native_modes` runs for C and D only; A and B keep their modes from `known`, and D has its own modes. With no `known`: it runs for A, B, C and D [U Q1060]. With the changed USB link: A is read again, B is not (7.6 item 6) [13D4 15]. |
+| T-CAP-196 | 3a | fake | The test app with the mock manager: `POST /camera/detect?new_only=true`, then `POST /camera/detect`. | The first detection gets the last detection result as `known` and the held cameras as `hold`; the second gets neither (7.6 item 6). |
+| T-CAP-197 | 3a | fake | A real `CameraGroupManager` behind the camera router, with a fake detection: the start; two `device_changed` with no client; a Detect; a rescan whose detection raises; one more `device_changed`. | `device_changes` 0 and `detected_changes` null at the start, so a UI that connects rescans; 2 and null after the changes; 2 and 2 after the Detect; the failed rescan puts back 2; 3 and 2 after the last change, in `to_state_dict()` (7.6 items 5, 12). |
+| T-CAP-198 | 3a | fake | Windows only: `DeviceNotifier` with the real `cfgmgr32.dll`; `start`, then `stop`. No device event is made, and no camera is opened, so the test is safe on a CI runner with no camera. | `CM_Register_Notification` returns 0 and a handle that is not null; `CM_Unregister_Notification` returns 0; `start` returns true; no WARNING line (7.6 items 2, 7). |
+| T-CAP-199 | 3a | fake | `app_lifespan` with the set-up of `test_shutdown.py` and a fake `DeviceNotifier` that records its calls; the close of the camera groups records too; then, with the kill flag set back to false, a lifespan whose body raises. | The notifier is made and started before the app serves; at the shutdown it stops first, before the close of the camera groups, also when the body raises, and the kill flag is set again (7.6 item 7). Added after the code: a mutation check of item 7 found no test. |
+| T-CAP-200 | 3a | fake | A real `CameraGroupManager` behind the camera router; a fake detection that waits until the test releases it; after one `device_changed`, two `new_only` requests at the same time (two UIs). | One detection runs; the second request answers after the first, with the same cameras; `detected_changes` equals `device_changes` (7.6 item 12). |
+| T-CAP-201 | 3a | fake | As T-CAP-200 while a recording runs: a `new_only` request, then a Detect with no flag. | The `new_only` request gets HTTP 409 with the text of 7.6 item 15 and runs no detection; the Detect runs (7.6 item 15) (Q1062). |
+| T-CAP-202 | 3a | fake | Windows only: the detection of 7.1 in its child with the read log of T-CAP-195. A is held and not in `known` (a `dead` camera that left and came back); B is held and in `known`, read (a `failed` camera that stays plugged in); C is in `known`, read. Then a Detect with no `known`. | No camera is read. A has `modes_read` false and `needs_detect` true. B keeps its modes (60 fps stays offered) and has no `needs_detect`; C keeps its modes. The Detect reads A (7.6 item 13). |
+| T-CAP-203 | 3a | fake | As T-CAP-200, with `RETRY_AFTER_S` 0: a rescan whose first pass gives a new camera C with `needs_detect` and whose second pass reads it; then a camera D that fails both passes; then a held camera E with `needs_detect`. | C: two passes, the second with the first result as `known`; C ends with its modes. D: exactly two passes, and D keeps `needs_detect`. E: one pass, no retry for a held camera (7.6 item 14). |
+| T-CAP-204 | 3a | fake | A `CameraGroupManager` with a stand-in group: statuses `ready`, `failed` and `dead`, one camera in `removed_failed`, one in `closed_failures`, one in `hung_camera_ids`; then a take that runs. | `held_camera_ids()` gives each of them, the `ready` camera of the group too; `recording()` is false, then true (7.6 items 13, 15, 16). |
+| T-CAP-205 | 3a | fake | Windows only: `detect_available_cameras(known=..., hold=...)` with a stand-in for `detect_media_foundation_cameras` that records its arguments (in the style of `test_the_device_list_looks_up_no_usb_link`). | The stand-in gets the same `known` and `hold` (7.6 item 13). |
+| T-CAP-206 | 3a | fake | Windows only: the detection of 7.1 in its child with a `FakeDetectionBackend` whose mode read of B hangs; then the same with B in `hold`. | The first detection raises `CaptureFailure` with `hung_camera_id` the `camera_id` of B; the second reads A and C, not B, and returns at once (7.6 item 16). |
+| T-CAP-207 | 3a | fake | A real `CameraGroupManager` behind the camera router; a stand-in detection: the first rescan raises a hang of camera B; then two rescans; then a Detect that reads B; then a rescan. | The hung rescan answers 500 and puts B in `hung_camera_ids`; each of the next two rescans gets B in `hold`, and the other cameras of its answer update; the Detect gets no `hold`, and its read of B clears the hold; the last rescan has no B in `hold` (7.6 item 16). |
+| T-CAP-208 | 3a | fake | Windows only: the camera router with a real `CameraGroupManager`, the real `detect_available_cameras` and the detection child that it spawns, with the `FakeDetectionBackend` of T-CAP-195 as the default `backend` (the parent pickles it to the child). (1) A Detect; a rescan with camera A in `closed_failures`; a rescan after the stored result loses camera D. (2) A rescan whose mode read of B hangs; then a rescan. | (1) The Detect reads each camera; the first rescan reads no camera, and A keeps its stored modes with no `needs_detect`; the second rescan reads only D (7.6 items 6, 13). (2) The first rescan answers 500 and `hung_camera_ids` is the `camera_id` of B; the second answers 200 and reads A and C, not B (7.6 item 16). The whole path from the endpoint to the child, as the third review of lane C ran it. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -1721,6 +1909,9 @@ T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-180 to T-CAP-186 come with the spare places on 2026-12-01 ([ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)); their step is 3a, and the counts of
 16.6 do not hold them.
+T-CAP-190 to T-CAP-208 come with the device notifications of 7.6 on 2026-12-02 (Q1064 of ADR-H6MG,
+[ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md)); their file is
+`skellycam/tests/capture/test_device_notifications.py`, their step is 3a, and the counts of 16.6 do not hold them.
 T-CAP-179 comes with the Windows default on 2026-12-01
 ([ADR-8KZZ](../decisions/entries/8KZZ-decision-of-the-user-media-foundation-is-the-default-on-windows.md)) and
 replaces T-CAP-43; its step is 3a, and the counts of 16.6 do not hold it.
@@ -1850,7 +2041,8 @@ T-CAP-80 to T-CAP-114 are at the end of the table; their step is in the table. T
 system; its case for `MediaFoundationDeviceInfo` runs on Windows only. 25 tests run on
 Windows only: T-CAP-22, 23, 24, 43, 46, 48, 49, 50, the 11 Windows hardware tests of 3a, and T-CAP-68,
 69, 76, 77, 78 and 79. 7 tests run on Linux and macOS only: T-CAP-92 to T-CAP-98. These 7 are
-retired on 2026-11-20 (16.2); the counts above still hold them.
+retired on 2026-11-20 (16.2); the counts above still hold them. T-CAP-64 is removed on 2026-12-02 [U Q1144];
+the counts above still hold it.
 
 ### 16.7 Parity of the systems [U22]
 
@@ -1876,6 +2068,9 @@ Reasons:
 - (f) The DirectShow device path exists on Windows only (U1).
 - (g) On Linux and macOS, the limit of libjpeg warnings already works in the camera process; T-RING-46
   runs there in the ring tests.
+- (h) The device notifications of 7.6, the detection that reads only new cameras and its hold of failed
+  cameras exist on Windows only;
+  on Linux and macOS, Detect is the only rescan (7.6).
 
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
@@ -1942,7 +2137,7 @@ Reasons:
 | T-CAP-61 | runs | runs | runs |
 | T-CAP-62 | runs | runs | runs |
 | T-CAP-63 | runs | runs | runs |
-| T-CAP-64 | runs | runs | runs |
+| T-CAP-64 | removed [U Q1144] | removed [U Q1144] | removed [U Q1144] |
 | T-CAP-65 | runs | runs | runs |
 | T-CAP-66 | runs | runs | runs |
 | T-CAP-67 | runs | runs | runs |
@@ -2004,6 +2199,25 @@ Reasons:
 | T-CAP-184 | runs | runs | runs |
 | T-CAP-185 | runs | runs | runs |
 | T-CAP-186 | runs | runs | runs |
+| T-CAP-190 | runs | runs | runs |
+| T-CAP-191 | runs | runs | runs |
+| T-CAP-192 | runs | runs | runs |
+| T-CAP-193 | runs | runs | runs |
+| T-CAP-194 | runs | runs | runs |
+| T-CAP-195 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-196 | runs | runs | runs |
+| T-CAP-197 | runs | runs | runs |
+| T-CAP-198 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-199 | runs | runs | runs |
+| T-CAP-200 | runs | runs | runs |
+| T-CAP-201 | runs | runs | runs |
+| T-CAP-202 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-203 | runs | runs | runs |
+| T-CAP-204 | runs | runs | runs |
+| T-CAP-205 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-206 | runs | not applicable (h) | not applicable (h) |
+| T-CAP-207 | runs | runs | runs |
+| T-CAP-208 | runs | not applicable (h) | not applicable (h) |
 
 Short form: Windows runs 107 tests, Linux 89 and macOS 89. 7 Windows hardware tests have a counterpart
 on Linux and macOS. 14 tests have no counterpart there until phase 7 (reasons a, b, d, e), and 4 tests
@@ -2833,50 +3047,36 @@ side of these rules is the certify checks of section 20 of [`certify.md`](certif
   raw mode by Q807: the take records the opened format, not the requested format [N72V 4]. A take of a
   camera in NV12 records `"NV12"`: SFF-800 on skellyspecs main lists it since 2026-11-26 (Q849)
   [U Q877]. The mode label of the ring (`CameraRingInfo.mode`) shows the requested format [U Q881].
-- **Encoder in the status [V3].** The status has `jpeg_encoder`: `"quick_sync"` or `"cv2"` for a
-  camera whose JPEG is encoded at capture (YUY2, NV12, and each camera of the OpenCV source), `null`
-  for a camera that gives its own JPEG (MJPG). After a fallback during a take, it is `"cv2"`.
-- **Fallback reports.** An encoder that fails during a take (13.2) gives one WARNING log line, a count
-  at stop, and an item in the `warnings` of the status [V3]. The WARNING line holds the camera ID and
-  `cv2.imencode` [3WCA 3]. The stop line holds the camera ID, then `encoder fallbacks`, then the count
-  [3WCA 3]. The item has the kind `encoder_fallback`, and it is in the status `warnings` while the take
-  runs [3WCA 3]. "The first frame after the event" is the first ring frame written after it [3WCA 7].
-  When Quick Sync holds more frames than its depth (2) and gives none back, the camera falls back to
-  `cv2.imencode` for the rest of that open, as after a Quick Sync error [U Q878]. A frame of the wrong
-  length that waits behind a held frame counts as held [ZEK6 16]. Frames that Quick Sync
-  still holds at a close are dropped. A Quick Sync encoder that does not open at the start of a camera
-  is not counted as a fallback: the camera uses `cv2.imencode` [U Q881]. After one fallback, each later
-  open of that camera in the same app run uses `cv2.imencode` too, also in a new group, until the app
-  restarts [U Q886]. The camera is kept by its `camera_id` [YQN1 8]. Each status has the flag
-  `encoder_failed`, which the camera loop sets at a fallback. At each write of the switch, the manager
-  reads the flag of the status of the newest group of each camera (its shared value stays readable after
-  the close of the group) and writes it only as True, so that a fallback that lands meanwhile is never
-  reset; the loop also keeps its own count [YQN1 10, U Q903]. The Quick Sync check of 13.2
-  encodes one NV12 test frame of 1280x720: the user asked for at least 640x480, ideally 720p (Q887), and
-  an agent chose 720p [YQN1 12].
+- **Encoder in the status [V3].** The status has `jpeg_encoder`: `"cv2"` for a camera whose JPEG is
+  encoded at capture (YUY2, NV12, and each camera of the OpenCV source), `null` for a camera that gives
+  its own JPEG (MJPG). While Quick Sync is out of live code (13.2), the value is never `"quick_sync"`
+  [U Q1145] ([ADR-QT8V](../decisions/entries/QT8V-decisions-of-the-user-on-quick-sync-out-of-live-capture.md)).
+- **No fallback reports while Quick Sync is out [U Q1140, Q1143].** The software encoder of 13.2 has no
+  fallback and holds no frame. Thus a camera gives no fallback WARNING line, no stop line with
+  `encoder fallbacks`, no `warnings` item `encoder_fallback`, and its status has no flag `encoder_failed`.
+  Until 2026-12-02 these reports [V3, 3WCA 3, 3WCA 7], the limit of held frames [U Q878, ZEK6 16], the drop
+  of held frames at a close and the `cv2` route of an encoder that does not open [U Q881], and `cv2` for
+  each later open after a fallback [U Q886, YQN1 8, YQN1 10] came with the Quick Sync path. Its
+  re-introduction at phase 8 (13.2) decides them again. The check of 22.7 encodes one NV12 test frame of
+  1280x720: the user asked for at least 640x480, ideally 720p (Q887), and an agent chose 720p [YQN1 12].
 - **OpenCV source [V4].** A YUY2 or NV12 request gives a `cv2.imencode` JPEG at quality 90 of the
   image that OpenCV delivers. No Quick Sync check runs. `jpeg_encoder` is `"cv2"`. There is no input
   range: no range line in the log, because [`recorder.md`](recorder.md) 6.7 gives the range to the
   log only (22.6 item 18).
-- **Full-range JPEG [V6].** The JPEG is always full range. A limited-range frame gets the
-  range-expanding table before Quick Sync, and `cv2` converts it with its default conversion. A
-  full-range frame goes to Quick Sync unchanged, and `cv2` converts it with a full-range conversion.
+- **Full-range JPEG [V6].** The JPEG is always full range. `cv2` converts a limited-range frame with
+  its default conversion, and a full-range frame with a full-range conversion. (With Quick Sync, before
+  2026-12-02 and again after phase 8: a limited-range frame gets the range-expanding table first, and a
+  full-range frame goes in unchanged.)
   The decoded JPEG matches the full-range BGR of the source (T-CAP-152), and the BGR ring image
   matches its decoded JPEG (T-CAP-153), within a mean absolute difference of 3 levels [3WCA 12]. The
   full-range conversion takes the frame to limited range by a table (BT.601), then uses the default
   OpenCV conversion. The tables run through `cv2.LUT`. The BGR ring uses the decided range (this closes
-  22.4): with `cv2`, it gets the image that `cv2` encoded; with Quick Sync, the decode thread converts
-  the raw frame with `DecodeInput.full_range` [U Q887].
-- **The Quick Sync check in the main process [U Q887].** The manager runs the check in a worker thread
-  (the thread waits for the check child of 22.7 [U Q879]),
-  after the whole-request check of a request that it accepts, at the first such request in which a
-  camera opens YUY2 or NV12 by the detection data. Then it runs the whole-request check again, so that
-  the check of `request_runs` and its set have no wait between them
-  ([`camera-requests.md`](camera-requests.md) 2.4a item 7). A camera with no `capture_modes` (the OpenCV
-  detection) never starts the check, and with no source factory and `SKELLYCAM_WINDOWS_CAPTURE=opencv`
-  the check does not run. Each camera status has the flag `quick_sync`, which the manager writes with
-  the capture-timings switch, before the camera processes start and before an apply to a group that
-  runs. A Quick Sync encoder that does not open at the start gives a WARNING line.
+  22.4): it gets the image that `cv2` encoded [U Q887]. (With Quick Sync, from phase 8, the decode
+  thread converts the raw frame with `DecodeInput.full_range` [ring 8.7].)
+- **No Quick Sync check in the main process [U Q1140, Q1143].** The manager runs no Quick Sync check and
+  starts no check child, so a raw request waits for no check. The camera status has no flag
+  `quick_sync`. Until 2026-12-02 the manager ran the check of 22.7 in a worker thread at the first
+  accepted request with a raw camera, and wrote the result into that flag [U Q887].
 - **The recorder (note of 2026-11-20).** The camera writer of the take gets the encoded JPEG, with
   the same bytes as the ring frame of the same source frame [ring 5.3]. Each block of the camera file
   is that JPEG (22.6 item 19).
@@ -2892,25 +3092,25 @@ missing module, not with an error at collection (22.6 item 20).
 |---|---|---|---|---|
 | T-CAP-61 | 3b | fake | As 16.2, and an auto rate (-1 and 0) at sizes where YUY2 has 30 and 60, 29.97 and 60, 24 and 60, and only 10, and MJPG has 30 [V2]. | As 16.2; the auto rate of V2; "no mode at 30 fps or more" at the size with only 10. |
 | T-CAP-62 | 3b | fake | As 16.2. | As 16.2. |
-| T-CAP-63 | 3b | fake | As 16.2. | As 16.2; "gets the result" is the status `jpeg_encoder` [V3]. |
-| T-CAP-64 | 3b | fake | As 16.2. | As 16.2; the three reports of the fallback of 22.2 [V3, 3WCA 3]. |
+| T-CAP-63 | 3b | fake | As 16.2: the case with no Quick Sync [U Q1144]. | As 16.2: no check runs, and `jpeg_encoder` is "cv2" [V3]. The case with Quick Sync is removed (2026-12-02). |
+| T-CAP-64 | 3b | fake | Removed [U Q1144] (16.2). | Before 2026-12-02: as 16.2; the three reports of the fallback of 22.2 [V3, 3WCA 3]. |
 | T-CAP-65 | 3b | fake | As 16.2. | As 16.2; "the log holds it": at least one log line of the camera gives "input range", then "limited" or "full", and each one gives the decision (22.6 item 18). |
-| T-CAP-66 | 3b | fake | As 16.2, with `cv2.imencode` and with the fake Quick Sync encoder. | As 16.2; the frames after the short frame are JPEGs with no flag (22.6 item 23). |
+| T-CAP-66 | 3b | fake | As 16.2, with `cv2.imencode` (the case with the fake Quick Sync encoder is removed on 2026-12-02 [U Q1144]). | As 16.2; the frames after the short frame are JPEGs with no flag (22.6 item 23). |
 | T-CAP-67 | 3b | fake | As 16.2. | The recorder rule of 22.2 (22.6 item 19). |
 | T-CAP-70 | 3b | fake | As 16.2. | As 16.2; the 422 names the one-rate rule (22.6 item 20). |
 | T-CAP-71 | 3b | fake | Build `capture_modes` from the native types of T-CAP-25, with a native NV12 type and a RAW type added [V1]. | The JSON of 7.4 and 22.2. |
 | T-CAP-89 | 3b | fake | As 16.2. | As 16.2, through `capture_modes` [V1]. |
-| T-CAP-150 | 3b | fake | The OpenCV fake with `capture_fourcc` YUY2 and NV12; record [V4]. | No Quick Sync check runs; `jpeg_encoder` is "cv2"; each ring JPEG is byte-equal to the q90 `cv2.imencode` JPEG of an OpenCV image; no log line of the camera gives an input range. |
+| T-CAP-150 | 3b | fake | The OpenCV fake with `capture_fourcc` YUY2 and NV12; record [V4]. Also, since 2026-12-02 [U Q1140, Q1144], the native fake source with a YUY2 and with an NV12 camera, with the Quick Sync fake that reports "available". | No Quick Sync check runs; `jpeg_encoder` is "cv2"; each ring JPEG is byte-equal to the q90 `cv2.imencode` JPEG of an OpenCV image; no log line of the camera gives an input range. The native cameras: `jpeg_encoder` is "cv2"; no Quick Sync check runs and no Quick Sync encoder opens; each call of `FrameEncoder.feed` gives back the frame of that call, so each ring frame has the source frame number of the frame read in its own pass; each ring JPEG is a q90 JPEG with the chroma of the source. |
 | T-CAP-151 | 3b | fake | OpenCV detection with a fake `cv2_enumerate_cameras`; Linux and macOS [V5]. | `capture_modes` is `[]` and `supported_modes` is `[]` for each camera. |
-| T-CAP-152 | 3b | fake | YUY2 and NV12 fakes, with the fake Quick Sync encoder and with `cv2.imencode`: (1) limited-range frames; (2) full-range frames (2 % of Y outside 16 to 235) [V6]. | The decoded ring JPEG equals the full-range BGR of the source within a mean absolute difference of 3 levels: (1) the default OpenCV conversion (limited range in); (2) the full-range BT.601 conversion. |
-| T-CAP-153 | 3b | fake | As T-CAP-152, with the BGR ring on [V6]. | The BGR ring image of each frame equals the decoded ring JPEG of the same frame within 3 levels. |
+| T-CAP-152 | 3b | fake | YUY2 and NV12 fakes with `cv2.imencode` (the cases with the fake Quick Sync encoder are removed on 2026-12-02 [U Q1144]): (1) limited-range frames; (2) full-range frames (2 % of Y outside 16 to 235) [V6]. | The decoded ring JPEG equals the full-range BGR of the source within a mean absolute difference of 3 levels: (1) the default OpenCV conversion (limited range in); (2) the full-range BT.601 conversion. |
+| T-CAP-153 | 3b | fake | As T-CAP-152, with the BGR ring on [V6] (with `cv2.imencode` only since 2026-12-02 [U Q1144]). | The BGR ring image of each frame equals the decoded ring JPEG of the same frame within 3 levels. |
 | T-CAP-154 | 3b | fake | An MJPG request at 640x480 at 30 fps for four fakes: MJPG at 15 and YUY2 at 30 there; NV12 only there; NV12 and YUY2 there; MJPG at 30 and YUY2 there (each fake also has MJPG at 30 at 1280x720; the sizes follow the size floor of 22.2, Q887); record [Q807, Q808]. | The first three open YUY2, NV12 and YUY2, reach `ready`, log one line of 22.2 each, give ring JPEGs with the chroma of the source, show `jpeg_encoder` "cv2" and record `YUYV` for YUY2; the fourth opens MJPG, logs no such line and records `MJPG`. |
 | T-CAP-155 | 3b | fake | A YUY2 request (`capture_fourcc`) records a take [Q808]. | `requested.capture_format` of the capture info is `"YUYV"`; each block of the camera file is a 4:2:2 JPEG. |
-| T-CAP-156 | 3b | fake | A request for YUY2 with a slow Quick Sync check; during the check, an exposure change that holds in its apply [ZEK6 2]. Also a request that the one-rate rule refuses, with a YUY2 camera. | The YUY2 request gets 409 with the reason of [`camera-requests.md`](camera-requests.md) 2.4a item 7; two changes never run at once. The refused request (422) runs no Quick Sync check. |
-| T-CAP-157 | 3b | fake | A fake Quick Sync encoder that takes each frame and gives no JPEG and no error [U Q878]. | The camera falls back to `cv2.imencode` at the third frame; the first ring frame has `DISCONTINUITY`; the ring frames are exactly the frames given to the encoder; the WARNING line and the stop line come. |
-| T-CAP-158 | 3b | fake | Quick Sync holds one frame; a reopen (BGR ring on), then the close [U Q881]. | Each encoder closes with one frame more in than out; each JPEG out is a ring frame of its own frame. |
-| T-CAP-159 | 3b | fake | The encoder fails while no take runs; then a reopen [ZEK6 7]. | No `encoder_fallback` item; the WARNING line; the reopen opens no Quick Sync encoder; one fallback in the stop line. |
-| T-CAP-161 | 3b | fake | The encoder fails; then the group closes and a new group opens the camera in YUY2 again [U Q886]. | No second Quick Sync encoder opens; `jpeg_encoder` is "cv2" in the new group. |
+| T-CAP-156 | 3b | fake | Removed on 2026-12-02, both tests [U Q1144]. A request for YUY2 with a slow Quick Sync check; during the check, an exposure change that holds in its apply [ZEK6 2]. Also a request that the one-rate rule refuses, with a YUY2 camera. | The YUY2 request gets 409 with the reason of [`camera-requests.md`](camera-requests.md) 2.4a item 7; two changes never run at once. The refused request (422) runs no Quick Sync check. |
+| T-CAP-157 | 3b | fake | Removed on 2026-12-02 [U Q1144]. A fake Quick Sync encoder that takes each frame and gives no JPEG and no error [U Q878]. | The camera falls back to `cv2.imencode` at the third frame; the first ring frame has `DISCONTINUITY`; the ring frames are exactly the frames given to the encoder; the WARNING line and the stop line come. |
+| T-CAP-158 | 3b | fake | Removed on 2026-12-02 [U Q1144]. Quick Sync holds one frame; a reopen (BGR ring on), then the close [U Q881]. | Each encoder closes with one frame more in than out; each JPEG out is a ring frame of its own frame. |
+| T-CAP-159 | 3b | fake | Removed on 2026-12-02 [U Q1144]. The encoder fails while no take runs; then a reopen [ZEK6 7]. | No `encoder_fallback` item; the WARNING line; the reopen opens no Quick Sync encoder; one fallback in the stop line. |
+| T-CAP-161 | 3b | fake | Removed on 2026-12-02, both tests [U Q1144]. The encoder fails; then the group closes and a new group opens the camera in YUY2 again [U Q886]. | No second Quick Sync encoder opens; `jpeg_encoder` is "cv2" in the new group. |
 | T-CAP-162 | 3b | fake | `supported_modes`, `capture_modes` and the mode choice with modes of 320x240, 424x240, 480x360, 600x480, 639x480, 640x359, 640x360 and 640x480 [U Q887, Q888]. | Only 640x480 and 640x360 are in `supported_modes` and selectable; the others have the reason "below 640x360"; a request for each of them fails at `set mode` with "no mode of 640x360 or more"; the raw-mode open of Q807 never opens a size below the floor. |
 | T-CAP-163 | 3b | fake | A request for 320x240 to a fake with a mode there, with the MJPG and with the OpenCV detection data [U Q887, Q889]. | HTTP 422 with "no mode of 640x360 or more"; no camera opens. |
 | T-CAP-164 | 3b | fake | The OpenCV fake opens and reports 320x240 for a request of 640x480 [U Q887, Q889]. | The camera fails, stage `set mode`, code `below-floor`, reason "no mode of 640x360 or more". |
@@ -2924,7 +3124,8 @@ T-CAP-150 to T-CAP-153 are T-CAP-105, T-CAP-106, T-CAP-109 and T-CAP-110 of `dom
 ADR-8MTY. On this branch T-CAP-105 to T-CAP-114 are other tests (22.6 item 16). T-CAP-151 runs on
 Linux and macOS only: on Windows, detection is Media Foundation (D11). Each other test runs on the
 three systems. The fake Quick Sync encoder takes its input as full range, as Quick Sync does
-[notes: Input range], and it keeps the chroma of the source (22.6 item 25).
+[notes: Input range], and it keeps the chroma of the source (22.6 item 25). Since 2026-12-02 only T-CAP-150 uses
+it, to show that live capture never opens it [U Q1144]. The rows of the removed tests stay for the record.
 
 ### 22.4 Open point
 
@@ -2942,8 +3143,9 @@ cameras. The brief of the lane leaves them out (22.6 item 24).
 
 - T-CAP-68 and T-CAP-69 (3b hardware, 16.2), and T-CAP-79 (`capture_modes` against the list of the
   prototype on the four cameras, step 3b by V1).
-- The encode time of each frame, Quick Sync and `cv2.imencode`, at 640x480, 1280x720 and 1920x1080,
-  for YUY2 and NV12, with one to four cameras at 30 fps.
+- The encode time of each frame with `cv2.imencode`, at 640x480, 1280x720 and 1920x1080, for YUY2 and
+  NV12, with one to four cameras at 30 fps. The times of Quick Sync come from the certify rows
+  `system:quick-sync-rate:...` ([`certify.md`](certify.md) 3.6.2) [U Q1146].
 - The CPU of the camera process on the `cv2.imencode` path at 30 fps, with one to four cameras, with
   and without the BGR ring.
 - T-CAP-49 (idle CPU under 2 % of one core) with a camera in an uncompressed mode.
@@ -2963,7 +3165,8 @@ What a consumer sees:
    For one size, the rounded rates ascend. For one size and rounded rate, MJPG comes first, then the
    other formats in the order of the native list. H.264 and RAW have the reason "never opened" at
    each rate.
-3. An encoder fallback (V3): the `warnings` item has the kind `encoder_fallback`. It is in the status
+3. Until 2026-12-02, and again when Quick Sync comes back (13.2) [U Q1140]: an encoder fallback (V3): the
+   `warnings` item has the kind `encoder_fallback`. It is in the status
    `warnings` while the take runs. The WARNING line holds the camera ID and `cv2.imencode`. At stop,
    each camera with an encoder logs a line with the camera ID, then `encoder fallbacks`, then the
    count.
@@ -2974,14 +3177,16 @@ What a consumer sees:
 
 The Python names and the test rules:
 
-6. `capture.encoder.quick_sync_works() -> bool` is the central check (13.2). The
-   `CameraGroupManager` keeps its result for its lifetime: one app run. It calls the check at most
-   one time, and only for a request with a YUY2 or NV12 camera of the Media Foundation source.
+6. Until 2026-12-02: `capture.encoder.quick_sync_works() -> bool` was the central check (13.2), and the
+   `CameraGroupManager` kept its result for one app run. Both are out of live code [U Q1140, Q1143].
 7. `capture.encoder.open_quick_sync_encoder(format, width, height, *, quality)` gives an encoder with
    `encode(raw) -> list[bytes]` (the JPEGs that came out, in input order), `flush() -> list[bytes]`
-   and `close()`. An exception from `encode` or `flush` is an encoder failure. After a failure, the
-   loop does not use that encoder again. It encodes the held frames again from their raw frames. "The
-   first frame after the event" is the first ring frame written after it.
+   and `close()`. An exception from `encode` or `flush` is an encoder failure. Since 2026-12-02 only
+   certify uses it (22.7 item 9) [U Q1140]; the loop rules of a failure (no second use, the held frames
+   encoded again, "the first frame after the event") come back with Quick Sync at phase 8.
+   `capture.encoder.FrameEncoder(format, width, height, full_range)` is the encoder of a raw open: its
+   `feed(frame)` gives a list of (frame, JPEG, BGR image), today the frame of that call only, and its
+   `name` is "cv2". The list form stays, so that the re-introduction changes no loop code [U Q1143].
 8. `OpenedMode.os_range: str | None = None`: the range flag of the OS for the opened type
    (`"limited"`, `"full"`, or `None` when not set).
 9. A raw frame of the wrong length is a 1-D uint8 array of the delivered bytes. `delivered_len` is
@@ -3013,7 +3218,8 @@ The port of the 3b tests from `dom/3bc-tests`:
     the rows of 22.3 move to 16.2, and sections 7.4, 8.4 and 14 get the rules of 22.2.
 18. The range of a camera is in the log only: a log line of the camera gives "input range", then
     "limited" or "full". A camera of the OpenCV source has no such line.
-19. T-CAP-67 checks the take recorder: each frame that the camera writer gets is the Quick Sync JPEG,
+19. T-CAP-67 checks the take recorder: each frame that the camera writer gets is the `cv2` JPEG (the Quick
+    Sync JPEG before 2026-12-02 [U Q1144]),
     with the same bytes as the ring frame of the same source frame, with no gap in the frame numbers,
     and each block of the camera file is one of these JPEGs.
 20. Before the product code, a test fails on an assertion or on a named missing module. The fake gives
@@ -3025,7 +3231,8 @@ The port of the 3b tests from `dom/3bc-tests`:
 21. The helpers that `capture_session.py` does not have are in `uncompressed.py`: `BgrImages` keeps a
     copy of each BGR ring image, and `stop_line_count(messages, camera_id, word)` reads a stop line.
 22. T-CAP-150 runs on the virtual clock of `OpenCVFakeFactory`. It checks "no Quick Sync check" only
-    when `capture.encoder` exists.
+    when `capture.encoder` exists. `QuickSyncFake` counts a call of `check_quick_sync` (and of
+    `quick_sync_works`, which live code no longer has) as a check.
 23. In T-CAP-66 the frames after the short frame must also be JPEGs that decode.
 24. The tests of 22.5 are left out of this step: they are timed or CPU-heavy, or they need cameras.
 25. The fake Quick Sync encoder keeps the chroma of the source (4:2:2 from YUY2, 4:2:0 from NV12). A
@@ -3040,7 +3247,9 @@ and a hang or a crash means "no Quick Sync, use OpenCV" (Q879,
 [ADR-4TBY](../decisions/entries/4TBY-decisions-of-the-user-on-the-review-of-the-3b-code.md) item 4). A mark
 [VTW3 n] is item n of [ADR-VTW3](../decisions/entries/VTW3-choices-of-the-quick-sync-check-in-a-child-process.md), a
 choice of an agent that the user accepted (Q937 of
-[ADR-6PJ2](../decisions/entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md)).
+[ADR-6PJ2](../decisions/entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md)). Since 2026-12-02 only certify calls
+the check [U Q1140]: items 6 to 8 give the route of the product before that date, which comes back with Quick Sync
+at phase 8 (13.2).
 
 1. **One mechanism.** The bounded child call of the detection (7.1) becomes one function of
    `capture/bounded.py`: `in_child(stage, what, target, args, *, limit_s, name)`. It starts a child with the
@@ -3057,8 +3266,8 @@ choice of an agent that the user accepted (Q937 of
    has `works` (bool), `failure` (null, or the value of item 4), `check_ms` (from the start of the child to its
    answer, or to the kill), `encode_ms` (the open, the encode and the flush in the child; null when the child gave
    no answer) and `exit_code` (the exit code of a child that crashed, else null). It never raises an `Exception`.
-   `quick_sync_works() -> bool` stays the central check of the manager (22.6 item 6): it gives
-   `check_quick_sync().works`. On macOS it gives False and starts no child [notes: JPEG encoder]. The encode never
+   Until 2026-12-02 `quick_sync_works() -> bool` was the central check of the manager (22.6 item 6): it gave
+   `check_quick_sync().works`, and False on macOS with no child. It is out of live code [U Q1140]. The encode never
    runs in the main process [VTW3 2].
 3. **The limit.** `QUICK_SYNC_LIMIT_S` is `BOUNDED_CALL_LIMIT_S` (5 s), the limit of the detection calls. The limit
    counts from the start of the child, so it holds the start of the child, its imports and the encode. On the
@@ -3082,29 +3291,44 @@ choice of an agent that the user accepted (Q937 of
 5. **No process left.** After a time-out or a crash no check child is left: the call kills the child and joins it.
    A child that gives its answer and then does not end is joined for 5 s, then killed; its answer stands, and
    `check_ms` is still the time to the answer. The user decided that such a child means "does not work", with one
-   WARNING line (Q938 of ADR-6PJ2); that is not built yet (open work), and T-CAP-175 tests the code of today. A child whose start fails (a target that does not pickle) can exist for a short time on Windows,
+   WARNING line (Q938 of ADR-6PJ2); that is not built yet (open work: since 2026-12-02 it applies to the answer
+   that certify reports), and T-CAP-175 tests the code of today. A child whose start fails (a target that does not pickle) can exist for a short time on Windows,
    because the process starts before the pickling; it ends by itself within about 2 s. A test checks each case with
    a process listing [VTW3 5].
-6. **App start.** The child starts only at the first accepted request that opens a raw camera (22.2). The start of
-   the app and a request with no raw camera start no check child. The app already imports PyAV at its start (the
+6. **App start.** Until 2026-12-02 the child started only at the first accepted request that opened a raw camera
+   (22.2). Since then no request starts it [U Q1140]. The start of the app starts no check child. The app already imports PyAV at its start (the
    take recorder, `take_recorder/mkv.py`), so the check adds no import to the start of the app; the child imports
    the encoder module and PyAV again, in its own process [VTW3 6].
-7. **The wait of the request.** The worker thread of 22.2 waits for the child: about 1.05 s on the development
+7. **The wait of the request.** Until 2026-12-02 (no wait since then [U Q1140]): the worker thread of 22.2 waited
+   for the child: about 1.05 s on the development
    machine (0.55 s before this section), at most the limit and the join. Then the whole-request check runs again
    (22.2), so the check of `request_runs` and its set have no wait between them
    ([`camera-requests.md`](camera-requests.md) 2.4a item 7). A request that the check refuses (422 or 409) starts no
    child [ZEK6 2] [VTW3 7].
-8. **One time for each app run.** The manager keeps the answer for its lifetime, also False after a time-out or a
+8. **One time for each app run.** Until 2026-12-02 (out of live code since then [U Q1140]): the manager keeps the
+   answer for its lifetime, also False after a time-out or a
    crash, and never starts a second check child in that app run [3WCA 6] [U Q879]. A lock of the manager holds the
    check: a second request that needs the answer while the check runs waits for that answer and starts no child.
    Only the request that ran the check writes the switch of 22.2 [VTW3 17]. The camera processes get it through the
    status flag `quick_sync` (22.2).
 9. **certify.** The record-only check `system:quick-sync` ([`certify.md`](certify.md) 3.6.2) calls
    `check_quick_sync()`, the product call (certify 2.2). It does not set the answer of a manager [VTW3 8].
+10. **The rate check of certify [U Q1146].** `capture.encoder.check_quick_sync_rate(format, width, height, *,
+   limit_s=RATE_LIMIT_S, opener=None) -> dict` encodes synthetic frames of one format and size with Quick Sync in a
+   child, through `in_child` (item 1), with a hard limit for the whole child (`RATE_LIMIT_S`, 15 s). It never
+   raises an `Exception`, opens no camera and writes no file. The dict has `failure` (null, `timed-out`, `crashed`
+   or a class name), `exit_code`, `open_error` (null or the class name of an open that raised) and `rows`, the
+   result of `capture.encoder.measure_rate` for each measured row ("30", "60", "max"). `opener` is the seam of the
+   tests: a module function that stands for `open_quick_sync_encoder`, as `check` of item 2. `measure_rate(encoder,
+   frames, count, rate, *, clock, sleep, cpu)` runs in the child; its clock, sleep and CPU calls are seams, so its
+   tests need no child and no real time.
+   [`certify.md`](certify.md) 3.6.2 gives what it measures and the rows `system:quick-sync-rate:...`
+   ([ADR-E30T](../decisions/entries/E30T-choices-of-the-quick-sync-out-of-live-capture-lane.md), proposed).
 
 The tests are in `skellycam/tests/capture/test_quick_sync_child.py`. The tests that start a child are marked
 `capture_timing`, as the detection tests of 7.1 are (a child start is slow under load). They use fake checks in the
 module `skellycam/tests/capture/quick_sync_child_fakes.py`, because a `spawn` child imports its target by name.
+T-CAP-240 to T-CAP-242 start no child and use a virtual clock.
 
 | ID | Step | Kind | What | Pass when |
 |---|---|---|---|---|
@@ -3113,12 +3337,17 @@ module `skellycam/tests/capture/quick_sync_child_fakes.py`, because a `spawn` ch
 | T-CAP-168 | 3b | fake child | A fake check that hangs (60 s), with `limit_s` 1. | The call returns within 1 s + 2 s; `works` False, `failure` `timed-out`, `encode_ms` null; one WARNING line with "time-out"; no child is left (process listing). |
 | T-CAP-169 | 3b | fake child | A fake check that ends its process with `os._exit(3)`; on Windows also with the code of an access violation (`0xC0000005`). | `works` False, `failure` `crashed`, `exit_code` 3 (and 3221225477); one WARNING line with "crashed" and the code; no child is left. |
 | T-CAP-170 | 3b | fake child | A fake check that raises `RuntimeError`; and a check that cannot reach the child (a target that does not pickle). | The first: `works` False, `failure` `RuntimeError`, no WARNING line. The second: `works` False, `failure` the class name of the error, one WARNING line with "error". |
-| T-CAP-171 | 3b | child | `quick_sync_works()` with the encode of the main process replaced by a function that records a call. On macOS (a patched `sys.platform`): `in_child` replaced by a function that records a call. | A bool comes back and the encode of the main process never ran. On macOS: False and no child call. |
-| T-CAP-172 | 3b | fake | The manager with `check_quick_sync` replaced by a counter that gives `timed-out`: an accepted MJPG request, a refused YUY2 request (422), then an accepted YUY2 request, then a second accepted YUY2 request. | The MJPG request and the refused request make no call; the accepted YUY2 request makes one call; the second request makes none; the status flag `quick_sync` of the camera is False. |
+| T-CAP-171 | 3b | child | `check_quick_sync()` with the encode of the main process replaced by a function that records a call (before 2026-12-02: `quick_sync_works()`, and its macOS case) [U Q1144]. | A result comes back and the encode of the main process never ran. |
+| T-CAP-172 | 3b | fake | Removed on 2026-12-02 [U Q1144]. The manager with `check_quick_sync` replaced by a counter that gives `timed-out`: an accepted MJPG request, a refused YUY2 request (422), then an accepted YUY2 request, then a second accepted YUY2 request. | The MJPG request and the refused request make no call; the accepted YUY2 request makes one call; the second request makes none; the status flag `quick_sync` of the camera is False. |
 | T-CAP-173 | 3b | process | A new interpreter imports `skellycam.app`. | No child process of that interpreter exists after the import. |
-| T-CAP-174 | 3b | fake | A group of two MJPG cameras runs; two YUY2 requests come at the same time, the second while a slow check of the first runs. | One check starts; each request ends with 200 or 409; the manager keeps the one answer. |
+| T-CAP-174 | 3b | fake | Removed on 2026-12-02 [U Q1144]. A group of two MJPG cameras runs; two YUY2 requests come at the same time, the second while a slow check of the first runs. | One check starts; each request ends with 200 or 409; the manager keeps the one answer. |
 | T-CAP-175 | 3b | fake child | A fake check that gives True, then holds the exit of its child for 60 s. | `works` True; `check_ms` under 4000 (the time to the answer); the call returns after the join of 5 s; no child is left. |
+| T-CAP-240 | 3b | fake | `measure_rate` (item 10, certify 3.6.2) with a fake encoder that holds one frame and a virtual clock: 60 frames at 30 fps, 60 at 60 fps, 120 with no pause [U Q1146]. | `frames_in` = `frames_out` (60, 60, 120); `held_max` 1; `late_frames` 0 at 30 and at 60; the unpaced result has no `late_frames` and has `fps` = frames over the virtual time; the encode times are the virtual times of the calls; no real time passes. |
+| T-CAP-241 | 3b | fake | `measure_rate` with a fake that holds two frames, and with fakes whose call takes 40 ms and 20 ms of the virtual clock. | The hold of two: `held_max` 2 and each frame late at 30 fps but the last two, which the flush gives at once; 40 ms: each frame late at 30 fps; 20 ms: none late at 30 fps and each frame late at 60 fps. |
+| T-CAP-242 | 3b | fake | `measure_rate` with a fake whose `encode` raises `RuntimeError` at its tenth call. | `failure` is `RuntimeError`; `frames_in` 9; no exception comes out. |
+| T-CAP-243 | 3b | fake child | `check_quick_sync_rate` with a fake opener whose encoder hangs (limit 1 s), a fake opener that raises `RuntimeError`, and a fake opener that ends its process with `os._exit(3)`. | The hang: the call returns within 1 s + 2 s with `failure` `timed-out`; the raise: `open_error` `RuntimeError` and no measured row; the exit: `failure` `crashed` and `exit_code` 3; no child is left (process listing). |
+| T-CAP-244 | 3b | child | The real `check_quick_sync_rate("NV12", 1280, 720)`. | Either `open_error` is set (no Quick Sync on this machine), or the three rows have `frames_out` = `frames_in` and `held_max` at most 1, with no `failure`; no child is left. |
 
-T-CAP-156 (22.3) still checks that the check of `request_runs` and its set have no wait between them, with a slow
-check in place of `quick_sync_works`. The tests of the detection child (T-CAP-23, T-CAP-24, T-CAP-48) check the
+Until 2026-12-02, T-CAP-156 (22.3) checked that the check of `request_runs` and its set have no wait between
+them, with a slow check in place of `quick_sync_works`. The tests of the detection child (T-CAP-23, T-CAP-24, T-CAP-48) check the
 detection through `in_child`.

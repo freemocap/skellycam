@@ -7,7 +7,7 @@ name: Player
 # The ui-browser tests of the camera list run in the same step (specs/camera-requests.md 0, ADR-66VD).
 on:
   push:
-    branches: [dom/player, dom/native-jpeg, dom/integration]
+    branches: [dom/native-jpeg]
     paths:
       - "skellycam-ui/src/player/**"
       - "skellycam-ui/src/components/playback/**"
@@ -175,11 +175,11 @@ jobs:
         run: xvfb-run --auto-servernum npm run test:player:browser
 
   # GitHub has few macOS runners: no other job waits for this job, and a newer push cancels it.
-  # On a push to dom/integration it runs only by hand, as the macOS jobs of capture.yml and recorder.yml (ADR-N14T,
-  # ADR-C47T); on the other branches and on a pull request it runs as before.
+  # On a push to dom/native-jpeg it runs only by hand, as the macOS jobs of capture.yml and recorder.yml (ADR-N14T,
+  # ADR-C47T); on a pull request it runs as before.
   player-macos:
     name: Player tests (Node 26.13.1, macos-15 arm64)
-    if: github.event_name == 'workflow_dispatch' || github.ref != 'refs/heads/dom/integration'
+    if: github.event_name == 'workflow_dispatch' || github.ref != 'refs/heads/dom/native-jpeg'
     runs-on: macos-15
     timeout-minutes: 40
     concurrency:
