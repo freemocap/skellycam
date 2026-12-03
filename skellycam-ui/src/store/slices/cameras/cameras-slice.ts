@@ -12,6 +12,7 @@ import {
 } from './cameras-thunks';
 import { copyHeldValues } from './exposure-row';
 import { serverStateReceived, serverDisconnected } from '../connection/connection-slice';
+import { stopRecording } from '../recording/recording-thunks';
 import {
     savePersistedCameraSettings,
     clearPersistedCameraSettings,
@@ -267,6 +268,9 @@ export const cameraSlice = createSlice({
 
 
             // ========== Close Cameras ==========
+            .addCase(stopRecording.fulfilled, (state) => {
+                state.deviceChangesSeen = null;  // also a recording that no live state showed [13D4 20]
+            })
             .addCase(closeCameras.pending, (state) => {
                 state.closeCount += 1;
             })
@@ -289,6 +293,8 @@ export const cameraSlice = createSlice({
                 // 1.8 automatic rescan: the two counts of the server [ADR-13D4]
                 state.deviceChanges = action.payload.state.device_changes ?? null;
                 state.detectedChanges = action.payload.state.detected_changes ?? null;
+                // Q1062: a rescan that a recording refused (409) runs after it; the recording blocks it meanwhile [13D4 20]
+                if (Object.values(action.payload.state.camera_groups).some(group => group.recording_in_progress)) state.deviceChangesSeen = null;
                 const liveIds = new Set(Object.values(action.payload.state.camera_groups).flatMap(group => Object.keys(group.configs)));
                 for (const [id, inGroup] of Object.entries(state.selectionAnswered)) {
                     if (liveIds.has(id) === inGroup) delete state.selectionAnswered[id];  // the live state agrees
