@@ -767,7 +767,7 @@ What the OpenCV source can do:
   number as "Cam <n>" at each width. When the row is too narrow, the row drops the name and keeps the number
   [U Q1157] [[ADR-YK71](../decisions/entries/YK71-decision-of-the-user-on-the-number-of-the-camera-row-q1157.md)].
   The number always shows in full, also with the sidebar at its minimum. The minimum of the sidebar is a width in
-  pixels, not a share of the window: 148 px, room for the checkbox, a whole "Cam nn" and the settings button at
+  pixels, not a share of the window: 156 px, room for the checkbox, a whole "Cam nnn" and the settings button at
   each window size [U Q1164]
   [[ADR-E6TG](../decisions/entries/E6TG-decision-of-the-user-on-the-minimum-sidebar-width-q1164.md)]. The number
   is at least 40 px wide, so the names line up up to "Cam 99". A number of three digits is wider ("Cam 100" is

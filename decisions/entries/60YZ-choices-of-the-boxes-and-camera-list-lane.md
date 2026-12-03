@@ -30,19 +30,20 @@ keeps the boxes as they are. The lane made these further choices:
    ellipsis. When less than 40 px is left, it goes to the hidden second line, and the row reads "Cam <n>". The
    40 px (about four characters) is the choice of the lane. Measured on the harness page (twelve rows): "Cam <n>" is 31.6 to 38.7 px; at
    24 % the names start at one x at 1280, 1024 and 800 px, and at 800 px each name shows 46.7 px; at 800 px with the
-   sidebar at 20 % no name shows and each "Cam <n>" shows in full. Limit (the choice of the lane, not a column that
-   fits the widest number): "Cam 100" is about 46 px, so a name after a number of three digits starts further right.
+   sidebar at 20 % no name shows and each "Cam <n>" shows in full. Limit: a name after a number of three digits
+   starts further right.
 6. **The `paddingRight: 24` of the exposure texts and the failure line goes.** It kept them clear of the old
    absolute button.
 7. **Test sizes and limits.** T-REQ-128: 1280 px wide and 900, 700, 600 and 500 px high, and 800 x 600 and
    800 x 500, with twelve cameras, so that the list of the harness page overflows at 600 px high and less. The
    smallest window of `window-manager.ts` is 800 x 600; its page area is less than 600 px high, so 500 px is in the
-   list. T-REQ-129: 1280, 1024 and 800 px wide, and the sidebar at its minimum (10 %). The settings button is "at the
-   right" when its right edge is within 12 px of the right edge of the row. The name is "readable" when at least
-   40 px of it shows (48 px before Q1157 gave the room of "Cam <n>" to the number); at the minimum sidebar the test checks only the button and
-   the checkbox, at 1280 px. Measured by a reviewer at the minimum sidebar (10 %), after Q1157: at 1280 px 29.8 px of
-   "Cam <n>" shows ("Cam 10" reads as "Cam 1"); at 1024 px a 4.2 px sliver shows; at 800 px nothing shows, and the
-   button is outside the row and cannot be clicked. The rule for that width waits for the user.
+   list. T-REQ-129: 1280, 1024 and 800 px wide, at the default sidebar and with the sidebar dragged to its minimum.
+   The settings button is "at the right" when its right edge is within 12 px of the right edge of the row. The name
+   is "readable" when at least 40 px of it shows. At 10 % the minimum cut "Cam <n>" and, at 800 px, put the
+   button outside the row. For the pixel minimum of Q1164
+   ([ADR-E6TG](E6TG-decision-of-the-user-on-the-minimum-sidebar-width-q1164.md)) the lane chose 156 px. Measured:
+   the row parts other than the label take 96 px, and the padding and border of the panel 10 px; "Cam nn" is 38.7 to 41.5 px and "Cam nnn" 45.8 to 48.5 px. So the label box gets 50 px and holds
+   three digits. At 148 px it got 42.0 px, which cut each number of three digits.
 8. **The two boxes move, unchanged, from `BasePanelLayout.tsx` to `ConnectionPrompts` in
    `skellycam-ui/src/layout/ConnectionPrompts.tsx`**, with three booleans from the layout, and `player.yml` also runs
    on `skellycam-ui/src/layout/**`. The harness page mounts the component (`boxes(state)`) for T-REQ-130. The page

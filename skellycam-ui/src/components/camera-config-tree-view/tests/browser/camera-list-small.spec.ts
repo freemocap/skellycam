@@ -195,6 +195,7 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
 
 // two-digit numbers with wide digits (the digits of Inter differ in width): the minimum sidebar must hold the widest
 const WIDE = [88, 99, 80, 66, 90, 68, 86, 96, 60, 69, 98, 89];
+const WIDE_ROWS = [...WIDE].sort((a, b) => a - b);  // the list shows the cameras in the order of their numbers
 
 test('T-REQ-129 with the sidebar dragged to its minimum (a width in pixels), each row shows a whole "Cam <n>", its checkbox, and a settings button that a click opens', async () => {
     test.setTimeout(120_000);
@@ -222,7 +223,7 @@ test('T-REQ-129 with the sidebar dragged to its minimum (a width in pixels), eac
                 if (!r.gearHit) faults.push(`${at}: the centre of the settings button hits ${r.gearHitWhat}`);
                 if (!inside(r.checkbox, g.panel)) faults.push(`${at}: the checkbox (${fmt(r.checkbox)}) is not inside the sidebar (${fmt(g.panel)})`);
                 const n = labels[i].number;
-                if (n.text !== `Cam ${WIDE[i]}` || n.cut || Math.abs(n.visible - n.width) > 0.5) faults.push(`${at}: the number "${n.text}" shows ${n.visible.toFixed(1)} of ${n.width.toFixed(1)} px, not "Cam ${WIDE[i]}" in full`);
+                if (n.text !== `Cam ${WIDE_ROWS[i]}` || n.cut || Math.abs(n.visible - n.width) > 0.5) faults.push(`${at}: the number "${n.text}" shows ${n.visible.toFixed(1)} of ${n.width.toFixed(1)} px, not "Cam ${WIDE_ROWS[i]}" in full`);
             });
             // a real click on the settings button of the last row opens its settings box; a second click closes it
             const gear = page.locator('.camera-item-row').last().locator('button.icon-button');
