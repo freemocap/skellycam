@@ -926,6 +926,10 @@ What the OpenCV source can do:
     - After it leaves and comes back (a replug, or a reset by itself), its row is the ordinary row of
       `needs_detect`: `hung` is false, the line is `modesNotRead`, and its checkbox works. No rescan reads it; a
       Detect reads it, and a tick opens it [cap 7.6 item 18] [U Q1161].
+  - A Detect that a click started (the Detect button, the button of the tree header, the menu) sends `user_act`
+    ([cap 7.6 item 17]). Each other detection sends no flag: the effect that runs Detect when the list is empty
+    (`AUTO_DETECT`), and the rescan. Thus only a click reads a held camera [U Q1161] [31CX 1] ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md),
+    proposed). A pure function `detectQuery(request)` of `camera-updates.ts` gives the query.
   - A row with `needs_detect` true is never ticked by default [K9S3 8]. With no group, it is unticked unless the
     list already holds a tick of the user for it: the stored tick and the default tick do not apply. The stored
     settings of a camera go when a detection does not list it, so a camera that comes back would else be ticked
@@ -1196,6 +1200,8 @@ the text of a slow camera.
 | T-REQ-149 | ui-unit | `deviceRowNote` for a device with `hung` and `needsDetect`, with `hung` only, with `needsDetect` only, and with neither. `selectedAfterDetect` with no group for a camera with `needsDetect` and no stored tick, with a stored tick, and with a tick of the list; with `hung` and a tick of the list; with neither and no stored tick. Prevents: a hung row that asks for a Detect that cannot help, and a default tick of a camera whose modes were not read. | `cameraHung`, `cameraHung`, `modesNotRead`, null. Unticked, unticked, ticked; unticked; ticked (1.8, automatic rescan) [U Q1159] [K9S3 1, 8]. |
 | T-REQ-150 | ui-browser | The page `camera-list` with three cameras in a group. `device_changes` 1; the rescan answers 200 with a new camera 4 that has `hung` and `needs_detect` and a new camera 5 with modes. Prevents: the other new cameras missing from the list, and a tick that opens a hung camera. | Cameras 4 and 5 are listed; no error line; row 4 says "This camera stopped responding. Unplug it and plug it in again, or restart SkellyCam." and not the `modesNotRead` line; its checkbox is disabled and unticked, with that text as its tooltip; a click on it sends no request; camera 5 can be ticked (1.8, automatic rescan) [U Q1155, Q1156, Q1159, Q1160]. |
 | T-REQ-151 | ui-browser | The page `camera-list` with no group. Detect answers with cameras 1 and 2 and camera 3 with `hung` (stored settings tick it); Connect. Then a rescan whose answer has no camera 3; then a rescan with camera 3, `needs_detect` and no `hung`. | Cameras 1 and 2 are ticked; camera 3 is listed unticked with its hung line and a disabled checkbox; the Connect request does not select camera 3. The second answer drops row 3; the third (camera 3 with `needs_detect` and no `hung`) gives a new row 3 with the `modesNotRead` line and an enabled checkbox, unticked; a second Connect does not select camera 3 (1.8, automatic rescan) [U Q1156, Q1159, Q1161] [K9S3 8]. |
+| T-REQ-152 | ui-unit | `detectQuery` of `AUTO_DETECT`, of a request with no flag, of `USER_DETECT` and of a request with `newOnly`. Prevents: the effect of an empty list reads a held camera, and a click that does not. | `''`, `''`, `'?user_act=true'`, `'?new_only=true'` (1.8) [31CX 1]. |
+| T-REQ-153 | ui-browser | The page `camera-list` with no group: a click on Detect; then `device_changes` 1 (a rescan). | The Detect request has `user_act=true`; the rescan request has `new_only=true` and no `user_act` (1.8) [31CX 1]. |
 
 ## 2. Part 2: one frame rate for all cameras
 

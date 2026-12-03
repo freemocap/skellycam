@@ -271,3 +271,11 @@ test('T-REQ-149: the row note of a hung camera, and no default tick for a row wh
     assert.equal(selectedAfterDetect({ ...camera, hung: true, existingSelected: true }, false), false, 'a hung camera never');
     assert.equal(selectedAfterDetect(camera, false), true, 'as before');
 });
+
+test('T-REQ-152: only a Detect that the user started says so; each other detection holds each held camera', async () => {
+    const { detectQuery, AUTO_DETECT, USER_DETECT } = await import('../../camera-updates.ts');
+    assert.equal(detectQuery(AUTO_DETECT), '', 'the effect of an empty list: the automatic default (7.6 item 17)');
+    assert.equal(detectQuery({}), '', 'a request with no flag is automatic');
+    assert.equal(detectQuery(USER_DETECT), '?user_act=true', 'the Detect button and the menu');
+    assert.equal(detectQuery({ newOnly: true }), '?new_only=true', 'the rescan');
+});

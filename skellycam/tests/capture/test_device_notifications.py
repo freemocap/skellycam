@@ -1,4 +1,4 @@
-"""T-CAP-190 to T-CAP-208 and T-CAP-245 to T-CAP-260: the device notifications of Windows, the rescan of new cameras
+"""T-CAP-190 to T-CAP-208 and T-CAP-245 to T-CAP-262: the device notifications of Windows, the rescan of new cameras
 only and the hung camera (specs/windows-capture.md 7.6, Q1060, Q1062 and Q1064 of ADR-H6MG, choices of ADR-13D4;
 Q1155, Q1156, Q1158 to Q1163 of ADR-BFP7, choices of ADR-K9S3).
 
@@ -530,7 +530,7 @@ def test_t_cap_196_new_only_passes_the_last_result_and_the_held_cameras(real_rou
     assert client.post("/skellycam/camera/detect?new_only=true").status_code == 200
     assert detect.call_args.kwargs.get("known") is last
     assert detect.call_args.kwargs.get("hold") == {"dead", hung.camera_id}
-    assert client.post("/skellycam/camera/detect").status_code == 200
+    assert client.post("/skellycam/camera/detect?user_act=true").status_code == 200
     assert detect.call_args.kwargs.get("known") is None and detect.call_args.kwargs.get("hold") == {hung.camera_id}
 
 
@@ -692,7 +692,7 @@ def test_t_cap_207_a_hung_camera_is_held_and_a_detect_skips_it(real_router, monk
         assert b.camera_id in calls[-1]["hold"], "B is not activated again"
         assert answer["cameras"][0]["name"] == f"A {n}", "the other rows update"
         assert answer["cameras"][1]["needs_detect"] and answer["cameras"][1]["hung"]
-    answer = client.post("/skellycam/camera/detect")
+    answer = client.post("/skellycam/camera/detect?user_act=true")
     assert answer.status_code == 200
     assert b.camera_id in calls[-1]["hold"] and calls[-1].get("known") is None, "a Detect skips the hung camera"
     assert answer.json()["cameras"][1]["hung"] and not answer.json()["cameras"][1]["needs_detect"]
@@ -952,15 +952,16 @@ def hung_setup(monkeypatch):
     return ns
 
 
-async def _detect(ns, new_only=False):
-    """The endpoint function of `POST /camera/detect`: (status, rows by camera_id)."""
+async def _detect(ns, new_only=False, user=True):
+    """The endpoint function of `POST /camera/detect`: (status, rows by camera_id). `user`: the Detect button
+    (`user_act`); False: the automatic Detect of a UI that finds an empty list (7.6 item 17)."""
     from fastapi import HTTPException
     from starlette.requests import Request
 
     request = Request({"type": "http", "method": "POST", "path": "/camera/detect", "headers": [], "query_string": b"",
                        "scheme": "http", "server": ("test", 80), "root_path": "", "app": None})
     try:
-        answer = await ns.router.cameras_detect_endpoint(request, new_only=new_only)
+        answer = await ns.router.cameras_detect_endpoint(request, new_only=new_only, user_act=user)
     except HTTPException as error:
         return error.status_code, {}
     return 200, {camera.camera_id: camera for camera in answer.cameras}
@@ -1049,6 +1050,8 @@ def test_t_cap_246_the_passes_of_one_request_are_bounded(real_router, monkeypatc
 
     def two_hangs(**kwargs):
         calls.append(kwargs)
+        if len(calls) > 2:  # a third pass: no loop, the answer is wrong
+            return []
         raise _hang(b if len(calls) == 1 else c)
 
     monkeypatch.setattr(router_module(), "detect_available_cameras", two_hangs)
@@ -1086,7 +1089,7 @@ def test_t_cap_247_a_detect_skips_a_hung_camera_and_holds_a_first_hang(real_rout
     calls = []
     monkeypatch.setattr(router_module(), "detect_available_cameras",
                         lambda **kwargs: calls.append(kwargs) or _listed(kwargs, a, b, c))
-    answer = client.post("/skellycam/camera/detect")
+    answer = client.post("/skellycam/camera/detect?user_act=true")
     assert answer.status_code == 200
     assert len(calls) == 1 and calls[0]["hold"] == {b.camera_id} and calls[0].get("known") is None
     rows = {row["camera_id"]: row for row in answer.json()["cameras"]}
@@ -1103,7 +1106,7 @@ def test_t_cap_247_a_detect_skips_a_hung_camera_and_holds_a_first_hang(real_rout
         return _listed(kwargs, a, b, c)
 
     monkeypatch.setattr(router_module(), "detect_available_cameras", first_hang)
-    answer = client.post("/skellycam/camera/detect")
+    answer = client.post("/skellycam/camera/detect?user_act=true")
     assert answer.status_code == 200
     rows = {row["camera_id"]: row for row in answer.json()["cameras"]}
     assert rows[c.camera_id]["hung"] and not rows[c.camera_id]["needs_detect"]
@@ -1347,6 +1350,8 @@ async def test_t_cap_253_no_deadlock_on_the_detection_lock(hung_setup):
 
 
 async def test_t_cap_254_no_mode_read_during_a_take_and_no_take_waits(hung_setup, tmp_path, monkeypatch):
+    from skellycam.core.camera_group.camera_group import RequestRefused
+
     """T-CAP-254, 7.6 items 12, 15 and 19 [U Q1162] [K9S3 6, 7]: a take start does not wait for a detection; a rescan
     that waited for the lock while a take started gets 409; an apply during a take gets 409 before its detection; a
     take start while an apply waits for the lock gets 409 at once."""
@@ -1386,6 +1391,13 @@ async def test_t_cap_254_no_mode_read_during_a_take_and_no_take_waits(hung_setup
     assert (await _apply(ns, a, _camera("m")))[0] == 409
     assert detection.calls == []
     group.take = None
+    status = group.cameras.orchestrator.camera_statuses[a.camera_id]
+    status.recording_in_progress.value = True  # a camera records with no take object (D36)
+    with pytest.raises(RequestRefused) as refused:
+        await ns.manager.create_or_update_camera_group({c.camera_id: _config(c, k) for k, c in enumerate((a, _camera("m")))})
+    assert refused.value.status_code == 409 and refused.value.detail.endswith(f"recording cameras: {a.camera_id}")
+    assert detection.calls == [] and not group.request_runs
+    status.recording_in_progress.value = False
 
     gate.clear()  # (d)
     detection.calls.clear()
@@ -1562,3 +1574,58 @@ async def test_t_cap_260_each_exit_of_an_apply_clears_its_flag(hung_setup, tmp_p
     group = await _group(ns, a)
     assert (await _apply(ns, a))[0] == 200, "the flag of the request does not refuse it"
     assert not group.request_runs and await _record(ns, tmp_path) == 200
+
+
+async def test_t_cap_261_an_automatic_detect_holds_each_held_camera(hung_setup):
+    """T-CAP-261, 7.6 items 13, 17 and 18 [U Q1161] [K9S3 10] (review finding 1): a Detect with no `user_act` (the
+    effect of a UI that finds an empty list) holds each held camera, with the stored rows of the held cameras as
+    `known`; a released camera stays released. The Detect of the user holds only the hung cameras and reads it."""
+    ns = hung_setup
+    a, b, f, n, r = (_camera(name) for name in "abfnr")
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _listed(kwargs, a, b, f, n, r)))
+    await _group(ns, a)
+    ns.manager.detected_cameras.update({c.camera_id: c.model_copy(update={"modes_read": True}) for c in (f, r)})
+    ns.manager.closed_failures = {f.camera_id: ("dead", {"stage": "streaming", "reason": "test"})}
+    ns.manager.hung_camera_ids.add(b.camera_id)
+    ns.manager.released_camera_ids.add(r.camera_id)
+    held = {a.camera_id, b.camera_id, f.camera_id, r.camera_id}
+    status, rows = await _detect(ns, user=False)
+    call = detection.passes()[-1]
+    assert status == 200 and call["hold"] == held, "the default is the automatic Detect"
+    assert set(call["known"]) == {a.camera_id, f.camera_id, r.camera_id}, "the stored rows of the held cameras only"
+    assert rows[n.camera_id].modes_read and not rows[r.camera_id].modes_read and rows[b.camera_id].hung
+    assert ns.manager.released_camera_ids == {r.camera_id}, "no automatic read of a released camera"
+    status, rows = await _detect(ns, user=True)
+    call = detection.passes()[-1]
+    assert status == 200 and call["hold"] == {b.camera_id} and call["known"] is None
+    assert rows[r.camera_id].modes_read and not ns.manager.released_camera_ids
+
+
+async def test_t_cap_262_a_cancelled_rescan_keeps_the_hang(hung_setup):
+    """T-CAP-262, 7.6 item 16 (review finding 4): a rescan that is cancelled while its detection thread runs; the
+    thread then raises a hang of B. B goes into `hung_camera_ids`, and the next rescan holds it."""
+    ns = hung_setup
+    a, b = _camera("a"), _camera("b")
+    gate = threading.Event()
+
+    def script(k, kwargs):
+        if k == 0:
+            raise _hang(b)
+        return _listed(kwargs, a, b)
+
+    detection = ns.use(Detection(ns.manager, script, gate=gate))
+    ns.manager.device_changed()
+    rescan = asyncio.create_task(_detect(ns, new_only=True))
+    await _until(detection.started)
+    rescan.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await rescan
+    gate.set()
+    for _ in range(500):
+        if ns.manager.hung_camera_ids:
+            break
+        await asyncio.sleep(0.01)
+    assert ns.manager.hung_camera_ids == {b.camera_id}, "the hang of the cancelled request is kept"
+    ns.manager.device_changed()
+    status, rows = await _detect(ns, new_only=True)
+    assert status == 200 and b.camera_id in detection.passes()[-1]["hold"] and rows[b.camera_id].hung

@@ -2,7 +2,7 @@
 
 Status: draft 3 for the user, 2026-11-20; the first code step on 2026-11-21. The code is in
 `skellycam/core/certify/`, the tests are in `skellycam/tests/certify/`, and section 19 states the choices of the code
-([ADR-VG5F](../decisions/entries/VG5F-choices-of-the-first-certify-code.md) and [ADR-X8XE](../decisions/entries/X8XE-choices-of-the-certify-review-fixes-and-format-1-6-0.md)). The code builds these checks: `detect`; on Windows `system:quick-sync` (3.6.2, Q879); in `full` the rows
+([ADR-VG5F](../decisions/entries/VG5F-choices-of-the-first-certify-code.md) and [ADR-X8XE](../decisions/entries/X8XE-choices-of-the-certify-review-fixes-and-format-1-6-0.md)). The code builds these checks: `detect`; on Windows `system:quick-sync` (3.6.2, Q879) and `system:camera-links` (3.6.2); in `full` the rows
 `system:quick-sync-rate:...` (3.6.2, Q1146); for each camera `<label>:detect`,
 `:detect:mjpg-mode`, `:opens`, `:rate`, `:modes:granted:<base>`, `:native-jpeg:format`, `:native-jpeg:not-reencoded`,
 `:native-jpeg:valid`, `:native-jpeg:size`, `:native-jpeg:ring-equals-mkv`, `:native-jpeg:source-equals-ring`,
@@ -1098,12 +1098,13 @@ not repeated here. 3.6.10 gives the kind of each check (camera, pipeline or syst
 On Linux and macOS, quick also has `clock:base`, `clock:before-arrival`, `clock:near-arrival` and one of
 `sequence` and `time-gaps` (10.6). They stay in quick [U Q620] ([ADR-G0AC](../decisions/entries/G0AC-decisions-of-the-user-on-the-certify-verdict-questions.md)).
 
-**Quick, the run: eight checks, `system:quick-sync` on Windows, and `session:exit` only after a fault of the exit.**
+**Quick, the run: eight checks, `system:quick-sync` and `system:camera-links` on Windows, and `session:exit` only after a fault of the exit.**
 
 | Check | Numbers | Fail reasons |
 |---|---|---|
 | `detect` | `cameras`, `virtual`, `modes_read` | `timed-out`, `crashed`, `backend-missing` |
 | `system:quick-sync` [U Q879] (Windows) | `works`, `check_ms`, `encode_ms`, `failure`, `exit_code` | none: `record-only`; `not-run` `cancelled`, `over-budget`, `cameras-busy` |
+| `system:camera-links` [31CX 3] (Windows) | `interfaces`, `devices`, `matched` | none: `record-only`; `not-run` `crashed` |
 | `system:recording-space` [U Q613] | `volume_kind`, `free_gb`, `minutes_free` | `disk-full` (3.6.11) |
 | `system:memory` [U Q624l] | `memory_free_mib`, `rings_need_mib`, `shm_size_mib` | `memory-low`, `shm-too-small` (3.6.12) |
 | `system:camera-access` [U Q624m] | `access` | none: `record-only`; with `denied` each camera is `not-run` `no-access` (3.6.12) |
@@ -1199,6 +1200,16 @@ routes of the product, and reports for each tile the values that 10.5 lists (the
 `details.player_legacy_decode`, not in `numbers`. Its `module` is the name of the pipeline item
 (3.6.10). It needs the page of the app: a run with no app page gives `not-run` `no-ui`. Until the code
 of the v1 player exists, its name is in `details.not_built` [U Q847].
+
+**Both levels, Windows: the camera links [31CX 3] ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md), proposed).**
+`system:camera-links` gives the fact of [`windows-capture.md`](windows-capture.md) 7.6 item 18: is the link of a
+device notification (an interface link of `KSCATEGORY_VIDEO_CAMERA`) the Media Foundation link of the camera?
+It lists the present interface links of that class with `CM_Get_Device_Interface_List` (`interface_links()` of
+the product) and compares them, case aside, with the links of the `detect` step. It activates no camera, reads
+no mode and starts no child. The row comes right after `system:quick-sync`, also with no camera. It is
+`record-only`: no pass rule, no gate, no summary item (3.6.10). Its numbers are counts only, because a link can
+hold a serial number: `interfaces` (the interface links), `devices` (the links of the detection) and `matched`
+(the links of the detection that are interface links). A list that raises gives `not-run` `crashed`.
 
 **Both levels, Windows: the Quick Sync check [U Q879] [ADR-VTW3](../decisions/entries/VTW3-choices-of-the-quick-sync-check-in-a-child-process.md).**
 `system:quick-sync` reports whether the JPEG encode of Quick Sync works on this system, and how long the check
@@ -4032,6 +4043,7 @@ tests only the self-check.
 | T-CERT-176 | 3 OS, a full run with no camera and a fake `check_quick_sync_rate` that gives each answer: on time with one frame held; two late frames at 60 fps; an `encode` that raises at 30 fps; an open that raises; `timed-out`; `crashed` with exit code 3. | On time: `@30` and `@60` `pass` with the numbers of the fake, `:max` `record-only` with `fps`; late: `@60` `fail` `frames-late`; the raise: `@30` `fail` with the class name; the open: three rows `not-run` `no-quick-sync` with `failure`; `timed-out` and `crashed`: `@30` and `@60` `fail`, `:max` `not-run`, with `exit_code` 3 for the crash; each row has no `module`; the report is valid. |
 | T-CERT-177 | 3 OS. A full run of one fake camera that passes each check, with the rate answer `timed-out` (each rate row `fail` or `not-run`). | The item of the camera stays `pass`: each rate row is a "no verdict" check (3.6.10). |
 | T-CERT-178 | 3 OS. A cancel while the fake rate call of the second case still runs; a refused run. | The rows of the first case keep their results; each other rate row is `not-run` `cancelled`; the run returns within 2 s of the cancel. The refused run gives `not-run` `cameras-busy` on each rate row and calls no check. |
+| T-CERT-185 | 3 OS, a fake `interface_links` and the backend patched to `media-foundation`. Quick and full with two links of the detection (virtual devices), one of them an interface link in another case; a list that raises; the backends `v4l2` and `avfoundation`; `interface_links` with a fake API of the two list functions. | The row follows `system:quick-sync`, `record-only` with no reason and no `module`, numbers `interfaces` 2, `devices` 2, `matched` 1, and no link in the row; a list that raises gives `not-run` `crashed`; no row on Linux and macOS; the list call asks for the present interfaces of the class (flag 0) and gives the lower-case links (3.6.2) [31CX 3]. |
 | T-CERT-168 | 3 OS, fakes [U Q1082]. A camera of the rate rows whose capture reads and accepts controls; a camera whose capture gives none; the plan. | Each has the four rows `auto`, `sweep`, `chosen`, `opencv-controls` in this order; the controls row is `record-only` with the control numbers and no auto numbers; each change is back; the last set is the camera's own auto exposure; an iPhone still has only its one row. |
 | T-CERT-162 | 3 OS, fakes [U Q1076]. A macOS run with a fake iPhone: one control that changes and comes back, one that refuses the change, one that cannot be read, one whose old value does not come back. | One `opencv-controls` row, `record-only`, with `measured_fps` and `brightness`; for each control `<c>_read`, `<c>_accepted`, `<c>_restored` as the fake gives them; `null` for the control that cannot be read and no set of it; each changed control was set back; the control that did not come back gives `release:<label>` `camera-not-restored`; the camera ends on its own auto exposure. |
 
