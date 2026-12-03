@@ -27,16 +27,17 @@ export interface StartOptions {
     cameras: number;      // fake cameras, `Camera 0` to `Camera n-1`
     can60: boolean;       // each camera has a 60 fps mode at its size: no reason text under the selector
     names?: Record<number, string>;  // T-REQ-129: the name of camera i in place of its default name
+    indexes?: Record<number, number>;  // T-REQ-129: the index of camera i in place of i
 }
 
 const NAMES = ['Logitech BRIO', 'Razer Kiyo Pro', 'HD Pro Webcam C920', 'USB Camera'];
 
-function seedCamera(i: number, can60: boolean, names: Record<number, string> = {}): Camera {
-    const id = `cam${i}`, name = names[i] ?? NAMES[i % NAMES.length];
-    const config = createDefaultCameraConfig(id, i, name);
+function seedCamera(i: number, can60: boolean, names: Record<number, string> = {}, indexes: Record<number, number> = {}): Camera {
+    const id = `cam${i}`, name = names[i] ?? NAMES[i % NAMES.length], index = indexes[i] ?? i;
+    const config = createDefaultCameraConfig(id, index, name);
     const {width, height} = config.resolution;
     return {
-        id, index: i, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
         connectionStatus: 'available', selected: true,
         deviceInfo: {usbLink: i % 2 ? 'USB 2' : 'USB 3', supportedModes: can60 ? [{width, height, framerates: [30, 60]}] : []},
     };
@@ -88,7 +89,7 @@ const cameraList = {
     /** Seed the camera list and mount the page (once). */
     async start(options: StartOptions): Promise<void> {
         await i18n.changeLanguage('en');
-        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60, options.names));
+        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60, options.names, options.indexes));
         store.dispatch(detectCameras.fulfilled(cameras, 'camera-list-harness-seed', undefined));
         root ??= ReactDOM.createRoot(document.getElementById('root')!);
         root.render(<Page/>);

@@ -26,10 +26,10 @@ async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
     }
 }
 
-/** Twelve fake cameras in a group, each `ready`; camera 1 has the warning chip "Add light". `names`: the name of
- * camera i in place of its default name. */
-async function seed(page: Page, names: Record<number, string> = {}): Promise<void> {
-    await page.evaluate(([n, names]) => window['camera-list'].start({cameras: n, can60: true, names}), [N, names] as const);
+/** Twelve fake cameras in a group, each `ready`; camera 1 has the warning chip "Add light". `names` and `indexes`: the
+ * name and the index of camera i in place of its default name and of i. */
+async function seed(page: Page, names: Record<number, string> = {}, indexes: Record<number, number> = {}): Promise<void> {
+    await page.evaluate(([n, names, indexes]) => window['camera-list'].start({cameras: n, can60: true, names, indexes}), [N, names, indexes] as const);
     await page.evaluate(ids => window['camera-list'].group(ids), IDS);
     await page.evaluate(() => window['camera-list'].addLight('cam1'));
     await expect(page.locator('.camera-config-chip', {hasText: 'Add light'})).toHaveCount(1);
@@ -193,27 +193,48 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
     });
 });
 
-test('T-REQ-129 with the sidebar at its minimum, the settings button and the checkbox of each row stay inside the sidebar', async () => {
+// two-digit numbers with wide digits (the digits of Inter differ in width): the minimum sidebar must hold the widest
+const WIDE = [88, 99, 80, 66, 90, 68, 86, 96, 60, 69, 98, 89];
+
+test('T-REQ-129 with the sidebar dragged to its minimum (a width in pixels), each row shows a whole "Cam <n>", its checkbox, and a settings button that a click opens', async () => {
     test.setTimeout(120_000);
     await withPage(async page => {
-        await seed(page);
+        await seed(page, {}, Object.fromEntries(WIDE.map((n, i) => [i, n])));
         const faults: string[] = [];
-        // 1280 px only: at 800 px the minimum sidebar is 78 px, and its row has no room for the button beside the
-        // checkbox (60YZ item 7)
-        for (const width of [1280]) {
-            const height = 900;
+        const panels: number[] = [];
+        for (const [width, height] of [[1280, 900], [1024, 900], [800, 600]]) {
             await page.setViewportSize({width, height});
-            await page.evaluate(() => window['camera-list'].sidebar(10));   // the minimum size of the sidebar panel (10 %)
+            await page.waitForTimeout(150);
+            // a drag of the handle of the sidebar to the left edge of the window (Q1164)
+            const handle = (await page.locator('.resizable-component').first().boundingBox())!;
+            await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(1, handle.y + handle.height / 2, {steps: 8});
+            await page.mouse.up();
             await page.waitForTimeout(150);
             await page.mouse.move(width - 5, height - 5);
             const g = await rowGeometry(page);
+            const labels = await labelShown(page);
+            panels.push(g.panel.right - g.panel.left);
             g.rows.forEach((r, i) => {
-                const at = `${width} px, sidebar at 10 % (${Math.round(g.panel.right - g.panel.left)} px), row ${i}`;
+                const at = `${width}x${height}, sidebar at its minimum (${(g.panel.right - g.panel.left).toFixed(1)} px), row ${i}`;
                 if (!inside(r.gear, g.panel) || !inside(r.gear, r.row)) faults.push(`${at}: the settings button (${fmt(r.gear)}) is not inside the row (${fmt(r.row)}) and the sidebar (${fmt(g.panel)})`);
                 if (!r.gearHit) faults.push(`${at}: the centre of the settings button hits ${r.gearHitWhat}`);
                 if (!inside(r.checkbox, g.panel)) faults.push(`${at}: the checkbox (${fmt(r.checkbox)}) is not inside the sidebar (${fmt(g.panel)})`);
+                const n = labels[i].number;
+                if (n.text !== `Cam ${WIDE[i]}` || n.cut || Math.abs(n.visible - n.width) > 0.5) faults.push(`${at}: the number "${n.text}" shows ${n.visible.toFixed(1)} of ${n.width.toFixed(1)} px, not "Cam ${WIDE[i]}" in full`);
             });
+            // a real click on the settings button of the last row opens its settings box; a second click closes it
+            const gear = page.locator('.camera-item-row').last().locator('button.icon-button');
+            await gear.scrollIntoViewIfNeeded();
+            await gear.click({timeout: 5_000});
+            await expect(page.locator('.camera-settings-modal'), `${width}x${height}: a click on the settings button opens the box`).toHaveCount(1);
+            await gear.click({timeout: 5_000});
+            await expect(page.locator('.camera-settings-modal'), `${width}x${height}: a second click closes it`).toHaveCount(0);
         }
+        console.log(`minimum sidebar: ${panels.map(p => p.toFixed(1)).join(', ')} px`);
+        // a width in pixels, not a share of the window: the same at each window size
+        if (Math.max(...panels) - Math.min(...panels) > 1) faults.push(`the minimum sidebar is ${panels.map(p => p.toFixed(1)).join(', ')} px at 1280, 1024 and 800 px, not one width`);
         expect(faults, faults.join('\n')).toEqual([]);
     });
 });
