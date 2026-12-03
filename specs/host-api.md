@@ -169,9 +169,10 @@ from.
   | The close of its group raised with an error that names no camera | `<exception type>: <message>`, for each camera of that group |
 
   Two texts of one camera are joined with `; `.
-- The keys [P7]: each key is a camera id, except in one case. When an error names no camera and the group has no
-  camera in its configs (each camera was unticked), the text goes under the id of each unticked camera's process and
-  of each old process that a retry left. When there is none of those either, the key is `group:<group id>`. Thus the
+- The keys [P7]: each key is a camera id, except in one case. When an error names no camera (an error of the close
+  of the cameras, or another error of the close of the group) and the group has no camera in its configs (each camera
+  was unticked), the text goes under the id of each unticked camera's process and of each old process that a retry
+  left. When there is none of those either, the key is `group:<group id>`. Thus the
   result is never empty when a close failed.
 - These are not failures to close [P6]: a camera that was `failed` or `dead` before the close and whose process
   ended, with each of its rings closed (its failure stays in its status); a process that ended only after the
@@ -183,7 +184,9 @@ from.
   `CameraGroup.close` merges these failures into its result [P19, proposed: before this lane the exception came out
   of the apply, the request answered 500 and the rest of the apply did not run]. An apply whose ring close failed
   answers with one warning item of the kind `ring_not_closed` (the form of [cap 11.3]: `kind`, `camera_ids`, `text`)
-  that names each such camera, so that the UI shows it at once [P19, proposed].
+  that names each camera whose ring close failed in that apply, so that a caller of the apply learns it at once
+  [P19, proposed]. A failure of the watch is not in the warning of an apply. The skellycam UI does not show this
+  warning yet.
 - `CameraManager.close` raises `CamerasNotClosed` (a `RuntimeError`) with the camera ids of the processes that
   still run after the kill. It keeps the old processes that a retry could not kill, and checks them at the close
   [P7].

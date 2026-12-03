@@ -43,11 +43,12 @@ choices with [Pn] or "ADR-241P item n":
     thread; the BGR ring can stay -1 until its first decoded frame. A host's stand-in ring sets 0.
 18. A new spec `specs/host-api.md`; tests T-RING-52 to 57 and T-CAP-210 to 234.
 19. A failed ring close in an apply or in the watch: the call goes on and logs; the key leaves `ring_infos` (the
-    block can stay); the final close reports it; the apply answer has a `ring_not_closed` warning. Before: the
-    exception left the apply, which answered 500 and skipped the rest.
+    block can stay); the final close reports it; the caller of the apply learns it from a `ring_not_closed` warning
+    (not shown by the UI yet). Before: the exception left the apply, which answered 500 and skipped the rest.
 20. A group close whose only failure is a ring reports it (route 500, a raise in certify, the host's result), and
     the group leaves the list. Before: only logged.
-21. An error that names no camera: keyed by the unticked and left processes, else `group:<group id>`.
+21. An error that names no camera, when the group has no camera in its configs: keyed by the unticked and left
+    processes, else `group:<group id>`.
 
 ## Reason
 
@@ -64,7 +65,7 @@ choices with [Pn] or "ADR-241P item n":
 - The build touches the ring package, `camera_loop.py`, `camera_manager.py`, `camera_group.py`,
   `camera_group_manager.py` and the ring tests that assert version 1. The hot-plug lane also changes
   `camera_group_manager.py` and `windows-capture.md`.
-- An apply or a watch whose ring close fails now goes on; the failure waits for the close result.
+- An apply or a watch whose ring close fails now goes on (item 19).
 - Q1139 (user): the ring label replaces both parts of Q1108; the zero-copy read and the newest-number read wait
   for after the 2.0.0 release.
 
