@@ -126,6 +126,7 @@ export interface CamerasState {
 export interface DetectCamerasRequest {
     filterVirtual?: boolean;
     newOnly?: boolean;  // the automatic rescan: the server reads the modes only of new cameras (windows-capture.md 7.6)
+    userAct?: boolean;  // a click started it: only then does the server read a held camera (7.6 item 17)
 }
 
 export interface DetectCamerasResponse {

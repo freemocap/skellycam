@@ -1028,6 +1028,20 @@ def _quick_sync(stops):
                 exit_code=check.exit_code), None
 
 
+def _camera_links(devices):
+    """The row `system:camera-links` (3.6.2) [31CX 3]: is the link of a device notification the Media Foundation
+    link (windows-capture.md 7.6 item 18)? Counts only: a link can hold a serial number."""
+    from skellycam.core.device_detection import device_notifications
+
+    try:
+        interfaces = set(device_notifications.interface_links())
+    except Exception:
+        return _row(catalog.CAMERA_LINKS, "not-run", "crashed")
+    listed = [device.path.lower() for device in devices or () if device.path]
+    return _row(catalog.CAMERA_LINKS, "record-only", None, interfaces=len(interfaces), devices=len(listed),
+                matched=sum(link in interfaces for link in listed))
+
+
 def _quick_sync_rate(rows, stops):
     """3.6.2 [U Q1146]: the rate rows of full, one bounded product call for each case (cap 22.7 item 10), on a thread,
     so that a cancel stops the wait at once (9.3); a rate child then ends at its own limit. The rows of a case that
@@ -1200,6 +1214,9 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if catalog.QUICK_SYNC in rows and stop is None:  # 3.6.2 [U Q879]: also with no camera and after a failed detect
         reporter.send("running", rows, step=catalog.QUICK_SYNC)
         rows[catalog.QUICK_SYNC], stop = _quick_sync(stops)
+    if catalog.CAMERA_LINKS in rows and stop is None:  # 3.6.2 [31CX 3]: also with no camera; it activates none
+        reporter.send("running", rows, step=catalog.CAMERA_LINKS)
+        rows[catalog.CAMERA_LINKS] = _camera_links(devices)
     if catalog.QUICK_SYNC_RATE[0] in rows and stop is None:  # 3.6.2 [U Q1146]: full, each system, also with no camera
         reporter.send("running", rows, step=catalog.QUICK_SYNC_RATE[0])
         stop = _quick_sync_rate(rows, stops)

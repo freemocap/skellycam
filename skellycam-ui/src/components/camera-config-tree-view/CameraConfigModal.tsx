@@ -1,3 +1,4 @@
+import { AUTO_DETECT, USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useCallback } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectIsLoading, detectCameras } from '@/store';
 import { camerasConnectOrUpdate } from '@/store/slices/cameras/cameras-thunks';
@@ -28,7 +29,7 @@ export const CameraConfigModal: React.FC<CameraConfigModalProps> = ({ open, onCl
 
     useEffect(() => {
         if (open && isConnected && cameras.length === 0) {
-            dispatch(detectCameras({ filterVirtual: true }));
+            dispatch(detectCameras(AUTO_DETECT));
         }
     }, [open, isConnected, cameras.length, dispatch]);
 
@@ -37,7 +38,7 @@ export const CameraConfigModal: React.FC<CameraConfigModalProps> = ({ open, onCl
     }, [dispatch, requestGuardedAction]);
 
     const handleDetect = useCallback(() => {
-        dispatch(detectCameras({ filterVirtual: true }));
+        dispatch(detectCameras(USER_DETECT));
     }, [dispatch]);
 
     if (!open) return null;

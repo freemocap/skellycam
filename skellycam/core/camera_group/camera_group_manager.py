@@ -73,6 +73,7 @@ class CameraGroupManager:
     detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
     hung_camera_ids: set = field(default_factory=set)  # 7.6 item 16: a mode read hung; for the life of the server
     released_camera_ids: set = field(default_factory=set)  # 7.6 item 18: a hung camera that was unplugged; still held
+    opening_camera_ids: set = field(default_factory=set)  # 7.6 item 17 [U Q1165]: the cameras that an apply opens now
 
     @property
     def log_capture_times(self) -> bool:
@@ -170,17 +171,18 @@ class CameraGroupManager:
         """One change of the cameras at a time (camera-requests.md 2.4a item 7) [ADR-1T0S]: the request sets
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
         `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3)."""
-        flagged = []
+        flagged, opening = [], set()
         try:
-            return await self._create_or_update(camera_configs, flagged, retry, carry)
+            return await self._create_or_update(camera_configs, flagged, opening, retry, carry)
         finally:
+            self.opening_camera_ids -= opening
             for camera_group in flagged:
                 if camera_group is self:
                     self.creating = False
                 else:
                     camera_group.request_runs = False
 
-    async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list,
+    async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list, opening: set,
                                 retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
 
@@ -211,13 +213,17 @@ class CameraGroupManager:
             camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
             flagged.append(camera_group)
         closes = self.closes
-        if any(camera_id not in self.detected_cameras for camera_id, config in camera_configs.items()
-               if config.use_this_camera):
-            # 7.1, U17: the check needs the detection data, also to refuse a virtual camera (ADR-PDD3 W5); 7.6 item 19
-            # [U Q1158]: under the lock, with the stored result and the hold, and the hang rule of item 16
-            async with self.detect_lock:
+        # 7.6 item 17 [U Q1165] [31CX 6]: the lock also with no detection, so a detection that runs ends before a
+        # camera opens, and each later one holds the cameras of this request until it ends
+        async with self.detect_lock:
+            if any(camera_id not in self.detected_cameras for camera_id, config in camera_configs.items()
+                   if config.use_this_camera):
+                # 7.1, U17: the check needs the detection data, also to refuse a virtual camera (ADR-PDD3 W5); 7.6
+                # item 19 [U Q1158]: with the stored result and the hold, and the hang rule of item 16
                 self.detected_cameras = {camera.camera_id: camera for camera in await self.detect_cameras(
                     detect_available_cameras, known=self.detected_cameras)}
+            opening.update(camera_id for camera_id, config in camera_configs.items() if config.use_this_camera)
+            self.opening_camera_ids |= opening
         if self.closes != closes:  # a close came during the wait or the detection: it ends this change (2.4a item 7)
             raise RequestRefused(409, CLOSED_DURING_REQUEST)
         hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160] [K9S3 5]: never opened
@@ -533,18 +539,23 @@ class CameraGroupManager:
     async def detect_cameras(self, detect: Callable, *, known: dict | None = None, hold_all: bool = True,
                              retry_after_s: float | int | None = None, **options) -> list:
         """The passes of one detection; the caller holds `detect_lock` (7.6 items 12, 14, 16 to 18). `hold_all`
-        False (a Detect): only the hung cameras are held. `retry_after_s` (a rescan): one more read of a new camera
-        whose read failed. A first hang holds that camera and runs one more pass; a second hang raises."""
+        False (a Detect of the user): only the hung and the open cameras are held. `retry_after_s` (a rescan): one more read of a new camera
+        whose read failed. A first hang holds that camera and runs one more pass; a second hang raises. A Detect also
+        holds each open camera and passes its stored row (Q1165); the hold of a pass is the state at its start."""
         hung = retried = False
         while True:
-            hold = self.held_camera_ids() if hold_all else set(self.hung_camera_ids)
+            hold = self.held_camera_ids() if hold_all else self.hung_camera_ids | self.open_camera_ids()
+            if not hold_all:
+                known = {camera_id: camera for camera_id, camera in self.detected_cameras.items()
+                         if camera_id in hold - self.hung_camera_ids} or None
+            work = asyncio.ensure_future(asyncio.to_thread(detect, known=known, hold=hold, **options))
             try:
-                cameras = await asyncio.to_thread(detect, known=known, hold=hold, **options)
+                cameras = await asyncio.shield(work)
+            except asyncio.CancelledError:  # [31CX 2]: the thread still runs; its hang still counts
+                work.add_done_callback(lambda done: done.cancelled() or self._hold_hung(done.exception()))
+                raise
             except CaptureFailure as failure:
-                camera_id = getattr(failure, "hung_camera_id", None)
-                if camera_id:
-                    self.hung_camera_ids.add(camera_id)
-                    self.released_camera_ids.discard(camera_id)
+                camera_id = self._hold_hung(failure)
                 if not camera_id or hung:
                     raise
                 hung = True
@@ -561,12 +572,31 @@ class CameraGroupManager:
             self.released_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
         for camera in cameras:
             camera.hung = camera.camera_id in self.hung_camera_ids
+            camera.needs_detect = camera.needs_detect and hold_all  # item 17: a Detect cannot read an open camera
+        return cameras
+
+    def _hold_hung(self, error) -> str | None:
+        """7.6 item 16: the camera of a hang goes into `hung_camera_ids` (also out of the released set)."""
+        camera_id = getattr(error, "hung_camera_id", None)
+        if camera_id:
+            self.hung_camera_ids.add(camera_id)
+            self.released_camera_ids.discard(camera_id)
+        return camera_id
+
+    def open_camera_ids(self) -> set:
+        """7.6 item 17 [U Q1165]: the cameras that no detection reads: each camera of a group that is not `failed` or
+        `dead` (also one that starts), and each camera that an apply opens now."""
+        cameras = set(self.opening_camera_ids)
+        for group in list(self.camera_groups.values()):
+            cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
+                        if status.state not in ("failed", "dead")}
         return cameras
 
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
-        or dead camera that the session keeps, and each camera whose mode read hung or that was released (16, 18)."""
-        held = set(self.closed_failures) | self.hung_camera_ids | self.released_camera_ids
+        or dead camera that the session keeps, each camera whose mode read hung or that was released (16, 18), and each
+        camera that an apply opens now (17)."""
+        held = set(self.closed_failures) | self.hung_camera_ids | self.released_camera_ids | self.opening_camera_ids
         for group in list(self.camera_groups.values()):
             held |= set(group.cameras.removed_failed) | set(group.cameras.orchestrator.camera_statuses)
         return held

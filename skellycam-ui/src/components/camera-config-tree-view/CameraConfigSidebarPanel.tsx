@@ -1,3 +1,4 @@
+import { AUTO_DETECT, USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useCallback, useId, useState } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
 import { camerasConnectOrUpdate, closeCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
@@ -47,7 +48,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
 
     useEffect(() => {
         if (isConnected && cameras.length === 0) {
-            dispatch(detectCameras({ filterVirtual: true }));
+            dispatch(detectCameras(AUTO_DETECT));
         }
     }, [isConnected, cameras.length, dispatch]);
 
@@ -147,7 +148,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     };
 
     const handleDetect = useCallback(() => {
-        requestGuardedAction('Stop Recording & Detect Cameras', () => dispatch(detectCameras({ filterVirtual: true })));
+        requestGuardedAction('Stop Recording & Detect Cameras', () => dispatch(detectCameras(USER_DETECT)));
     }, [dispatch, requestGuardedAction]);
 
     const handleStop = useCallback(() => {

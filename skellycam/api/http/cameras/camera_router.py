@@ -118,6 +118,7 @@ async def cameras_detect_endpoint(
         filter_virtual: bool = True,
         backend_id: CameraBackendInt | None = None,
         new_only: bool = False,
+        user_act: bool = False,  # 7.6 item 17 [31CX 1]: a click started this Detect; the default holds each held camera
 ) -> DetectedCamerasResponse:
     try:
         manager = get_or_create_camera_group_manager(app=request.app)
@@ -131,9 +132,14 @@ async def cameras_detect_endpoint(
             before, manager.detected_changes = manager.detected_changes, manager.device_changes
             try:
                 # 7.6 items 6, 13, 14, 16, 17: a rescan reads only new cameras that are not held, with one retry; a
-                # Detect holds only the hung cameras
+                # Detect of the user holds the hung and the open cameras (Q1165; `detect_cameras` gives its `known`);
+                # another Detect holds each held camera, which keeps its stored modes
+                user = user_act and not new_only
+                held = manager.held_camera_ids()
+                known = manager.detected_cameras if new_only else None if user else {
+                    camera_id: camera for camera_id, camera in manager.detected_cameras.items() if camera_id in held}
                 cameras = await manager.detect_cameras(
-                    detect_available_cameras, known=manager.detected_cameras if new_only else None, hold_all=new_only,
+                    detect_available_cameras, known=known, hold_all=not user,
                     retry_after_s=RETRY_AFTER_S if new_only else None, backend_id=backend_id,
                     filter_virtual=filter_virtual)
             except BaseException:

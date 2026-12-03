@@ -74,7 +74,7 @@ def test_t_cert_185_a_failed_list_and_other_systems(monkeypatch, tmp_path, backe
         assert NAME not in by_name(run(tmp_path, [])), name
 
 
-def test_t_cert_185_the_interface_list_reads_only_the_list(monkeypatch):
+def test_t_cert_185_the_interface_list_reads_only_the_list(fake_camera_links):
     """T-CERT-185: `interface_links` asks for the present interfaces of `KSCATEGORY_VIDEO_CAMERA` (flag 0) and splits
     the double-null list into lower-case links. The fake API has only the two list functions: nothing is opened."""
     notify = product(NOTIFY)
@@ -95,6 +95,6 @@ def test_t_cert_185_the_interface_list_reads_only_the_list(monkeypatch):
             buffer[:len(text)] = text
             return 0
 
-    assert notify.interface_links(api=Api()) == [LINK, r"\\?\usb#b"]
+    assert fake_camera_links(api=Api()) ==[LINK, r"\\?\usb#b"]
     assert calls == [("size", 0, None), ("list", 0, len(text))]
     assert ctypes.sizeof(ctypes.c_wchar) in (2, 4)

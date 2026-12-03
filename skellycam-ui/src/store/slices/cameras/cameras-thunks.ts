@@ -14,7 +14,7 @@ import {
 } from './cameras-types';
 import { selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, reopenConfigs, selectedAfterDetect } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, detectQuery, reopenConfigs, selectedAfterDetect } from './camera-updates';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { normalizeExposureMode } from './exposure-row';
 import { normalizeFramerate } from './rate-choice';
@@ -36,7 +36,7 @@ export const detectCameras = createAsyncThunk<
         const existingCameras = state.cameras.cameras;
 
         // windows-capture.md 7.6 item 6: the automatic rescan reads the modes only of new cameras (Q1060)
-        const url = serverUrls.endpoints.detectCameras + (request.newOnly ? '?new_only=true' : '');
+        const url = serverUrls.endpoints.detectCameras + detectQuery(request);  // and 7.6 item 17 (user_act)
         const response = await backendFetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

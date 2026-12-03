@@ -21,6 +21,7 @@ CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE = 0
 CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL = 1
 LINK_OFFSET = 24  # CM_NOTIFY_EVENT_DATA: FilterType, Reserved, then u.DeviceInterface: ClassGuid (16), SymbolicLink
 CR_SUCCESS = 0
+CM_GET_DEVICE_INTERFACE_LIST_PRESENT = 0
 ERROR_SUCCESS = 0
 MAX_DEVICE_ID_LEN = 200
 
@@ -51,6 +52,12 @@ def load_cfgmgr32():
     dll.CM_Register_Notification.restype = ctypes.c_uint32
     dll.CM_Unregister_Notification.argtypes = [ctypes.c_void_p]
     dll.CM_Unregister_Notification.restype = ctypes.c_uint32
+    dll.CM_Get_Device_Interface_List_SizeW.argtypes = [ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(GUID),
+                                                        ctypes.c_wchar_p, ctypes.c_ulong]
+    dll.CM_Get_Device_Interface_List_SizeW.restype = ctypes.c_uint32
+    dll.CM_Get_Device_Interface_ListW.argtypes = [ctypes.POINTER(GUID), ctypes.c_wchar_p, ctypes.c_wchar_p,
+                                                  ctypes.c_ulong, ctypes.c_ulong]
+    dll.CM_Get_Device_Interface_ListW.restype = ctypes.c_uint32
     return dll
 
 
@@ -59,6 +66,26 @@ def _video_camera_filter() -> CM_NOTIFY_FILTER:
     f = CM_NOTIFY_FILTER(cbSize=ctypes.sizeof(CM_NOTIFY_FILTER), FilterType=CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE)
     f.u.ClassGuid = GUID(g.fields[0], g.fields[1], g.fields[2], (ctypes.c_ubyte * 8)(*g.bytes[8:]))
     return f
+
+
+def interface_links(api=None) -> list[str]:
+    """The lower-case links of the present interfaces of `KSCATEGORY_VIDEO_CAMERA`, the class of item 2. A list
+    query of the configuration manager: it activates no device (certify `system:camera-links`, 7.6 item 18)."""
+    api = api if api is not None else load_cfgmgr32()
+    guid = _video_camera_filter().u.ClassGuid
+    size = ctypes.c_ulong()
+    code = api.CM_Get_Device_Interface_List_SizeW(ctypes.byref(size), ctypes.byref(guid), None,
+                                                  CM_GET_DEVICE_INTERFACE_LIST_PRESENT)
+    if code != CR_SUCCESS:
+        raise OSError(f"CM_Get_Device_Interface_List_SizeW returned {code}")
+    buffer = ctypes.create_unicode_buffer(size.value)
+    # shortcut: a device that arrives between the two calls gives CR_BUFFER_SMALL (the check reports crashed); retry
+    # if a report shows it
+    code = api.CM_Get_Device_Interface_ListW(ctypes.byref(guid), None, buffer, size.value,
+                                             CM_GET_DEVICE_INTERFACE_LIST_PRESENT)
+    if code != CR_SUCCESS:
+        raise OSError(f"CM_Get_Device_Interface_ListW returned {code}")
+    return [link.lower() for link in buffer[:size.value].split("\0") if link]
 
 
 def removal_link(action: int, event_data, event_data_size: int) -> str | None:

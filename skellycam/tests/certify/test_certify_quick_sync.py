@@ -168,14 +168,14 @@ def rate_fake(monkeypatch, answer, calls=None, gate_case=None, gate=None, starte
 
 @pytest.mark.parametrize("name", ["media-foundation", "v4l2", "avfoundation"])
 def test_t_cert_175_the_plan_lists_the_rate_rows_in_full(tmp_path, backend, name):
-    """T-CERT-175: full plans the twelve rows in the order of 3.6.2, right after `system:quick-sync` on Windows and
+    """T-CERT-175: full plans the twelve rows in the order of 3.6.2, right after `system:camera-links` on Windows and
     right after `detect` on Linux and macOS; quick plans none; `total` counts them; full adds 25 s."""
     backend(name)
     run = product(RUN)
     full = run.plan("full", devices=[], checks_path=tmp_path / "camera_checks.json")
     quick = run.plan("quick", devices=[], checks_path=tmp_path / "camera_checks.json")
     checks = full["details"]["checks"]
-    first = 2 if name == "media-foundation" else 1
+    first = 3 if name == "media-foundation" else 1
     assert checks[first:first + 12] == rate_names(), checks
     assert [n for n in checks if n.startswith(RATE)] == rate_names()
     assert full["total"] == len(checks)

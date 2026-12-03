@@ -1,5 +1,5 @@
 """The set-up of each certify test: no certify test starts the real Quick Sync check or the real Quick Sync rate check
-(specs/certify.md 3.6.2, ADR-VTW3 item 15, ADR-E30T). The row `system:quick-sync` then has the values of a check that
+(specs/certify.md 3.6.2, ADR-VTW3 item 15, ADR-E30T), and none lists the real camera interfaces (ADR-31CX item 3). The row `system:quick-sync` then has the values of a check that
 works, and the rows `system:quick-sync-rate:...` of full the values of an encoder that keeps up; T-CERT-152 and
 T-CERT-175 to T-CERT-178 replace the fakes."""
 
@@ -44,3 +44,11 @@ def fake_quick_sync_rate(monkeypatch):
 
     monkeypatch.setattr(encoder, "check_quick_sync_rate", check)  # a renamed or removed product call fails each test
     return calls
+
+
+@pytest.fixture(autouse=True)
+def fake_camera_links(monkeypatch):
+    notify = importlib.import_module("skellycam.core.device_detection.device_notifications")
+    real = notify.interface_links
+    monkeypatch.setattr(notify, "interface_links", lambda: [])  # T-CERT-185 replaces it
+    return real  # T-CERT-185 calls it with a fake API

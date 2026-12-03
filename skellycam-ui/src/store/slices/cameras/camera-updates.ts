@@ -169,6 +169,17 @@ export function selectedAfterDetect(
     return groupOpen ? camera.inGroup : camera.savedSelected ?? true;
 }
 
+/** The request of each detection that no click started (the effect that runs Detect when the list is empty): it
+ * sends no flag, so the server holds each held camera (windows-capture.md 7.6 item 17) [31CX 1]. */
+export const AUTO_DETECT = { filterVirtual: true };
+/** The request of a Detect that a click started (the buttons, the menu): only it reads a held camera [U Q1161]. */
+export const USER_DETECT = { filterVirtual: true, userAct: true };
+
+/** The query of `POST /camera/detect` (camera-requests.md 1.8). */
+export function detectQuery(request: { filterVirtual?: boolean; newOnly?: boolean; userAct?: boolean }): string {
+    return request.newOnly ? '?new_only=true' : request.userAct ? '?user_act=true' : '';
+}
+
 /** The note of a row: a hung camera needs a replug or a restart (Q1159), else a camera whose modes were not read needs
  * Detect (camera-requests.md 1.8) [K9S3 1]. */
 export function deviceRowNote(deviceInfo: { hung?: boolean; needsDetect?: boolean }): 'cameraHung' | 'modesNotRead' | null {

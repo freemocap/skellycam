@@ -101,6 +101,8 @@ def mock_camera_group_manager():
     # windows-capture.md 7.6 items 16 to 18: one pass of the detection that the router gives, with no hold
     mgr.detect_cameras = AsyncMock(side_effect=lambda detect, known=None, hold_all=True, retry_after_s=None, **options:
                                    detect(known=known, hold=set(), **options))
+    mgr.detected_cameras = {}  # 7.6 item 17: an automatic Detect holds `held_camera_ids()` with their stored rows
+    mgr.held_camera_ids = MagicMock(return_value=set())
     mgr.to_state_dict = MagicMock(return_value={"camera_groups": {}})
     mgr.camera_groups = {}
     # capture-timings.md 6.3: the switch is off (the `capture_timings` message of the websocket encodes this body)
