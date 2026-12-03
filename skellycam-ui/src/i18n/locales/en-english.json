@@ -291,6 +291,7 @@
   "updateCamerasTooltip": "Open the failed cameras again. A tick opens a camera and an untick closes it at once.",
   "cameraOpening": "Opening…",
   "cameraClosing": "Closing…",
+  "modesNotRead": "Click Detect new cameras to read its modes.",
   "noSparePlaceReopened": "No spare camera place was left: each camera opened again.",
   "failedCameraLeftClosed": "{{label}} had failed: it stays closed. Update Cameras opens it again.",
   "audioNotAvailableYet": "Audio recording is not available yet.",

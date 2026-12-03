@@ -98,3 +98,16 @@ test('T-REQ-95: withChosenRate gives each detected camera the current choice (ca
     assert.deepEqual(withChosenRate([], [cam(30, false), cam(60), cam(30)]), [cam(60, false), cam(60), cam(60)],
         'no list before: the rate of the first selected camera of the new list');
 });
+
+test('T-REQ-147: a failed camera whose rescan kept its modes keeps 60 fps offered; empty modes would drop it', () => {
+    const at60 = [{ width: 1280, height: 720, framerates: [30, 60] }];
+    const cam = (index: number, modes: typeof at60) => ({
+        id: `cam${index}`, index, name: `Camera ${index}`, selected: true,
+        desiredConfig: { framerate: 60, resolution: { width: 1280, height: 720 } },
+        deviceInfo: { supportedModes: modes },
+    });
+    assert.deepEqual(rateChoice([cam(0, at60), cam(1, at60), cam(2, at60)]), { can60: true, reasons: [] });
+    const dropped = rateChoice([cam(0, at60), cam(1, []), cam(2, at60)]);
+    assert.equal(dropped.can60, false);
+    assert.match(dropped.reasons[0], /has no 60 fps mode/);
+});

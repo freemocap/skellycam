@@ -1,7 +1,9 @@
+import asyncio
 import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, StrictBool
 
 from skellycam.core.camera.config.camera_config import CameraConfig, DEFAULT_CAMERA_ID, CameraConfigs
@@ -16,6 +18,8 @@ from skellycam.system.default_paths import default_recording_name, get_default_r
 logger = logging.getLogger(__name__)
 
 camera_router = APIRouter(prefix="/camera", tags=["Cameras"])
+RETRY_AFTER_S = 2.0  # windows-capture.md 7.6 item 14: the one retry of a new camera whose mode read failed
+RESCAN_IN_TAKE = "A recording runs: the rescan waits until it ends"  # 7.6 item 15 (Q1062)
 
 
 class CameraGroupCreateRequest(BaseModel):
@@ -108,18 +112,49 @@ class StopRecordingResponse(BaseModel):
     inter_camera_grab_range_ms_stats: StatsSummary
 
 
+async def _rescan(manager, **options) -> list:
+    """windows-capture.md 7.6 items 6, 13, 14 (Q1060): the modes of new cameras only, no read of a held camera, and
+    one more read of a new camera whose read failed."""
+    held = manager.held_camera_ids()
+    cameras = await run_in_threadpool(detect_available_cameras, known=manager.detected_cameras, hold=held, **options)
+    if any(camera.needs_detect and camera.camera_id not in held for camera in cameras):
+        await asyncio.sleep(RETRY_AFTER_S)
+        cameras = await run_in_threadpool(detect_available_cameras, known={c.camera_id: c for c in cameras},
+                                          hold=held, **options)
+    return cameras
+
+
 @camera_router.post("/detect", summary="Detect available camera devices")
-def cameras_detect_endpoint(
+async def cameras_detect_endpoint(
         request: Request,
         filter_virtual: bool = True,
-        backend_id: CameraBackendInt | None = None
+        backend_id: CameraBackendInt | None = None,
+        new_only: bool = False,
 ) -> DetectedCamerasResponse:
     try:
-        cameras = detect_available_cameras(backend_id=backend_id, filter_virtual=filter_virtual)
-        # The last detection result, for the whole-request check of the apply request (7.1, U17)
-        get_or_create_camera_group_manager(app=request.app).detected_cameras = {
-            camera.camera_id: camera for camera in cameras}
-        return DetectedCamerasResponse(cameras=cameras)
+        manager = get_or_create_camera_group_manager(app=request.app)
+        if new_only and manager.recording():
+            raise RequestRefused(409, RESCAN_IN_TAKE)
+        async with manager.detect_lock:  # 7.6 item 12: one detection at a time
+            if new_only and manager.detected_changes == manager.device_changes:  # another client covered this change
+                return DetectedCamerasResponse(cameras=list(manager.detected_cameras.values()))
+            before, manager.detected_changes = manager.detected_changes, manager.device_changes
+            try:
+                options = {"backend_id": backend_id, "filter_virtual": filter_virtual}
+                cameras = await (_rescan(manager, **options) if new_only
+                                 else run_in_threadpool(detect_available_cameras, **options))
+            except BaseException as error:
+                manager.detected_changes = before
+                if hung := getattr(error, "hung_camera_id", None):  # 7.6 item 16: never activated again by a rescan
+                    manager.hung_camera_ids.add(hung)
+                raise
+            if not new_only:  # 7.6 item 16: a Detect that reads a hung camera clears its hold
+                manager.hung_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
+            # The last detection result, for the whole-request check of the apply request (7.1, U17)
+            manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
+            return DetectedCamerasResponse(cameras=cameras)
+    except RequestRefused as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
