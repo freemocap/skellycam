@@ -1333,7 +1333,7 @@ async def test_t_cap_253_no_deadlock_on_the_detection_lock(hung_setup):
         results = await asyncio.wait_for(asyncio.gather(one, two), LIMIT_S)
         assert waited, (first, second)
         assert [result[0] for result in results] == [200, 200], results
-        # an apply that waited checks the stored result under the lock: it uses the detection it waited for [U Q1165]
+        # an apply that waited checks the stored result under the lock: it uses the detection it waited for [31CX 6]
         assert len(detection.passes()) == (1 if second is apply else 2), "one detection at a time"
         assert not any(call["locked"] is False for call in detection.passes())
         assert not ns.manager.detect_lock.locked()
@@ -1565,13 +1565,16 @@ async def test_t_cap_260_each_exit_of_an_apply_clears_its_flag(hung_setup, tmp_p
 
     def two_hangs(**kwargs):
         calls.append(kwargs)
+        if len(calls) > 2:  # a third pass: no loop, the answer is wrong
+            return []
         raise _hang(_camera(f"h{len(calls)}"))
 
     ns.use(two_hangs)  # (c) with the group
     assert (await _apply(ns, a, n))[0] == 500 and len(calls) == 2
     assert not group.request_runs and await _record(ns, tmp_path) == 200
     ns.manager.camera_groups.clear()  # (b) with no group
-    assert (await _apply(ns, n))[0] == 500
+    calls.clear()
+    assert (await _apply(ns, n))[0] == 500 and len(calls) == 2
     assert not ns.manager.creating
 
     ns.use(Detection(ns.manager, lambda k, kwargs: _listed(kwargs, a, n)))  # (d) a plain apply to the group
@@ -1581,7 +1584,7 @@ async def test_t_cap_260_each_exit_of_an_apply_clears_its_flag(hung_setup, tmp_p
 
 
 async def test_t_cap_261_an_automatic_detect_holds_each_held_camera(hung_setup):
-    """T-CAP-261, 7.6 items 13, 17 and 18 [U Q1161] [31CX 6] (review finding 1): a Detect with no `user_act` (the
+    """T-CAP-261, 7.6 items 13, 17 and 18 [U Q1161] [31CX 1] (review finding 1): a Detect with no `user_act` (the
     effect of a UI that finds an empty list) holds each held camera, with the stored rows of the held cameras as
     `known`; a released camera stays released. The Detect of the user holds only the hung cameras and reads it."""
     ns = hung_setup
@@ -1678,7 +1681,7 @@ async def test_t_cap_263_no_detection_reads_an_open_camera(hung_setup):
 
 
 async def test_t_cap_264_an_open_or_a_close_during_a_detect(hung_setup):
-    """T-CAP-264, 7.6 items 12 and 17 [U Q1165] [31CX 6]: an apply takes the lock also with no detection, so no
+    """T-CAP-264, 7.6 items 12 and 17 [31CX 6]: an apply takes the lock also with no detection, so no
     camera opens while a detection runs; the hold of a pass is the state at its start; a camera that an apply opens
     is held from then until the apply ends; a camera that closes during a pass keeps its stored row in that pass."""
     ns = hung_setup
@@ -1751,3 +1754,63 @@ async def test_t_cap_265_a_hung_camera_of_a_group_is_never_opened(hung_setup):
 
 def _raise(error):
     raise error
+
+
+async def test_t_cap_266_each_detection_holds_a_camera_that_an_apply_opens(hung_setup):
+    """T-CAP-266, 7.6 items 13 and 17 [31CX 6]: while an apply opens P, a rescan and an automatic Detect hold P. One
+    group runs at a time, so no apply detection runs during an open of another apply: the test puts P in
+    `opening_camera_ids` itself, and the detection of an apply holds it."""
+    ns = hung_setup
+    a, n, p = _camera("a"), _camera("n"), _camera("p")
+    detection = ns.use(Detection(ns.manager, lambda k, kwargs: _kept(kwargs, a, n, p)))
+    group = await _group(ns, a)
+    ns.manager.detected_cameras[p.camera_id] = p.model_copy(update={"modes_read": True})
+    group.hold_open = threading.Event()
+    applying = asyncio.create_task(_apply(ns, a, p))
+    for _ in range(500):
+        if p.camera_id in dict(ns.opened):
+            break
+        await asyncio.sleep(0.01)
+    assert p.camera_id not in group.cameras.orchestrator.camera_statuses, "the open runs"
+    ns.manager.device_changed()
+    for name, run in (("rescan", lambda: _detect(ns, new_only=True)), ("automatic", lambda: _detect(ns, user=False))):
+        status, _ = await run()
+        assert status == 200 and p.camera_id in detection.passes()[-1]["hold"], name
+    group.hold_open.set()
+    assert (await asyncio.wait_for(applying, LIMIT_S))[0] == 200
+    group.hold_open = None
+    ns.manager.opening_camera_ids.add(p.camera_id)  # the open of another apply
+    ns.manager.detected_cameras.pop(n.camera_id, None)
+    assert (await _apply(ns, a, n))[0] == 200
+    assert p.camera_id in detection.passes()[-1]["hold"], "the detection of an apply"
+
+
+async def test_t_cap_267_a_fall_back_never_starts_a_hung_camera(hung_setup):
+    """T-CAP-267, 7.6 items 17 and 19 [31CX 6], camera-requests.md 2.4a items 3 and 5: a fall back inside an apply
+    leaves each camera of `hung_camera_ids` out of its retry list; the fall back of the watch starts no camera
+    process again, so each camera that it changes is open and held by each detection."""
+    from functools import partial
+
+    from skellycam.core.camera.config.camera_config import CameraConfig
+    from skellycam.core.camera_group.camera_group import CameraGroup
+
+    a, f, h = "a", "f", "h"  # A too slow; F failed; H failed and hung
+    statuses = {a: _status("too_slow"), f: _status("failed"), h: _status("failed")}
+    applied = []
+
+    async def apply(configs, retry):
+        applied.append(list(retry))
+        return {}, []
+
+    group = types.SimpleNamespace(_closing=False, take=None, take_busy=False, request_runs=False, request_count=1,
+                                  add_group_warning=lambda item: None, hung_camera_ids={h}, apply=apply,
+                                  cameras=types.SimpleNamespace(orchestrator=types.SimpleNamespace(
+                                      camera_statuses=statuses)))
+    group.fall_back = partial(CameraGroup.fall_back, group)
+    configs = {c: CameraConfig(camera_id=c, camera_index=i, use_this_camera=True, framerate=30.0)
+               for i, c in enumerate((a, f, h))}
+    slow = {c: (None, None, None) for c in (a, f, h)}
+    await group.fall_back(configs, slow)
+    assert applied[-1] == [a, f], "inside an apply: no hung camera"
+    await CameraGroup._fall_back_after_search(group, configs, slow, 1)
+    assert applied[-1] == [], "the watch starts no camera process again"

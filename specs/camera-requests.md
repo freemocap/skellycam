@@ -1347,7 +1347,11 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    has no whole-request check of [cap 8.3], and it does not clear the group warnings. Its retry list
    (`retry_camera_ids`, [cap 8.3]) holds each camera that failed at 60 fps, except a camera whose failure
    code (at the request, and again when the fall back runs) is a wedge code (`WEDGE_CODES`: `stalled`,
-   `hung`, `device-removed`, `process-ended`); no other `failed` or `dead` camera opens again [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). Before the reopen,
+   `hung`, `device-removed`, `process-ended`); no other `failed` or `dead` camera opens again [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md).
+   It also leaves out each camera of `hung_camera_ids` ([cap 7.6 item 19]). The fall back that the watch starts
+   (item 5) has an empty retry list: it starts no camera process again, so it opens no camera that a detection
+   does not hold ([cap 7.6 item 17]) ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)
+   item 6, proposed). Before the reopen,
    it writes one `rate_fallback` item into `group_warnings` of each camera that failed at 60 fps. A fall
    back at the start-up also puts these items in `warnings` of the apply response. The item has `kind`,
    `camera_ids` (one camera) and `text`. It has no `control`, as `start_failure`.

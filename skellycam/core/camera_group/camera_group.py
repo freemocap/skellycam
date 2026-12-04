@@ -155,6 +155,7 @@ class CameraGroup:
     # (configs at 30 fps, search counts before the request, request count) after an apply request at 60 fps
     # (camera-requests.md 2.4a items 5 and 7)
     fall_back_armed: tuple | None = None
+    hung_camera_ids: set = field(default_factory=set)  # windows-capture.md 7.6 item 19: the set of the manager itself
     request_count: int = 0  # one more at each apply request of the user (2.4a item 7)
     # A user apply with its start-up fall back, or a fall back, runs: an apply, a record start and a search get 409 (2.4a 7)
     request_runs: bool = False
@@ -1046,11 +1047,13 @@ class CameraGroup:
         mode = self.cameras.orchestrator.camera_statuses[camera_id].info_dict().get("mode") or {}
         return mode["fps_num"] / mode["fps_den"] if mode.get("fps_num") else None
 
-    async def fall_back(self, configs: CameraConfigs, slow: dict) -> tuple[dict, list]:
+    async def fall_back(self, configs: CameraConfigs, slow: dict, restart: bool = True) -> tuple[dict, list]:
         """The one fall back of the group to 30 fps (camera-requests.md 2.4, 2.4a) [ADR-1T0S]: one `rate_fallback` item
         in the status of each camera of `slow`, then an apply of `configs`. `slow`: camera_id: (measured fps, exposure,
         mode rate), read when the failure was seen; the mode rate is None for a `set mode` failure. Return the failures
-        and the warnings of that apply, after the items. Never during a take, a record start or a close (2.4a item 9)."""
+        and the warnings of that apply, after the items. Never during a take, a record start or a close (2.4a item 9).
+        No camera of `hung_camera_ids` starts again (windows-capture.md 7.6 item 19) [31CX 6]. `restart` False (the
+        watch, 2.4a item 5): no camera process starts again, so each camera that changes is open (7.6 item 17)."""
         if self._closing or self.take is not None or self.take_busy:
             logger.warning(f"The fall back of camera group {self.id} to 30 fps does not run during a take, a record start "
                            f"or a close")
@@ -1067,7 +1070,8 @@ class CameraGroup:
                 logger.warning(text)
                 self.add_group_warning(items[-1])
             statuses = self.cameras.orchestrator.camera_statuses  # [Z7F3]: never a camera with a wedge code now
-            retry = [camera_id for camera_id in slow if camera_id in statuses
+            retry = [camera_id for camera_id in slow if restart and camera_id in statuses
+                     and camera_id not in self.hung_camera_ids
                      and (statuses[camera_id].info_dict().get("failure") or {}).get("code") not in WEDGE_CODES]
             failures, warnings = await self.apply(configs, retry=retry)  # 2.4a item 3: only the cameras that failed
             return failures, items + warnings
@@ -1110,7 +1114,7 @@ class CameraGroup:
                 logger.warning(f"The fall back of camera group {self.id} to 30 fps does not run: a later request of the "
                                f"user replaced the request at 60 fps, or runs now")
             else:
-                await self.fall_back(configs, slow)
+                await self.fall_back(configs, slow, restart=False)  # it holds no `detect_lock` (7.6 item 17)
         except Exception as error:
             logger.exception(f"The fall back of camera group {self.id} to 30 fps failed: {error!r}")
 

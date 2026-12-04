@@ -61,6 +61,7 @@ Detects available camera devices on the system.
 |-----------|------|---------|-------------|
 | `filter_virtual` | `bool` | `true` | Exclude virtual cameras from results |
 | `backend_id` | `int \| null` | `null` | OpenCV backend ID to use for detection |
+| `user_act` | `bool` | `false` | Send `true` only when a click of the user started the Detect: it then reads each camera that is not hung and not open. A plain call is the automatic form for every client: it activates no camera that the server holds, and each held camera keeps its stored modes. |
 
 **Response:**
 ```json

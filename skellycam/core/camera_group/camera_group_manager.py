@@ -73,7 +73,7 @@ class CameraGroupManager:
     detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
     hung_camera_ids: set = field(default_factory=set)  # 7.6 item 16: a mode read hung; for the life of the server
     released_camera_ids: set = field(default_factory=set)  # 7.6 item 18: a hung camera that was unplugged; still held
-    opening_camera_ids: set = field(default_factory=set)  # 7.6 item 17 [U Q1165]: the cameras that an apply opens now
+    opening_camera_ids: set = field(default_factory=set)  # 7.6 item 17 [31CX 6]: the cameras that an apply opens now
 
     @property
     def log_capture_times(self) -> bool:
@@ -144,6 +144,7 @@ class CameraGroupManager:
         self.camera_group_framerate_subscriptions[camera_group.id] = (
             camera_group.ipc.pubsub.get_subscription(TopicTypes.FRAMERATE)
         )
+        camera_group.hung_camera_ids = self.hung_camera_ids  # the fall back leaves them out (7.6 item 19)
         self.camera_groups[camera_group.id] = camera_group
         camera_group.request_runs = True  # camera-requests.md 2.4a item 7: before the first wait; the caller clears it
         try:
@@ -213,7 +214,7 @@ class CameraGroupManager:
             camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
             flagged.append(camera_group)
         closes = self.closes
-        # 7.6 item 17 [U Q1165] [31CX 6]: the lock also with no detection, so a detection that runs ends before a
+        # 7.6 item 17 [31CX 6]: the lock also with no detection, so a detection that runs ends before a
         # camera opens, and each later one holds the cameras of this request until it ends
         async with self.detect_lock:
             if any(camera_id not in self.detected_cameras for camera_id, config in camera_configs.items()
