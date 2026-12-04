@@ -131,28 +131,27 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
                 <div
-                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 p-1", !isVirtual && "cursor-pointer", settingsOpen && "selected-camera-settings")}
+                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", settingsOpen && "selected-camera-settings")}
                     style={isVirtual ? { opacity: 0.5 } : undefined}
                     onClick={handleOpenSettings}
                     onMouseDown={e => e.stopPropagation()}
                     title={isVirtual ? undefined : t('cameraSettings')}
                 >
-                    {/* Camera info row: the label "Camera <n> · <name>" */}
+                    {/* Camera info row: the label "Cam <n> · <name>" (Q1157) */}
                     <div className="flex flex-row items-center gap-1">
-                        <p className="text sm text-gray text-nowrap" style={{ minWidth: 72 }}>Camera {camera.index}</p>
-                        <p className="text md text-white text-nowrap" style={{ flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            · {camera.name}
-                        </p>
-                        {chip && (
-                            <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
-                        )}
-
-                        <div className="flex-1" />
-
+                        {/* One line: "Cam <n>" always shows (at least 40 px, so the names line up); the name takes the room
+                            left, with an ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */}
+                        <div className="text md" style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0, height: '1lh', overflow: 'hidden' }}>
+                            <p className="text sm text-gray text-nowrap" style={{ flex: 'none', minWidth: 40, marginRight: 4 }}>Cam {camera.index}</p>
+                            {/* a hover shows the full label */}
+                            <p className="text md text-white text-nowrap" title={cameraLabel(camera)} style={{ flex: '1 1 0', minWidth: 40, maxWidth: 'max-content', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                · {camera.name}
+                            </p>
+                        </div>
                         {!isVirtual && (
                             <button
                                 ref={settingsBtnRef}
-                                className={clsx("pos-abs top-50 right-0 button icon-button camera-settings-toggle", settingsOpen && "activated")}
+                                className={clsx("button icon-button camera-settings-toggle", settingsOpen && "activated")}
                                 aria-expanded={settingsOpen}
                                 onClick={e => {
                                     e.stopPropagation();
@@ -160,6 +159,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 }}
                                 onMouseDown={e => e.stopPropagation()}
                                 title={t('cameraSettings')}
+                                style={{ margin: '-2px 0 -2px auto' }}  // at the right end; the first line, and so the row, keeps its old height [ADR-60YZ]
                             >
                                 {/* the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG) */}
                                 <span className="icon icon-size-20 settings-icon" />
@@ -167,9 +167,12 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         )}
                     </div>
 
-                    {/* Config chips */}
-                    {configSummary.length > 0 && (
+                    {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
+                    {(chip || configSummary.length > 0) && (
                         <div className="flex flex-wrap gap-1">
+                            {chip && (
+                                <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
+                            )}
                             {configSummary.map(item => (
                                 <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
@@ -180,7 +183,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     {exposureRow.keys.map(key => key in warningOf ? (
                         <span key={key} className="camera-config-chip text-warning text-nowrap" title={tooltipOf(key)}>{t(key)}</span>
                     ) : (
-                        <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>{t(key)}</p>
+                        <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal' }}>{t(key)}</p>
                     ))}
 
                     {/* a live region that stays mounted: only its text changes (1.8) */}
@@ -189,7 +192,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     </p>
 
                     {failed && (
-                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal', paddingRight: 24 }}>
+                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal' }}>
                             {t('cameraFailed', { reason: camera.failure ? labelText(camera.failure, cameras) : t('unknownReason') })}
                         </p>
                     )}

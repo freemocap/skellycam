@@ -160,7 +160,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     }, [dispatch, requestGuardedAction]);
 
     return (
-        <div className="camera-config-sidebar-panel flex flex-col flex-1 bg-middark br-2 p-1 min-h-0">
+        <div className="camera-config-sidebar-panel flex flex-col flex-1 h-full bg-middark br-2 p-1 min-h-0">
             {/* Header */}
             <div className="camera-group-header flex flex-row flex-wrap items-center gap-1 p-1 pos-rel z-2">
                 {/* Row 1 — actions */}
@@ -283,7 +283,8 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>
             )}
 
-            {/* Camera list */}
+            {/* Camera list: only it scrolls (a scroll box shrinks in the panel of fixed height); the header and the lines
+                above stay (camera-requests.md 1.8, Q1088) */}
             <div className="camera-list-container flex flex-col overflow-y z-1 pos-rel">
                 {cameras.length === 0 ? (
                     <NoCamerasPlaceholder />
