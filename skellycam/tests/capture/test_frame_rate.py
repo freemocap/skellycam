@@ -161,7 +161,7 @@ def test_t_req_32_a_search_with_no_value_at_60_falls_the_group_back(monkeypatch)
 
 
 def test_t_req_154_the_watch_still_falls_a_slow_camera_back_to_30(monkeypatch):
-    """T-REQ-154, 2.4a items 3 and 5 [U Q1168]: as T-REQ-32 (second case), the check after the search fails at 60. The
+    """T-REQ-154, 2.4a items 3 and 5 [ADR-15CJ]: as T-REQ-32 (second case), the check after the search fails at 60. The
     fall back that the watch starts retries no camera, and the camera that is only slow still runs at 30 fps after
     a reopen in its own process."""
     others = tuple((value, SLOW) for value in range(-12, -4) if value != -7)

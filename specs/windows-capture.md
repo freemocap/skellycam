@@ -921,8 +921,8 @@ Rules of this spec:
     already (items 13, 19). The hold of a pass is the state at the start of the pass: a camera that closes during
     the pass keeps its stored row in that pass, and the next detection reads it. An apply request (each camera
     change: a tick, an untick, an exposure, a mode) takes `detect_lock` also when it needs no detection, so it
-    waits until a running Detect or rescan ends: about 15 to 20 s at most, when that detection meets a hung camera
-    [U Q1166]. Under the lock it puts its selected cameras in
+    waits until a running Detect or rescan ends [U Q1166]. The supervisor estimates the longest wait at about 15
+    to 20 s, when that detection meets a hung camera; this is an estimate, not a measurement. Under the lock it puts its selected cameras in
     `opening_camera_ids` until it ends (an exit of each kind). Thus no camera opens while a detection runs, and each
     later detection holds the cameras that the apply opens. An apply that waited for the lock checks the stored
     result under the lock, so it uses the result of the detection that it waited for. A fall back of 2.4

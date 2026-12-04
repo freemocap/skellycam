@@ -1053,7 +1053,7 @@ class CameraGroup:
         mode rate), read when the failure was seen; the mode rate is None for a `set mode` failure. Return the failures
         and the warnings of that apply, after the items. Never during a take, a record start or a close (2.4a item 9).
         No camera of `hung_camera_ids` starts again (windows-capture.md 7.6 item 19) [31CX 6]. `restart` False (the
-        watch, 2.4a item 5) [U Q1168]: no camera process starts again, so each camera that changes is open (7.6 item 17)."""
+        watch, 2.4a item 5) [ADR-15CJ]: no camera process starts again, so each camera that changes is open (7.6 item 17)."""
         if self._closing or self.take is not None or self.take_busy:
             logger.warning(f"The fall back of camera group {self.id} to 30 fps does not run during a take, a record start "
                            f"or a close")
