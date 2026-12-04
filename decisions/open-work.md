@@ -95,6 +95,15 @@ task. Delete an item when its work is done. The PR that closes an item records t
   the shape of quick and full, the two verdicts, the fixes B1 and the commit (first in the build order of 3.6.7),
   and the tests T-CERT-91 to 132. The open points are in [`specs/certify.md`](../specs/certify.md) 3.6.14
   (Q1177).
+- **Git in a source checkout and the tree rule, decided 2026-12-04, not built**
+  ([ADR-9KCP](entries/9KCP-decisions-of-the-user-on-the-commit-and-the-tree-state-from-git.md),
+  [ADR-Y80S](entries/Y80S-decisions-of-the-user-on-the-tree-rule.md),
+  [ADR-QW2Z](entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md) proposed). Spec 3.5.16 and
+  T-CERT-186 to 207. Next: answers to ADR-QW2Z; failing tests; code. Owed outside: the contract sentence of 2.5,
+  `domisjustanumber/skellycam` as public (Q1181), `package.tree_rule` (Q1193); the two kit units (`propose`);
+  freemocap takes them; freemocap, skellyforge, skellysync and skellylogs take the line-ends block (Q1188). Here:
+  rows in `AGENTS.md` section 1 for the two root files; the tester steps in the docs (Q1185). Q1190: skellyforge,
+  skellysync, skellylogs and the Blender add-on wait. [NV]: spec 3.5.16.
 - **Certify test lane** ([ADR-ZRA6](entries/ZRA6-choices-of-the-certify-test-lane.md),
   [ADR-CR85](entries/CR85-decisions-of-the-user-on-the-certify-test-lane.md)). Open:
   - Q821, for the self-check lane (Q48), test first: the product key `rate_luma_mean` (3.5.15 P5), and why certify
