@@ -11,15 +11,16 @@ accepts it.
 1. **Four calls**, each starting `git --no-optional-locks --no-replace-objects -c core.fsmonitor=false`:
    `rev-parse --show-prefix HEAD`; `ls-files -v` (listing); `diff HEAD --raw --numstat` (changes); `ls-files` of
    the ignored files in the code roots and of the importable files in the root.
-2. **The listing replaces `git status`.** `ls-files -v -z --cached --others --exclude-standard` gives the untracked
-   files (`?`), the unmerged entries (`M`) and the marked files (lower case, `S`) in one call: it is the call of
-   Q1199.
-3. **The comparison of Q1194**: `diff HEAD --raw --numstat -z` with `-c diff.autoRefreshIndex=false`. A path
-   counts only with a `--numstat` record; `0 0` with the status `M` is a mode-only change and does not count.
+2. **The listing replaces `git status`** and is the call of Q1199: `ls-files -v` gives untracked (`?`), unmerged
+   (`M`) and marked (lower case, `S`) files. Calls 2 and 4 use `--exclude-per-directory=.gitignore`: personal
+   ignore files do not apply (the owner answers Q1201).
+3. **The comparison of Q1194**: `diff HEAD --raw --numstat -z --no-abbrev` with `diff.autoRefreshIndex=false`. A
+   path counts only with a `--numstat` record. Mode-only (Q1198): status `M`, two different modes of `100644` and
+   `100755`, and `0 0` or equal non-zero ids.
 4. **Importable root files**: call 4 also takes `*.py`, `*.pyc`, `*.pyd`, `*.so` and `*/__init__.py` of the root;
    no `.pth`.
-5. **Start and kill.** `Popen` with `stdout` and `stderr` in temporary files; one deadline of 10 s for the four
-   calls; at the deadline, kill the process tree with `psutil`. A module list `GIT` (default `["git"]`) is the
+5. **Start and kill.** `Popen` with output in `TemporaryFile` objects; one deadline of 10 s for the four calls;
+   at the deadline, kill the process tree with `psutil`, then wait at most 1 s for it. A module list `GIT` (default `["git"]`) is the
    seam of T-CERT-209.
 6. **Environment.** Remove each `GIT_` variable except `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and
    `GIT_CONFIG_NOSYSTEM`; set `GIT_TERMINAL_PROMPT=0`.
@@ -34,7 +35,7 @@ accepts it.
 12. **`[repo]` of skellycam**: code roots `skellycam/` and `shared/`; the build file in `ignored_in_code`.
 13. **Shared list**: one `allowed` list of the five old groups; `ignored_in_code` is `**/__pycache__/**` and
     `**/*.log`.
-14. **Cases file** `certify-tree-rule-cases.toml` in the root, with the 34 cases of 3.5.16 and the code root `pkg/`.
+14. **Cases file** `certify-tree-rule-cases.toml` in the root, with the 38 cases of 3.5.16 and the code root `pkg/`.
 15. **Code places**: `skellycam/core/certify/source_tree.py` with `judge(listing, changes, ignored, rule)`; the
     tool has its own `judge`.
 16. **The build tool** follows the rules of the calls, with 60 s for each call, a kill of git only (no `psutil` in
@@ -69,15 +70,14 @@ the session, not committed:
 - `ls-files -v` tags: `?` untracked, `M` unmerged (three stages), `h` assume-unchanged, `S` skip-worktree;
   `git status` did not show an edit of the assume-unchanged file.
 - `subprocess.run(["git", "slow"], timeout=2)` with an alias that sleeps 8 s returned after 8.0 s.
-- `rev-parse --show-prefix HEAD` prints an empty line, then the commit. `PurePosixPath("docs/nested")` matches
-  `docs/**`; `"docs"` does not.
+- A changed submodule gives `160000 160000 M` and `0 0`; a binary mode change gives `-	-` with equal ids.
+  `--no-ext-diff` and `--no-textconv` change no `--raw` or `--numstat` record; a replace reference hides a change.
 
 ## Not repeated
 
 - The design of 2026-11-27 says that a CRLF copy is not a change in `git status`. `git status` lists it as ` M`.
 - `subprocess.run(timeout=...)` does not bound a git that has a child process.
 - The porcelain `git diff` refreshes `.git/index` unless `diff.autoRefreshIndex` is false.
-- That design says that all three readers break contract 2.5 today; skellycam reads no git today.
 
 ## Open work
 
