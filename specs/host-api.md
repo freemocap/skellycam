@@ -197,7 +197,8 @@ from.
   ring failures, and the group leaves `camera_groups`, as a group that closed [U Q1152].
 - `CameraGroupManager.close_all_camera_groups` closes each group, then raises one `CamerasNotClosed` that carries the
   dict of all groups when a camera failed to close [P7]. Thus `DELETE /camera/group/close/all` answers 500, and the
-  close step of certify sees a raise. Before this lane, a close whose only failure was a ring was only logged: the
+  close step of certify sees a raise. When the error names a camera that the step judges, that step writes its
+  remaining rows first, then raises (certify.md 3.6.1) [U Q1154]. Before this lane, a close whose only failure was a ring was only logged: the
   route answered 200 [U Q1152]. A group whose close raised (a process that still runs, an error of the close
   of its cameras) stays in `camera_groups`, so that a later close tries it again (sfn26 43e2b968a). A group whose
   processes ended leaves the list: a later close gives `{}`, and a new apply makes a new group [U Q1152].
