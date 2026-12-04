@@ -16,8 +16,8 @@ The recommendation with it, word for word: "Yes."
 
 The answer of the user, his word, 2026-12-04: "yes". "Yes" accepts the recommendation.
 
-The rule: the certify session child calls `cancel_join_thread()` on the websocket log queue after
-`configure_logging`. Thus its exit does not wait for the feeder thread of that queue. The server
+The rule: the certify session child calls `cancel_join_thread()` on the websocket log queue.
+Thus its exit does not wait for the feeder thread of that queue. The server
 (`entry_point()` of `skellycam/__main__.py`) and each camera process (`managed_worker.py`) already do this.
 
 [`certify.md`](../../specs/certify.md) 2.1 states the rule, and the row T-CERT-103 tests it. The order (the failing
