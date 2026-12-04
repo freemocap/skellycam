@@ -188,5 +188,5 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q1092 gap** ([ADR-60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md) item 9): a dismissed "Connecting..." box stays hidden when the state turns to "Service Unavailable". The user decides.
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
-- **Lane C** ([ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md)): user answers 13D4, plugs a camera. `dom/hung-camera`: Q1173; [NV] 7.6 item 18.
+- **Lane C** [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md): answers; plug test; [NV] 7.6 item 18; design review: watch restart in detect_lock
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry` tests leave a `WorkerRegistry` running. The user decides on a fix.

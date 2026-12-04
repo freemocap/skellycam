@@ -1,6 +1,10 @@
 # 15CJ — Decision of the user: the fall-back watch restarts no camera (Q1168)
 
-**Status:** accepted, 2026-12-03 (user, Q1168, with a condition; relayed by the supervisor).
+**Status:** absorbed into
+[`specs/camera-requests.md#24a-the-fall-back-in-the-code`](../../specs/camera-requests.md#24a-the-fall-back-in-the-code),
+[`specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves`](../../specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves),
+2026-12-04 (commit to dom/hung-camera; was accepted, 2026-12-03 (user, Q1168 with a condition, and
+Q1173 on 2026-12-04; relayed by the supervisor)).
 
 ## Decision
 
@@ -23,8 +27,11 @@ not a wedge code before the watch fired restarted at 30 fps before; now it stays
 `camera_not_retried`, until the user clicks "Update Cameras". A camera that is only slow still goes to 30 fps:
 the fall back changes its settings in its running process (`changed`, `needs_reopen`).
 
-The answer of the owner on that loss is awaited (Q1173). Until he answers, the code and the specs keep the fall
-back of the watch with an empty retry list, as below, and the lane is held.
+The owner then answered Q1173 on 2026-12-04, in his words: "Q1173-1177 agree". The question that he saw: "Q1173 -
+Accept the watch loss? With the fall-back watch restarting no camera, a slow camera that failed or died with a
+non-wedge code before the watch fired stays failed until "Update Cameras". Merge with that?" The recommendation
+that he saw: "Yes; queue the smaller fix (the watch shares the detection lock so it can restart safely) as a
+follow-up with a design review." Thus the condition of Q1168 is met: the owner accepts the loss.
 
 Thus the fall back that the watch starts has an empty retry list. This changes items 3 and 5 of
 [ADR-1T0S](1T0S-choices-of-step-4-one-frame-rate-and-the-fall-back.md) for the watch only: the fall back inside an
@@ -40,6 +47,5 @@ heading in `camera-requests.md` 2.4a cites this entry beside the changed rule.
 
 ## Open work
 
-1. Q1173: the owner decides on the loss above. Until then this entry stays `accepted`: the rule "Open work of the
-   entry does not stop the absorb when `open-work.md` states that work in full" of the skill `change-decision-log`
-   does not apply, because `open-work.md` names Q1173 only.
+1. The follow-up of Q1173: the watch shares the detection lock, so that it can restart a camera safely; a design
+   review comes first. `open-work.md` (lane C) states it.
