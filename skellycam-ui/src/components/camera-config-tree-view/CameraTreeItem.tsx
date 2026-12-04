@@ -12,7 +12,7 @@ import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
 import { cameraLabel, labelText, linkChip } from "@/store/slices/cameras/camera-labels";
 import { useServer } from "@/services/server";
 import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
-import { selectionRowKey } from "@/store/slices/cameras/camera-updates";
+import { deviceRowNote, selectionRowKey } from "@/store/slices/cameras/camera-updates";
 import { installTooltipLayer } from "@/components/ui-components/tooltip-layer";
 
 installTooltipLayer();  // the reason of a disabled checkbox shows in the one layer (camera-requests.md 1.8)
@@ -56,6 +56,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
     const isStreaming = connectedCameraIds.includes(camera.id);
     const isVirtual = Boolean(camera.deviceInfo.virtual);
+    const hung = Boolean(camera.deviceInfo.hung);  // no tick opens it (camera-requests.md 1.8)
+    const note = deviceRowNote(camera.deviceInfo);
     const chip = linkChip(camera.deviceInfo);
     const failed = camera.connectionStatus === 'error';
     const showRetryHint = failed && camera.selected && !isRecording;  // Update Cameras is disabled during a recording
@@ -109,10 +111,11 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         label=""
                         checked={camera.selected}
                         onChange={handleToggleSelection}
-                        disabled={isVirtual || isRecording}
+                        disabled={isVirtual || isRecording || hung}
                         inputClassName={isStreaming ? "streaming" : ""}
                         inputProps={{
                             "aria-label": t('useThisCamera', { label: cameraLabel(camera) }),
+                            title: hung ? t('cameraHung') : undefined,  // camera-requests.md 1.8 [U Q1160]
                             "aria-describedby": [isRecording && `${rowId}-recording`, failed && `${rowId}-failure`,
                                                  showRetryHint && `${rowId}-hint`].filter(Boolean).join(' ') || undefined,
                         }}
@@ -194,8 +197,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         </p>
                     )}
 
-                    {camera.deviceInfo.needsDetect && (  // windows-capture.md 7.6 items 13, 14 (camera-requests.md 1.8)
-                        <p className="text sm text-gray">{t('modesNotRead')}</p>
+                    {note && (  // windows-capture.md 7.6 items 13, 14, 16 (camera-requests.md 1.8)
+                        <p className="text sm text-gray">{t(note)}</p>
                     )}
 
                     {showRetryHint && (

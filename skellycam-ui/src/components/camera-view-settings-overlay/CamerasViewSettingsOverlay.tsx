@@ -1,3 +1,4 @@
+import { AUTO_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import ToggleComponent from '@/components/ui-components/ToggleComponent';
@@ -31,7 +32,7 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
 
     useEffect(() => {
         if (isConnected && cameras.length === 0) {
-            dispatch(detectCameras({ filterVirtual: true }));
+            dispatch(detectCameras(AUTO_DETECT));
         }
     }, [isConnected, cameras.length, dispatch]);
     const [isOpen, setIsOpen] = useState<boolean>(false);

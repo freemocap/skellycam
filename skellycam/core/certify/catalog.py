@@ -33,6 +33,7 @@ FULL_ONLY = ("native-jpeg:not-reencoded", "native-jpeg:source-equals-ring", "set
 CLOCK = ("clock:base", "clock:before-arrival", "clock:near-arrival", "sequence", "time-gaps")  # 10.2, 10.6
 LIVE = "live-at-close"  # 3.6.2 [U Q646]: the last check of each camera [ADR-0Z6Q item 15]
 QUICK_SYNC = "system:quick-sync"  # 3.6.2 [U Q879]: record-only, both levels, Windows, right after `detect`
+CAMERA_LINKS = "system:camera-links"  # 3.6.2 [31CX 3]: record-only, both levels, Windows, after the Quick Sync check
 # 3.6.2 [U Q1146, ADR-E30T]: the Quick Sync rate rows of full, each system: the cases in order, the rows of a case
 QUICK_SYNC_RATE_CASES = (("YUY2", 1280, 720), ("NV12", 1280, 720), ("YUY2", 1920, 1080), ("NV12", 1920, 1080))
 QUICK_SYNC_RATE_SUFFIXES = (("30", "@30"), ("60", "@60"), ("max", ":max"))  # (key of the product result, suffix)
@@ -204,7 +205,7 @@ def planned_checks(level: str, units: list, backend: str) -> list:
         models.setdefault(lab.rsplit(".", 1)[0], module)
     out = [("detect", None)]
     if backend == "media-foundation":  # 3.6.2 [U Q879]: the row stays on this source only
-        out.append((QUICK_SYNC, None))
+        out += [(QUICK_SYNC, None), (CAMERA_LINKS, None)]
     if level == "full":  # 3.6.2 [U Q1146]: each system
         out += [(name, None) for name in QUICK_SYNC_RATE]
     for step in ("detect", "open", "ready", "settings"):

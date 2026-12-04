@@ -85,6 +85,7 @@ export interface Camera {
         vendorId?: string;
         productId?: string;
         needsDetect?: boolean;      // the row says that Detect is needed to read its modes (camera-requests.md 1.8)
+        hung?: boolean;             // its mode read hung: a replug or a restart is needed (camera-requests.md 1.8)
     };
 
     // Performance metrics (optional, updated from websocket)
@@ -126,6 +127,7 @@ export interface CamerasState {
 export interface DetectCamerasRequest {
     filterVirtual?: boolean;
     newOnly?: boolean;  // the automatic rescan: the server reads the modes only of new cameras (windows-capture.md 7.6)
+    userAct?: boolean;  // a click started it: only then does the server read a held camera (7.6 item 17)
 }
 
 export interface DetectCamerasResponse {
@@ -139,6 +141,7 @@ export interface DetectCamerasResponse {
         usb_link?: string;          // the server sends it for each camera; optional only for an older server
         supported_modes?: { width: number; height: number; framerates: number[] }[];
         needs_detect?: boolean;     // windows-capture.md 7.6 items 13, 14: a rescan did not read its modes
+        hung?: boolean;             // windows-capture.md 7.6 item 16: its mode read hung in this server process
     }>;
 }
 

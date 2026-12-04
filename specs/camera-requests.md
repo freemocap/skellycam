@@ -952,6 +952,34 @@ What the OpenCV source can do:
   - A camera with `needs_detect` (the rescan did not read its modes: a held camera with no stored modes, a camera
     whose read hung, or a read that failed twice) shows the line "Click Detect new cameras to read its modes." (`modesNotRead`, English only, Q948 of
     ADR-318R) [13D4 13, 14].
+  - A hung camera (`hung` true: its mode read hung in this server process, [cap 7.6 items 16, 17]), after a rescan
+    or a Detect. Marks: [U Q1155], [U Q1156] and [U Q1159] to [U Q1161] are of
+    [ADR-BFP7](../decisions/entries/BFP7-decisions-of-the-user-on-the-hung-camera.md); [K9S3 n] is item n of
+    [ADR-K9S3](../decisions/entries/K9S3-choices-of-the-hung-camera-design-lane.md), proposed.
+    - The rescan answers 200, so the other cameras show at once and no error line shows [U Q1155]. A Detect lists
+      the other cameras and reports the hung one [U Q1156].
+    - While the camera is held as hung, its row says that it needs a replug or an app restart [U Q1156, Q1159]:
+      "This camera stopped responding. Unplug it and plug it in again, or restart SkellyCam." (`cameraHung`,
+      English only, as `modesNotRead`). This line replaces the line of `needs_detect` for that row, because a
+      Detect does not read it [U Q1159]. A pure function `deviceRowNote(deviceInfo)` of `camera-updates.ts` gives
+      `cameraHung`, `modesNotRead` or null, in that order [K9S3 1].
+    - Its checkbox is disabled, with the same text as its tooltip, and it is unticked, also with no group and a
+      stored tick. No request names it with `use_this_camera` true. The server also leaves it closed and answers
+      the warning `camera_hung` [cap 7.6 item 19] [U Q1160].
+    - After it leaves and comes back (a replug, or a reset by itself), its row is the ordinary row of
+      `needs_detect`: `hung` is false, the line is `modesNotRead`, and its checkbox works. No rescan reads it; a
+      Detect reads it, and a tick opens it [cap 7.6 item 18] [U Q1161].
+  - A Detect that a click started (the Detect button, the button of the tree header, the menu) sends `user_act`
+    ([cap 7.6 item 17]). Each other detection sends no flag: the effect that runs Detect when the list is empty
+    (`AUTO_DETECT`), and the rescan. Thus only a click reads a held camera [U Q1161] [31CX 1] ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md),
+    proposed). A pure function `detectQuery(request)` of `camera-updates.ts` gives the query.
+  - A row with `needs_detect` true is never ticked by default [K9S3 8]. With no group, it is unticked unless the
+    list already holds a tick of the user for it: the stored tick and the default tick do not apply. The stored
+    settings of a camera go when a detection does not list it, so a camera that comes back would else be ticked
+    by default, and Connect would open it. This applies to each row with `needs_detect`: a released camera, a held
+    camera with no stored modes (cap 7.6 item 13) and a new camera whose read failed twice (cap 7.6 item 14).
+    While cameras are open, the rule of Q1061 already lists each new camera unticked. A hung row is unticked in each
+    case, also over a tick of the list. `selectedAfterDetect` takes `needsDetect` and `hung`.
   - The rescan shows no dialog of the recording guard (it waits instead), and a failed rescan shows its error
     in the error line, as Detect does [13D4 17].
   - On Linux and macOS the server sends no new count, so no rescan runs: Detect stays manual [cap 7.6].
@@ -1215,6 +1243,12 @@ the text of a slow camera.
 | T-REQ-146 | ui-browser | The page `camera-list` with three cameras in a group. (A) The first live state already has `device_changes` 1 and `detected_changes` 0 (a camera came while no UI was connected). (B) The server is lost; a live state with `device_changes` 2 and `detected_changes` 1 comes after the reconnect. | (A) One `new_only` detection at once. (B) One `new_only` detection after the reconnect (1.8, automatic rescan) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
 | T-REQ-147 | ui-unit | `rateChoice` for three selected cameras at 1280x720 with 60 fps: a `ready` camera, a `failed` camera whose detection kept its modes, and a new camera; then the same with the `failed` camera's `supportedModes` empty (what a rescan that dropped its modes gave). | 60 fps stays offered (`can60` true, no reason); with the empty modes, `can60` is false with "has no 60 fps mode": the reason why the server keeps the stored modes of a held camera [cap 7.6 item 13]. |
 | T-REQ-148 | ui-browser | As T-REQ-142 with no recording in the live state. (A) `device_changes` 1; the server answers the rescan with 409 (a start of a recording runs, and the UI does not know it yet); then a live state with the recording, twice; then a live state with no recording. (B) `device_changes` 2; the rescan gets 409 again; then the answer of a start request and the answer of a stop request, with no live state between them. | (A) and (B): after the 409, no second detection while the start runs or the recording runs (no 409 loop); exactly one detection with `new_only=true` after the stop, and no second one when it is answered (1.8, automatic rescan) (Q1062) [ADR-13D4](../decisions/entries/13D4-choices-of-the-hot-plug-lane.md). |
+| T-REQ-149 | ui-unit | `deviceRowNote` for a device with `hung` and `needsDetect`, with `hung` only, with `needsDetect` only, and with neither. `selectedAfterDetect` with no group for a camera with `needsDetect` and no stored tick, with a stored tick, and with a tick of the list; with `hung` and a tick of the list; with neither and no stored tick. Prevents: a hung row that asks for a Detect that cannot help, and a default tick of a camera whose modes were not read. | `cameraHung`, `cameraHung`, `modesNotRead`, null. Unticked, unticked, ticked; unticked; ticked (1.8, automatic rescan) [U Q1159] [K9S3 1, 8]. |
+| T-REQ-150 | ui-browser | The page `camera-list` with three cameras in a group. `device_changes` 1; the rescan answers 200 with a new camera 4 that has `hung` and `needs_detect` and a new camera 5 with modes. Prevents: the other new cameras missing from the list, and a tick that opens a hung camera. | Cameras 4 and 5 are listed; no error line; row 4 says "This camera stopped responding. Unplug it and plug it in again, or restart SkellyCam." and not the `modesNotRead` line; its checkbox is disabled and unticked, with that text as its tooltip; a click on it sends no request; camera 5 can be ticked (1.8, automatic rescan) [U Q1155, Q1156, Q1159, Q1160]. |
+| T-REQ-151 | ui-browser | The page `camera-list` with no group. Detect answers with cameras 1 and 2 and camera 3 with `hung` (stored settings tick it); Connect. Then a rescan whose answer has no camera 3; then a rescan with camera 3, `needs_detect` and no `hung`. | Cameras 1 and 2 are ticked; camera 3 is listed unticked with its hung line and a disabled checkbox; the Connect request does not select camera 3. The second answer drops row 3; the third (camera 3 with `needs_detect` and no `hung`) gives a new row 3 with the `modesNotRead` line and an enabled checkbox, unticked; a second Connect does not select camera 3 (1.8, automatic rescan) [U Q1156, Q1159, Q1161] [K9S3 8]. |
+| T-REQ-152 | ui-unit | `detectQuery` of `AUTO_DETECT`, of a request with no flag, of `USER_DETECT` and of a request with `newOnly`. Prevents: the effect of an empty list reads a held camera, and a click that does not. | `''`, `''`, `'?user_act=true'`, `'?new_only=true'` (1.8) [31CX 1]. |
+| T-REQ-153 | ui-browser | The page `camera-list` with no group: a click on Detect; then `device_changes` 1 (a rescan). | The Detect request has `user_act=true`; the rescan request has `new_only=true` and no `user_act` (1.8) [31CX 1]. |
+| T-REQ-154 | fake | As T-REQ-32 (second case): one fake in `AUTO` whose check after its search fails at 60; a spy on `fall_back`. Prevents: the change of Q1168 stops the fall back of a camera that is only slow. | The watch starts the one fall back with no restart; the camera has its `rate_fallback` item and runs `ready` at 30 fps after three opens (2.4a items 3, 5) [ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md). |
 | T-REQ-155 | ui-unit | `ringNotClosedIds(warnings)`: no list; a list with no `ring_not_closed` item; a list with a `cameras_left_out` item and two `ring_not_closed` items that name `b`, then `a` and `b`. | null; null; `['b', 'a']`: the cameras of each `ring_not_closed` item, each one time, in order (1.8) [U Q1170] [[ADR-VV21](../decisions/entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md), proposed]. |
 | T-REQ-156 | ui-browser | The page `camera-list` with three cameras in a group; an untick of camera 2, answered with one `ring_not_closed` item that names camera 2; then a tick of camera 2, answered with no warning. (B) In a new page for each answer, the same warning; then Close All, answered with HTTP 500 (as the server answers after a ring failure) or with HTTP 200. | After the first answer, the warning line (`role="status"`) shows "Camera 2 · HD Pro Webcam C920: SkellyCam could not free the memory of its old frames. The camera is not affected. Restart SkellyCam to free that memory."; after the second answer, the line is empty. (B) With each answer of Close All, the line still shows the warning (1.8) [U Q1170] [[ADR-VV21](../decisions/entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md), proposed]. |
 | T-REQ-157 | ui-browser | The harness build `dist-player-harness` and the page `camera-list`. | No built file holds `fonts.googleapis.com` or `fonts.gstatic.com`; the built renderer holds at least one `.woff2` file; the page has at least one FontFace of Inter, and each is `loaded`; no resource entry of the page (`performance.getEntriesByType('resource')`) goes to a font host (1.8) [U Q1171] [[ADR-VV21](../decisions/entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md), proposed]. |
@@ -1363,7 +1397,15 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    has no whole-request check of [cap 8.3], and it does not clear the group warnings. Its retry list
    (`retry_camera_ids`, [cap 8.3]) holds each camera that failed at 60 fps, except a camera whose failure
    code (at the request, and again when the fall back runs) is a wedge code (`WEDGE_CODES`: `stalled`,
-   `hung`, `device-removed`, `process-ended`); no other `failed` or `dead` camera opens again [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md). Before the reopen,
+   `hung`, `device-removed`, `process-ended`); no other `failed` or `dead` camera opens again [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md).
+   It also leaves out each camera of `hung_camera_ids` ([cap 7.6 item 19]) ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)
+   item 6, proposed). The fall back that the watch starts (item 5) has an empty retry list: it starts no camera
+   process again ([ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md),
+   Q1168 of the user, which changes this item and item 5 of ADR-1T0S for the watch only). A camera that is only
+   slow still goes to 30 fps: its running process takes the configs at 30 fps (a settings change, with a reopen
+   of its source when the mode changes). A slow camera that is `failed` or `dead` when the watch fires, with a
+   code that is not a wedge code, stays as it is, with `camera_not_retried`, until "Update Cameras" names it.
+   Thus the watch opens no camera that a detection does not hold ([cap 7.6 item 17]). Before the reopen,
    it writes one `rate_fallback` item into `group_warnings` of each camera that failed at 60 fps. A fall
    back at the start-up also puts these items in `warnings` of the apply response. The item has `kind`,
    `camera_ids` (one camera) and `text`. It has no `control`, as `start_failure`.
@@ -1384,7 +1426,8 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    ended search) is more than the search count before the request for such a search. The watch stops
    when the fall back starts, when no camera of the group is `starting`, `waiting`, `adjusting` or
    `checking`, at the next apply request of the user, at a search of the button or of "Search again",
-   and at the close. Thus a search on request starts no fall back: it is not a request at 60 fps.
+   and at the close. Thus a search on request starts no fall back: it is not a request at 60 fps. The fall back
+   that the watch starts restarts no camera process (item 3) ([ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md)).
 6. The watch thread starts the fall back on the event loop of the group, as the end of a take after an
    error. The log gets a failure of the fall back.
 7. One flag of the group (`request_runs`) tells that a change of the cameras runs: an apply request of

@@ -330,10 +330,10 @@ def test_t_cert_01_the_plan(tmp_path):
         assert quick["total"] == (len(quick["details"]["checks"]) + 1 if to_check else 0)
         assert quick["seconds_estimate"] == (min(30, -(-(20 * 4 + len(to_check)) // 4) + 10) if to_check else 0)
         assert full["total"] == len(full["details"]["checks"]) + (1 if count else 0)
-        # no check with no code; `system:quick-sync` and the rate rows have code (3.6.2, Q879, Q1146) and T-CERT-152
-        # and T-CERT-175 check their places
+        # no check with no code; `system:quick-sync`, `system:camera-links` and the rate rows have code (3.6.2, Q879,
+        # Q1146) and T-CERT-152, T-CERT-185 and T-CERT-175 check their places
         assert not [n for n in quick["details"]["checks"] + full["details"]["checks"]
-                    if n not in (catalog.QUICK_SYNC, *catalog.QUICK_SYNC_RATE)
+                    if n not in (catalog.QUICK_SYNC, catalog.CAMERA_LINKS, *catalog.QUICK_SYNC_RATE)
                     and (n.startswith(("self:", "group:open", "group:take-30", "system:")) or n.endswith(":cycles"))]
         if count == 4:
             by_device = {c["device"]: c for c in cameras}

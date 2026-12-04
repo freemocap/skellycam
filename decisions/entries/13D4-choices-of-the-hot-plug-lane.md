@@ -46,6 +46,7 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 18. **Test IDs.** T-CAP-190 to T-CAP-208 in `test_device_notifications.py`; T-REQ-140 to T-REQ-148 at the end of
     the table of 1.11.
 19. **A hung mode read** holds that camera for the life of the server; a Detect may read it and clears the hold.
+    Changed by Q1155, Q1156, Q1161 ([ADR-BFP7](BFP7-decisions-of-the-user-on-the-hung-camera.md)).
 20. **A rescan that a recording refused runs after the stop:** a live state with a recording, and a stop answer,
     set `deviceChangesSeen` to null; a failed detection does not (T-REQ-148).
 
@@ -77,5 +78,5 @@ Q1062, Q1064). The rules are in `windows-capture.md` 7.6 and `camera-requests.md
 
 See [open-work.md](../open-work.md): lane C.
 
-Questions of the third review (not built): a rescan in which one camera hangs; the detection of an apply request
-([evidence](../evidence/13D4-third-review-of-the-hot-plug-lane.md)).
+Questions of the third review ([evidence](../evidence/13D4-third-review-of-the-hot-plug-lane.md)): answered by Q1155
+and Q1158 (see item 19).

@@ -1,4 +1,5 @@
 // src/hooks/useMenuActions.ts
+import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -135,7 +136,7 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
 
                 // Camera actions
                 case 'detect-cameras':
-                    dispatch(detectCameras());
+                    dispatch(detectCameras(USER_DETECT));
                     break;
                 case 'connect-cameras':
                     requestGuardedAction('Stop Recording & Update Camera Config', () => dispatch(camerasConnectOrUpdate()));

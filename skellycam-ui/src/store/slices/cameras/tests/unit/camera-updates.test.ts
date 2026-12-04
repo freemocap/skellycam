@@ -258,6 +258,28 @@ test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera u
     assert.ok(!('n' in (request ?? {})), 'the new camera does not open');
 });
 
+test('T-REQ-149: the row note of a hung camera, and no default tick for a row whose modes were not read', async () => {
+    const { deviceRowNote, selectedAfterDetect } = await import('../../camera-updates.ts');
+    assert.equal(deviceRowNote({ hung: true, needsDetect: true }), 'cameraHung', 'Q1159: a Detect does not read it');
+    assert.equal(deviceRowNote({ hung: true }), 'cameraHung');
+    assert.equal(deviceRowNote({ needsDetect: true }), 'modesNotRead');
+    assert.equal(deviceRowNote({}), null);
+    const camera = { virtual: false, inGroup: false };
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true }, false), false, 'K9S3 8: no default tick');
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true, savedSelected: true }, false), false, 'no stored tick');
+    assert.equal(selectedAfterDetect({ ...camera, needsDetect: true, existingSelected: true }, false), true, 'the tick of the list');
+    assert.equal(selectedAfterDetect({ ...camera, hung: true, existingSelected: true }, false), false, 'a hung camera never');
+    assert.equal(selectedAfterDetect(camera, false), true, 'as before');
+});
+
+test('T-REQ-152: only a Detect that the user started says so; each other detection holds each held camera', async () => {
+    const { detectQuery, AUTO_DETECT, USER_DETECT } = await import('../../camera-updates.ts');
+    assert.equal(detectQuery(AUTO_DETECT), '', 'the effect of an empty list: the automatic default (7.6 item 17)');
+    assert.equal(detectQuery({}), '', 'a request with no flag is automatic');
+    assert.equal(detectQuery(USER_DETECT), '?user_act=true', 'the Detect button and the menu');
+    assert.equal(detectQuery({ newOnly: true }), '?new_only=true', 'the rescan');
+});
+
 test('T-REQ-155: the cameras of the warning ring_not_closed of an apply answer go to the warning line', async () => {
     const { ringNotClosedIds } = await import('../../camera-updates.ts');
     assert.equal(ringNotClosedIds(undefined), null, 'an answer with no warnings list (an older server)');

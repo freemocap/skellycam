@@ -1,3 +1,4 @@
+import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React from "react";
 import clsx from "clsx";
 import ButtonSm from "@/components/ui-components/ButtonSm";
@@ -66,7 +67,7 @@ export const CameraConfigTreeViewHeader: React.FC<CameraConfigTreeViewHeaderProp
                     iconClass={isLoading || isActionInProgress ? "loader-icon" : "rotate-icon"}
                     textColor="text-white"
                     title={t("detectCameras")}
-                    onClick={() => requestGuardedAction('Stop Recording & Detect Cameras', wrap(() => dispatch(detectCameras({ filterVirtual: true })).unwrap()))}
+                    onClick={() => requestGuardedAction('Stop Recording & Detect Cameras', wrap(() => dispatch(detectCameras(USER_DETECT)).unwrap()))}
                 />
                 <ButtonSm
                     text=""

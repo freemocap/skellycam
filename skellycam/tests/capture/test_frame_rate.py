@@ -160,6 +160,31 @@ def test_t_req_32_a_search_with_no_value_at_60_falls_the_group_back(monkeypatch)
         assert [app.status(camera_id)["exposure_search"]["count"] for camera_id in ids] == [3, 3, 3]
 
 
+def test_t_req_154_the_watch_still_falls_a_slow_camera_back_to_30(monkeypatch):
+    """T-REQ-154, 2.4a items 3 and 5 [ADR-15CJ]: as T-REQ-32 (second case), the check after the search fails at 60. The
+    fall back that the watch starts retries no camera, and the camera that is only slow still runs at 30 fps after
+    a reopen in its own process."""
+    others = tuple((value, SLOW) for value in range(-12, -4) if value != -7)
+    script = FakeScript(modes=MODES, brightness=MODEL, rate_by_exposure=others, rate_after_change=(60.0,) * 8 + (SLOW,))
+    real, restarts = CameraGroup.fall_back, []
+
+    async def fall_back(group, configs, slow, restart=True):
+        restarts.append(restart)
+        return await real(group, configs, slow, restart)
+
+    monkeypatch.setattr(CameraGroup, "fall_back", fall_back)
+    with capture_app(monkeypatch, [script]) as app:
+        camera_id = app.factory.camera_ids[0]
+        app.detect()
+        assert app.apply([auto(app, camera_id)]).status_code == 200
+        wait_ready_at(app, [camera_id], 30)
+        assert app.apply([auto(app, camera_id, framerate=60.0)]).status_code == 200
+        app.wait(lambda: fallback_items(app, camera_id), "the fall back writes rate_fallback")
+        wait_ready_at(app, [camera_id], 30)
+        assert restarts == [False], "the watch started the one fall back, with no restart"
+        assert opens(app, camera_id) == 3 and app.state(camera_id) == "ready"
+
+
 def test_t_req_32_a_failed_check_after_the_search_falls_the_group_back(monkeypatch):
     """T-REQ-32 (second case), 2.4 [B7, F2, Q10]: the camera keeps 60 fps at -7 in its search, then delivers 29.66 fps
     in the check of 10.2. The one fall back starts when the check fails; the camera runs at 30."""

@@ -59,7 +59,7 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     # windows-capture.md 7.6: a rescan when a camera is plugged in or out (Q1064); off Windows nothing registers
-    device_notifier = DeviceNotifier(lambda: get_or_create_camera_group_manager(app).device_changed())
+    device_notifier = DeviceNotifier(lambda removed: get_or_create_camera_group_manager(app).device_changed(removed))
     device_notifier.start()
 
     try:

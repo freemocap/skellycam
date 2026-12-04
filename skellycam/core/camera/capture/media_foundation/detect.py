@@ -143,8 +143,8 @@ def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: 
     """7.1: the Media Foundation cameras. A virtual camera is listed with `virtual=True`. With `modes` False,
     the device list only: no camera is activated, and no mode list is read (`modes_read` False). `known` (the last
     detection result): a camera of it with `modes_read` and the same USB link keeps its modes and is not activated
-    (7.6 item 6, Q1060). With `known`, a camera of `hold` is not activated, and a camera with no modes after the
-    detection has `needs_detect` (7.6 items 13, 14).
+    (7.6 item 6, Q1060). A camera of `hold` is not activated, also with no `known` (7.6 item 17). With `known`, a
+    camera with no modes after the detection has `needs_detect` (7.6 items 13, 14).
     Raises `CaptureFailure` (stage `detection`) after a hang, and `ValueError` when two devices have
     one `camera_id`."""
     # 7.6 item 6, review R1: a camera with a serial number has one link on each port; its speed tells a move
@@ -153,8 +153,7 @@ def detect_media_foundation_cameras(*, backend=None, modes: bool = True, known: 
     progress = {}
     try:
         kind, result = capture_bounded.in_child("detection", "the detection process", _detect_in_child,
-                                                (backend, modes, frozenset(read), frozenset(hold) if known is not None
-                                                 else frozenset()), limit_s=STEP_LIMIT_S,
+                                                (backend, modes, frozenset(read), frozenset(hold)), limit_s=STEP_LIMIT_S,
                                                 name="skellycam detection", times=progress)
     except CaptureFailure as failure:
         raise _hung_camera(failure, progress.get("alive"))
