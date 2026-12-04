@@ -16,7 +16,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   restructurings of decision 4 of [ADR-N2NH](entries/N2NH-index-limit-24000-no-shortened-rows-and-binding-specs.md).
 - **Phase 2 of the frame ring.** [ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md) accepts
   [`specs/frame-ring.md`](../specs/frame-ring.md). The step 2a tests (T-RING-01 to 33) in `skellycam/tests/frame_ring/`
-  use the API of [ADR-9G2W](entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) (`-m ring_slow`).
+  use the API of [ADR-9G2W](entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) (`-m ring_slow`, see `pyproject.toml`).
   - Open: the BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on
     2026-11-19 that the reader does not change in phase 2. A read that copies into a reader buffer waits for the
     first consumer of the BGR ring.
