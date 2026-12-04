@@ -249,6 +249,11 @@ const cameraList = {
         sidebarRef.current!.resize(size);
     },
 
+    /** T-REQ-129: what the collapse button of LeftSidePanelContent does for a collapsed sidebar (`expand()`). */
+    expand(): void {
+        sidebarRef.current!.expand();
+    },
+
     /** T-REQ-107: the interactive PromptTooltip at `left` px from the left edge, on its left side (as the prompts of
      * BasePanelLayout.tsx near the sidebar), in a root of its own. The close button removes it. */
     prompt(left: number): void {
