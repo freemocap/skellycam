@@ -93,30 +93,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   ([ADR-H2A0](entries/H2A0-decisions-of-the-user-on-the-certify-report-shape.md),
   [ADR-BW5M](entries/BW5M-decisions-of-the-user-on-the-two-verdicts-and-the-certify-test-set.md)). Spec 3.6 holds
   the shape of quick and full, the two verdicts, the fixes B1 and the commit (first in the build order of 3.6.7),
-  and the tests T-CERT-91 to 132.
-  - The name rule of Q596 waits for the contract owner to change the wording of rule 16 of section 6 of the
-    contract (the name of the list of known cameras, the fixed class texts, a name in any script). The relay
-    already keeps a name in any script (the answer of the contract owner).
-  - Not verified: the Windows hub flag on hardware (a Kiyo Pro on a USB 2 port), the Linux kernel release of
-    `bos_descriptors`, and each macOS method of 3.6.13. The trial `<label>:usb3-trial` at the end of a full run on
-    macOS and Linux reports each method (Q629); when its reports show if the camera request is safe, the user
-    decides whether it moves to the detection or goes.
-  - Later, not specified: an optional question to the person, "What make and model is this?".
-  - The sign-off checks `<label>:cycles`, `group:take-30`, `group:contention` and `group:open` (Q599, Q610), and
-    `group:restore-after-kill` when the product keeps the "before" values on disk (Q608, Q615; it can use the
-    restore file with a folder of its own run, ADR-HQE5).
-  - Q616: more certify runs on the test system calibrate the limit of `group:in-step` (one frame period today).
-  - The limits of 3.6.6 (`near_arrival_p5_ms` -50 ms, take rate limit 2 %) rest on two cameras and three runs; not
-    calibrated.
-  - A fault of the product: a log line prints the full path of the evidence file with the text of a
-    `FileNotFoundError`; the path can hold the user name. The kept logs are never sent (3.5.11).
-  - Gap review, Q624a to Q624m
-    ([ADR-493E](entries/493E-decisions-of-the-user-on-the-certify-check-drops-and-additions.md)): focus matters for
-    calibration boards, so `control:focus:sharpness` and `control:autofocus` come back when they have a pass rule
-    (Q624d). `group:preview-during-take` waits for the preview UI of step 4b.
-  - Named only, not specified: codec checks from the H.264 study (which encoders exist and work; per GPU model, the
-    stream limits of each hardware encoder with the sustained number and the CPU crossover; what the Electron UI
-    can decode). The user wants them in certify if the study finds answers.
+  and the tests T-CERT-91 to 132. The open points are in [`specs/certify.md`](../specs/certify.md) 3.6.14
+  (Q1177).
 - **Certify test lane** ([ADR-ZRA6](entries/ZRA6-choices-of-the-certify-test-lane.md),
   [ADR-CR85](entries/CR85-decisions-of-the-user-on-the-certify-test-lane.md)). Open:
   - Q821, for the self-check lane (Q48), test first: the product key `rate_luma_mean` (3.5.15 P5), and why certify
@@ -187,5 +165,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q1092 gap** ([ADR-60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md) item 9): a dismissed "Connecting..." box stays hidden when the state turns to "Service Unavailable". The user decides.
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
-- **Lane C** [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md): answers; plug test; [NV] 7.6 item 18; design review: watch restart in detect_lock
+- **Lane C** [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md): the user answers 13D4 and plugs a camera in and out.
+  The hung camera design is [ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md).
+  It is not verified that the removal link is the Media Foundation link (`specs/windows-capture.md` 7.6 item 18, [NV]). The certify check `system:camera-links` gives the result.
+  Follow-up (Q1173): today the fall-back watch restarts no camera ([ADR-15CJ](entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md)). To restart a camera safely, the watch must take the detection lock (`detect_lock`). A design review comes first.
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry` tests leave a `WorkerRegistry` running. The user decides on a fix.
