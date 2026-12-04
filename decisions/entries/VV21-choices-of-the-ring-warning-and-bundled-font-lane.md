@@ -37,7 +37,7 @@ sidebar width by a few pixels if a whole "Cam nn" no longer fits. The lane made 
    `skellycam-ui/public/licenses/Inter-OFL.txt`, so that each build has it in `dist/`.
 6. **The size.** The build gets 14 `.woff2` files, 710,640 bytes (694 KiB) in all. A page loads only the subsets
    that its text uses. The installer and the git repository get no other file from the package.
-7. **The test of no font host** is T-REQ-151, in the ui-browser suite: no file of the harness build names
+7. **The test of no font host** is T-REQ-157, in the ui-browser suite: no file of the harness build names
    `fonts.googleapis.com` or `fonts.gstatic.com`, the build has `.woff2` files, each face of Inter is `loaded`, and
    no resource entry of the page goes to a font host. The scan of the build is the proof that does not depend on the
    network of the test machine.
@@ -53,8 +53,10 @@ sidebar width by a few pixels if a whole "Cam nn" no longer fits. The lane made 
 
 ## Evidence
 
-- Failing first (2026-12-03, before the code): T-REQ-149 `ringNotClosedIds is not a function`; T-REQ-150 the warning
-  line empty; T-REQ-151 the built `renderer/assets/*.css` names a font host. After the code: all three pass.
+- Failing first (2026-12-03, before the code): T-REQ-155 `ringNotClosedIds is not a function`; T-REQ-156 the warning
+  line empty; T-REQ-157 the built `renderer/assets/*.css` names a font host. After the code: all three pass.
+  The failing-first run used three lower IDs. The lane gave the tests new IDs before the review, because the
+  branch `dom/hung-camera` already holds those IDs.
 - Size: the 14 `.woff2` files of `dist-player-harness` after `vite build -c vite.player-harness.config.ts`
   (Vite 8.3.8), 710,640 bytes.
 

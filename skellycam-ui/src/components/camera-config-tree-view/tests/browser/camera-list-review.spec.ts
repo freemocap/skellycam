@@ -1,7 +1,7 @@
 // ui-browser tests of the second UI review (specs/camera-requests.md 1.8, ADR-H6MG): T-REQ-105 (the header buttons
 // inside the sidebar and right-justified; the auto-set exposure icon), T-REQ-107 (the tooltips of the camera list in
 // the one layer, inside the window), T-REQ-108 (the drop-downs of the settings box), T-REQ-109 (the settings
-// button) and T-REQ-151 (the bundled font: no request to a font host). The harness page `camera-list` with fake
+// button) and T-REQ-157 (the bundled font: no request to a font host). The harness page `camera-list` with fake
 // cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -128,7 +128,7 @@ test('T-REQ-108 the harness page waits for its web font before a test starts', a
 
 const FONT_HOST = /fonts\.googleapis\.com|fonts\.gstatic\.com/;
 
-test('T-REQ-151 the app bundles the font Inter: no built file and no request of the page names a font host', async () => {
+test('T-REQ-157 the app bundles the font Inter: no built file and no request of the page names a font host', async () => {
     test.setTimeout(60_000);
     const built = path.dirname(path.dirname(HARNESS_MAIN));  // dist-player-harness, which the test run builds first
     const files = readdirSync(built, {recursive: true, encoding: 'utf8'}).map(f => path.join(built, f)).filter(f => statSync(f).isFile());

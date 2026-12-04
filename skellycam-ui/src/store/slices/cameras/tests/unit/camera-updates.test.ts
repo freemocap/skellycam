@@ -258,7 +258,7 @@ test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera u
     assert.ok(!('n' in (request ?? {})), 'the new camera does not open');
 });
 
-test('T-REQ-149: the cameras of the warning ring_not_closed of an apply answer go to the warning line', async () => {
+test('T-REQ-155: the cameras of the warning ring_not_closed of an apply answer go to the warning line', async () => {
     const { ringNotClosedIds } = await import('../../camera-updates.ts');
     assert.equal(ringNotClosedIds(undefined), null, 'an answer with no warnings list (an older server)');
     assert.equal(ringNotClosedIds([{ kind: 'camera_not_retried', camera_ids: ['a'] }]), null);

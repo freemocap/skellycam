@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150 and T-REQ-151
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-156 and T-REQ-157
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -231,7 +231,7 @@ const cameraList = {
     sentApplies(): {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}[] {
         return cameraList.applies.map(apply => apply.body);
     },
-    /** T-REQ-150: `warnings`, the warning items of the answer (`ring_not_closed`). */
+    /** T-REQ-156: `warnings`, the warning items of the answer (`ring_not_closed`). */
     releaseApply(i: number, status = 200, warnings: unknown[] = []): void {
         cameraList.applies[i].release(status, warnings);
     },

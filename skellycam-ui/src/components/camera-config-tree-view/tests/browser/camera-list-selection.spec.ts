@@ -346,7 +346,7 @@ test('T-REQ-115 one camera settings box at a time, between the row and the tile 
     });
 });
 
-test('T-REQ-150 an apply whose frame ring close failed shows the warning ring_not_closed in the warning line', async () => {
+test('T-REQ-156 an apply whose frame ring close failed shows the warning ring_not_closed in the warning line', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
