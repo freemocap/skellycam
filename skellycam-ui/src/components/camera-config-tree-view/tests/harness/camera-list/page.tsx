@@ -159,7 +159,7 @@ const cameraList = {
     releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number} = {}): void {
         cameraList.detects[i](change);
     },
-    holdApplies(options: {leaveOut?: string[]} = {}): void {
+    holdApplies(options: {leaveOut?: string[]; closeStatus?: number} = {}): void {
         const real = window.fetch.bind(window);
         window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
             if (String(input).split('?')[0].endsWith('/skellycam/camera/detect')) {
@@ -175,6 +175,8 @@ const cameraList = {
                 }));
             }
             if (String(input).endsWith('/skellycam/camera/group/close/all')) {
+                // T-REQ-156 (B): 500, as the server answers after a ring_not_closed (host-api.md 6); nothing closes
+                if (options.closeStatus === 500) return Promise.resolve(new Response('{"detail": "x"}', {status: 500, headers: {'Content-Type': 'application/json'}}));
                 cameraList.closedAll = true;
                 cameraList.closedFailures = {...(cameraList.server?.failures ?? {}), ...cameraList.unselectedFailures};
                 cameraList.server = {configs: {}, failures: {}};

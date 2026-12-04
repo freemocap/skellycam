@@ -90,7 +90,6 @@ function clearSelection(state: CamerasState): void {
     state.selectionWaitsForState = false;
     state.selectionAnswered = {};
     state.noSpareNote = null;
-    state.ringNote = null;
 }
 
 export const cameraSlice = createSlice({
@@ -333,6 +332,7 @@ export const cameraSlice = createSlice({
             // On websocket disconnect, reset to "not connected" so nothing goes stale.
             .addCase(serverDisconnected, (state) => {
                 clearSelection(state);
+                state.ringNote = null;  // not at a Close All: the memory is still held (1.8) [ADR-VV21]
                 state.deviceChanges = null;
                 state.detectedChanges = null;
                 state.deviceChangesSeen = null;

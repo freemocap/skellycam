@@ -138,6 +138,8 @@ test('T-REQ-157 the app bundles the font Inter: no built file and no request of 
         const faces = await page.evaluate(() => [...document.fonts].filter(face => /inter/i.test(face.family)).map(face => face.status));
         expect(faces.length, 'the faces of Inter').toBeGreaterThan(0);
         expect(faces.filter(status => status !== 'loaded'), JSON.stringify(faces)).toEqual([]);
+        const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+        expect(family, 'the text uses the bundled family first').toMatch(/^"?Inter Variable"?,/);
         const requests = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
         expect(requests.filter(url => FONT_HOST.test(url)), 'requests to a font host').toEqual([]);
     });

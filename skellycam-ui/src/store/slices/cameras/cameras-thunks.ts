@@ -166,9 +166,7 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         const { configs: all, failedIds } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
         await dispatch(closeCameras()).unwrap();
         const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
-        const reopened = await applyConfigs(all, getState().cameras.cameras, [], true);
-        // the warnings of the first answer stay: a ring that it did not close (ring_not_closed) [ADR-VV21]
-        return { ...reopened, warnings: [...(response.warnings ?? []), ...(reopened.warnings ?? [])], sentIds: Object.keys(all),
+        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true)), sentIds: Object.keys(all),
                  closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
     }
 );
