@@ -15,9 +15,6 @@ The recommendation with it: yes. The user then asked how wide the sidebar starts
 The answer of the user, word for word, 2026-12-03: "ok, so when the window is sized back up, once the sidebar can
 be over 160px, it shoud revert to being ~29% above that size".
 
-So the user did not keep the stay-at-minimum rule of
-[ADR-60YZ](60YZ-choices-of-the-boxes-and-camera-list-lane.md) item 7.
-
 Q1169, the question that the user saw, word for word:
 
 > Sidebar after the window grows back: I read your answer as "it returns to the share it had before it was forced

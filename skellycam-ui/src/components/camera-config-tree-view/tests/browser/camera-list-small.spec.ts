@@ -276,6 +276,15 @@ test('T-REQ-129 a small window forces the sidebar to its minimum; when the windo
         const collapsed = await width();
         if (collapsed >= SIDEBAR_MIN / 2) faults.push(`a drag to the left edge leaves the sidebar ${collapsed.toFixed(1)} px wide, not collapsed`);
         await shrinkAndGrow('collapsed', before => before);
+        // the window changes while the sidebar is collapsed, then the button expands it (to the minimum, 160 px at
+        // 1024 px): a shrink and a grow to a wider window give back that share (about 198 px), not the collapsed share
+        await size(1024, 900);
+        await page.evaluate(() => window['camera-list'].expand());
+        await page.waitForTimeout(150);
+        const expanded = await width(), e400 = await size(400, 600), e1280 = await size(1280, 900);
+        console.log(`expanded at 1024 px after a window change while collapsed: ${expanded.toFixed(1)} -> 400 px: ${e400.toFixed(1)} -> 1280 px: ${e1280.toFixed(1)} px`);
+        if (Math.abs(e400 - SIDEBAR_MIN) > 1) faults.push(`expanded at 1024 px: at 400 px the sidebar is ${e400.toFixed(1)} px, not its minimum ${SIDEBAR_MIN} px`);
+        if (e1280 < 1.15 * expanded) faults.push(`expanded at 1024 px to ${expanded.toFixed(1)} px, then 400 px and 1280 px: the sidebar is ${e1280.toFixed(1)} px, not the share of the expand (more than ${(1.15 * expanded).toFixed(1)} px)`);
         expect(faults, faults.join('\n')).toEqual([]);
     });
 });

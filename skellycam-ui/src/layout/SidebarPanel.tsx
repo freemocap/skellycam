@@ -30,9 +30,11 @@ function useMinSizePx(panelId: string, panel: RefObject<ImperativePanelHandle | 
             const next = Math.min(100, (px - fixed) / perPercent);
             // a size that is not the forced minimum (a drag, a collapse): that is the share now
             if (before.current !== null && Math.abs(size - last.current) > 0.05) before.current = null;
-            // the share gives less than the minimum: the library pins the panel to the minimum
-            if (next > size + 0.05) before.current ??= size;
-            else if (before.current !== null && next < last.current) {
+            // the share gives less than the minimum: the library pins the panel to the minimum; a collapsed panel stays
+            // collapsed, and its collapsed share is not a share to give back
+            if (next > size + 0.05) {
+                if (!panel.current?.isCollapsed()) before.current ??= size;
+            } else if (before.current !== null && next < last.current) {
                 // the window grew: the share of before, or the minimum while that share is still too small;
                 // without this the panel keeps the larger share of the minimum of the small window
                 pending.current = Math.max(before.current, next);
