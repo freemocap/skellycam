@@ -436,12 +436,32 @@ test('T-REQ-158 (B) the close of a reopen answers 500 and the group stays: nothi
     await withPage(async page => {
         await reopenAfterRingSetup(page, false);
         await page.waitForTimeout(300);
+        expect((await sent(page)).length, 'no reopen before a live state').toBe(2);
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1']));  // a live state after the close: a camera is still open
+        await page.waitForTimeout(500);
+        expect((await sent(page)).length, 'no reopen after the live state with a group').toBe(2);
         await idle(page);
         await page.waitForTimeout(500);
         expect((await sent(page)).length, 'no reopen').toBe(2);
         await expect(page.locator('.camera-config-sidebar-panel p[role="alert"]'))
             .toContainText('cam1: the camera process still runs after a kill');
+    });
+});
+
+test('T-REQ-158 (C) the live state before the close already shows no group and no live state comes after it: nothing opens', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies({leaveOut: ['cam3'], closeStatus: 500}));
+        await page.evaluate(() => window['camera-list'].noGroup(0, 0));  // the only live state: no group, before the close
+        await page.getByText('Connect Cameras', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));  // cam3 left out: close all, answered 500
+        await page.waitForTimeout(3500);  // longer than the 3 s wait of the reopen
+        expect((await sent(page)).length, 'no reopen: the live state from before the close does not count').toBe(1);
+        await expect(page.locator('.camera-config-sidebar-panel p[role="alert"]'), 'the close error shows')
+            .toContainText('cam1: the camera process still runs after a kill');
+        await idle(page);
     });
 });
 
