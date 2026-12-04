@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-156 and T-REQ-157
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 and T-REQ-157
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -152,11 +152,11 @@ const cameraList = {
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
     closedFailures: {} as Record<string, unknown>,
-    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number}) => void)[],
+    detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean; hung?: boolean}[]; drop?: string[]; status?: number}) => void)[],
     detectUrls: [] as string[],
-    /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`; T-REQ-148: `status`
+    /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`; T-REQ-150: `hung`; T-REQ-148: `status`
      * other than 200 refuses it (409: a recording runs on the server). */
-    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean}[]; drop?: string[]; status?: number} = {}): void {
+    releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean; hung?: boolean}[]; drop?: string[]; status?: number} = {}): void {
         cameraList.detects[i](change);
     },
     holdApplies(options: {leaveOut?: string[]; closeStatus?: number} = {}): void {
@@ -170,7 +170,7 @@ const cameraList = {
                     const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
-                    })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect)}))];
+                    })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect), hung: Boolean(c.hung)}))];
                     resolve(new Response(JSON.stringify({cameras}), {status: 200, headers: {'Content-Type': 'application/json'}}));
                 }));
             }

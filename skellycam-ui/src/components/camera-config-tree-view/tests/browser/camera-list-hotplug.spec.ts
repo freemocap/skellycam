@@ -2,8 +2,8 @@
 // Q1061, Q1062 of ADR-H6MG, choices of ADR-13D4): T-REQ-142 (one rescan for each new count, new cameras unticked while
 // cameras are open, a gone camera closed), T-REQ-143 (no rescan during a recording, one after it), T-REQ-144 (the
 // rescan waits for a Detect and an apply that run), T-REQ-145 (a dead camera that comes back stays failed at a tick)
-// T-REQ-146 (a change made while no UI was connected) and T-REQ-148 (a rescan refused with 409 at the start of a
-// recording runs after the stop). The harness page `camera-list`: the live state carries
+// T-REQ-146 (a change made while no UI was connected), T-REQ-148 (a rescan refused with 409 at the start of a
+// recording runs after the stop), T-REQ-150, T-REQ-151 and T-REQ-153 (a hung camera, ADR-BFP7). The harness page `camera-list`: the live state carries
 // `device_changes` and `detected_changes`; the detect and apply routes answer only when the test releases them.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -217,5 +217,98 @@ test('T-REQ-148 a rescan refused with 409 while a recording starts runs once aft
         await page.evaluate(() => window['camera-list'].releaseDetect(3));
         await page.waitForTimeout(500);
         expect((await detects(page)).length, 'exactly one rescan after the stop').toBe(4);
+    });
+});
+
+const HUNG = 'This camera stopped responding. Unplug it and plug it in again, or restart SkellyCam.';
+const NOT_READ = 'Click Detect new cameras to read its modes.';
+
+test('T-REQ-150 a rescan with a hung camera answers the other new cameras; the hung row cannot be ticked', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 0, detectedChanges: 0}), OPEN);
+        await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 1, detectedChanges: 0}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0, {add: [
+            {id: 'cam3', index: 3, name: 'Hung Camera', needsDetect: true, hung: true},
+            {id: 'cam4', index: 4, name: 'Other Camera'}]}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(5);
+        await expect(page.getByRole('alert'), 'Q1155: no error line').toHaveCount(0);
+        await expect(row(page, 3)).toContainText(HUNG);
+        await expect(row(page, 3), 'Q1159: a Detect does not read it').not.toContainText(NOT_READ);
+        await expect(box(page, 3)).toBeDisabled();
+        await expect(box(page, 3)).not.toBeChecked();
+        await expect(box(page, 3)).toHaveAttribute('title', HUNG);
+        await box(page, 3).click({force: true});
+        await page.waitForTimeout(400);
+        expect(await sent(page), 'Q1160: a click sends nothing').toEqual([]);
+        await box(page, 4).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect(opens((await sent(page))[0])).toEqual({cam4: true});
+    });
+});
+
+test('T-REQ-151 with no group, a hung camera is not connected, and it comes back unticked as a row that needs Detect', async () => {
+    test.setTimeout(90_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 2, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(() => window['camera-list'].noGroup(0, 0));
+        await page.evaluate(() => {  // the stored settings tick camera 3
+            const stored = JSON.parse(localStorage.getItem('skellycam-camera-settings') ?? '{}');
+            localStorage.setItem('skellycam-camera-settings', JSON.stringify({...stored, cam2: {selected: true, desiredConfig: {}}}));
+        });
+        await page.getByRole('button', {name: 'Detect new cameras'}).click();
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0, {add: [{id: 'cam2', index: 2, name: 'HD Pro Webcam C920', hung: true}]}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(3);
+        await expect(box(page, 0)).toBeChecked();
+        await expect(box(page, 1)).toBeChecked();
+        await expect(box(page, 2), 'Q1160: unticked over the stored tick').not.toBeChecked();
+        await expect(box(page, 2)).toBeDisabled();
+        await expect(row(page, 2)).toContainText(HUNG);
+        await page.getByText('Connect Cameras', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect(opens((await sent(page))[0]).cam2, 'Connect does not select camera 3').not.toBe(true);
+        await page.evaluate(() => window['camera-list'].releaseApply(0, 500));  // no group, so Connect stays
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+
+        await page.evaluate(() => window['camera-list'].noGroup(1, 0));
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseDetect(1, {drop: ['cam2']}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(2);
+        await page.evaluate(() => window['camera-list'].noGroup(2, 1));
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await page.evaluate(() => window['camera-list'].releaseDetect(2, {add: [{id: 'cam2', index: 2, name: 'HD Pro Webcam C920', needsDetect: true}]}));
+        await expect(page.locator('.camera-item-row')).toHaveCount(3);
+        await expect(row(page, 2)).toContainText(NOT_READ);
+        await expect(row(page, 2), 'Q1161: an ordinary row after it came back').not.toContainText(HUNG);
+        await expect(box(page, 2)).toBeEnabled();
+        await expect(box(page, 2), 'K9S3 8: no default tick for a row whose modes were not read').not.toBeChecked();
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await page.getByText('Connect Cameras', {exact: true}).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
+        expect(opens((await sent(page))[1]).cam2, 'a second Connect does not select camera 3').not.toBe(true);
+    });
+});
+
+test('T-REQ-153 the Detect button says that the user started it; the rescan does not', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 2, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(() => window['camera-list'].noGroup(0, 0));
+        await page.getByRole('button', {name: 'Detect new cameras'}).click();
+        await expect.poll(async () => (await detects(page)).length).toBe(1);
+        expect((await detects(page))[0], 'a click reads a released camera (7.6 item 17)').toContain('user_act=true');
+        await page.evaluate(() => window['camera-list'].releaseDetect(0));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await page.evaluate(() => window['camera-list'].noGroup(1, 0));
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        expect((await detects(page))[1]).toContain('new_only=true');
+        expect((await detects(page))[1], 'the rescan is automatic').not.toContain('user_act');
+        await page.evaluate(() => window['camera-list'].releaseDetect(1));
     });
 });

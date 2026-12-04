@@ -1,3 +1,4 @@
+import { AUTO_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect } from "react";
 import { CameraConfigTreeViewHeader } from "./CameraConfigTreeViewHeader";
 import { CameraGroupTreeItem } from "./CameraGroupTreeItem";
@@ -32,7 +33,7 @@ export const CameraConfigTreeView: React.FC = () => {
 
     useEffect(() => {
         if (isConnected && cameras.length === 0) {
-            dispatch(detectCameras({ filterVirtual: true }));
+            dispatch(detectCameras(AUTO_DETECT));
         }
     }, [isConnected, cameras.length, dispatch]);
 
