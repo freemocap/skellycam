@@ -112,6 +112,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [W5TP](entries/W5TP-choices-of-the-ring-close-ui-lane.md) | Ring close UI: after a close error the reopen needs a live state with no group (3 s); close `detail` in the error line; button usable; ring note only adds | `skellycam_ui` | proposed |
 | [86M0](entries/86M0-choices-of-the-review-6-timeline-lane.md) | `test_review_6` timeline: printed in `finally`, loop steps through `cause`, a watch with one sleep that dumps all stacks after 1.5 s | none | proposed |
 | [X6JW](entries/X6JW-choices-of-the-close-dict-order-lane.md) | Choices of the Q1176 lane: `_stop_decode` after `source.close`, inside `if not hung`; no bound on `DecodeStage.stop`; the order tests T-UNX-111, T-UNX-112 | none | proposed |
+| [PAV9](entries/PAV9-choices-of-the-session-exit-lane.md) | Choices of the Q1200 lane: a real session child case in T-CERT-103; the fix line after `configure_logging`; the 2.1 bullet | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

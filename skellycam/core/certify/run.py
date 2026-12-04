@@ -307,6 +307,8 @@ def _session_child(events, acks, units, work, level, unix, source_factory) -> No
     from skellycam import LOG_LEVEL
     # as a camera process does (managed_worker.py): the custom levels, and the log queue of the logs topic
     configure_logging(LOG_LEVEL, ws_queue=create_websocket_log_queue(), use_file_handler=False)
+    # recorder.md 9.1 item 1: nothing reads this queue in the session child; no exit waits for its feeder thread
+    create_websocket_log_queue().cancel_join_thread()
     error = None
     registry = None
     try:
