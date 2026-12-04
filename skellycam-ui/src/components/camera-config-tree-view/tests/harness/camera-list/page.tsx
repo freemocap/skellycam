@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 and T-REQ-157
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 to T-REQ-159
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -159,7 +159,10 @@ const cameraList = {
     releaseDetect(i: number, change: {add?: {id: string; index: number; name: string; needsDetect?: boolean; hung?: boolean}[]; drop?: string[]; status?: number} = {}): void {
         cameraList.detects[i](change);
     },
-    holdApplies(options: {leaveOut?: string[]; closeStatus?: number} = {}): void {
+    /** `closeStatus` 500: Close All answers 500 and the group stays, as after a camera that did not close (host-api.md 6);
+     * with `closeLeaves` the group goes first and a live state with no group comes before the answer, as after a close
+     * whose only failure is a ring (T-REQ-158). */
+    holdApplies(options: {leaveOut?: string[]; closeStatus?: number; closeLeaves?: boolean} = {}): void {
         const real = window.fetch.bind(window);
         window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
             if (String(input).split('?')[0].endsWith('/skellycam/camera/detect')) {
@@ -175,12 +178,20 @@ const cameraList = {
                 }));
             }
             if (String(input).endsWith('/skellycam/camera/group/close/all')) {
-                // T-REQ-156 (B): 500, as the server answers after a ring_not_closed (host-api.md 6); nothing closes
-                if (options.closeStatus === 500) return Promise.resolve(new Response('{"detail": "x"}', {status: 500, headers: {'Content-Type': 'application/json'}}));
+                // T-REQ-156 (B), T-REQ-158, T-REQ-159: 500 with the text of the server; nothing closes, except with closeLeaves
+                if (options.closeStatus === 500 && !options.closeLeaves) {
+                    const detail = 'camera group g: Camera group g: cam1: the camera process still runs after a kill';
+                    return Promise.resolve(new Response(JSON.stringify({detail}), {status: 500, headers: {'Content-Type': 'application/json'}}));
+                }
                 cameraList.closedAll = true;
                 cameraList.closedFailures = {...(cameraList.server?.failures ?? {}), ...cameraList.unselectedFailures};
                 cameraList.server = {configs: {}, failures: {}};
                 cameraList.unselectedFailures = {};
+                if (options.closeLeaves) {
+                    store.dispatch(serverStateReceived({message_type: 'app_state', server_pid: 1, state: {camera_groups: {}}} as unknown as AppStateMessage));
+                    const detail = "camera group g: rings did not close: {'cam2': 'OSError: x'}";
+                    return Promise.resolve(new Response(JSON.stringify({detail}), {status: 500, headers: {'Content-Type': 'application/json'}}));
+                }
                 return Promise.resolve(new Response('{}', {status: 200, headers: {'Content-Type': 'application/json'}}));
             }
             if (!String(input).endsWith('/skellycam/camera/group/apply')) return real(input, init);

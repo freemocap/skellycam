@@ -240,7 +240,9 @@ export const cameraSlice = createSlice({
                 sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
                 // Q1055: no spare place, each camera reopened; the server keeps the failed ones failed (Q1078)
                 if (kind === 'select') state.noSpareNote = action.payload.reopenedAll ? action.payload.failedIds ?? [] : null;
-                state.ringNote = ringNotClosedIds(action.payload.warnings);  // each answer replaces it (1.8) [ADR-VV21]
+                // 1.8: an answer adds its cameras; none clears them (only a lost server) [U Q1174] [ADR-W5TP]
+                const ring = ringNotClosedIds(action.payload.warnings);
+                if (ring) state.ringNote = [...new Set([...(state.ringNote ?? []), ...ring])];
                 const autoSent = sentIds.some(id => (configs[id] as CameraConfig | undefined)?.exposure_mode === 'AUTO');
                 state.rateChecking = rateCheckingAtResponse(state.rateChecking, autoSent, anyBusy(state));
                 const after = statusesAfterApply(state.cameras, configs, failures, sentIds);
@@ -275,6 +277,9 @@ export const cameraSlice = createSlice({
             })
             .addCase(closeCameras.pending, (state) => {
                 state.closeCount += 1;
+            })
+            .addCase(closeCameras.rejected, (state, action) => {
+                state.error = action.error.message || 'Failed to close cameras';  // 1.8 [U Q1174]
             })
             .addCase(closeCameras.fulfilled, (state) => {
                 clearSelection(state);
