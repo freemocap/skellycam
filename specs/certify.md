@@ -787,7 +787,7 @@ allows a local unit id [C 6, commit `cf9c7a2`]; skellycam does not use that perm
 - **What the person sees [U Q627, MEE1 26].** The text of the app that offers the logs tells what they hold: "These files can
   hold the names of folders on this computer, which can hold your user name, and the ids of your cameras. Read
   them before you send them." A product log line prints the full path of the evidence file with the text of a
-  `FileNotFoundError` [M review pass 2 of 2026-11-23]. That line is a product fault (open work).
+  `FileNotFoundError` [M review pass 2 of 2026-11-23]. That line is a product fault (3.6.14).
 - **The one line in the report.** `details.logs_kept`: an integer, the count of files in the folder
   at the end of the run (0 with none). It holds no path and no file name.
 - The folder is the own store of skellycam [C 2.5], as `camera_checks.json` is. It is no item of
@@ -1449,7 +1449,7 @@ except where a mark says so.
    9.1). It then applies `cameras`, and it reads the modes only of the selected cameras. The labels of the plan
    and of the run come from the same list, so a caller leaves a camera out by its label from
    `certify_plan(...)`. The product detection needs a way to read the modes of a part of the devices [NV].
-10. **The product log line with a path** (3.5.11): a fault of the product, open work.
+10. **The product log line with a path** (3.5.11): a fault of the product (3.6.14).
 
 The product decisions of the user of 2026-11-23 that certify reads: the restore record of the camera settings is
 kept on disk, so a restore survives a kill of the server [U Q608] (a later fix round; the rule of
@@ -1852,7 +1852,7 @@ on 2026-11-23 [U Q612 to Q618]. Each check below is not built, except where it s
   else from the arrival times (`spread_source` `sample` or `arrival`). It is `record-only` for now: it fails
   nothing and is in no gate. Its limit stands in `details.limits` (`in_step_ms`, one frame period, not
   calibrated). It is in quick and in full, from the take, at no cost [U Q627, MEE1 24]. More runs on the test system calibrate
-  the limit (open work).
+  the limit (3.6.14).
 - **60 fps [U Q617].** `<label>:exposure:<w>x<h>@60`, `<label>:auto-exposure:searched:<w>x<h>@60` and
   `<label>:auto-exposure:holds-rate:<w>x<h>@60` are removed (5.3, 8.2). `<label>:rate:<w>x<h>@60` stays.
 - **The long take [U Q618].** A take of 5 minutes is an option of full, not part of the default run: the package
@@ -1879,7 +1879,7 @@ the agent are in [ADR-DBF8](../decisions/entries/DBF8-choices-of-the-certify-nam
   `details.cameras[]`: `white_balance`, `white_balance_auto` and `power_line` (the native values, or `null`)
   [U Q627, DBF8 1: the key names].
 - (d) `control:focus:sharpness` and `control:autofocus` are dropped until a pass rule exists. Focus matters for
-  calibration boards, so they come back with a pass rule (open work).
+  calibration boards, so they come back with a pass rule (3.6.14).
 - (e) `<label>:timings` merges into `<label>:cycles` and `details.steps`: `cycles` gets `open_ms_p50`,
   `open_ms_max`, `first_frame_ms_max` and `close_ms_max` over its opens.
 - (f) The scale self-check runs at two points, 3 and 12 cameras: `self:scale-3` and `self:scale-12` replace
@@ -2052,6 +2052,39 @@ controller. The effect that matters, cameras that lose frames or fail to open wh
 measured by `group:contention` and `group:open` with the real modes (Q599). A separate throughput test would
 stream each camera at each mode, cost minutes, and add opens, which is the main cause of a wedge. A summed
 bandwidth figure for each controller can come later from the same inventory facts, beside `group:contention`.
+
+#### 3.6.14 Open points of the report shape [U Q596, Q599, Q608, Q610, Q615, Q616, Q624, Q629]
+
+Decided on 2026-11-23, not built. The open work of the root log points here
+([ADR-H2A0](../decisions/entries/H2A0-decisions-of-the-user-on-the-certify-report-shape.md),
+[ADR-BW5M](../decisions/entries/BW5M-decisions-of-the-user-on-the-two-verdicts-and-the-certify-test-set.md)).
+A point that another section of this spec already states has a pointer here, and no second statement.
+
+- **The name rule of Q596 waits for the contract owner.** The name rule waits until the contract owner changes the
+  wording of rule 16 of section 6 of the contract: the name of the list of known cameras, the fixed class texts,
+  and a name in any script. The relay already keeps a name in any script (the answer of the contract owner, 9.4).
+- **Not verified [NV].** The Windows hub flag on hardware (a Kiyo Pro on a USB 2 port), the Linux kernel release of
+  `bos_descriptors`, and each macOS method of 3.6.13. The trial `<label>:usb3-trial` at the end of a full run on
+  macOS and Linux reports each method (Q629, 3.6.13). When the reports show that the camera request is safe or not safe, the user
+  decides whether it moves to the detection or goes (3.6.13, "Its future").
+- **Later, not specified.** An optional question to the person, "What make and model is this?" (9.4).
+- **The sign-off checks.** The checks `<label>:cycles`, `group:take-30`, `group:contention` and
+  `group:open` are not built (Q599, Q610, 3.6.4). The check `group:restore-after-kill` is not built. It needs the
+  product to keep the "before" values on disk (Q608, Q615, 3.6.11, 8.3). It can use the restore file with a folder of its own run
+  ([ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md)).
+- **Q616.** More certify runs on the test system calibrate the limit of `group:in-step`. Today the limit is one
+  frame period (3.6.3, 3.6.11).
+- **The limits of 3.6.6 are not calibrated.** `near_arrival_p5_ms` is -50 ms. The take rate limits are in 3.6.6 item 6. They
+  rest on two cameras and three runs.
+- **A fault of the product.** A log line of the product prints the full path of the evidence file when a
+  `FileNotFoundError` occurs. The path can hold the user name. The kept logs are never sent (3.5.11).
+- **Gap review, Q624a to Q624m**
+  ([ADR-493E](../decisions/entries/493E-decisions-of-the-user-on-the-certify-check-drops-and-additions.md)). Focus
+  matters for calibration boards, so `control:focus:sharpness` and `control:autofocus` come back when they have a
+  pass rule (Q624d, 3.6.12). `group:preview-during-take` waits for the preview UI of step 4b (3.6.12).
+- **Named only, not specified.** Codec checks from the H.264 study: which encoders exist and work; per GPU model,
+  the stream limits of each hardware encoder with the sustained number and the CPU crossover; what the Electron UI
+  can decode. The user wants them in certify if the study finds answers.
 
 ## 4. Level `quick`
 
@@ -2767,7 +2800,7 @@ When the filter gives `Camera vvvv:pppp`, `name_usb` is `null`. A name of a pers
 [C 4.1]. The firmware text of a USB camera rarely holds such a name, and a camera with no USB id never has its
 text copied. Rule 16 of the contract says today that the package takes the name from the model string of the
 device; the contract owner decides a change of its wording for the list name, the fixed class texts and any
-script (open work).
+script (3.6.14).
 
 **The list of known cameras [U Q596; the path and the form are A; the seed list is U Q627, DBF8 10].** One small data file in the
 package:
@@ -2788,7 +2821,7 @@ package:
   generic id gets the name of rule 3. A pass of one camera with a shared generic id never proves that another
   camera with the same id works.
 - A maintainer adds an entry in a pull request, for example from a reviewed report.
-- Later work, not in this spec: an optional question to the person, "What make and model is this?" (open work).
+- Later work, not in this spec: an optional question to the person, "What make and model is this?" (3.6.14).
 - The local record (2.5) keys a camera with no USB id by its raw OS display name, not by `Camera (no USB id)`.
   The record never leaves the system.
 
