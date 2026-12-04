@@ -51,8 +51,8 @@ not necessary (skellycertify `report-format.md` 7.1).
 
 ## Consequences
 
-- Until the contract has the wording of Q1181, rule 1 does not agree with the letter of contract 2.5 ("The
-  function must not need git at run time"). freemocap and skellytracker read git in a checkout already.
+- The contract has the wording of Q1181 in section 2.5 since skellycertify `661a25a` (format 1.10.0).
+  freemocap and skellytracker read git in a checkout already.
 - A tester must run a pushed commit: a local commit is not public.
 
 ## Open work

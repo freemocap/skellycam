@@ -47,6 +47,17 @@ def fake_quick_sync_rate(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def installed_with_no_build_file(monkeypatch, tmp_path_factory):
+    """3.5.16 "The tests": no certify test reads git in the real work tree. Each test gets an installed package
+    with no build file (no `.git` beside the package folder): `null` values and `build-file`. A test asks for git
+    with its own `BUILD_INFO`. The fixture gives the real path."""
+    run = importlib.import_module("skellycam.core.certify.run")
+    real = run.BUILD_INFO
+    monkeypatch.setattr(run, "BUILD_INFO", tmp_path_factory.mktemp("installed") / "skellycam" / "build_info.json")
+    return real
+
+
+@pytest.fixture(autouse=True)
 def fake_camera_links(monkeypatch):
     notify = importlib.import_module("skellycam.core.device_detection.device_notifications")
     real = notify.interface_links

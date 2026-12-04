@@ -12,8 +12,7 @@ accepts it.
    `rev-parse --show-prefix HEAD`; `ls-files -v` (listing); `diff HEAD --raw --numstat` (changes); `ls-files` of
    the ignored files in the code roots and of the importable files in the root.
 2. **The listing replaces `git status`** and is the call of Q1199: `ls-files -v` gives untracked (`?`), unmerged
-   (`M`) and marked (lower case, `S`) files. Calls 2 and 4 use `--exclude-per-directory=.gitignore`: personal
-   ignore files do not apply (the owner answers Q1201).
+   (`M`) and marked (lower case, `S`) files. Calls 2 and 4 use `--exclude-per-directory=.gitignore` (Q1201).
 3. **The comparison of Q1194**: `diff HEAD --raw --numstat -z --no-abbrev` with `diff.autoRefreshIndex=false`. A
    path counts only with a `--numstat` record. Mode-only (Q1198): status `M`, two different modes of `100644` and
    `100755`, and `0 0` or equal non-zero ids.
@@ -44,6 +43,8 @@ accepts it.
 18. **Full clone** in the tester steps.
 19. **Test isolation**: an autouse fixture in `skellycam/tests/certify/conftest.py` points `run.BUILD_INFO` to a
     temporary folder with no `.git`.
+20. **`code` of `[repo]`**: a path that matches it is class A, also under `allowed`. T-CERT-215 checks that the
+    product imports and names no allowed folder.
 
 ## Reason
 
@@ -54,7 +55,7 @@ Each item is the smallest rule that meets the decisions of
 with the two new decisions. Item 5: a child of git keeps a pipe open, so a timeout on the pipes does not hold.
 Item 7: the session child imports the files on the disk at the run, so a cached value can be wrong. Item 9: a
 tracked rule file is missing or broken only after a change. Item 10: a change of `[repo]` changes what "clean"
-means (Q1193). Item 19: `BUILD_INFO` points into the real checkout, and only three tests patch it.
+means (Q1193). Item 19: `BUILD_INFO` points into the real checkout, and only three tests patch it. Item 20: the contract owner asked for class B as a condition.
 
 ## Evidence
 
