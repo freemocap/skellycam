@@ -99,9 +99,8 @@ def test_t_unx_70_the_opencv_dict(monkeypatch):
 def final_dict(app, camera_id, stop, close_marked=True):
     """Stop the camera (a stall), wait until it is `dead` and return its close dict: the first dict with `fail_code`
     `stalled` and `t_close_ms` set. The fake source sets `t_close_ms` only in its close. The failure dict comes
-    first; the decode stage still runs then, so it can miss a decode. The loop builds the close dict before it stops
-    the decode stage, so the close dict too can miss a decode (found by reading the code, never observed).
-    The OpenCV source sets no `t_close_ms` (`close_marked=False`): this returns the first `stalled` dict."""
+    first; the decode stage still runs then, so it can miss a decode. The loop stops the decode stage before it builds
+    the close dict (Q1176, ADR-0TSX; T-UNX-111), so the close dict holds each decode. The OpenCV source sets no `t_close_ms` (`close_marked=False`): this returns the first `stalled` dict."""
     stop()
     app.wait_state(camera_id, "dead")
     app.wait(lambda: app.group.diagnostics(camera_id).get("fail_code") == "stalled" and (

@@ -1116,6 +1116,7 @@ class CameraLoop:
                         hung = failure.hung
                     self._retire("source")
                     if not hung:
+                        self._stop_decode()  # Q1176 [0TSX]: the close dict holds the last decode
                         self._publish_diagnostics()  # at the close
                         self._flush_diagnostics()
             if self.end_state:
@@ -1131,12 +1132,15 @@ class CameraLoop:
             self.status.closed.value = True
             logger.debug(f"Camera {self.camera_id} loop ended")
 
-    def _close_rings(self) -> None:
+    def _stop_decode(self) -> None:
         if self.decode_stage is not None:
             self.decode_stage.stop()
             self.decoded_closed += self.decode_stage.decoded
-            self.decode_stage = None
+            self.decode_stage = None  # a second call does not stop or count the stage again
             self._retire("decode")
+
+    def _close_rings(self) -> None:
+        self._stop_decode()  # the decode thread is the only writer of the BGR ring: it ends first
         if self.bgr_ring_writer is not None:
             self.bgr_ring_writer.close()
             self.bgr_ring_writer = None
