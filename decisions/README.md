@@ -111,7 +111,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [8QBW](entries/8QBW-choices-of-the-t-unx-71-lane.md) | T-UNX-71: the harness reads the close dict; the OpenCV source keeps the failure dict; a forced-order test; Q1176 answered in 0TSX | none | proposed |
 | [86M0](entries/86M0-choices-of-the-review-6-timeline-lane.md) | `test_review_6` timeline: printed in `finally`, loop steps through `cause`, a watch with one sleep that dumps all stacks after 1.5 s | none | proposed |
 | [X6JW](entries/X6JW-choices-of-the-close-dict-order-lane.md) | Choices of the Q1176 lane: `_stop_decode` after `source.close`, inside `if not hung`; no bound on `DecodeStage.stop`; the order tests T-UNX-111, T-UNX-112 | none | proposed |
-| [QW2Z](entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md) | Git identity and tree rule spec: three calls, one 10 s limit, `details.tree_read`, `"S.R"` rule version | `certify` | proposed |
+| [QW2Z](entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md) | Git identity and tree rule spec: four calls, one 10 s limit, `details.tree_read`, `"S.R"` rule version | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

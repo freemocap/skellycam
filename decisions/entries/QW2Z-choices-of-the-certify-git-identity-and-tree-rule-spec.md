@@ -1,77 +1,83 @@
 # QW2Z — Choices of the certify git identity and tree rule spec: calls, limits, fields, rule file, tests
 
-**Status:** proposed, 2026-12-04 (agent of the spec lane `dom/certify-identity`; the user did not decide these
-choices).
+**Status:** proposed, 2026-12-04 (agent of the spec lane `dom/certify-identity`, with the fixes of the
+independent design review; the user did not decide these choices).
 
 ## Decision
 
-[`specs/certify.md`](../../specs/certify.md) 3.5.16 marks each item with [P]. Each item is a question; "yes"
+[`specs/certify.md`](../../specs/certify.md) 3.5.16 and 9.3 mark each item with [P]. Each item is a question; "yes"
 accepts it.
 
-1. **Calls.** Three read-only calls: `rev-parse --show-prefix HEAD`, then `status` and `ls-files` with the flags of
-   3.5.16, each with `--no-optional-locks`.
-2. **Time.** At run time the three calls share one deadline of 10 s. The build keeps 60 s for each call.
-3. **No answer.** Each failure of git makes `commit`, `tree_modified` and `tree_rule` all `null`, also when call 1
-   gave a commit.
-4. **No `safe.directory` override.** A refused folder gives no answer.
-5. **Environment.** Certify removes `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY` and
-   `GIT_COMMON_DIR` from the environment of git.
-6. **No cache.** Certify reads git one time for each report.
-7. **`details.tree_read`.** One word: `build-file`, `git`, `no-git`, `git-failed`, `git-timed-out`, `not-top`. No
-   new check row: `package` and this word give the facts of the other systems.
-8. **The rule file is always class A**, also when it allows itself. With no valid rule file, `tree_modified` is
-   true and `tree_rule` is `null` (call 3 has no code roots then).
-9. **Version form.** `tree_rule` is `"<version of [shared]>.<version of [repo]>"`. `version` of `[repo]` grows by 1
-   with each change of `[repo]`, by an entry of this log.
-10. **Place of the field.** `details.tree_rule` until the contract defines `package.tree_rule` (contract 5.5 does
-    not let a writer add a field). Then `package.tree_rule`.
-11. **Mode bits never count** (`-c core.fileMode=false`). The words of the user for Q1188 do not speak about them.
-12. **`[repo]` of skellycam.** `code_roots` `skellycam/` and `shared/`; `allowed` and `ignored_in_code` lists; the
-    build file is an item of `ignored_in_code` (no own key).
-13. **Shared list.** One `allowed` list: the old groups noise, editor, docs, decisions and CI of the design;
-    `ignored_in_code` holds `**/__pycache__/**` and `**/*.log`.
-14. **Cases file.** `certify-tree-rule-cases.toml` in the source root, with the 27 cases of 3.5.16 and the code
-    root `pkg/`.
-15. **Code places.** `skellycam/core/certify/source_tree.py` with `judge(status, ignored, rule)`; the tool has its
-    own `judge` in `tools/build_info.py`.
-16. **Old build files.** A build file with only `commit` and `tree_modified` stays valid, with `tree_rule` `null`.
-17. **Full clone.** The tester steps ask for a full clone, not a partial clone.
-18. **Public repository.** Should a commit of `freemocap/skellycam` also count as public? Recommendation: yes,
-    because each commit there is public; the contract owner writes it.
+1. **Four calls**, each starting `git --no-optional-locks --no-replace-objects -c core.fsmonitor=false`:
+   `rev-parse --show-prefix HEAD`; `ls-files -v` (listing); `diff HEAD --raw --numstat` (changes); `ls-files` of
+   the ignored files in the code roots and of the importable files in the root.
+2. **The listing replaces `git status`.** `ls-files -v -z --cached --others --exclude-standard` gives the untracked
+   files (`?`), the unmerged entries (`M`) and the marked files (lower case, `S`) in one call: it is the call of
+   Q1199.
+3. **The comparison of Q1194**: `diff HEAD --raw --numstat -z` with `-c diff.autoRefreshIndex=false`. A path
+   counts only with a `--numstat` record; `0 0` with the status `M` is a mode-only change and does not count.
+4. **Importable root files**: call 4 also takes `*.py`, `*.pyc`, `*.pyd`, `*.so` and `*/__init__.py` of the root;
+   no `.pth`.
+5. **Start and kill.** `Popen` with `stdout` and `stderr` in temporary files; one deadline of 10 s for the four
+   calls; at the deadline, kill the process tree with `psutil`. A module list `GIT` (default `["git"]`) is the
+   seam of T-CERT-209.
+6. **Environment.** Remove each `GIT_` variable except `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and
+   `GIT_CONFIG_NOSYSTEM`; set `GIT_TERMINAL_PROMPT=0`.
+7. **No cache, and the bound.** Read git one time for each report, outside the budget, at most 11 s more on the
+   bound of 9.3; no read after a cancel or an abandon (`skipped`).
+8. **The words of `details.tree_read`**: `build-file`, `git`, `no-git`, `git-failed`, `git-timed-out`,
+   `not-top`, `skipped`. No new check row.
+9. **The rule file is always class A.** With no valid rule file, `tree_modified` is true and `tree_rule` is
+   `null`.
+10. **Version form** `"<shared>.<repo>"`; `version` of `[repo]` grows by 1 with each change of `[repo]`.
+11. **Place of the field**: `details.tree_rule` until the contract defines `package.tree_rule`.
+12. **`[repo]` of skellycam**: code roots `skellycam/` and `shared/`; the build file in `ignored_in_code`.
+13. **Shared list**: one `allowed` list of the five old groups; `ignored_in_code` is `**/__pycache__/**` and
+    `**/*.log`.
+14. **Cases file** `certify-tree-rule-cases.toml` in the root, with the 34 cases of 3.5.16 and the code root `pkg/`.
+15. **Code places**: `skellycam/core/certify/source_tree.py` with `judge(listing, changes, ignored, rule)`; the
+    tool has its own `judge`.
+16. **The build tool** follows the rules of the calls, with 60 s for each call, a kill of git only (no `psutil` in
+    the build environment) and its rule of today when git gives no answer.
+17. **Old build files** with two keys stay valid, with `tree_rule` `null`.
+18. **Full clone** in the tester steps.
+19. **Test isolation**: an autouse fixture in `skellycam/tests/certify/conftest.py` points `run.BUILD_INFO` to a
+    temporary folder with no `.git`.
 
 ## Reason
 
 Each item is the smallest rule that meets the decisions of
-[ADR-9KCP](9KCP-decisions-of-the-user-on-the-commit-and-the-tree-state-from-git.md) and
-[ADR-Y80S](Y80S-decisions-of-the-user-on-the-tree-rule.md). Item 3: a commit with an unknown tree state is still a
-record only, so one rule for each failure is simpler. Item 6: the session child imports the files on the disk at
-the run, so a cached value can be wrong. Item 8: a tester could otherwise allow a change by an edit of the rule.
-Item 9: a change of `[repo]` changes what "clean" means, so the version must show it (Q1193). Item 11: a mode bit
-changes no byte of a file.
-
-## Consequences
-
-- A hung git adds at most 10 s to a run, outside its budget.
-- The rule has two copies of code (product and tool). The shared cases keep them equal.
+[ADR-9KCP](9KCP-decisions-of-the-user-on-the-commit-and-the-tree-state-from-git.md),
+[ADR-Y80S](Y80S-decisions-of-the-user-on-the-tree-rule.md) and
+[ADR-3WYP](3WYP-decisions-of-the-user-on-the-review-of-the-tree-rule.md). Items 2 and 3 keep the read at four calls
+with the two new decisions. Item 5: a child of git keeps a pipe open, so a timeout on the pipes does not hold.
+Item 7: the session child imports the files on the disk at the run, so a cached value can be wrong. Item 9: a
+tracked rule file is missing or broken only after a change. Item 10: a change of `[repo]` changes what "clean"
+means (Q1193). Item 19: `BUILD_INFO` points into the real checkout, and only three tests patch it.
 
 ## Evidence
 
-On the system of the lane, git 2.43.0.windows.1, a temporary repository [O, local; not committed]:
-`rev-parse --show-prefix HEAD` prints an empty line, then the commit; from a sub-folder the prefix is
-`skellycam/`. `status --porcelain=v1 -z` gives paths from the work-tree top also from a sub-folder. Call 3 lists an
-ignored `skellycam/lib/new.py` and `skellycam/x.pyd`. A CRLF copy of an LF file under `* text=auto eol=lf` shows
-` M` with `core.autocrlf` `false`, `true` and `input`; `git diff --quiet` exits 0. Python 3.13.18:
-`PurePosixPath("Thumbs.db").full_match("**/Thumbs.db")` is true, `PurePosixPath("a/b.md").full_match("*.md")` is
-false, `PurePosixPath("docs").full_match("docs/**")` is false.
+On the system of the lane, git 2.43.0.windows.1 and Python 3.13.18, temporary repositories in the scratch folder of
+the session, not committed:
+
+- `diff HEAD --name-only` and `--raw` list a CRLF-only copy and a touched file; `--numstat` lists neither, but
+  lists a content change with CRLF, a binary change (`-\t-`), a staged mode change (`0\t0`, status `M`) and a new
+  empty file (`0\t0`, status `A`), with each `core.autocrlf`. With no `.gitattributes` and `core.autocrlf=false` a
+  CRLF copy is listed; `--ignore-cr-at-eol` does not change `--name-only`.
+- The default `git diff` wrote `.git/index` also with `--no-optional-locks`; with `diff.autoRefreshIndex=false`
+  the index stayed the same.
+- `ls-files -v` tags: `?` untracked, `M` unmerged (three stages), `h` assume-unchanged, `S` skip-worktree;
+  `git status` did not show an edit of the assume-unchanged file.
+- `subprocess.run(["git", "slow"], timeout=2)` with an alias that sleeps 8 s returned after 8.0 s.
+- `rev-parse --show-prefix HEAD` prints an empty line, then the commit. `PurePosixPath("docs/nested")` matches
+  `docs/**`; `"docs"` does not.
 
 ## Not repeated
 
-- The design of 2026-11-27 says that a CRLF copy is not a change. On git 2.43.0.windows.1 it is a change.
-- That design says "Two git calls"; with its identity check there are three.
-- That design says that all three readers break contract 2.5 today; skellycam reads no git today
-  (`build_values` in `run.py`).
-- The first design says "Only `build_values` changes"; the tree rule also changes `tools/build_info.py` and the
-  build file.
+- The design of 2026-11-27 says that a CRLF copy is not a change in `git status`. `git status` lists it as ` M`.
+- `subprocess.run(timeout=...)` does not bound a git that has a child process.
+- The porcelain `git diff` refreshes `.git/index` unless `diff.autoRefreshIndex` is false.
+- That design says that all three readers break contract 2.5 today; skellycam reads no git today.
 
 ## Open work
 

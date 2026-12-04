@@ -27,8 +27,8 @@ recommendation below is word for word as the supervisor relayed it.
    line-ends block. His words: "Q1188 - I want linux line endings everywhere so hash checks on file (specifically
    model files and sidecars in skellytracker) stay consistent." The rule: each repository that takes the tree rule
    takes the kit line-ends block, so each file has LF line ends on each system. His words do not speak about mode
-   bits; that part is a lane choice
-   ([ADR-QW2Z](QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md)).
+   bits; Q1198 decides them
+   ([ADR-3WYP](3WYP-decisions-of-the-user-on-the-review-of-the-tree-rule.md)).
 7. Q1190: defer skellyforge, skellysync, skellylogs and the Blender add-on to open work. Recommendation: "Yes,
    defer." Accepted.
 8. Q1193, the question, word for word: "Rule version in the report: Does each report record the version of the
@@ -48,8 +48,8 @@ the file out, or add a pattern with a decision). `.gitignore` decides what git s
 
 ## Consequences
 
-- A CRLF copy of a tracked file gives `modified-tree` on the system of the lane (git 2.43.0.windows.1). This
-  agrees with Q1188.
+- A CRLF copy of a tracked file is not a change: Q1194 decides it
+  ([ADR-3WYP](3WYP-decisions-of-the-user-on-the-review-of-the-tree-rule.md)).
 - The contract needs a field for the rule version; until then the field is in `details`
   ([ADR-QW2Z](QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md)).
 
