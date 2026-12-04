@@ -1,5 +1,6 @@
-"""T-UNX-70 to T-UNX-72: the diagnostics of each camera, their path to the main process, the counters of
-the shared loop and the frame hashes (specs/unix-capture.md 4.2 items 2 and 3, 4.6).
+"""T-UNX-70 to T-UNX-72, T-UNX-111 and T-UNX-112: the diagnostics of each camera, their path to the main process,
+the counters of the shared loop, the frame hashes and the order of the close (specs/unix-capture.md 4.2 items 2 and
+3, 4.6).
 
 The diagnostics go on their own topic, `TopicTypes.DIAGNOSTICS` (ADR-AC5B item 24). The main process keeps
 the newest dict of each camera; `serialize()` and `app_state` hold only the counter subset.
@@ -180,6 +181,113 @@ def test_t_unx_71_the_failure_dict_can_miss_a_decode_and_final_dict_does_not(mon
         assert failure["fail_code"] == "stalled" and failure["t_close_ms"] is None
         assert failure["decoded_by_skellycam"] == hold["at_hold"]
         assert full["decoded_by_skellycam"] == len(spies.of("imdecode")) > hold["at_hold"]
+
+
+def hold_until_stop(monkeypatch):
+    """After `armed` is set, the decode stage holds the next frame that it takes, before `decoded += 1`. Only the
+    start of `DecodeStage.stop` releases it (the test releases it too, in its `finally`). `events` gets
+    `stop_started` at each stop after `watch` is set."""
+    decode_module = product("skellycam.core.ipc.frame_ring.decode")
+    take, stop = decode_module.WaitingPlace.take, decode_module.DecodeStage.stop
+    hold = dict(armed=threading.Event(), held=threading.Event(), released=threading.Event(),
+                watch=threading.Event(), events=[])
+
+    def held_take(place, timeout_s):
+        item = take(place, timeout_s)
+        if item is not None and hold["armed"].is_set() and not hold["held"].is_set():
+            hold["held"].set()
+            hold["released"].wait(10.0)
+        return item
+
+    def released_stop(stage):
+        if hold["watch"].is_set():
+            hold["events"].append("stop_started")
+        hold["released"].set()  # before the join of the real stop: no deadlock
+        return stop(stage)
+
+    monkeypatch.setattr(decode_module.WaitingPlace, "take", held_take)
+    monkeypatch.setattr(decode_module.DecodeStage, "stop", released_stop)
+    return hold
+
+
+def test_t_unx_111_the_close_dict_holds_a_decode_that_ends_at_the_stop(monkeypatch):
+    """T-UNX-111: the decode stage holds a frame through the failure dict and through the close of the source; only
+    the stop of the decode stage releases it. The loop stops the decode stage before it builds the close dict, so
+    the close dict equals the spy."""
+    with capture_app(monkeypatch, [FakeScript()]) as app:
+        spies = Spies(monkeypatch, app)
+        camera_id = app.factory.camera_ids[0]
+        ready_app_steps(app, [app.config(camera_id, bgr_ring=True)])
+        hold = hold_until_stop(monkeypatch)
+        app.wait(lambda: len(spies.of("jpeg")) > 60, "frames in the ring")
+        hold["armed"].set()
+        try:
+            app.wait(hold["held"].is_set, "a held decode")
+            full = final_dict(app, camera_id, app.factory.sources[camera_id].stop_now)
+            status = app.group.cameras.orchestrator.camera_statuses[camera_id]
+            app.wait(lambda: status.closed.value, "the loop ended")
+        finally:
+            hold["released"].set()
+        assert full["t_close_ms"] is not None
+        assert full["decoded_by_skellycam"] == len(spies.of("imdecode"))
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["no-hold", "hold"])
+def test_t_unx_112_the_order_of_the_close_after_a_stall_during_a_take(monkeypatch, tmp_path, held):
+    """T-UNX-112: two fakes record; one has a BGR ring and stalls during the take (D38). With `hold`, its decode
+    stage holds a frame until the stop of the stage. The order in the camera that stalled: the take end
+    (`RECORDING_FINISHED` published), the return of `source.close`, the start of `DecodeStage.stop`, the close
+    dict published. The sidecar of each camera has the frame count of the take, with and without the hold."""
+    from skellycam.core.ipc.pubsub.pubsub_topics import DiagnosticsTopic, RecordingFinishedTopic
+    from skellycam.tests.capture.capture_session import take_rows
+
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        spies = Spies(monkeypatch, app)
+        dying, other = app.factory.camera_ids
+        ready_app_steps(app, [app.config(dying, bgr_ring=True), app.config(other)])
+        hold = hold_until_stop(monkeypatch)
+        events, source = hold["events"], app.factory.sources[dying]
+        finished_publish, diagnostics_publish, close = \
+            RecordingFinishedTopic.publish, DiagnosticsTopic.publish, source.close
+
+        def spy_finished(topic, message, **kwargs):
+            if hold["watch"].is_set() and message.camera_id == dying:
+                events.append("take_end")
+            return finished_publish(topic, message, **kwargs)
+
+        def spy_diagnostics(topic, message, **kwargs):
+            if hold["watch"].is_set() and message.camera_id == dying and \
+                    message.diagnostics.get("t_close_ms") is not None:
+                events.append("close_dict")
+            return diagnostics_publish(topic, message, **kwargs)
+
+        def spy_close(*args, **kwargs):
+            result = close(*args, **kwargs)
+            if hold["watch"].is_set():
+                events.append("close_returned")
+            return result
+
+        monkeypatch.setattr(RecordingFinishedTopic, "publish", spy_finished)
+        monkeypatch.setattr(DiagnosticsTopic, "publish", spy_diagnostics)
+        monkeypatch.setattr(source, "close", spy_close)
+        assert app.record_start(tmp_path).status_code == 200
+        app.wait(lambda: len(spies.of("record", dying)) >= 60, "60 recorded frames")
+        try:
+            if held:
+                hold["armed"].set()
+                app.wait(hold["held"].is_set, "a held decode")
+            hold["watch"].set()
+            source.stop_now()
+            app.wait_state(dying, "dead")
+            stopped = app.record_stop()
+            assert stopped.status_code == 200, stopped.text
+            status = app.group.cameras.orchestrator.camera_statuses[dying]
+            app.wait(lambda: status.closed.value, "the loop of the camera that stalled ended")
+        finally:
+            hold["released"].set()
+        frame_count = stopped.json()[0]["number_of_frames"]
+    assert events == ["take_end", "close_returned", "stop_started", "close_dict"], events
+    assert [len(take_rows(tmp_path, cid)) for cid in (dying, other)] == [frame_count, frame_count]
 
 
 def test_t_unx_71_counters_of_the_opencv_source(monkeypatch):
