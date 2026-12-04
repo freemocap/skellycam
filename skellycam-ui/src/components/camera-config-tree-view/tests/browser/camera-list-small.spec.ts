@@ -233,18 +233,49 @@ for (const [digits, numbers] of [['two', WIDE], ['three', WIDE3]] as const) test
         console.log(`minimum sidebar: ${panels.map(p => p.toFixed(1)).join(', ')} px`);
         // a width in pixels, not a share of the window: the same at each window size
         if (Math.max(...panels) - Math.min(...panels) > 1) faults.push(`the minimum sidebar is ${panels.map(p => p.toFixed(1)).join(', ')} px at 1280, 1024 and 800 px, not one width`);
-        // a window shrink that forces the sidebar to its minimum, then a grow: the sidebar stays at its minimum width
-        const sidebarWidth = () => page.evaluate(() => document.querySelector('.camera-config-sidebar-panel')!.getBoundingClientRect().width);
-        for (const [width, height] of [[400, 600], [1280, 900]]) {
-            await page.setViewportSize({width, height});
-            await page.waitForTimeout(150);
-            const w = await sidebarWidth();
-            if (Math.abs(w - panels[0]) > 1) faults.push(`after the window went to 400 px${width === 1280 ? ' and back to 1280 px' : ''}, the sidebar is ${w.toFixed(1)} px, not its minimum ${panels[0].toFixed(1)} px`);
-        }
-        // a drag to the left edge still collapses the sidebar
-        await dragHandle(page, 1);
-        const collapsed = await page.evaluate(() => document.querySelector('.left-side-panel')!.getBoundingClientRect().width);
-        if (collapsed >= panels[0] / 2) faults.push(`a drag to the left edge leaves the sidebar ${collapsed.toFixed(1)} px wide, not collapsed`);
+        expect(faults, faults.join('\n')).toEqual([]);
+    });
+});
+
+const SIDEBAR_MIN = 160;  // SIDEBAR_MIN_PX of SidebarPanel.tsx: the width of `.left-side-panel` at its minimum
+
+test('T-REQ-129 a small window forces the sidebar to its minimum; when the window grows, the sidebar goes back to its share of before, never wider; a sidebar at its minimum stays there; a collapsed sidebar stays collapsed', async () => {
+    test.setTimeout(120_000);
+    await withPage(async page => {
+        await seed(page);
+        const faults: string[] = [];
+        const width = () => page.evaluate(() => document.querySelector('.left-side-panel')!.getBoundingClientRect().width);
+        const size = async (w: number, h: number) => { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(150); return width(); };
+        await size(1280, 900);
+        // the window: 1280 px -> 400 px (the share gives less than the minimum) -> 500 px (still less) -> 1280 px
+        const shrinkAndGrow = async (what: string, expected: (before: number) => number) => {
+            const before = await width();
+            const at400 = await size(400, 600), at500 = await size(500, 600), after = await size(1280, 900);
+            console.log(`${what}: ${before.toFixed(1)} -> 400 px: ${at400.toFixed(1)} -> 500 px: ${at500.toFixed(1)} -> 1280 px: ${after.toFixed(1)} px`);
+            if (what !== 'collapsed') {
+                if (Math.abs(at400 - SIDEBAR_MIN) > 1) faults.push(`${what}: at 400 px the sidebar is ${at400.toFixed(1)} px, not its minimum ${SIDEBAR_MIN} px`);
+                // not the share that the minimum gave at 400 px (about 200 px at 500 px)
+                if (Math.abs(at500 - SIDEBAR_MIN) > 1) faults.push(`${what}: at 500 px the sidebar is ${at500.toFixed(1)} px, not its minimum ${SIDEBAR_MIN} px`);
+            }
+            if (Math.abs(after - expected(before)) > 2) faults.push(`${what}: back at 1280 px the sidebar is ${after.toFixed(1)} px, not ${expected(before).toFixed(1)} px`);
+        };
+        await shrinkAndGrow('default', before => before);
+        await page.evaluate(() => window['camera-list'].sidebar(20));
+        await page.waitForTimeout(150);
+        await shrinkAndGrow('dragged to 20 %', before => before);
+        // a drag while the window forces the minimum sets the share: the grow keeps the new share, not the share of before
+        const atStart = await width();
+        await size(400, 600);
+        await dragHandle(page, 300);
+        const dragged = await width(), grown = await size(1280, 900);
+        console.log(`dragged at 400 px: ${atStart.toFixed(1)} -> 400 px, dragged to ${dragged.toFixed(1)} -> 1280 px: ${grown.toFixed(1)} px`);
+        if (grown < 2 * atStart) faults.push(`a drag at 400 px to ${dragged.toFixed(1)} px, then 1280 px: the sidebar is ${grown.toFixed(1)} px, not the dragged share (more than ${(2 * atStart).toFixed(1)} px)`);
+        await dragHandle(page, 130);  // below the minimum, above the halfway point to the collapse
+        await shrinkAndGrow('dragged to the minimum', () => SIDEBAR_MIN);
+        await dragHandle(page, 1);  // a drag to the left edge collapses the sidebar
+        const collapsed = await width();
+        if (collapsed >= SIDEBAR_MIN / 2) faults.push(`a drag to the left edge leaves the sidebar ${collapsed.toFixed(1)} px wide, not collapsed`);
+        await shrinkAndGrow('collapsed', before => before);
         expect(faults, faults.join('\n')).toEqual([]);
     });
 });

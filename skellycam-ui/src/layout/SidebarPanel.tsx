@@ -8,11 +8,12 @@ import {getPanelElement, ImperativePanelHandle, Panel} from 'react-resizable-pan
 export const SIDEBAR_MIN_PX = 160;
 
 /** The `minSize` (percent) that keeps the panel `panelId` at least `px` wide; `fallback` until the panel is laid out.
- * A panel at its minimum stays at its minimum width when the group grows. */
+ * When a small window forced the panel to its minimum, a grow gives back the share of before (Q1167, Q1169). */
 function useMinSizePx(panelId: string, panel: RefObject<ImperativePanelHandle | null>, px: number, fallback: number): number {
     const [percent, setPercent] = useState(fallback);
     const last = useRef(fallback);
-    const stick = useRef(false);
+    const before = useRef<number | null>(null);  // the share before a small window forced the panel to its minimum
+    const pending = useRef<number | null>(null);  // a size to set after the Panel has the new minSize
     useLayoutEffect(() => {
         const element = getPanelElement(panelId);
         const group = element?.parentElement;
@@ -27,8 +28,16 @@ function useMinSizePx(panelId: string, panel: RefObject<ImperativePanelHandle | 
             const perPercent = (element.getBoundingClientRect().width - fixed) / size;
             if (perPercent <= 0) return;
             const next = Math.min(100, (px - fixed) / perPercent);
-            // a panel that a small window forced to its minimum would otherwise keep that larger share when the window grows
-            if (next < last.current && Math.abs(size - last.current) < 0.05) stick.current = true;
+            // a size that is not the forced minimum (a drag, a collapse): that is the share now
+            if (before.current !== null && Math.abs(size - last.current) > 0.05) before.current = null;
+            // the share gives less than the minimum: the library pins the panel to the minimum
+            if (next > size + 0.05) before.current ??= size;
+            else if (before.current !== null && next < last.current) {
+                // the window grew: the share of before, or the minimum while that share is still too small;
+                // without this the panel keeps the larger share of the minimum of the small window
+                pending.current = Math.max(before.current, next);
+                if (next <= before.current) before.current = null;
+            }
             last.current = next;
             setPercent(next);
         };
@@ -40,9 +49,10 @@ function useMinSizePx(panelId: string, panel: RefObject<ImperativePanelHandle | 
     }, [panelId, panel, px]);
     useLayoutEffect(() => {
         // after the Panel has the new minSize, so that the resize is not clamped to the old one
-        if (stick.current) {
-            stick.current = false;
-            panel.current?.resize(percent);
+        if (pending.current !== null) {
+            const size = pending.current;
+            pending.current = null;
+            panel.current?.resize(size);
         }
     }, [panel, percent]);
     return percent;
