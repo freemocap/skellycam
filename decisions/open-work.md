@@ -167,5 +167,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
 - **Lane C** [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md): the user answers 13D4 and plugs a camera in and out.
-  The hung camera design is [ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md). The fact of item 18 of `specs/windows-capture.md` 7.6 is [NV]: the removal link is the Media Foundation link. The certify check `system:camera-links` resolves it. Follow-up (Q1173): a design review covers this point: the fall-back watch restarts a camera under the detection lock (`detect_lock`).
+  The hung camera design is [ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md).
+  It is not verified that the removal link is the Media Foundation link (`specs/windows-capture.md` 7.6 item 18, [NV]). The certify check `system:camera-links` gives the result.
+  Follow-up (Q1173): today the fall-back watch restarts no camera ([ADR-15CJ](entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md)). To restart a camera safely, the watch must take the detection lock (`detect_lock`). A design review comes first.
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry` tests leave a `WorkerRegistry` running. The user decides on a fix.
