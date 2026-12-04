@@ -34,9 +34,11 @@
   `_close_rings` stops the decode stage (about line 1136). A decode after the close dict is possible. Then the
   close dict is one behind the spy, and T-UNX-71 can still fail, rarely. This was found by reading the code. It
   was not seen in a run that was not forced.
-- **Q1176, open, for the owner:** must `CameraLoop._end` stop the decode stage before it builds the close dict,
+- **Q1176, answered 2026-12-04:** must `CameraLoop._end` stop the decode stage before it builds the close dict,
   so that the last dict always holds the final decode count? Recommendation of the lane: yes. Build it test-first,
-  with a design review before the build.
+  with a design review before the build. The user agreed
+  ([ADR-0TSX](0TSX-decision-of-the-user-on-the-order-of-the-close-dict-q1176.md)). The close dict now holds each
+  decode (T-UNX-111), so the first item of this list no longer applies.
 
 ## Evidence
 

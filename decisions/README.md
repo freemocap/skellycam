@@ -106,7 +106,8 @@ These entries wait for a decision of the user. Section is the section or area of
 | [2S74](entries/2S74-choices-of-the-flaky-tests-lane.md) | Flaky tests: T-RING-15 and T-RING-42 trace in a child process; T-PLAY-41 waits for a drawn tile; T-RING-36 split; T-RING-12 not changed | none | proposed |
 | [VV36](entries/VV36-choices-of-the-rows-of-a-close-that-did-not-close.md) | Certify close after `CamerasNotClosed`: the row `live-at-close` `fail` with the class name, only that error caught, the raise kept | `skellycam.core.certify` | proposed |
 | [VV21](entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md) | Choices of the UI follow-up lane: `ring_not_closed` in the warning line and its words; Inter bundled from `@fontsource-variable/inter` 5.3.0, OFL file, 694 KiB | `skellycam_ui` | proposed |
-| [8QBW](entries/8QBW-choices-of-the-t-unx-71-lane.md) | T-UNX-71: the harness reads the close dict; the OpenCV source keeps the failure dict; a forced-order test; Q1176 open | none | proposed |
+| [8QBW](entries/8QBW-choices-of-the-t-unx-71-lane.md) | T-UNX-71: the harness reads the close dict; the OpenCV source keeps the failure dict; a forced-order test; Q1176 answered in 0TSX | none | proposed |
+| [X6JW](entries/X6JW-choices-of-the-close-dict-order-lane.md) | Choices of the Q1176 lane: `_stop_decode` after `source.close`, inside `if not hung`; no bound on `DecodeStage.stop`; the order tests T-UNX-111, T-UNX-112 | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

@@ -289,6 +289,40 @@ def test_t_unx_112_the_order_of_the_close_after_a_stall_during_a_take(monkeypatc
     assert [len(take_rows(tmp_path, cid)) for cid in (dying, other)] == [frame_count, frame_count]
 
 
+def test_t_unx_112_a_hung_close_stops_the_decode_stage_only_with_the_rings():
+    """T-UNX-112, the hung close (a hand-built loop): `source.close` raises a hung failure. The loop sends no close
+    dict; the decode stage stops in `_close_rings`, after the end state and before `hard_end`, as before Q1176."""
+    from types import SimpleNamespace
+
+    from skellycam.core.camera.capture.camera_loop import CameraLoop
+    from skellycam.core.camera.capture.source import CaptureFailure
+    from skellycam.core.camera_group.camera_status import CameraStatus
+
+    events = []
+
+    def hung_close(restore):
+        events.append("close")
+        raise CaptureFailure("close", "no return in 5 s", hung=True)
+
+    loop = CameraLoop.__new__(CameraLoop)
+    loop.camera_id, loop.search, loop.failure_code, loop.end_state = "aaaa", None, None, "failed"
+    loop.status = CameraStatus()
+    loop.status.set_state = lambda state: events.append(f"state {state}")
+    loop.source = SimpleNamespace(close=hung_close)
+    loop.decode_stage, loop.decoded_closed = SimpleNamespace(stop=lambda: events.append("stop"), decoded=0), 0
+    loop.bgr_ring_writer = loop.ring_writer = None
+    loop.replaced_total = 0
+    loop._finish_take = loop._stop_control = loop._add_replaced = loop._close_encoder = lambda: None
+    loop._flush_diagnostics = lambda: None
+    loop._retire = lambda role: None
+    loop._fail = lambda failure: events.append("fail")
+    loop._publish_diagnostics = lambda: events.append("close_dict")
+    loop.hard_end = lambda: events.append("hard_end")
+    loop._end(hung=False)
+    assert events == ["close", "fail", "state failed", "stop", "hard_end"], events
+    assert loop.decode_stage is None and loop.status.closed.value
+
+
 def test_t_unx_71_counters_of_the_opencv_source(monkeypatch):
     """T-UNX-71: the OpenCV fake (BGR frames): `encoded_by_skellycam` is the frame count of the ring."""
     factory = OpenCVFakeFactory(monkeypatch)
