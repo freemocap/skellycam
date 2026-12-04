@@ -186,8 +186,9 @@ from.
   of the apply, the request answered 500 and the rest of the apply did not run]. An apply whose ring close failed
   answers with one warning item of the kind `ring_not_closed` (the form of [cap 11.3]: `kind`, `camera_ids`, `text`)
   that names each camera whose ring close failed in that apply, so that a caller of the apply learns it at once
-  [U Q1151]. A failure of the watch is not in the warning of an apply. The skellycam UI does not show this
-  warning yet.
+  [U Q1151]. A failure of the watch is not in the warning of an apply. The skellycam UI shows this warning in the
+  warning line of the camera list ([`camera-requests.md`](camera-requests.md) 1.8) [U Q1170]
+  [[ADR-VV21](../decisions/entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md), proposed].
 - `CameraManager.close` raises `CamerasNotClosed` (a `RuntimeError`) with the camera ids of the processes that
   still run after the kill. It keeps the old processes that a retry could not kill, and checks them at the close
   [P7].

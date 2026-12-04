@@ -179,7 +179,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   (skellylogs) is another lane. The start with no output limit (`recorder.md` 9.3, ADR-YR3G, ADR-D6YZ): the user
   tries the packaged Windows app after the merge (Q975). Q990 (ADR-XJA8), a later lane, test first: a second close
   of the same camera group does nothing (today `ValueError`).
-- **UI**: the `ring_not_closed` warning of an apply is not shown ([ADR-241P](entries/241P-choices-of-the-design-of-the-first-public-api-lane.md) item 19).
+- **Reopen all after `ring_not_closed`**: Close All answers 500 (`host-api.md` 6), so the reopen fails with a generic error. The user decides.
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10), a later docs lane: the front matter `description` of the streaming page and the
   feature text of `content.config` (`preview-4b.md` 5.9). `docs/core/generic-usb-cameras.mdx` and the technical
   pages of skellycam-docs still describe OpenCV; Media Foundation is the Windows default, with the translations (ADR-EK5S item 7).

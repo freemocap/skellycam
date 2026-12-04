@@ -294,6 +294,7 @@
   "modesNotRead": "Click Detect new cameras to read its modes.",
   "noSparePlaceReopened": "No spare camera place was left: each camera opened again.",
   "failedCameraLeftClosed": "{{label}} had failed: it stays closed. Update Cameras opens it again.",
+  "ringNotClosed": "{{label}}: SkellyCam could not free the memory of its old frames. The camera is not affected. Restart SkellyCam to free that memory.",
   "audioNotAvailableYet": "Audio recording is not available yet.",
   "takeEndedWithError": "The recording ended with an error: {{error}}",
   "exposureAutoValue": "Auto: {{value}}",
