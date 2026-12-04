@@ -1,17 +1,20 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-142 to T-REQ-144 and T-REQ-148
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144 and T-REQ-148
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
-import {useEffect} from 'react';
+import {createRef, useEffect} from 'react';
 import ReactDOM from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {Provider} from 'react-redux';
 import {Panel, PanelGroup, PanelResizeHandle} from 'react-resizable-panels';
+import type {ImperativePanelHandle} from 'react-resizable-panels';
 import '@/index.css';
 import i18n from '@/i18n/i18n';
 import {store} from '@/store';
 import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
+import {SidebarPanel} from '@/layout/SidebarPanel';
 import PromptTooltip from '@/components/ui-components/promptTooltip';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
@@ -24,22 +27,26 @@ import type {AppStateMessage} from '@/store/slices/connection/connection-types';
 export interface StartOptions {
     cameras: number;      // fake cameras, `Camera 0` to `Camera n-1`
     can60: boolean;       // each camera has a 60 fps mode at its size: no reason text under the selector
+    names?: Record<number, string>;  // T-REQ-129: the name of camera i in place of its default name
+    indexes?: Record<number, number>;  // T-REQ-129: the index of camera i in place of i
 }
 
 const NAMES = ['Logitech BRIO', 'Razer Kiyo Pro', 'HD Pro Webcam C920', 'USB Camera'];
 
-function seedCamera(i: number, can60: boolean): Camera {
-    const id = `cam${i}`, name = NAMES[i % NAMES.length];
-    const config = createDefaultCameraConfig(id, i, name);
+function seedCamera(i: number, can60: boolean, names: Record<number, string> = {}, indexes: Record<number, number> = {}): Camera {
+    const id = `cam${i}`, name = names[i] ?? NAMES[i % NAMES.length], index = indexes[i] ?? i;
+    const config = createDefaultCameraConfig(id, index, name);
     const {width, height} = config.resolution;
     return {
-        id, index: i, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
         connectionStatus: 'available', selected: true,
         deviceInfo: {usbLink: i % 2 ? 'USB 2' : 'USB 3', supportedModes: can60 ? [{width, height, framerates: [30, 60]}] : []},
     };
 }
 
 let root: ReactDOM.Root | null = null;
+const sidebarRef = createRef<ImperativePanelHandle>();
+let boxesRoot: ReactDOM.Root | null = null;
 let mounted = false;
 
 function Mounted() {
@@ -49,7 +56,8 @@ function Mounted() {
     return null;
 }
 
-/** The sidebar of the app: BasePanelLayout.tsx (panel sizes 24 and 60) and LeftSidePanelContent.tsx (wrappers). */
+/** The sidebar of the app: SidebarPanel of BasePanelLayout.tsx (the same component), the main panel (size 60) and
+ * LeftSidePanelContent.tsx (wrappers). */
 function Page() {
     return (
         <Provider store={store}>
@@ -58,13 +66,13 @@ function Page() {
                     <Mounted/>
                     <div className="main-app-container" style={{display: 'flex', flexDirection: 'column', height: '100vh'}}>
                         <PanelGroup className="pos-rel app-container-sub pr-1 pl-1 pt-1 pb-0" direction="horizontal" style={{direction: 'ltr'}}>
-                            <Panel id="sidebar" className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1" defaultSize={24} minSize={10}>
+                            <SidebarPanel panelRef={sidebarRef}>
                                 <div className="side-action-main-container h-full flex flex-col gap-1 flex-1 overflow-hidden">
                                     <div className="flex-1 min-h-0 overflow-hidden">
                                         <CameraConfigSidebarPanel/>
                                     </div>
                                 </div>
-                            </Panel>
+                            </SidebarPanel>
                             <PanelResizeHandle className="resizable-component" style={{width: '4px'}}/>
                             <Panel id="main" className="right-side-panel" defaultSize={60} minSize={10}>
                                 <div id="main-area" style={{width: '100%', height: '100%'}}/>
@@ -83,7 +91,7 @@ const cameraList = {
     /** Seed the camera list and mount the page (once). */
     async start(options: StartOptions): Promise<void> {
         await i18n.changeLanguage('en');
-        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60));
+        const cameras = Array.from({length: options.cameras}, (_, i) => seedCamera(i, options.can60, options.names, options.indexes));
         store.dispatch(detectCameras.fulfilled(cameras, 'camera-list-harness-seed', undefined));
         root ??= ReactDOM.createRoot(document.getElementById('root')!);
         root.render(<Page/>);
@@ -236,6 +244,11 @@ const cameraList = {
             <Provider store={store}><ServerContextProvider><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></ServerContextProvider></Provider>);
     },
 
+    /** T-REQ-129: the sidebar at `size` percent of the window, as a drag of the handle leaves it (the minimum of SidebarPanel applies). */
+    sidebar(size: number): void {
+        sidebarRef.current!.resize(size);
+    },
+
     /** T-REQ-107: the interactive PromptTooltip at `left` px from the left edge, on its left side (as the prompts of
      * BasePanelLayout.tsx near the sidebar), in a root of its own. The close button removes it. */
     prompt(left: number): void {
@@ -246,6 +259,28 @@ const cameraList = {
         promptRoot.render(<PromptTooltip show title="A prompt" text="The prompt of the harness page." position="pos-left"
                                          onClose={() => setTimeout(() => { promptRoot.unmount(); host.remove(); })}/>);
     },
+
+    /** T-REQ-130: the boxes of BasePanelLayout.tsx (`ConnectionPrompts`) in the state `state` of the server connection
+     * (`none`: connected with cameras, no box), in a root of their own. "Connect Cameras" points at the button group of
+     * the list; "Connecting..." points at a stand-in for the connection status of the sidebar header. */
+    async boxes(state: 'connecting' | 'failed' | 'connect' | 'none'): Promise<void> {
+        // relative, so that the harness build turns a missing module into a module that throws (vite.player-harness.config.ts)
+        const {ConnectionPrompts} = await import('../../../../../layout/ConnectionPrompts');
+        if (!boxesRoot) {
+            const status = document.createElement('div');
+            status.dataset.warning = 'service-unavailable';
+            status.style.cssText = 'position: fixed; left: 16px; top: 8px; width: 160px; height: 24px;';
+            document.body.appendChild(status);
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            boxesRoot = ReactDOM.createRoot(host);
+        }
+        // committed before the call returns, so a test needs no sleep between two states
+        const r = boxesRoot;
+        flushSync(() => r.render(<ConnectionPrompts showServiceUI={state === 'connecting' || state === 'failed'} isFailed={state === 'failed'}
+                                            showConnectCameras={state === 'connect'}/>));
+    },
+
 };
 
 declare global {

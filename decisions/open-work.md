@@ -199,8 +199,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   pages of skellycam-docs still describe OpenCV; Media Foundation is the Windows default, with the translations (ADR-EK5S item 7).
 - **Recently opened folders** (`player.md` 5.10): by hand, not done: the dialog start folder, the `api.ts` wiring, the
   section, an offline drive on Linux and macOS. The user answers [ADR-FHP6](entries/FHP6-choices-of-the-recently-opened-take-folders-lane.md).
-- **Dead close buttons** ([ADR-66VD](entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md), Q1040): the X of the
-  "Connecting..." and "Connect Cameras" boxes does nothing (`BasePanelLayout.tsx`, `onClose={() => {}}`). The user decides what it does.
+- **Q1092 gap** ([ADR-60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md) item 9): a dismissed "Connecting..." box stays hidden when the state turns to "Service Unavailable". The user decides.
 - **Q1079, "shown unticked"** ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera that Detect no
   longer finds while cameras are open. The user decides whether the row stays, unticked.
 - **Lane C** (hot-plug, [ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md)): on `dom/hotplug`; the user answers 13D4 and plugs a camera in and out.

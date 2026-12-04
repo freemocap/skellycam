@@ -6,10 +6,10 @@ import {LeftSidePanelContent} from "@/components/ui-components/LeftSidePanelCont
 import BottomPanelContent from "@/components/ui-components/BottomPanelContent";
 import {useMenuActions} from "@/hooks/useMenuActions";
 import {useKeyboardShortcuts} from "@/hooks/useKeyboardShortcuts";
-import {FloatingOnboarding} from "@/hooks/floatingOnboarding";
-import PromptTooltip from "@/components/ui-components/promptTooltip";
+import {ConnectionPrompts} from "@/layout/ConnectionPrompts";
 import {useServer} from "@/services/server/ServerContextProvider";
 import {ConnectionState} from "@/services/server/server-helpers/websocket-connection";
+import {SidebarPanel} from "@/layout/SidebarPanel";
 
 export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: { children: React.ReactNode; welcomeOpen?: boolean; onOpenWelcome?: () => void }) => {
     const { connectionState, connectedCameraIds } = useServer();
@@ -52,40 +52,7 @@ export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: 
         className="main-app-container"
         style={{ display: "flex", flexDirection: "column", height: "100vh" }}
       >
-        <FloatingOnboarding
-          target='[data-warning="service-unavailable"]'
-          className="z-110i"
-        
-        >
-                    <PromptTooltip
-                        show={showServiceUI}
-                        title={isFailed ? "Service Unavailable" : "Connecting..."}
-                        text={isFailed
-                            ? "Make sure you have the service running"
-                            : "Websocket connecting, app functions will be available once connection is made"}
-                        button={isFailed}
-                        buttonText="Learn how to set up"
-                        onButtonClick={() => window.open("https://github.com/freemocap/freemocap", "_blank")}
-                        position="pos-bottom"
-                        variant={isFailed ? "warning" : "default"}
-                        className={isFailed ? "" : "loading"}
-                        onClose={() => {}}
-                    />
-        </FloatingOnboarding>
-        <FloatingOnboarding
-          target='[data-onboarding="connect-cameras"]'
-          
-          
-        >
-                    <PromptTooltip
-                        show={showConnectCameras}
-                        title="Connect Cameras"
-                        text="Make sure you have at least one camera plugged in, then hit Connect to start streaming."
-                        position="pos-right"
-                        variant="boarding"
-                        onClose={() => {}}
-                    />
-        </FloatingOnboarding>
+        <ConnectionPrompts showServiceUI={showServiceUI} isFailed={isFailed} showConnectCameras={showConnectCameras}/>
         <PanelGroup
           className="app-container"
           direction="vertical"
@@ -97,22 +64,13 @@ export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: 
               direction="horizontal"
               style={{ direction: "ltr" }}
             >
-              <Panel
-                className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1"
-                ref={leftPanelRef}
-                collapsible
-                defaultSize={24}
-                minSize={10}
-                collapsedSize={3}
-                onCollapse={handlePanelCollapse}
-                onExpand={handlePanelExpand}
-              >
+              <SidebarPanel panelRef={leftPanelRef} onCollapse={handlePanelCollapse} onExpand={handlePanelExpand}>
                 <LeftSidePanelContent
                   isCollapsed={isCollapsed}
                   onToggleCollapse={handleToggleCollapse}
                   onOpenWelcome={onOpenWelcome}
                 />
-              </Panel>
+              </SidebarPanel>
               <PanelResizeHandle
                 className="resizable-component"
                 style={{
