@@ -739,7 +739,8 @@ fake-layer tests run on Windows, Linux and macOS, as the parity ruling asks [U].
    so the JSON breaks (`camera_status.py`). The path [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md):
    - The camera process sends the full dict (the source keys and the keys of the shared loop, item 3)
      to the main process one time per second, and at the end of `open`, at a failure and at the
-     close. At the close, the loop closes the source, then stops the decode stage, then builds the
+     close. At the close, the loop closes the source
+     ([ADR-X6JW](../decisions/entries/X6JW-choices-of-the-close-dict-order-lane.md)), then stops the decode stage, then builds the
      close dict ([ADR-0TSX](../decisions/entries/0TSX-decision-of-the-user-on-the-order-of-the-close-dict-q1176.md)).
      Thus the close dict holds the final `decoded_by_skellycam` of the open. A dict of each second or
      of a failure can be behind it. A close that hangs sends no close dict. It uses its own topic, `TopicTypes.DIAGNOSTICS`, with the message `DiagnosticsMessage`

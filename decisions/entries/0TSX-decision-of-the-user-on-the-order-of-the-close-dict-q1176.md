@@ -14,7 +14,9 @@ still fail, rarely."
 
 The answer of the user, his words, 2026-12-04: "Q1173-1177 agree". "Agree" accepts the recommendation.
 
-The rule: at the close, the camera loop closes the source, then stops the decode stage, then builds the close dict.
+The rule: at the close, the camera loop stops the decode stage, then builds the close dict. The user did not decide
+the place of the stop after the close of the source: that is a choice of the lane
+([ADR-X6JW](X6JW-choices-of-the-close-dict-order-lane.md) item 2).
 Thus the close dict holds the final `decoded_by_skellycam` of the open. The build was test-first, after a design
 review and its independent review, as the recommendation said. That was a one-off step, not a rule that stays.
 

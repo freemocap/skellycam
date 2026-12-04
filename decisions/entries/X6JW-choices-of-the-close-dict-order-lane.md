@@ -58,6 +58,14 @@ are not committed.
   (`stop` before `state failed`); `test_diagnostics.py`, `test_hangs.py` and `certify/test_certify_report_shape.py`
   (not `pace`, not `capture_local`): 1 failed, 45 passed.
 
+Not verified:
+
+- Linux and macOS [NV]: the code path is the same by reading; no run exists.
+- No committed test has a PROCESS worker with a BGR ring. The review ran one in a scratch copy (3 runs, close in
+  0.17 to 0.21 s); it is not in the suite.
+- The time of a normal `DecodeStage.stop` comes from reading the code, not from a measurement.
+- A real camera and a real exception or hang inside `DecodeStage.stop` were not run.
+
 ## Alternatives rejected
 
 - The 1 s bound of the design, its stuck-decode test and its text for `frame-ring.md` 8.3: removed by the review.
