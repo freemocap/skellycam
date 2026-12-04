@@ -25,7 +25,7 @@ import {
     withChosenRate,
 } from './rate-choice';
 import { labelText } from './camera-labels';
-import { keepTicks, pendingAfterDetect, pendingAfterReject } from './camera-updates';
+import { keepTicks, pendingAfterDetect, pendingAfterReject, ringNotClosedIds } from './camera-updates';
 
 /** One rate for each camera (camera-requests.md 2.2, 2.8): the desired config of each camera gets it. */
 const anyBusy = (state: CamerasState) => state.cameras.some(camera => BUSY_STATES.includes(camera.state ?? ''));
@@ -68,6 +68,7 @@ const initialState: CamerasState = {
     selectionWaitsForState: false,
     selectionAnswered: {},
     noSpareNote: null,
+    ringNote: null,
     loading: 0,
     closeCount: 0,
     applyCloseCount: 0,
@@ -89,6 +90,7 @@ function clearSelection(state: CamerasState): void {
     state.selectionWaitsForState = false;
     state.selectionAnswered = {};
     state.noSpareNote = null;
+    state.ringNote = null;
 }
 
 export const cameraSlice = createSlice({
@@ -239,6 +241,7 @@ export const cameraSlice = createSlice({
                 sentIds.forEach(id => { state.selectionAnswered[id] = id in configs; });
                 // Q1055: no spare place, each camera reopened; the server keeps the failed ones failed (Q1078)
                 if (kind === 'select') state.noSpareNote = action.payload.reopenedAll ? action.payload.failedIds ?? [] : null;
+                state.ringNote = ringNotClosedIds(action.payload.warnings);  // each answer replaces it (1.8) [ADR-VV21]
                 const autoSent = sentIds.some(id => (configs[id] as CameraConfig | undefined)?.exposure_mode === 'AUTO');
                 state.rateChecking = rateCheckingAtResponse(state.rateChecking, autoSent, anyBusy(state));
                 const after = statusesAfterApply(state.cameras, configs, failures, sentIds);

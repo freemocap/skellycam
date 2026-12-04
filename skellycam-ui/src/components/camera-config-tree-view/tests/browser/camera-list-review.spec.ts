@@ -1,13 +1,14 @@
 // ui-browser tests of the second UI review (specs/camera-requests.md 1.8, ADR-H6MG): T-REQ-105 (the header buttons
 // inside the sidebar and right-justified; the auto-set exposure icon), T-REQ-107 (the tooltips of the camera list in
-// the one layer, inside the window), T-REQ-108 (the drop-downs of the settings box) and T-REQ-109 (the settings
-// button). The harness page `camera-list` with fake cameras in the store and no server.
+// the one layer, inside the window), T-REQ-108 (the drop-downs of the settings box), T-REQ-109 (the settings
+// button) and T-REQ-151 (the bundled font: no request to a font host). The harness page `camera-list` with fake
+// cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {launch} from '../../../../player/tests/browser/harness.ts';
+import {HARNESS_MAIN, launch} from '../../../../player/tests/browser/harness.ts';
 import {walkTooltips} from '../../../ui-components/tests/harness/tooltip-walk.ts';
 
 const AUTO_NAME = 'Auto-set exposure (all cameras)';
@@ -122,6 +123,23 @@ test('T-REQ-108 the harness page waits for its web font before a test starts', a
         // each FontFace of Inter is loaded, or failed with no network: none is still unloaded or loading
         const faces = await page.evaluate(() => [...document.fonts].filter(face => /inter/i.test(face.family)).map(face => face.status));
         expect(faces.filter(status => status === 'unloaded' || status === 'loading'), JSON.stringify(faces)).toEqual([]);
+    });
+});
+
+const FONT_HOST = /fonts\.googleapis\.com|fonts\.gstatic\.com/;
+
+test('T-REQ-151 the app bundles the font Inter: no built file and no request of the page names a font host', async () => {
+    test.setTimeout(60_000);
+    const built = path.dirname(path.dirname(HARNESS_MAIN));  // dist-player-harness, which the test run builds first
+    const files = readdirSync(built, {recursive: true, encoding: 'utf8'}).map(f => path.join(built, f)).filter(f => statSync(f).isFile());
+    expect(files.filter(f => FONT_HOST.test(readFileSync(f, 'latin1'))).map(f => path.relative(built, f)), 'built files that name a font host').toEqual([]);
+    expect(files.filter(f => f.endsWith('.woff2')).length, 'the bundled font files').toBeGreaterThan(0);
+    await withPage(async page => {
+        const faces = await page.evaluate(() => [...document.fonts].filter(face => /inter/i.test(face.family)).map(face => face.status));
+        expect(faces.length, 'the faces of Inter').toBeGreaterThan(0);
+        expect(faces.filter(status => status !== 'loaded'), JSON.stringify(faces)).toEqual([]);
+        const requests = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
+        expect(requests.filter(url => FONT_HOST.test(url)), 'requests to a font host').toEqual([]);
     });
 });
 

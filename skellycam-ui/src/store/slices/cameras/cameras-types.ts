@@ -111,6 +111,7 @@ export interface CamerasState {
     selectionWaitsForState: boolean;
     selectionAnswered: Record<string, boolean>;  // the last answer for each camera, until a live state agrees
     noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
+    ringNote: string[] | null;  // the cameras of the warning ring_not_closed of the last apply answer [ADR-VV21]
     loading: number;  // the apply requests and detections that run; isLoading is loading > 0
     closeCount: number;  // one more at each close of all cameras
     applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
@@ -150,6 +151,7 @@ export interface CamerasConnectOrUpdateRequest {
 export interface ConnectCamerasResponse {
     camera_configs: Record<string, CameraConfig>;
     camera_failures?: Record<string, { stage: string; reason: string }>;
+    warnings?: { kind: string; camera_ids: string[]; text: string }[];  // windows-capture.md 11.3, host-api.md 6
 }
 
 // ==================== Helper Functions ====================

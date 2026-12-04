@@ -345,3 +345,26 @@ test('T-REQ-115 one camera settings box at a time, between the row and the tile 
         await expect(tileGear).not.toHaveClass(/activated/);
     });
 });
+
+test('T-REQ-150 an apply whose frame ring close failed shows the warning ring_not_closed in the warning line', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        const line = page.locator('.camera-config-sidebar-panel p[role="status"]').first();
+        await expect(line, 'the live region is mounted before its text').toHaveText('');
+        await box(page, 2).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0, 200, [{kind: 'ring_not_closed', camera_ids: ['cam2'],
+            text: 'The frame ring of camera cam2 did not close: OSError: x'}]));
+        await idle(page);
+        await expect(line).toHaveText('Camera 2 · HD Pro Webcam C920: SkellyCam could not free the memory of its old frames. '
+            + 'The camera is not affected. Restart SkellyCam to free that memory.');
+        await box(page, 2).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseApply(1));
+        await idle(page);
+        await expect(line, 'the next apply answer replaces it').toHaveText('');
+    });
+});

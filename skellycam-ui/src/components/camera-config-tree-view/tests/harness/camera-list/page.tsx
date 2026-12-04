@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144 and T-REQ-148
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150 and T-REQ-151
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -147,7 +147,7 @@ const cameraList = {
      * close of all cameras. The answers follow the rules of the server (windows-capture.md 8.3, 11.3): the group of the
      * last live state or answer, each failed camera with its failure while no retry names it, an unselected failed camera
      * failed again at a select, and the failed cameras of a closed group carried by `carry_failures`. */
-    applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}; release: (status?: number) => void}[],
+    applies: [] as {body: {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}; release: (status?: number, warnings?: unknown[]) => void}[],
     closedAll: false,
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
@@ -183,7 +183,7 @@ const cameraList = {
             }
             if (!String(input).endsWith('/skellycam/camera/group/apply')) return real(input, init);
             const body = JSON.parse(String(init?.body));
-            return new Promise<Response>(resolve => cameraList.applies.push({body, release: (status = 200) => {
+            return new Promise<Response>(resolve => cameraList.applies.push({body, release: (status = 200, warnings: unknown[] = []) => {
                 // The server answers with the configs of its group after the request: the group, the opened cameras
                 // in, the closed ones out, and the failure of each failed camera that the request names
                 const now = cameraList.server ?? {configs: Object.assign({}, ...store.getState().connection.cameraGroups.map(g => g.configs)), failures: {}};
@@ -214,7 +214,7 @@ const cameraList = {
                     cameraList.server = {configs, failures};
                 }
                 const named = Object.fromEntries(Object.entries(failures).filter(([id]) => id in body.camera_configs));
-                const json = status === 200 ? {camera_configs: configs, camera_failures: named, warnings: []} : {detail: `refused ${status}`};
+                const json = status === 200 ? {camera_configs: configs, camera_failures: named, warnings} : {detail: `refused ${status}`};
                 resolve(new Response(JSON.stringify(json), {status, headers: {'Content-Type': 'application/json'}}));
             }}));
         };
@@ -231,8 +231,9 @@ const cameraList = {
     sentApplies(): {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids: string[]; carry_failures?: boolean}[] {
         return cameraList.applies.map(apply => apply.body);
     },
-    releaseApply(i: number, status = 200): void {
-        cameraList.applies[i].release(status);
+    /** T-REQ-150: `warnings`, the warning items of the answer (`ring_not_closed`). */
+    releaseApply(i: number, status = 200, warnings: unknown[] = []): void {
+        cameraList.applies[i].release(status, warnings);
     },
 
     /** T-REQ-115: the tile of `cameraId` (its settings button) at the top right, beside the camera list. */

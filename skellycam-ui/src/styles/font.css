@@ -1,4 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap");
+/* Inter, bundled (Q1171): the faces of the old Google Fonts link, ital 0 and 1, opsz 14..32, wght 100..900, with
+   its seven subsets; licence in public/licenses/Inter-OFL.txt [ADR-VV21] */
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/inter/opsz-italic.css';
 
 
 /* typography */
