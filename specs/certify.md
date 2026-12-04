@@ -2053,6 +2053,39 @@ measured by `group:contention` and `group:open` with the real modes (Q599). A se
 stream each camera at each mode, cost minutes, and add opens, which is the main cause of a wedge. A summed
 bandwidth figure for each controller can come later from the same inventory facts, beside `group:contention`.
 
+#### 3.6.14 Open points of the report shape [U Q596, Q599, Q608, Q610, Q615, Q616, Q624, Q629]
+
+Decided on 2026-11-23, not built. The open work of the root log points here
+([ADR-H2A0](../decisions/entries/H2A0-decisions-of-the-user-on-the-certify-report-shape.md),
+[ADR-BW5M](../decisions/entries/BW5M-decisions-of-the-user-on-the-two-verdicts-and-the-certify-test-set.md)).
+A point that another section of this spec already states has a pointer here, and no second statement.
+
+- **The name rule of Q596 waits for the contract owner.** The contract owner must change the wording of rule 16 of
+  section 6 of the contract: the name of the list of known cameras, the fixed class texts, and a name in any
+  script. The relay already keeps a name in any script (the answer of the contract owner, 9.4).
+- **Not verified [NV].** The Windows hub flag on hardware (a Kiyo Pro on a USB 2 port), the Linux kernel release of
+  `bos_descriptors`, and each macOS method of 3.6.13. The trial `<label>:usb3-trial` at the end of a full run on
+  macOS and Linux reports each method (Q629, 3.6.13). When its reports show if the camera request is safe, the user
+  decides whether it moves to the detection or goes (3.6.13, "Its future").
+- **Later, not specified.** An optional question to the person, "What make and model is this?" (9.4).
+- **The sign-off checks.** `<label>:cycles`, `group:take-30`, `group:contention` and `group:open` (Q599, Q610,
+  3.6.4), and `group:restore-after-kill` when the product keeps the "before" values on disk (Q608, Q615, 3.6.11, 8.3).
+  The check `group:restore-after-kill` can use the restore file with a folder of its own run
+  ([ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md)).
+- **Q616.** More certify runs on the test system calibrate the limit of `group:in-step`. Today the limit is one
+  frame period (3.6.3, 3.6.11).
+- **The limits of 3.6.6 are not calibrated.** `near_arrival_p5_ms` is -50 ms, and the take rate limit is 2 %. They
+  rest on two cameras and three runs.
+- **A fault of the product.** A log line prints the full path of the evidence file with the text of a
+  `FileNotFoundError`. The path can hold the user name. The kept logs are never sent (3.5.11).
+- **Gap review, Q624a to Q624m**
+  ([ADR-493E](../decisions/entries/493E-decisions-of-the-user-on-the-certify-check-drops-and-additions.md)). Focus
+  matters for calibration boards, so `control:focus:sharpness` and `control:autofocus` come back when they have a
+  pass rule (Q624d, 3.6.12). `group:preview-during-take` waits for the preview UI of step 4b (3.6.12).
+- **Named only, not specified.** Codec checks from the H.264 study: which encoders exist and work; per GPU model,
+  the stream limits of each hardware encoder with the sustained number and the CPU crossover; what the Electron UI
+  can decode. The user wants them in certify if the study finds answers.
+
 ## 4. Level `quick`
 
 ### 4.1 The rules [U]
