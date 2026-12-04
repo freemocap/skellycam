@@ -158,6 +158,10 @@ folder. It opens no camera for this.
 - Each session child gets the detection result of the run (`CameraGroupManager.detected_cameras`).
   Thus an apply request never runs the detection again (cap 7.1), and never activates a camera that
   hung before.
+- The session child calls `cancel_join_thread()` on the websocket log queue after `configure_logging`, as
+  `entry_point()` does ([`recorder.md`](recorder.md) 9.1 item 1). Nothing reads that queue in the child, so its
+  pipe can fill. Thus the exit of the child does not wait for the feeder thread, and a clean child gets no
+  `session:exit` row (T-CERT-103) [U Q1200, [ADR-6DNK](../decisions/entries/6DNK-decision-of-the-user-on-the-session-exit-q1200.md)].
 
 ### 2.2 The product path [A]
 
