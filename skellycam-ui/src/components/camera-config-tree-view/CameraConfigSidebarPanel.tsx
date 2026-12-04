@@ -73,6 +73,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const selectionWaits = useAppSelector((state) => state.cameras.selectionWaitsForState);
     const selectionAnswered = useAppSelector((state) => state.cameras.selectionAnswered);
     const noSpareNote = useAppSelector((state) => state.cameras.noSpareNote);
+    const ringNote = useAppSelector((state) => state.cameras.ringNote);
     useEffect(() => {
         const blocked = isLoading || isRecording || selectionWaits;
         const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked, selectionAnswered);
@@ -275,9 +276,14 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                 <p id={rateReasonId} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{rateReason}</p>
             )}
             {/* a live region that stays mounted: only its text changes (1.8) */}
-            <p role="status" className="text sm text-warning p-1" style={noSpareNote ? { whiteSpace: 'normal' } : EMPTY_LIVE_REGION}>
-                {noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
-                    .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))].join(' ') : ''}
+            <p role="status" className="text sm text-warning p-1" style={noSpareNote || ringNote ? { whiteSpace: 'normal' } : EMPTY_LIVE_REGION}>
+                {[...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+                    .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
+                  // an apply whose frame ring close failed (host-api.md 6) [ADR-VV21]; a camera with no row shows its ID
+                  ...(ringNote ?? []).map(id => {
+                      const cam = cameras.find(row => row.id === id);
+                      return t('ringNotClosed', { label: cam ? cameraLabel(cam) : id });
+                  })].join(' ')}
             </p>
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>

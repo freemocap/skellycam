@@ -13,6 +13,7 @@ frame.
 import hashlib
 import json
 import pickle
+import threading
 import time
 
 import pytest
@@ -94,11 +95,16 @@ def test_t_unx_70_the_opencv_dict(monkeypatch):
         app.close()
 
 
-def final_dict(app, camera_id, stop):
-    """Stop the camera (a stall): it is `dead`, and its last dict holds the counts of each frame it took."""
+def final_dict(app, camera_id, stop, close_marked=True):
+    """Stop the camera (a stall), wait until it is `dead` and return its close dict: the first dict with `fail_code`
+    `stalled` and `t_close_ms` set. The fake source sets `t_close_ms` only in its close. The failure dict comes
+    first; the decode stage still runs then, so it can miss a decode. The loop builds the close dict before it stops
+    the decode stage, so the close dict too can miss a decode (found by reading the code, never observed).
+    The OpenCV source sets no `t_close_ms` (`close_marked=False`): this returns the first `stalled` dict."""
     stop()
     app.wait_state(camera_id, "dead")
-    app.wait(lambda: app.group.diagnostics(camera_id).get("fail_code") == "stalled", "the dict of the failure")
+    app.wait(lambda: app.group.diagnostics(camera_id).get("fail_code") == "stalled" and (
+        not close_marked or app.group.diagnostics(camera_id).get("t_close_ms") is not None), "the dict of the close")
     return app.group.diagnostics(camera_id)
 
 
@@ -118,6 +124,64 @@ def test_t_unx_71_counters_of_mjpg_passthrough_and_of_a_bgr_ring(monkeypatch):
                 assert full["decoded_by_skellycam"] > 0
 
 
+def hold_one_decode(monkeypatch, app, spies, camera_id):
+    """After `armed` is set, the decode stage holds the next frame that it takes, before `decoded += 1`. The close
+    of the source waits until the main process has the failure dict and keeps it in `failure`. Then it releases the
+    decode stage and waits until the stage is idle, so the close dict comes after each decode."""
+    decode_module = product("skellycam.core.ipc.frame_ring.decode")
+    take, source = decode_module.WaitingPlace.take, app.factory.sources[camera_id]
+    close = source.close
+    hold = dict(armed=threading.Event(), held=threading.Event(), released=threading.Event(), failure=None,
+                at_hold=None)
+    idle = threading.Event()
+
+    def held_take(place, timeout_s):
+        item = take(place, timeout_s)
+        if item is not None and hold["armed"].is_set() and not hold["held"].is_set():
+            hold["at_hold"] = len(spies.of("imdecode"))
+            hold["held"].set()
+            hold["released"].wait(10.0)
+        elif item is None and hold["released"].is_set():
+            idle.set()  # no frame waits: the stage did each decode
+        return item
+
+    def held_close(*args, **kwargs):
+        if hold["held"].is_set():  # no assert here: this runs on the camera loop thread
+            deadline = time.monotonic() + 10.0
+            while app.group.diagnostics(camera_id).get("fail_code") != "stalled" and time.monotonic() < deadline:
+                time.sleep(0.005)
+            hold["failure"] = app.group.diagnostics(camera_id)
+            hold["released"].set()
+            idle.wait(10.0)
+        return close(*args, **kwargs)
+
+    monkeypatch.setattr(decode_module.WaitingPlace, "take", held_take)
+    monkeypatch.setattr(source, "close", held_close)
+    return hold
+
+
+def test_t_unx_71_the_failure_dict_can_miss_a_decode_and_final_dict_does_not(monkeypatch):
+    """T-UNX-71, the order that `final_dict` needs: the decode stage holds a frame while the loop builds the failure
+    dict, and decodes it before the close dict. The failure dict misses that decode; the dict of `final_dict`
+    equals the spy."""
+    with capture_app(monkeypatch, [FakeScript()]) as app:
+        spies = Spies(monkeypatch, app)
+        camera_id = app.factory.camera_ids[0]
+        ready_app_steps(app, [app.config(camera_id, bgr_ring=True)])
+        hold = hold_one_decode(monkeypatch, app, spies, camera_id)
+        app.wait(lambda: len(spies.of("jpeg")) > 60, "frames in the ring")
+        hold["armed"].set()
+        try:
+            app.wait(hold["held"].is_set, "a held decode")
+            full = final_dict(app, camera_id, app.factory.sources[camera_id].stop_now)
+        finally:
+            hold["released"].set()
+        failure = hold["failure"]
+        assert failure["fail_code"] == "stalled" and failure["t_close_ms"] is None
+        assert failure["decoded_by_skellycam"] == hold["at_hold"]
+        assert full["decoded_by_skellycam"] == len(spies.of("imdecode")) > hold["at_hold"]
+
+
 def test_t_unx_71_counters_of_the_opencv_source(monkeypatch):
     """T-UNX-71: the OpenCV fake (BGR frames): `encoded_by_skellycam` is the frame count of the ring."""
     factory = OpenCVFakeFactory(monkeypatch)
@@ -127,7 +191,8 @@ def test_t_unx_71_counters_of_the_opencv_source(monkeypatch):
         ready_app_steps(app)
         camera_id = factory.camera_ids[0]
         app.wait(lambda: len(spies.of("jpeg")) > 60, "frames in the ring")
-        full = final_dict(app, camera_id, factory.captures[camera_id].stop)
+        # the loop thread counts each frame of this source before the stall: the failure dict is final
+        full = final_dict(app, camera_id, factory.captures[camera_id].stop, close_marked=False)
         assert full["encoded_by_skellycam"] == len(spies.of("jpeg", camera_id)) > 60
         assert full["decoded_by_skellycam"] == 0
     finally:

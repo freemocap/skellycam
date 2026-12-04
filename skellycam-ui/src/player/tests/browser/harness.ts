@@ -37,8 +37,8 @@ export async function launch(recordings: string, pageName: 'harness' | 'host' | 
     const app = await _electron.launch({args: [HARNESS_MAIN, '--no-sandbox'], env});
     const page = await app.firstWindow();
     await page.waitForFunction(name => name in window, pageName);
-    // The web font Inter (Google Fonts, styles/font.css) before a test measures text: each face loaded, or failed
-    // with no network (T-REQ-108 measured 94.6 px with the fallback font and 100.1 px with Inter).
+    // The bundled font Inter (styles/font.css) before a test measures text: each face loaded (T-REQ-157; T-REQ-108
+    // measured 94.6 px with the fallback font and 100.1 px with Inter).
     await page.evaluate(async () => {
         await Promise.all([...document.fonts].filter(face => /inter/i.test(face.family)).map(face => face.load().catch(() => null)));
         await document.fonts.ready;

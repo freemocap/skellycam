@@ -136,6 +136,13 @@ export function selectionRequest<C extends { use_this_camera: boolean; framerate
     return Object.keys(out).length > 0 ? out : null;
 }
 
+/** The cameras of the warning `ring_not_closed` of an apply answer (host-api.md 6), each one time, or null: the warning
+ * line names them (camera-requests.md 1.8) [ADR-VV21]. */
+export function ringNotClosedIds(warnings?: { kind: string; camera_ids: string[] }[]): string[] | null {
+    const ids = [...new Set((warnings ?? []).filter(item => item.kind === 'ring_not_closed').flatMap(item => item.camera_ids))];
+    return ids.length > 0 ? ids : null;
+}
+
 /** The cameras of a detection with the ticks of the current list: a tick made while the detection ran stays. */
 export function keepTicks<T extends { id: string; selected: boolean; desiredConfig: { use_this_camera: boolean } }>(
     detected: T[], current: { id: string; selected: boolean }[],

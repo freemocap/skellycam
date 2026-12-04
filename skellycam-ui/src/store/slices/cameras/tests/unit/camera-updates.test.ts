@@ -279,3 +279,14 @@ test('T-REQ-152: only a Detect that the user started says so; each other detecti
     assert.equal(detectQuery(USER_DETECT), '?user_act=true', 'the Detect button and the menu');
     assert.equal(detectQuery({ newOnly: true }), '?new_only=true', 'the rescan');
 });
+
+test('T-REQ-155: the cameras of the warning ring_not_closed of an apply answer go to the warning line', async () => {
+    const { ringNotClosedIds } = await import('../../camera-updates.ts');
+    assert.equal(ringNotClosedIds(undefined), null, 'an answer with no warnings list (an older server)');
+    assert.equal(ringNotClosedIds([{ kind: 'camera_not_retried', camera_ids: ['a'] }]), null);
+    assert.deepEqual(ringNotClosedIds([
+        { kind: 'cameras_left_out', camera_ids: ['c'] },
+        { kind: 'ring_not_closed', camera_ids: ['b'] },
+        { kind: 'ring_not_closed', camera_ids: ['a', 'b'] },
+    ]), ['b', 'a']);
+});
