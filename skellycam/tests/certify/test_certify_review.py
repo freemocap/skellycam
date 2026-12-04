@@ -358,23 +358,23 @@ def test_review_10_a_failed_record_write_gives_a_cleanup_row(monkeypatch, tmp_pa
 # Finding 6: the detection is inside the budget
 # ---------------------------------------------------------------------------
 
-def _hold_watch(start, done, stacks):
-    """1.5 s after `start[0]`, while the run is still held: the time and the stack of each live thread. It polls with
-    `time.sleep`, so it shares no lock and no timed lock wait with the wait loop of the product. It reads the clock
-    before `done`: a watch that a GIL hold made late still dumps, and its time shows how late it was."""
-    while True:
-        if start and time.monotonic() - start[0] >= 1.5:
-            at, frames = time.monotonic(), sys._current_frames()
-            threads = {t.ident: t for t in threading.enumerate()}
-            stacks.append(at)
-            for ident, frame in frames.items():
-                t = threads.get(ident)
-                stacks.append(f"--- {t.name if t else '?'} (daemon {t.daemon if t else '?'}):\n"
-                              + "".join(traceback.format_stack(frame, limit=8)))
-            return
-        if done.is_set():
-            return
-        time.sleep(0.02)
+def _hold_watch(wake, ended, stacks):
+    """The time and the stack of each live thread at `wake`, while the run is still held. One `time.sleep` until
+    `wake`: the watch takes the GIL no time before it, so it cannot wake a held run inside the bound. It shares no lock
+    with the product. It reads the clock before `ended`: a watch that a GIL hold made late still dumps, and its time
+    shows how late it was. All frames are extracted first, then formatted."""
+    time.sleep(max(0.0, wake - time.monotonic()))
+    at = time.monotonic()
+    if ended and ended[0] < wake:
+        return
+    summaries = {ident: traceback.StackSummary.extract(traceback.walk_stack(frame), limit=8, lookup_lines=False)
+                 for ident, frame in sys._current_frames().items()}
+    threads = {t.ident: t for t in threading.enumerate()}
+    stacks.append(at)
+    for ident, summary in summaries.items():
+        t = threads.get(ident)
+        stacks.append(f"--- {t.name if t else '?'} (daemon {t.daemon if t else '?'}):\n"
+                      + "".join(reversed(summary.format())))
 
 
 def test_review_6_the_detection_is_inside_the_budget(monkeypatch):
@@ -382,7 +382,8 @@ def test_review_6_the_detection_is_inside_the_budget(monkeypatch):
 
     Q1175 (ADR-3CRK): the test stays strict, with the bound 1.5 s and no marker. Its captured output, which pytest
     shows on a failure, is a timeline: the threads at the start, the start and end of the fake detection, each step of
-    the wait loop (each call of `cause`), and the stack of each live thread at 1.5 s while the run is still held."""
+    the wait loop (each call of `cause`), and the stack of each live thread at 1.51 s after a start mark just before
+    `t0`, while the run is still held. A run that passes takes about 1 s more: the test joins the watch."""
     run = product(RUN)
     detect_module = product("skellycam.core.camera.capture.media_foundation.detect")
     marks = {}
@@ -397,28 +398,28 @@ def test_review_6_the_detection_is_inside_the_budget(monkeypatch):
     cause = stops.cause
     stops.cause = lambda: steps.append(time.monotonic()) or cause()
     at_start = [f"{t.name} (daemon {t.daemon})" for t in threading.enumerate()]
-    start, done, stacks = [], threading.Event(), []
-    watch = threading.Thread(target=_hold_watch, args=(start, done, stacks), name="review 6 watch", daemon=True)
+    ended, stacks = [], []
+    mark = time.monotonic()
+    # 10 ms past mark + 1.5 s, so that the wake is after t0 + 1.5 s while the start of the watch takes under 10 ms.
+    watch = threading.Thread(target=_hold_watch, args=(mark + 1.51, ended, stacks), name="review 6 watch", daemon=True)
     watch.start()
     try:
-        start.append(time.monotonic())  # the watch counts from here, at most a few microseconds before t0
         t0 = time.monotonic()
         detect_row, devices = run._detect("media-foundation", stops, t0 + 0.5, "over-budget")
         assert time.monotonic() - t0 < 1.5
         assert (detect_row["result"], detect_row["reason"]) == ("not-run", "over-budget") and devices == []
     finally:
-        end = time.monotonic()
-        done.set()
+        ended.append(time.monotonic())
         watch.join()
-        base = start[0] if start else end
+        base = locals().get("t0", mark)
         rel = lambda at: f"{at:.6f} (+{at - base:.3f} s)"  # noqa: E731
-        print("review 6 timeline, time.monotonic() s; threads at the start:", ", ".join(at_start))
-        print("start mark", rel(base))
+        print("review 6 timeline, time.monotonic() s, + from t0; threads at the start:", ", ".join(at_start))
+        print("t0", rel(base), f"(start mark {1e6 * (base - mark):.0f} us before t0)")
         for name in ("detection start", "detection end"):
             print(name, rel(marks[name]) if name in marks else "not yet")
         print("wait loop steps (calls of cause):", ", ".join(f"+{at - base:.3f}" for at in steps))
-        print("test end", rel(end))
-        print("watch at 1.5 s:", rel(stacks[0]) if stacks else "no dump: the test ended before 1.5 s", *stacks[1:],
+        print("test end", rel(ended[0]))
+        print("watch:", rel(stacks[0]) if stacks else "no dump: the test ended before the watch woke", *stacks[1:],
               sep="\n")
 
 
