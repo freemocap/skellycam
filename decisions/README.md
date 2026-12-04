@@ -109,6 +109,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [VV36](entries/VV36-choices-of-the-rows-of-a-close-that-did-not-close.md) | Certify close after `CamerasNotClosed`: the row `live-at-close` `fail` with the class name, only that error caught, the raise kept | `skellycam.core.certify` | proposed |
 | [VV21](entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md) | Choices of the UI follow-up lane: `ring_not_closed` in the warning line and its words; Inter bundled from `@fontsource-variable/inter` 5.3.0, OFL file, 694 KiB | `skellycam_ui` | proposed |
 | [8QBW](entries/8QBW-choices-of-the-t-unx-71-lane.md) | T-UNX-71: the harness reads the close dict; the OpenCV source keeps the failure dict; a forced-order test; Q1176 open | none | proposed |
+| [W5TP](entries/W5TP-choices-of-the-ring-close-ui-lane.md) | Ring close UI: after a close error the reopen needs a live state with no group (3 s); close `detail` in the error line; button usable; ring note only adds | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

@@ -365,7 +365,17 @@ test('T-REQ-156 an apply whose frame ring close failed shows the warning ring_no
         await expect.poll(async () => (await sent(page)).length).toBe(2);
         await page.evaluate(() => window['camera-list'].releaseApply(1));
         await idle(page);
-        await expect(line, 'the next apply answer replaces it').toHaveText('');
+        const two = 'Camera 2 · HD Pro Webcam C920: SkellyCam could not free the memory of its old frames. '
+            + 'The camera is not affected. Restart SkellyCam to free that memory.';
+        await expect(line, 'an answer with no warning does not clear it (Q1174)').toHaveText(two);
+        await box(page, 1).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(3);
+        await page.evaluate(() => window['camera-list'].releaseApply(2, 200, [{kind: 'ring_not_closed', camera_ids: ['cam1', 'cam2'], text: 'x'}]));
+        await idle(page);
+        await expect(line, 'a later answer adds its cameras, each one time').toHaveText(two + ' Camera 1 · Razer Kiyo Pro: SkellyCam could not '
+            + 'free the memory of its old frames. The camera is not affected. Restart SkellyCam to free that memory.');
+        await page.evaluate(() => window['camera-list'].disconnect());
+        await expect(line, 'a lost server clears it').toHaveText('');
     });
 });
 
@@ -386,5 +396,67 @@ for (const status of [500, 200]) test(`T-REQ-156 (B) a Close All that answers ${
         await page.getByRole('button', {name: 'Close all cameras'}).click();
         await page.waitForTimeout(500);
         await expect(line, 'the memory is still held: the warning stays').toHaveText(text);
+    });
+});
+
+/** T-REQ-158: three cameras open; an untick of camera 2 answered with `ring_not_closed`; a tick of camera 3 that the
+ * server leaves out (no spare place), so the UI closes all cameras, and Close All answers 500. */
+async function reopenAfterRingSetup(page: Page, closeLeaves: boolean): Promise<void> {
+    await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+    await page.evaluate(leaves => window['camera-list'].holdApplies({leaveOut: ['cam3'], closeStatus: 500, closeLeaves: leaves}), closeLeaves);
+    await box(page, 3).click();
+    await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+    await box(page, 2).click();
+    await expect.poll(async () => (await sent(page)).length).toBe(1);
+    await page.evaluate(() => window['camera-list'].releaseApply(0, 200, [{kind: 'ring_not_closed', camera_ids: ['cam2'], text: 'x'}]));
+    await idle(page);
+    await box(page, 3).click();
+    await expect.poll(async () => (await sent(page)).length).toBe(2);
+    await page.evaluate(() => window['camera-list'].releaseApply(1));
+}
+
+test('T-REQ-158 (A) the close of a reopen answers 500 and a live state shows no group: the reopen goes on', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await reopenAfterRingSetup(page, true);
+        await expect.poll(async () => (await sent(page)).length, 'the reopen of all after the close').toBe(3);
+        const third = (await sent(page))[2];
+        expect(Object.keys(third.camera_configs).sort()).toEqual(['cam0', 'cam1', 'cam3']);
+        expect(third.carry_failures).toBe(true);
+        await page.evaluate(() => window['camera-list'].releaseApply(2));
+        await idle(page);
+        await expect(page.locator('.camera-config-sidebar-panel p[role="alert"]'), 'the close error shows')
+            .toContainText("rings did not close: {'cam2': 'OSError: x'}");
+        await expect(page.locator('.camera-config-sidebar-panel p[role="status"]').first()).toContainText('Camera 2 · HD Pro Webcam C920: SkellyCam could not free');
+    });
+});
+
+test('T-REQ-158 (B) the close of a reopen answers 500 and the group stays: nothing opens, the close error shows', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await reopenAfterRingSetup(page, false);
+        await page.waitForTimeout(300);
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1']));  // a live state after the close: a camera is still open
+        await idle(page);
+        await page.waitForTimeout(500);
+        expect((await sent(page)).length, 'no reopen').toBe(2);
+        await expect(page.locator('.camera-config-sidebar-panel p[role="alert"]'))
+            .toContainText('cam1: the camera process still runs after a kill');
+    });
+});
+
+test('T-REQ-159 a Close All that answers 500 leaves the button usable and shows the close error', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies({closeStatus: 500}));
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        const button = page.getByRole('button', {name: 'Close all cameras'});
+        await button.click();
+        await idle(page);
+        await page.waitForTimeout(300);
+        await expect(button, 'the close ended: the button can close again').toBeEnabled();
+        await expect(page.locator('.camera-config-sidebar-panel p[role="alert"]'))
+            .toContainText('cam1: the camera process still runs after a kill');
     });
 });

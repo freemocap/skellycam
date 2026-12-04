@@ -166,7 +166,13 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         // empty group): close all, connect the selected (Q1055), with carry_failures and no retry list: the server keeps
         // each failed or dead camera failed in the new group, from its own memory (windows-capture.md 11.3, Q1078).
         const { configs: all, failedIds } = reopenConfigs(selectSelectedCameraConfigs(getState()), getState().cameras.cameras);
-        await dispatch(closeCameras()).unwrap();
+        const stateAtClose = getState().connection.cameraGroups;  // each live state makes a new array
+        try {
+            await dispatch(closeCameras()).unwrap();
+        } catch (error) {
+            // 1.8 [U Q1174]: a group with a camera that did not close stays in the live state (host-api.md 6)
+            if (!await groupGoneAfter(stateAtClose, getState)) throw error;
+        }
         const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
         return { ...(await applyConfigs(all, getState().cameras.cameras, [], true)), sentIds: Object.keys(all),
                  closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
@@ -205,7 +211,16 @@ export const closeCameras = createAsyncThunk<void, void, { state: RootState }>(
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to close cameras: ${response.statusText}`);
+            throw new Error(`Failed to close cameras: ${errorDetail(await response.json().catch(() => null), response.statusText)}`);
         }
     }
 );
+
+/** True when a live state that came after `before` shows no camera group, within 3 s (camera-requests.md 1.8). */
+async function groupGoneAfter(before: unknown[], getState: () => RootState): Promise<boolean> {
+    for (const end = Date.now() + 3000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 100))) {
+        const { cameraGroups, serverPid } = getState().connection;
+        if (cameraGroups !== before && serverPid !== null && cameraGroups.length === 0) return true;
+    }
+    return false;
+}

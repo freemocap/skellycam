@@ -112,7 +112,7 @@ export interface CamerasState {
     selectionWaitsForState: boolean;
     selectionAnswered: Record<string, boolean>;  // the last answer for each camera, until a live state agrees
     noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
-    ringNote: string[] | null;  // the cameras of the warning ring_not_closed of the last apply answer [ADR-VV21]
+    ringNote: string[] | null;  // the cameras of each warning ring_not_closed since the server was found [ADR-W5TP]
     loading: number;  // the apply requests and detections that run; isLoading is loading > 0
     closeCount: number;  // one more at each close of all cameras
     applyCloseCount: number;  // closeCount when the last apply request started: an older answer changes nothing
