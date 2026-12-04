@@ -1109,7 +1109,7 @@ class CameraLoop:
                 self._close_encoder()
                 if self.source is not None:
                     try:
-                        # 4.7 [Z7F3]: no call into a wedged camera; each other failure (and a lost heartbeat) restores
+                        # 4.7 [Z7F3]: a wedged camera is closed with no restore; each other failure (and a lost heartbeat) restores
                         self.source.close(restore=self.failure_code not in WEDGE_CODES)
                     except CaptureFailure as failure:
                         self._fail(failure)
