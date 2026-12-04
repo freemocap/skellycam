@@ -27,18 +27,19 @@ rules are in `windows-capture.md` 7.6 items 17 to 19, `camera-requests.md` 1.8 a
 4. **Three orders of the apply change** with item 6 of ADR-K9S3: the 409 checks of the take come before the 422
    content checks; `adopt_search_results` does not run for a request refused by them; the check of `closes`
    covers an existing group too.
-5. **Test IDs.** T-CAP-261 to T-CAP-267; T-REQ-152 and T-REQ-153; T-CERT-185 (T-CERT-179 is in use on
+5. **Test IDs.** T-CAP-261 to T-CAP-268; T-REQ-152 and T-REQ-153; T-CERT-185 (T-CERT-179 is in use on
    `dom/certify-close`). T-CAP-204, T-CAP-246, T-CAP-253, T-CAP-254 and T-CAP-260 change.
 6. **How a detection holds an open camera** (the user decided that it does: Q1165,
    [ADR-7NM0](7NM0-decision-of-the-user-on-detect-and-open-cameras.md)). An open camera is a camera of a group
    whose status is not `failed` or `dead`, or a camera of `opening_camera_ids`. A Detect of the user reads a
    `failed` or `dead` camera of a group (ADR-13D4 item 13). It passes the stored rows of the open cameras as
    `known`. An open camera with no stored modes has `modes_read` and `needs_detect` false. The hold of a pass is the
-   state at its start. An apply takes `detect_lock` also with no detection and, under it, puts its selected
+   state at its start. An apply takes `detect_lock` also with no detection (the user decided this: Q1166,
+   [ADR-DSD9](DSD9-decision-of-the-user-camera-changes-wait-for-a-detection.md)) and, under it, puts its selected
    cameras in `opening_camera_ids` until it ends. One path still gives a camera in both `hung_camera_ids` and the
    configs of a group: a `failed` camera of a group that hangs in a Detect of the user. No path opens it: an apply
    removes it from the request, and `fall_back` leaves out each hung camera. The fall back of the watch starts no
-   camera process again, so it needs no lock and no entry in `opening_camera_ids`. Tests T-CAP-263 to T-CAP-267.
+   camera process again, so it needs no lock and no entry in `opening_camera_ids`. Tests T-CAP-263 to T-CAP-268.
 
 ## Reason
 

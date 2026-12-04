@@ -1202,6 +1202,7 @@ the text of a slow camera.
 | T-REQ-151 | ui-browser | The page `camera-list` with no group. Detect answers with cameras 1 and 2 and camera 3 with `hung` (stored settings tick it); Connect. Then a rescan whose answer has no camera 3; then a rescan with camera 3, `needs_detect` and no `hung`. | Cameras 1 and 2 are ticked; camera 3 is listed unticked with its hung line and a disabled checkbox; the Connect request does not select camera 3. The second answer drops row 3; the third (camera 3 with `needs_detect` and no `hung`) gives a new row 3 with the `modesNotRead` line and an enabled checkbox, unticked; a second Connect does not select camera 3 (1.8, automatic rescan) [U Q1156, Q1159, Q1161] [K9S3 8]. |
 | T-REQ-152 | ui-unit | `detectQuery` of `AUTO_DETECT`, of a request with no flag, of `USER_DETECT` and of a request with `newOnly`. Prevents: the effect of an empty list reads a held camera, and a click that does not. | `''`, `''`, `'?user_act=true'`, `'?new_only=true'` (1.8) [31CX 1]. |
 | T-REQ-153 | ui-browser | The page `camera-list` with no group: a click on Detect; then `device_changes` 1 (a rescan). | The Detect request has `user_act=true`; the rescan request has `new_only=true` and no `user_act` (1.8) [31CX 1]. |
+| T-REQ-154 | fake | As T-REQ-32 (second case): one fake in `AUTO` whose check after its search fails at 60; a spy on `fall_back`. Prevents: the change of Q1168 stops the fall back of a camera that is only slow. | The watch starts the one fall back with no restart; the camera has its `rate_fallback` item and runs `ready` at 30 fps after three opens (2.4a items 3, 5) [ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md). |
 
 ## 2. Part 2: one frame rate for all cameras
 
@@ -1348,10 +1349,14 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    (`retry_camera_ids`, [cap 8.3]) holds each camera that failed at 60 fps, except a camera whose failure
    code (at the request, and again when the fall back runs) is a wedge code (`WEDGE_CODES`: `stalled`,
    `hung`, `device-removed`, `process-ended`); no other `failed` or `dead` camera opens again [ADR-Z7F3](../decisions/entries/Z7F3-choices-of-fix-lane-3.md).
-   It also leaves out each camera of `hung_camera_ids` ([cap 7.6 item 19]). The fall back that the watch starts
-   (item 5) has an empty retry list: it starts no camera process again, so it opens no camera that a detection
-   does not hold ([cap 7.6 item 17]) ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)
-   item 6, proposed). Before the reopen,
+   It also leaves out each camera of `hung_camera_ids` ([cap 7.6 item 19]) ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)
+   item 6, proposed). The fall back that the watch starts (item 5) has an empty retry list: it starts no camera
+   process again ([ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md),
+   Q1168 of the user, which changes this item and item 5 of ADR-1T0S for the watch only). A camera that is only
+   slow still goes to 30 fps: its running process takes the configs at 30 fps (a settings change, with a reopen
+   of its source when the mode changes). A slow camera that is `failed` or `dead` when the watch fires, with a
+   code that is not a wedge code, stays as it is, with `camera_not_retried`, until "Update Cameras" names it.
+   Thus the watch opens no camera that a detection does not hold ([cap 7.6 item 17]). Before the reopen,
    it writes one `rate_fallback` item into `group_warnings` of each camera that failed at 60 fps. A fall
    back at the start-up also puts these items in `warnings` of the apply response. The item has `kind`,
    `camera_ids` (one camera) and `text`. It has no `control`, as `start_failure`.
@@ -1372,7 +1377,8 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    ended search) is more than the search count before the request for such a search. The watch stops
    when the fall back starts, when no camera of the group is `starting`, `waiting`, `adjusting` or
    `checking`, at the next apply request of the user, at a search of the button or of "Search again",
-   and at the close. Thus a search on request starts no fall back: it is not a request at 60 fps.
+   and at the close. Thus a search on request starts no fall back: it is not a request at 60 fps. The fall back
+   that the watch starts restarts no camera process (item 3) ([ADR-15CJ](../decisions/entries/15CJ-decision-of-the-user-the-fall-back-watch-restarts-no-camera.md)).
 6. The watch thread starts the fall back on the event loop of the group, as the end of a take after an
    error. The log gets a failure of the fall back.
 7. One flag of the group (`request_runs`) tells that a change of the cameras runs: an apply request of

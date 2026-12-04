@@ -72,6 +72,8 @@ class CameraGroupManager:
     detected_changes: int | None = None  # 7.6 item 5: device_changes at the start of the last detection
     detect_lock: object = field(default_factory=asyncio.Lock)  # 7.6 item 12: one detection at a time
     hung_camera_ids: set = field(default_factory=set)  # 7.6 item 16: a mode read hung; for the life of the server
+    # 7.6 item 19 [31CX 6]: each group holds this same set object (`fall_back` reads it): change it only in place,
+    # never assign a new set (T-CAP-268)
     released_camera_ids: set = field(default_factory=set)  # 7.6 item 18: a hung camera that was unplugged; still held
     opening_camera_ids: set = field(default_factory=set)  # 7.6 item 17 [31CX 6]: the cameras that an apply opens now
 
@@ -214,7 +216,7 @@ class CameraGroupManager:
             camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
             flagged.append(camera_group)
         closes = self.closes
-        # 7.6 item 17 [31CX 6]: the lock also with no detection, so a detection that runs ends before a
+        # 7.6 items 12, 17 [U Q1166] [31CX 6]: the lock also with no detection, so a detection that runs ends before a
         # camera opens, and each later one holds the cameras of this request until it ends
         async with self.detect_lock:
             if any(camera_id not in self.detected_cameras for camera_id, config in camera_configs.items()
