@@ -19,13 +19,13 @@ sidebar width by a few pixels if a whole "Cam nn" no longer fits. The lane made 
    a user. The server log keeps that text. The words "memory" and "restart" come from `host-api.md` 6: the old
    block stays while a handle is open (Windows) or until the app exits (Linux), and the camera opens again under a
    new ring name.
-3. **When the line changes.** Each apply answer replaces this part of the line: an answer with no such warning
-   clears it. A lost server clears it. A close of all cameras, a tick and a detection do not clear it. After a ring
+3. **When the line changes.** The user answered the question of this item with Q1174 on 2026-12-04
+   ([ADR-ZBR3](ZBR3-decision-of-the-user-after-a-ring-fails-to-close.md)): the warning stays until a restart or a lost
+   server. A later apply answer adds its cameras and never clears the line
+   ([ADR-W5TP](W5TP-choices-of-the-ring-close-ui-lane.md) item 5). A lost server clears it. A close of all cameras, a tick and a detection do not clear it. After a ring
    failure the memory is still held, and the server answers Close All with HTTP 500 (`host-api.md` 6, Q1152), so a
    line that a close cleared would be false. The store keeps the camera IDs in `ringNote` of the cameras slice.
-   `ringNotClosedIds` of `camera-updates.ts` takes them from the answer, each one time, in order. Question for the
-   user: must the warning stay until a restart or a lost server, also when a later apply answer has no such
-   warning?
+   `ringNotClosedIds` of `camera-updates.ts` takes them from the answer, each one time, in order.
 4. **The font route: the npm package `@fontsource-variable/inter` at exactly `5.3.0`**, a dev dependency, as React
    and the other packages that Vite bundles. `styles/font.css` imports its `opsz.css` and `opsz-italic.css`. These
    give the faces that the old Google Fonts link asked for: normal and italic, `opsz` 14 to 32, `wght` 100 to 900,

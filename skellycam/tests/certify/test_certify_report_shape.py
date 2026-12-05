@@ -232,26 +232,33 @@ def test_t_cert_91_a_check_with_no_code_has_no_row(monkeypatch, tmp_path, level)
         assert f"{last}:time-gaps" in plan["details"]["checks"]
 
 
-@pytest.mark.parametrize("hang", [False, True])
-def test_t_cert_103_the_plan_total_counts_session_exit(monkeypatch, tmp_path, hang):
+@pytest.mark.parametrize("session, hang", [("thread", False), ("thread", True), ("child", False)])
+def test_t_cert_103_the_plan_total_counts_session_exit(monkeypatch, tmp_path, session, hang):
     """T-CERT-103, 3.6.1: the plan counts `session:exit`; with a clean exit there is no `session:exit` row and the
     last `done` equals `total`; with a hang at the exit the row is `record-only` `hung-at-exit` and `done` equals
-    `total`; no message has `done` above `total`."""
+    `total`; no message has `done` above `total`. The `child` case runs the real session child (no `manager`): it
+    must end by itself within `EXIT_LIMIT_S` after its result, so it gets no `session:exit` row."""
     run = product(RUN)
     if hang:
         finish = run._ThreadSession.finish
         monkeypatch.setattr(run._ThreadSession, "finish", lambda self: finish(self) or True)
     messages = []
-    with capture_app(monkeypatch, [good()]) as app:
-        plan = run.plan("quick", devices=app.factory.device_infos(), **plan_options(tmp_path))
-        report = run_with(app, tmp_path, progress=messages.append)
+    if session == "child":
+        factory = FakeSourceFactory([good()])
+        plan = run.plan("quick", devices=factory.device_infos(), **plan_options(tmp_path))
+        report = run.run("quick", messages.append, devices=factory.device_infos(), source_factory=factory,
+                         **paths(tmp_path))
+    else:
+        with capture_app(monkeypatch, [good()]) as app:
+            plan = run.plan("quick", devices=app.factory.device_infos(), **plan_options(tmp_path))
+            report = run_with(app, tmp_path, progress=messages.append)
     assert_valid(report)
     assert plan["total"] == len(plan["details"]["checks"]) + 1
     exit_row = by_name(report).get("session:exit")
     if hang:
         assert (exit_row["result"], exit_row["reason"]) == ("record-only", "hung-at-exit")
     else:
-        assert exit_row is None
+        assert exit_row is None, f"the session child did not end after its result: {exit_row}"
     assert messages[-1]["state"] == "done" and messages[-1]["done"] == messages[-1]["total"] == plan["total"]
     assert all(m["done"] <= m["total"] for m in messages if m["total"] is not None)
 

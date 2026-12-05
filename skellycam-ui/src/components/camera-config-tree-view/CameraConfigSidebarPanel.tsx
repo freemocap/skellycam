@@ -156,7 +156,8 @@ export const CameraConfigSidebarPanel: React.FC = () => {
         dispatch(cameraErrorCleared());
         requestGuardedAction('Stop Recording & Close Cameras', () => {
             setIsStoppingCameras(true);
-            dispatch(closeCameras());
+            // an error ends the close: the button can try again; the error line shows why (1.8) [U Q1174]
+            dispatch(closeCameras()).unwrap().catch(() => setIsStoppingCameras(false));
         });
     }, [dispatch, requestGuardedAction]);
 

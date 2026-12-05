@@ -161,6 +161,10 @@ folder. It opens no camera for this.
 - Each session child gets the detection result of the run (`CameraGroupManager.detected_cameras`).
   Thus an apply request never runs the detection again (cap 7.1), and never activates a camera that
   hung before.
+- The session child calls `cancel_join_thread()` on the websocket log queue after `configure_logging`, as
+  `entry_point()` does ([`recorder.md`](recorder.md) 9.1 item 1). Nothing reads that queue in the child, so its
+  pipe can fill. Thus the exit of the child does not wait for the feeder thread, and a clean child gets no
+  `session:exit` row (T-CERT-103) [U Q1200, [ADR-6DNK](../decisions/entries/6DNK-decision-of-the-user-on-the-session-exit-q1200.md)].
 
 ### 2.2 The product path [A]
 
@@ -4373,7 +4377,7 @@ tests only the self-check.
 | T-CERT-100 | 3 OS. The file `known_cameras.json`: the shipped file; a file with a key `46d:85c`, a name of 61 characters, a name with `<`, an entry with `usb3_capable` `"yes"`. | The shipped file has the three entries of 9.4 with their `usb3_capable` (Kiyo Pro `true`, C922 and C930e `false`) and no `4c4a:4a55`; the checker refuses each bad entry. |
 | T-CERT-101 | 3 OS. `clock:near-arrival` with fake `frame_log` rows: each sample 0 to 16.5 ms before its arrival; one with p5 at -60 ms. | The first `pass`, the second `fail` `sample-too-early`; the limit is read from `details.limits`; with `clock:base` `not-run` `clock-unknown` the gate needs only `before-arrival` and `near-arrival` (Q585). |
 | T-CERT-102 | 3 OS. Counters in the take window: fake D-3 counters with `discontinuity_flags` 1 and `frames` 300 before the take, and 1 and 390 after. | The take rows hold `discontinuity_flags` 0 and `frames` 90 (3.6.6 item 4). |
-| T-CERT-103 | 3 OS. The plan total with a clean exit and with a hang at exit. | The plan counts `session:exit`; with a clean exit no `session:exit` row and the last `done` equals `total`; with a hang, the row `record-only` `hung-at-exit` and `done` equals `total`. |
+| T-CERT-103 | 3 OS. The plan total with a clean exit and with a hang at exit. The clean exit runs in a thread session and also in a real session child (no `manager`, one fake camera). | The plan counts `session:exit`; with a clean exit no `session:exit` row and the last `done` equals `total`; with a hang, the row `record-only` `hung-at-exit` and `done` equals `total`. The real session child ends by itself within `EXIT_LIMIT_S` after its result: no `session:exit` row. |
 | T-CERT-104 | Windows, fake detection. Four fake cameras, one marked as dead; `certify_plan("quick")`, then `certify("quick", cameras=<the three other labels>)`. | The run lists the cameras with no activation; it reads the modes and activates only the three; the dead one gets no activate call, no row and no item; the labels of the plan and of the run agree (3.6.6 item 9). |
 | T-CERT-105 | 3 OS. The two verdicts, rule (a) and (b): 4 fakes of 4 models; one fails `rate`; then one fails `ring-equals-mkv` while the others pass. | First: the model `fail`, the pipeline `pass`, the `rate` row `module` = the model. Second: the row `module` = that model, the model `partial`, the pipeline `pass` (quick) or `partial` (full today); each passing pipeline row has `module` = the pipeline name (3.6.10). |
 | T-CERT-106 | 3 OS. Rule (c): 3 fakes of 3 models whose `records:blocks-decode` all fail. | Each row `module` = the pipeline name; the pipeline item `fail`; `details.pipeline.failed` names the first such row; the model items keep the results of their own checks. |
