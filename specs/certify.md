@@ -52,6 +52,9 @@ put in. The spec integration of 2026-11-20 puts in the later rulings of the user
 of the supervisor and of the agent ([ADR-FC1C](../decisions/entries/FC1C-choices-of-the-spec-integration.md)), and the contract change of commit `9e6d575` of
 `skellycertify` (the `gate` of a summary item).
 
+Note of 2026-12-04: the user decided that a source checkout reads its commit and its tree state from git, with one
+tree rule for all repositories (3.5.16, built; the two kit units are not in the kit yet).
+
 Note of 2026-11-25: section 20 is accepted by the user, with the choices of ADR-FR2J (Q813, [ADR-5PAR](../decisions/entries/5PAR-decisions-of-the-user-on-the-control-read-the-holder-and-the-exclusive-access-drafts.md)). It puts in the rule that
 skellycam needs exclusive control of each camera ([ADR-AA4X](../decisions/entries/AA4X-decisions-of-the-user-on-exclusive-access-of-a-camera.md)):
 `shared` fails `<label>:in-use`, a camera in use at the run start is `not-run` `camera-in-use`, and the new checks
@@ -571,17 +574,21 @@ The names that the analysis of 2026-11-21 proposed and that this section changes
 
 | Key | Place | Type and values | Present (else) | Example | Source | Privacy |
 |---|---|---|---|---|---|---|
-| `package.commit` | `package` [C 3.2] | 40 lower-case hex digits, or `null` | always; `null` when the package has no valid build file | `"0123456789abcdef0123456789abcdef01234567"` | small code: each build writes `skellycam/build_info.json` (the bullets below), `{"commit": "<40 hex>", "tree_modified": <bool>}`, from git at build time; certify reads it; no git at run time [C 2.5] | a commit of the public repository; no rule applies |
-| `package.tree_modified` | `package` [C 3.2] | `true`, `false`, `null` | always; `null` with no valid build file | `false` | small code: the same file; `true` when `git status --porcelain` was not empty at build time | none |
+| `package.commit` | `package` [C 3.2] | 40 lower-case hex digits, or `null` | always; `null` when an installed or frozen package has no valid build file, or when git gives no answer in a source checkout (3.5.16) | `"0123456789abcdef0123456789abcdef01234567"` | small code: each build writes `skellycam/build_info.json` (the bullets below), `{"commit": "<40 hex>", "tree_modified": <bool>, "tree_rule": "<version>"}`, from git at build time; an installed or frozen package reads it and runs no git; a source checkout reads git (3.5.16) [U Q1178] | a commit of the public repository `domisjustanumber/skellycam` [U Q1180, Q1181; each pushed branch: the reading of the lane; C 9 names it the public repository of skellycam, skellycertify [ADR-E6PB](https://github.com/domisjustanumber/skellycertify/blob/661a25a95c82983dadf3f00e34847c0f12047161/decisions/entries/E6PB-public-repository-of-skellycam-and-the-move-at-release.md)], or of `freemocap/skellycam` [U Q1196]; no rule applies |
+| `package.tree_modified` | `package` [C 3.2] | `true`, `false`, `null` | always; `null` in the same cases as `commit` | `false` | small code: the same file; at build time and in a source checkout, the tree rule of 3.5.16 gives it [U Q1183 to Q1188] | none |
+| `package.tree_rule` | `package` [C 3.2, not in the contract yet]; until the contract defines it, `details.tree_rule` [P QW2Z] | `"<shared>.<repo>"` (two integers), or `null` | always; `null` when no valid rule file judged the tree (3.5.16) | `"1.1"` | small code: the rule file of 3.5.16, and the build file [U Q1193] | none |
+| `details.tree_read` | `details` [C 3.1] | `build-file`, `git`, `no-git`, `git-failed`, `git-timed-out`, `not-top`, `skipped` | always | `"git"` | small code: the reason code of Q1195: how certify got the three values above (3.5.16) [U Q1195; the words P QW2Z] | none |
 
-- A build file that does not parse, or that has another form, counts as no file.
+- A build file that does not parse, or that has another form, counts as no file. The file of an older build has
+  no `tree_rule`: it is valid, and `tree_rule` is then `null` [P QW2Z].
 - Each build carries the file [U Q647] [ADR-056Z](../decisions/entries/056Z-decisions-of-the-user-on-a-late-camera-failure-the-release-build-file-and-the-open-rows.md). A wheel from a checkout writes it from git. The sdist carries it,
   and a wheel built from the sdist copies it. The installer build of CI writes it from git before a step changes
   the tree, and `skellycam.spec` puts it into `datas`. Only a source root that is the top of its git work tree
   gives a commit; a source tree inside another repository gives none [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md). An error of git gives no commit and
-  never fails the build.
+  never fails the build. The build applies the tree rule of 3.5.16 [U Q1183].
 - A run from a source checkout (a `.git` folder or file beside the package folder, as in an editable install)
-  ignores the build file and writes `null` and `null` [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md) item 17: no build made it, and it can be stale.
+  ignores the build file, because it can be stale. It reads the commit and the tree state from git (3.5.16)
+  [U Q1178]. This replaces item 17 of [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md) (`null` and `null` in a checkout).
 - With a valid commit, `evidence.reasons` has no `no-commit`. With `tree_modified` `false`, it has no
   `modified-tree` [C 7.1]. The code must stop to add the two codes in all cases (today `run.py` adds them to each
   report). It adds `no-commit` only when `commit` is `null` or not 40 hex digits, and `modified-tree` only when
@@ -971,6 +978,352 @@ Order [U Q575]: P3, P1, P2 and P4; then C1, C2, P6 with C3, C4, C5, C6, C7, then
 comes with each step. P7 can come at any time. 3.6.7 puts the fix of B1, P7 and the steps of the report shape
 (steps 1 to 9) before P3, P1, P2 and P4 (step 10). This replaces the order of Q575 [U Q626] (3.6.7). The build starts only after the branch of the third
 fix lane (`dom/fix-lane-3`) is merged into `dom/integration` [U Q575].
+
+#### 3.5.16 Git in a source checkout, and the tree rule [U]
+
+The user decided this on 2026-12-04: Q1178, Q1180, Q1181, Q1195 and Q1196
+([ADR-9KCP](../decisions/entries/9KCP-decisions-of-the-user-on-the-commit-and-the-tree-state-from-git.md)),
+Q1183 to Q1188, Q1190 and Q1193
+([ADR-Y80S](../decisions/entries/Y80S-decisions-of-the-user-on-the-tree-rule.md)), and Q1194, Q1198 and Q1199
+([ADR-3WYP](../decisions/entries/3WYP-decisions-of-the-user-on-the-review-of-the-tree-rule.md)), and Q1201
+([ADR-G8ZC](../decisions/entries/G8ZC-decision-of-the-user-personal-ignore-files-do-not-count-q1201.md)). [P] marks a
+choice of the lane that the user did not decide
+([ADR-QW2Z](../decisions/entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md), proposed).
+Built on 2026-12-04 (`skellycam/core/certify/source_tree.py`, `run.py`, `tools/build_info.py`); the kit does not hold the two kit units yet (T-CERT-206 waits). [O] is a fact read in the code at commit `f72c031bd` or run on the Windows system of the lane (git
+2.43.0.windows.1, Python 3.13.18), [I] is inferred, and [NV] is not verified.
+
+**Which source gives the values.**
+
+1. A frozen build (`sys.frozen` is true) reads only the build file of 3.5.2. It runs no git.
+2. An installed package reads only the build file. It runs no git. A package is installed when there is no `.git`
+   folder and no `.git` file beside its package folder (the test of `build_values` in `run.py` today [O]).
+3. A source checkout has a `.git` folder or a `.git` file beside the package folder. It ignores the build file.
+   It reads git in the source root, the folder above the package folder [U Q1178].
+
+The contract allows rule 3 (format 1.10.0, section 2.5, at `661a25a` of skellycertify; skellycertify
+[ADR-9HHK](https://github.com/domisjustanumber/skellycertify/blob/661a25a95c82983dadf3f00e34847c0f12047161/decisions/entries/9HHK-git-at-run-time-only-for-a-source-checkout.md)):
+"A package that runs from a source checkout can read git to get its commit and the state of its tree [...]. A frozen
+or installed build must not need git" [C 2.5]. This is the contract sentence of Q1181. Rule 3 does not need git:
+with no git, the values are `null`.
+
+**What the rule stops** [U Q1199]. The rule stops accidents: a stray file, a rewritten lockfile, a debug edit, a
+file that a person hid from git. It is not a guard against a person who cheats on purpose: a writer can put
+`false` in its own report. These things stay outside the rule: the virtual environment and its `.pth` files,
+`PYTHONPATH`, editable installs of sibling repositories, a working folder outside the clone (Python puts the working
+folder on `sys.path`), a `.pyc` file planted in a `__pycache__` folder, and a root folder with no `__init__.py`
+(a namespace package).
+
+**The four git calls of a source checkout.** Each call starts with
+`git --no-optional-locks --no-replace-objects -c core.fsmonitor=false`. The working folder is the source root.
+The calls write nothing in the repository: T-CERT-195 checks `.git/index`.
+
+1. Identity: `rev-parse --show-prefix HEAD`. The first line must be empty: then the source root is the top of its
+   own work tree. The second line must be 40 lower-case hex digits. At the top of a work tree this call prints an
+   empty line and then the commit [O].
+2. Listing: `ls-files -v -z --cached --others --exclude-per-directory=.gitignore`. Each record is a tag, a space
+   and a path, from the work-tree top. The tag `?` is an untracked file that no `.gitignore` file ignores. The tag `M` is an unmerged entry.
+   A lower-case tag is a file marked `assume-unchanged` (`h` [O]). The tag `S` is a file marked `skip-worktree`
+   [O]; `s` is a file with both marks [I]. `git status` does not show an edit of a marked file [O]. This one call
+   gives the untracked files, the unmerged entries and the marked files [P: it replaces `status`].
+3. Changes: `-c core.fileMode=false -c diff.autoRefreshIndex=false diff HEAD --raw --numstat -z --no-renames
+   --no-abbrev --ignore-submodules=none`. It compares each tracked file with the commit, after the line-end
+   conversion of `.gitattributes`. A `--raw` record (`:<old mode> <new mode> <old id> <new id> <status>`, then the
+   path) comes for each candidate path, also for a file whose time changed but not its content. A `--numstat` record
+   (`<added>\t<deleted>\t<path>`) comes for a path whose content differs after the conversion, for a mode change,
+   and for a submodule with a change (`0\t0`) [O]. A file that differs from the commit only in its line ends gets a
+   `--raw` record and no `--numstat` record, with each value of `core.autocrlf` [O]. `diff.autoRefreshIndex=false`
+   is necessary: with the default, `git diff` writes `.git/index`, also with `--no-optional-locks` [O].
+   `--ignore-submodules=none` is necessary: with `diff.ignoreSubmodules=all` a changed submodule gives no record
+   [O]. `--no-replace-objects` is necessary: a replace reference can hide a change [O]. `--no-ext-diff` and
+   `--no-textconv` are not in the call: `diff.external` and a textconv change neither `--raw` nor `--numstat` [O].
+4. Ignored files in code: `ls-files -z --others --ignored --exclude-per-directory=.gitignore -- <each code root>
+   ":(top,glob)*.py" ":(top,glob)*.pyc" ":(top,glob)*.pyd" ":(top,glob)*.so" ":(top,glob)*/__init__.py"`. It
+   gives each ignored file in the code roots of `[repo]`, and each ignored file in the source root that
+   `python -m skellycam` can import, because Python puts the source root on `sys.path` [I]. A `.pth` file in the
+   source root does nothing: Python reads `.pth` files only in a site folder [I]. A `.gitignore` line decides what
+   git shows, not what Python imports: `lib/`, `var/`, `*.so` and `*.py[cod]` (`*.pyd`) of `.gitignore` can hide
+   a new module in `skellycam/` [O lines 29, 33, 18, 14]. Call 4 lists `skellycam/lib/new.py` and
+   `skellycam/x.pyd` in a temporary repository with these lines [O]. The root patterns make git walk into the
+   ignored folders: on the worktree of the lane call 4 took 45 ms with the code roots only and 127 to 176 ms with
+   the root patterns, warm [O]; the reviewer measured about 300 ms on the main checkout (3826 folders). No
+   cheaper git form was found; the cost stays inside the deadline.
+
+The ignore files of the person (`core.excludesFile`, `.git/info/exclude`) do not apply in calls 2 and 4: they use
+`--exclude-per-directory=.gitignore`, not `--exclude-standard` [U Q1201,
+[ADR-G8ZC](../decisions/entries/G8ZC-decision-of-the-user-personal-ignore-files-do-not-count-q1201.md)]. Thus a
+personal ignore line cannot hide an unknown file outside the code roots (for example `notes.txt` or `uv.toml`), as
+Q1183 needs [O]. The tracked `.gitignore` files apply. An untracked `.gitignore` also applies [O; P, a choice of
+the lane and a known limit, not under U Q1201]: `.venv/.gitignore` with `*` keeps `.venv/` class B, but an
+untracked `tools/.gitignore` with `*` hides `tools/new.py`, and the same in `skellycam-ui/src/` (the build
+review). This is narrower than the words of Q1201 ("only the `.gitignore` files committed in the repo"). The
+question to the owner is open work. A file that only a personal ignore line hides, for example `*.swp` or
+`.env`, gives `modified-tree` unless `allowed` names it [U Q1201]. A harmless pattern of that kind goes into
+`allowed` of `[shared]` through the kit when it comes up.
+
+Rules of the calls (the build tool follows them too, with the changes under "The build"):
+
+- **Start** [P]. Certify starts git with `subprocess.Popen` as a list (`GIT`, a module list, default
+  `["git"]`), with no shell, with `stdin` from `subprocess.DEVNULL`, with `stdout` and `stderr` in temporary
+  files (not pipes), and with `CREATE_NO_WINDOW` on Windows. A call that ends in time with exit code 0 is read
+  from its files.
+- **Time limit** [P]. The four calls share one deadline of 10 s. Each call waits at most for the time that is left.
+  At the deadline, certify kills the process tree of the call (`psutil`, children first), then waits at most 1 s
+  for the killed processes (`psutil.wait_procs` and `Popen.wait`). It reads no output after a kill. The output
+  files are `tempfile.TemporaryFile` objects, and an error of their cleanup is ignored. With this wait no process
+  of the tree was alive and the cleanup gave no error on the system of the lane [O]. `subprocess.run(timeout=...)` is not enough: it kills git, then waits for its pipes, which a child
+  of git keeps open. On the system of the lane, a git alias that sleeps 8 s with `timeout=2` returned after
+  8.0 s [O]. A child of git can come from a clean filter, a textconv or a hook of the configuration [I].
+- **No answer** [U Q1195]. Git is not found (`OSError`), a call ends with an exit code that is not 0, the
+  deadline passes, or call 1 gives no commit at the top of the work tree. Then `commit`, `tree_modified` and
+  `tree_rule` are `null`, and `details.tree_read` gives the reason. Certify never fails because of git.
+- **No `safe.directory` override** [U Q1195]. Git that refuses a folder of another owner ("dubious ownership")
+  gives no answer. Thus the configuration of a repository of another user (for example `core.fsmonitor`) never
+  runs [I].
+- **The environment of git** [P]. Certify removes each variable whose name starts with `GIT_`, except
+  `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM` (they name the configuration files of the
+  person, as `HOME` does). Then it sets `GIT_TERMINAL_PROMPT=0`. Thus a run from a git hook or from
+  `git rebase --exec` reads the source root, and the variables of a caller (`GIT_DIR`, `GIT_INDEX_FILE`,
+  `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_ATTR_SOURCE`, `GIT_REPLACE_REF_BASE` and the others) change
+  nothing.
+- **Decode.** Certify decodes the output as UTF-8 with `errors="replace"`. A name that does not decode never
+  fails the read.
+- **When** [P]. Certify reads git one time for each report, in `_report`, after the run. There is no cache: the
+  session child imports the files that are on the disk at the run. The read is outside the budget of the levels:
+  it can give no `over-budget`. It adds at most 11 s to the bound of the call (9.3). When a cancel or an
+  abandon is set at the end of the run, certify does not read git in a source checkout: the three values are
+  `null` and `details.tree_read` is `skipped`. A frozen or installed build still reads its build file [P].
+- **Privacy.** Only a commit that matches `COMMIT` of `run.py`, one boolean, the rule version and one word of
+  `details.tree_read` leave the read. No path, file name, branch, remote URL, user name or text of git goes into
+  the report or the log [C 6].
+
+`details.tree_read` is the reason code of Q1195 [U Q1195; the words P]: `build-file` (rules 1 and 2), `git` (all
+calls answered), `no-git` (git not found), `git-failed` (an exit code that is not 0), `git-timed-out`, `not-top`
+(call 1 gave a prefix or no commit, for example a source tree inside another repository), `skipped` (a cancel or
+an abandon).
+
+**The tree rule** [U Q1183, Q1184, Q1186]. There are two classes. Class B is a path that matches a pattern of
+`allowed`. A path of class B does not count, and the report does not give it. Class A is each other path. One path
+of class A makes `tree_modified` true. There are no counts of a class in the report [U Q1186].
+
+**Why class B is safe** [P; asked by the contract owner]. Class B is a condition, not only a list: no file of
+class B is imported or run by the product at run time. A repository whose product reads or runs a file under an
+allowed folder must list that file as code in its `[repo]` table (`code`, rule 8). For skellycam the condition
+holds:
+
+- The product imports nothing from `.github/`, `.githooks/`, `tools/`, `docs/`, `decisions/` or `specs/`, and
+  opens no path there [O at this commit; T-CERT-215 checks the imports and the path names]. (`tools/` is not in
+  `allowed`: it is class A.)
+- A git hook runs only for a git command that has a hook, for example `commit`, `checkout` or `merge`. The four
+  calls (`rev-parse`, `ls-files` and `diff`) start no hook [I], and `-c core.fsmonitor=false` stops the monitor
+  hook.
+- A workflow of `.github/` acts only in CI, on a committed tree.
+- The Electron UI is in `skellycam-ui/`, which is class A.
+
+1. Call 2: a record with the tag `?` gives a path. The path is class B when it matches a pattern of `allowed` of
+   `[shared]` or of `[repo]`; else it is class A. A record with the tag `M` (unmerged) is class A. A record with a
+   lower-case tag, or with `S`, is class A, also when the file has no edit [U Q1199]. A record with another tag
+   (`H`) does not count; call 3 decides.
+2. Call 3: each path with a `--numstat` record is a change, unless it is mode-only. It is class B when it matches
+   `allowed`; else it is class A. A path with a `--raw` record and no `--numstat` record does not count: its
+   content is the content of the commit, also when its line ends differ [U Q1194]. A change is mode-only when its
+   `--raw` status is `M`, its two modes differ and each is `100644` or `100755`, and its `--numstat` record is
+   `0\t0` or its two object ids are equal and not all zeros [U Q1198]. A mode-only change does not count. Thus a
+   binary file whose mode changed (`-\t-`, equal ids) does not count [O], and a submodule with a change
+   (`160000`, `0\t0`) counts [O]. A `0\t0` record with the status `A` or `D` (an empty file added or deleted)
+   counts. A binary file whose content changed gives `-\t-` and counts. The status `T` (a type change, for example
+   a file that became a symbolic link) counts.
+3. Call 4: a path is class B when it matches a pattern of `ignored_in_code` of `[shared]` or of `[repo]`; else it
+   is class A [U Q1184].
+4. The rule file `certify-tree-rule.toml` is always class A, also when the file allows itself [P].
+5. `tree_modified` is true when one path is class A. It is false when no path is class A.
+6. A pattern matches by `PurePosixPath(path).full_match(pattern, case_sensitive=False)` (Python 3.13). A final `/`
+   of a path is removed first. A pattern with no `/` matches a name in the source root only: `*.md` does not match
+   `a/b.md` [O]. `**/` matches each depth, also none: `**/Thumbs.db` matches `Thumbs.db` [O]. Call 2 gives files,
+   except a nested repository, which it gives as one folder path (`nested/`). A folder path is class A unless a
+   pattern matches it: `docs/**` matches `docs/nested` but not `docs` [O].
+7. With no rule file, or with a rule file that does not parse or has another form, `tree_modified` is true and
+   `tree_rule` is `null` [P]. The rule file is tracked, so it is missing or broken only after a change, or at a
+   commit with a broken file (T-CERT-205 stops that). Call 4 then has no code roots, so the read stops after
+   call 1 (T-CERT-194 counts the calls).
+8. A path that matches a pattern of `code` of `[repo]` is class A in calls 2, 3 and 4, also when it matches
+   `allowed` or `ignored_in_code` [P]. `code` is optional; with no key it is empty. Call 4 lists only the code
+   roots and the root patterns, so a file of `code` that a `.gitignore` line can hide needs its folder in
+   `code_roots` too.
+
+What follows from the rule:
+
+- An unknown untracked file, for example a scratch script or `notes.txt`, gives `modified-tree` [U Q1183].
+- `uv.lock` and `skellycam-ui/package-lock.json` are class A: a changed lockfile gives `modified-tree`
+  [U Q1185]. `skellycam-docs/package-lock.json` is class B (`*-docs/**`).
+- A tracked file that differs from the commit only in its line ends is not a change [U Q1194]. A file with a real
+  change of content counts, also when its line ends changed too [O]. This needs the kit line-ends block of
+  `.gitattributes` (`* text=auto eol=lf`): with no attribute and `core.autocrlf=false`, git sees a CRLF copy as
+  new content, and it counts [O]. T-CERT-205 checks that the block is there. The limits: a file that the commit
+  holds with CRLF or mixed line ends, saved again with LF, counts [I] (the line-ends check of AGENTS.md keeps the
+  committed files LF); a small `core.bigFileThreshold` (for example `1`) makes a CRLF copy count (`-\t-`) [O]; a
+  `-text` attribute in `core.attributesFile` makes a CRLF copy count [O], and `.git/info/attributes` can do the
+  same [I].
+- A change of a mode bit never counts [U Q1198]: `-c core.fileMode=false` covers the work tree, and rule 2 covers a
+  mode change in the index.
+- A file marked `assume-unchanged` or `skip-worktree` gives `modified-tree` [U Q1199]. A sparse checkout marks
+  each file outside its cone `skip-worktree`, so it always gives `modified-tree` [O, the review]. `core.ignoreStat=true` marks
+  each added file `assume-unchanged` [I], with the same result.
+- The tests folder `skellycam/tests/` is in a code root, so a change in it is class A.
+
+**Steps for a tester in a source checkout** [U Q1185, Q1195]. Run `uv sync --locked`, and run `uv run --locked` for
+each `uv run`. Run `npm ci` in `skellycam-ui/`, not `npm install`. Keep no extra file in the clone. Use a full
+clone, not a partial clone [P]: in a partial clone a git call can fetch over the network [I, NV]. To make the tree
+clean, move each extra file out, restore each changed file with `git restore`, and remove each mark with
+`git update-index --no-assume-unchanged <file>` or `--no-skip-worktree <file>`. Do not use a sparse checkout. To
+leave one, run `git sparse-checkout disable`, then `git restore .` (`--no-skip-worktree` alone leaves the file
+deleted in the work tree, which is a change). When git refuses the clone
+("dubious ownership"), run `git config --global --add safe.directory <the folder of the clone>` one time. The docs
+of a later docs lane give these steps to the tester.
+
+**The rule file** [U Q1187]. The rule is in the file `certify-tree-rule.toml` in the source root. A kit block
+holds the shared part. The repository owns the table `[repo]` after the block. `tomllib` (standard library) reads
+it. The kit text of the block, version 1, is this (the comments name the old groups; there are two classes only,
+[U Q1186]):
+
+```toml
+# kit:certify-tree-rule
+# The shared part of the tree rule of certify. A change of a path that matches no pattern of `allowed`
+# makes the tree modified. A change goes through the kit, with a decision entry, and adds 1 to `version`.
+[shared]
+version = 1
+allowed = [
+  # noise of tools and systems
+  "**/__pycache__/**", "**/.DS_Store", "**/._*", "**/Thumbs.db", "**/desktop.ini", ".venv*/**",
+  "**/node_modules/**", ".pytest_cache/**", ".ruff_cache/**", ".mypy_cache/**", "*.egg-info/**", "*.log",
+  "plans/**", ".private-terms", "certify-report-*.md", ".certify-work/**",
+  # editors
+  ".vscode/**", ".idea/**", ".cursor/**", ".claude/**",
+  # docs
+  "*.md", "LICENSE", "CITATION.cff", "references.bib", "CODEOWNERS", "docs/**", "*-docs/**",
+  # decisions, specs, research
+  "decisions/**", "specs/**", "research/**",
+  # CI and hooks
+  ".github/**", ".githooks/**", ".pre-commit-config.yaml", ".gitleaks.toml",
+]
+ignored_in_code = ["**/__pycache__/**", "**/*.log"]
+# /kit
+```
+
+The table `[repo]` of skellycam [P]:
+
+```toml
+[repo]
+version = 1
+code_roots = ["skellycam/", "shared/"]
+allowed = []
+ignored_in_code = ["skellycam/build_info.json"]
+code = []
+```
+
+- `code_roots` are the folders of call 4. `shared/` holds files that the product reads (`default_paths.py`
+  lines 23 to 26 [O]).
+- `ignored_in_code` of `[repo]` holds the build file of the repository. `skellycam/build_info.json` is ignored
+  (`.gitignore` line 3 [O]).
+- `code` holds the paths under an allowed pattern that the product reads or runs (rule 8). skellycam has none
+  (T-CERT-215).
+- A path goes into `[repo]` only with a decision entry of this log, and `version` of `[repo]` then grows by 1
+  [P]. A change of `[shared]` goes through `tools/kit_sync.py propose`.
+- skellytracker puts its in-tree `.onnx` files into its own `[repo]` (Q1192 of that repository). The shared part
+  does not name them.
+
+A second kit file, `certify-tree-rule-cases.toml` in the source root [P], holds the shared cases of T-CERT-186.
+Each case has a name, the records of call 2 (`<tag> <path>`), the changes of call 3, the paths of call 4, the
+`[repo]` values of the case and the expected `tree_modified`. A change is an inline table with `status`, `path`,
+`numstat` (`"<added>\t<deleted>"`; no key for no `--numstat` record), `modes` (default `["100644", "100644"]`) and
+`same_id` (default `false`: the old id is 40 digits `1` and the new id 40 zeros; `true`: both ids are 40 digits
+`1`). The test writes the `--raw` records, then the `--numstat` records, and joins them with `\0`. In the table, a
+change is written `<status> <added> <deleted> <path>`, with its modes and ids when they are not the defaults. Unless a case
+says otherwise, `[shared]` is the block above and `[repo]` is `code_roots = ["pkg/"]`, `allowed = []`,
+`ignored_in_code = ["pkg/build_info.json"]`. The product tests and the tools tests both run each case. The cases,
+version 1:
+
+| Case | Call 2 | Call 3 | Call 4 | `tree_modified` |
+|---|---|---|---|---|
+| `clean` | `H` records only | none | none | `false` |
+| `untracked-doc-in-root` | `? NOTES.md` | none | none | `false` |
+| `untracked-py-in-code` | `? pkg/new.py` | none | none | `true` |
+| `untracked-py-in-root` | `? shadow.py` | none | none | `true` |
+| `unknown-untracked-file` | `? data.bin` | none | none | `true` |
+| `thumbs-db-anywhere` | `? pkg/sub/Thumbs.db`, then `? Thumbs.db` | none | none | `false` each |
+| `pycache-anywhere` | `? pkg/__pycache__/a.pyc` | none | none | `false` |
+| `nested-repository` | `? docs/nested/`, then `? nested/` | none | none | `false`, then `true` |
+| `tracked-doc-change` | none | `M 1 1 docs/guide.md` | none | `false` |
+| `tracked-doc-deletion` | none | `D 0 2 docs/guide.md` | none | `false` |
+| `code-change` | none | `M 1 0 pkg/a.py` | none | `true` |
+| `line-ends-only` | none | `M` with no numstat, `pkg/a.py` | none | `false` |
+| `mode-only` | none | `M 0 0 pkg/run.sh`, modes `100644` and `100755` | none | `false` |
+| `binary-mode-only` | none | `M - - pkg/x.bin`, modes `100644` and `100755`, same ids | none | `false` |
+| `submodule-change` | none | `M 0 0 lib/sub`, modes `160000` and `160000`, same ids | none | `true` |
+| `type-change` | none | `T 1 1 pkg/a.py`, modes `100644` and `120000` | none | `true` |
+| `empty-file-deleted` | none | `D 0 0 pkg/e.py` | none | `true` |
+| `empty-file-added` | none | `A 0 0 pkg/__init__.py` | none | `true` |
+| `binary-change` | none | `M - - pkg/x.bin` | none | `true` |
+| `uv-lock-change` | none | `M 3 3 uv.lock` | none | `true` |
+| `ui-lock-change` | none | `M 3 3 app-ui/package-lock.json` | none | `true` |
+| `docs-site-lock-change` | none | `M 3 3 app-docs/package-lock.json` | none | `false` |
+| `gitignore-change` | none | `M 1 0 .gitignore` | none | `true` |
+| `rule-file-allows-itself` | none | `M 1 0 certify-tree-rule.toml`, with `[repo] allowed = ["certify-tree-rule.toml"]` | none | `true` |
+| `unmerged` | `M docs/a.md` three times (stages 1, 2, 3) | none | none | `true` |
+| `marked-files` | `h docs/a.md`; then `S pkg/a.py`; then `s pkg/b.py` | none | none | `true` each |
+| `rename-into-code` | none | `D 0 1 docs/a.md`, `A 1 0 pkg/a.py` | none | `true` |
+| `rename-in-docs` | none | `D 0 1 docs/a.md`, `A 1 0 docs/b.md` | none | `false` |
+| `case-of-allowed-names` | `? README.MD`, `? .VSCode/settings.json` | none | none | `false` |
+| `no-slash-is-root-only` | `? pkg/notes.md` | none | none | `true` |
+| `editor-docs-decisions-ci` | `? research/r.md` | `M 1 0 .vscode/settings.json`, `M 1 0 decisions/x.md`, `M 1 0 specs/a.md`, `M 1 0 .github/workflows/x.yml`, `M 1 0 .githooks/pre-commit` | none | `false` |
+| `tests-in-code` | none | `M 1 0 pkg/tests/test_a.py` | none | `true` |
+| `name-that-did-not-decode` | `? pkg/�.py` (U+FFFD) | none | none | `true` |
+| `ignored-binary-in-code` | none | none | `pkg/x.pyd` | `true` |
+| `ignored-noise-and-build-file` | none | none | `pkg/__pycache__/a.pyc`, `pkg/run.log`, `pkg/build_info.json` | `false` |
+| `ignored-importable-in-root` | none | none | each of `shadow.py`, `a.pyc`, `a.pyd`, `a.so`, `foo/__init__.py` alone | `true` each |
+| `repo-additions` | `? models/m.onnx` | none | `pkg/zoo/a/m.onnx` | `false`, with `[repo] allowed = ["models/**"]` and `[repo] ignored_in_code = ["pkg/zoo/**/*.onnx"]` |
+| `code-under-allowed` | `? docs/model.json`; then none | none; then `M 1 0 docs/data.json` | none; then `docs/cache.json` | `true` each, with `[repo] code = ["docs/*.json"]` and `[repo] ignored_in_code = ["docs/*.json"]` |
+| `no-rule` | none | `M 1 0 docs/guide.md`, with no rule; then nothing, with no rule | none | `true` each |
+
+**The rule version** [U Q1193]. Each report records the version of the rule that judged its tree, as one field:
+`tree_rule` is `"<version of [shared]>.<version of [repo]>"`, for example `"1.1"` [P: the form]. It is `null`
+when no valid rule file judged the tree. The field is `package.tree_rule` when the contract defines it (format
+1.11.0 or later). Until then the code writes it as `details.tree_rule`, because the contract does not allow a
+writer to add a field [C 5.5] [P]. The contract cites the version of the shared rule [U Q1187].
+
+**The build** [U Q1183]. `tools/build_info.py` uses the four calls and the tree rule on its own source root. It
+writes `tree_rule` into the build file. The rules of the calls apply, with these changes [P]: each call has its own
+limit of 60 s; at a time-out the tool kills git only (`Popen.kill`), because `psutil` is not in the build
+environment, and a child of git can stay alive; with no answer the tool keeps its rule of today (it copies a valid
+build file of the source tree, else it writes none); a cancel does not exist at build time. It has its own copy of
+the rule code, because no file in `tools/` imports the product (AGENTS.md section 4). The kit cases file keeps the
+two copies equal. This replaces the plain `git status --porcelain` of the tool today, where the setting
+`status.showUntrackedFiles` of the person decides [O `tools/build_info.py`, `build_info`]. The product code is in
+a new module `skellycam/core/certify/source_tree.py` with the pure function
+`judge(listing: str, changes: str, ignored: str, rule: dict | None) -> bool`; the tool has a function `judge` with
+the same form [P]. The installer build of CI runs `uv sync --locked` before the build file step [O], so `uv.lock`
+stays clean [I]. Whether a CI step writes another file into the clone before that step [NV]: the log line of
+`build_info.py` in the first CI build gives the result.
+
+**The tests** [P]. No test of the product or of the tools reads git in the real work tree. An autouse fixture in
+`skellycam/tests/certify/conftest.py` points `run.BUILD_INFO` to a file in a temporary folder with no `.git` beside
+it, so each test that does not ask for git gets an installed package with no build file: `null` values and
+`build-file`. Today `BUILD_INFO` points into the real checkout, and only three tests patch it [O]. With the
+fixture, `test_certify.py` line 383 (`"no-commit" in report["evidence"]["reasons"]`) stays true; without it, the
+line fails on a clean checkout. A test outside `skellycam/tests/certify/` that builds a report asks for the
+fixture by name.
+
+**Other repositories** [U Q1188, Q1190]. Each repository that takes the rule takes the kit line-ends block of
+`.gitattributes` (LF line ends everywhere, Q1188). The tree state of skellyforge, skellysync, skellylogs and the
+Blender add-on waits (Q1190, open work).
+
+**Not verified on other systems** [NV]. A fresh clone of a pushed commit gives `tree_modified` false; git is on
+`PATH`; the git versions of the testers accept `ls-files -v`, `diff --raw --numstat -z`, `diff.autoRefreshIndex`
+and `:(top,glob)`; a line-ends-only copy gives no `--numstat` record; `full_match(..., case_sensitive=False)` on
+each OS [I: pure Python]; macOS names in NFD form (`core.precomposeUnicode`) can show as untracked; the kill of the
+process tree on Linux and macOS; the time of the calls on a cold or large tree; how often git refuses a folder
+("dubious ownership"). No new check gives these facts. `package` and `details.tree_read` of each quick report from
+a clean source checkout of a pushed commit give them, on each system [P]. A check row would only repeat these
+fields.
 
 ### 3.6 The report shape of quick and full [U Q591 to Q599, Q608 to Q624]
 
@@ -2700,6 +3053,9 @@ Quick: section 4.7. Full: section 16.
   that is opened again) and the wait for the end of the session child (`EXIT_LIMIT_S`, 5 s). Thus `certify("quick")`
   returns within 30 s + N x 6.5 s + 5 s, which is about 55 s for three cameras. After a crash or a time-out the
   wait of 12 s of the camera processes and 20 s for each camera in phase G apply: about 112 s for three cameras.
+- The git read of a source checkout (3.5.16) comes after the run, in `_report`, outside the budget. It adds at most
+  11 s to each bound above: a deadline of 10 s and about 1 s to kill the process tree of git. After a cancel or an
+  abandon, certify does not read git [P QW2Z].
 - The close of the group is never cut [A]. When the session starts the close of its camera group, it tells the
   caller. From then on the caller applies no budget stop and no cancel kill until the close ended or the close limit
   passed: 5 s + 8 s for each camera, from the bounds of the product close (a join of 3 s, a terminate and 3 s, a
@@ -3695,7 +4051,7 @@ Media Foundation only: the OpenCV source gives `null` for each diagnostics key e
 | A discontinuity count in the status or `CameraTakeResult` | In the status: `diagnostics.discontinuity_flags`. Not in `CameraTakeResult`. | The certify step |
 | `measured_fps` after `too_slow` | Fixed: `_too_slow` sets `measured_fps`. | Done |
 | The fake source and a synthetic frame source in the package | In `skellycam/tests/` | The certify step |
-| A SemVer version and the build commit with no git (C 2.5) | Built: `2.0.0-alpha.6` (`_version`), and the commit from `build_info.json` (`tools/build_info.py`, `read_build_info`). An editable install has no commit. | The certify step (done) |
+| A SemVer version and the build commit with no git (C 2.5) | Built: `2.0.0-alpha.6` (`_version`), and the commit from `build_info.json` (`tools/build_info.py`, `read_build_info`). An editable install has no commit. Built: a source checkout reads git, with the tree rule (3.5.16) [U Q1178]. | The certify step (done); 3.5.16 (built; the kit units are not in the kit yet) |
 | The evidence file, its checker, the `evidence` field of detection | The `evidence` field and its reader are built (`camera_checks.py`). No evidence file and no checker. | The file and its checker: the certify step (section 11). The `evidence` field of `CameraDeviceInfo`: step 7s (done) |
 | The native V4L2 and AVFoundation sources, with the diagnostics D-1 to D-11 of 10.3 | Research code only | Phase 7, moved up [U]; spec [ux] |
 | The facts of 3.5: the call names of the close, `first_fail_code`, `exit_code`, the rate window keys, the dict of a hung camera in the main process, `usb_facts`, the build file | P7 (the build file) is built. P1 to P6 are not: `CALLS` lacks the release names, the first code is lost, the dict of a hung camera is not sent at the hard end, and there is no `exit_code`, no rate window keys and no `usb_facts`. | 3.5.15, P1 to P7 |
@@ -3908,7 +4264,8 @@ Each test uses fake sources or fake backends, unless it says "hardware". No test
 Draft 3 changes T-CERT-01, 03, 06 to 10, 12 to 14, 16, 17, 19, 20, 22 to 26, 30, 31, 32, 34 and 37, and
 adds T-CERT-41 to 67. The spec integration of 2026-11-20 changes T-CERT-01, 11, 13, 16, 17, 24, 38,
 41, 44, 45, 47, 48, 52 and 65, and adds T-CERT-68 to 71. The report fields of 3.5 add T-CERT-77 to
-T-CERT-90 (not built). The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
+T-CERT-90 (not built). Git in a source checkout and the tree rule of 3.5.16 add T-CERT-186 to T-CERT-215
+(built; T-CERT-206 waits for the kit units). The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
 after the table (not built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
@@ -3997,7 +4354,7 @@ tests only the self-check.
 | T-CERT-74 | 3 OS, session child. A cancel, and the end of the budget, while a camera is in the middle of its open. | `cancelled` or `over-budget`; the camera is never opened again; `camera-not-restored` with its notice; the call returns within the bound of 9.3; no process is left. |
 | T-CERT-75 | 3 OS, session child. The caller dies during a run; a time-out of a full run. | The session child closes its cameras (each source is closed) and ends with its camera processes; at the time-out each camera process closes its source before the rest of the tree is killed; no record row after a time-out. |
 | T-CERT-76 | 3 OS. A second run while the lock of 9.5 is held; a record file that cannot be written; `abandon` with `cancel` [C 1.6.0 2.4]. | `cameras-busy` and no work folder; the cleanup row `write-record` and a returned report; after `abandon`, `cancelled` rows and no record row. |
-| T-CERT-77 | 3 OS. The build file of 3.5.2: a valid file (40 hex, `false`); no file; a commit of 39 hex digits; a `tree_modified` that is a string. | The first gives the commit, `false`, and no `no-commit` or `modified-tree`; each other case gives `null`, `null` and both reasons; no run reads git. |
+| T-CERT-77 | 3 OS. The build file of 3.5.2: a valid file (40 hex, `false`); no file; a commit of 39 hex digits; a `tree_modified` that is a string. | The first gives the commit, `false`, and no `no-commit` or `modified-tree`; each other case gives `null`, `null` and both reasons; no run of an installed or frozen package runs git (3.5.16 [U Q1178]; T-CERT-199). |
 | T-CERT-78 | 3 OS, session child. The failure facts of 3.5.3 with fake sources: an `IN_USE` HRESULT at the open; `E_ACCESSDENIED` at `ActivateObject`; a first-frame time-out, then a hang in the reader release; a hang in a live control change; a camera process that ends with 0xC0000005; a rate of 25.7 fps in a 30 fps mode. | Each failure row has each key of 3.5.3 with the values of the fake (for the third: `stage` `first-frame`, `call` `reader-release`, `first_fail_code` `first-frame-timeout`, `exit_code` 1, so the dict reached the main process before the hard end; for the fourth: `call` `set-controls`; for the fifth: `crashed` with `exit_code` 3221225477); a pass row and a filled row have none of the keys; each `opens` row has `stage`. |
 | T-CERT-79 | 3 OS, virtual clock. The times of 3.5.4: a quick run of three fakes and a full run; a cancel. | Each row from a step in `checks` and `cleanup` has `t_start_s` and `seconds` (0 or more, 2 decimals); `t_start_s` does not fall in the order of the progress messages; the checks of one message share `t_start_s`; a filled row has neither key; `group:take` rows have `take_seconds` and their `seconds` is the check time. |
 | T-CERT-80 | 3 OS. The inventory of 3.5.5 with a fake detection and a fake `usb_facts`: two units on one controller, one on a second controller, one behind a hub, one non-PCI controller; a `usb_facts` that sleeps 10 s; a camera with 17 modes. | `details.cameras` has one item for each unit in the detection order, with each key, its type and its vocabulary; `controller` 0, 0, 1 in the order of first use; `hub_depth` 1 behind the hub; `controller_id` `null` for the non-PCI controller; the slow lookup gives `unknown` and `null` after 2 s and the run goes on; each mode matches the pattern; at most 64 modes. |
@@ -4054,7 +4411,7 @@ tests only the self-check.
 | T-CERT-131 | macOS and Linux fakes. The listing after: a camera that stays listed; one that is gone after the request. | `still_listed` `true` and no notice; `still_listed` `false` and the notice `camera-gone-after-usb-trial` with the camera name; the row stays `record-only`; no gate and no item changes. |
 | T-CERT-132 | macOS and Linux fakes. The rows of the trial with each method answering, and with each method failing (no write access to usbfs, `kIOReturnNotOpen`, a missing `system_profiler`). | Each row is `record-only` with the `module` of its model and the keys of 3.6.13; each failure gives its class name in `<method>_error`; no row holds free text, a serial, a location id, a path or the product text; `usb3_capable` of `details.cameras` is the value of detection. |
 | T-CERT-133 | 3 OS, session child [U Q646; the row: [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md) item 15]. Fakes that leave after their take checks: a process exit and a stall; a hang at the close; a process exit at the close. | Each gets `<label>:live-at-close` `fail` with the product code (`crashed` with `exit_code` 3, `stalled`, `hung`, `crashed`) and the failure facts that have a value; no written result changes; the model item, `<model>:gate:no-hang` and `<model>:gate` are not `pass`; a good camera has `live-at-close` `pass`. |
-| T-CERT-134 | The build file of 3.5.2 [U Q647]: a wheel from a checkout; the sdist and a wheel from the sdist; a source tree inside another git repository; a git that fails or gives text that does not decode; the `datas` of `skellycam.spec`; the CI step of the installer. | The commit and the tree state in the wheel, in the sdist and in the wheel from the sdist; no commit for the tree inside another repository; no commit and no failed build for a git error; `skellycam.spec` takes the file into `datas`; the CI step writes the file before a step changes the tree. |
+| T-CERT-134 | The build file of 3.5.2 [U Q647]: a wheel from a checkout; the sdist and a wheel from the sdist; a source tree inside another git repository; a git that fails or gives text that does not decode; the `datas` of `skellycam.spec`; the CI step of the installer. | The commit and the tree state in the wheel, in the sdist and in the wheel from the sdist; no commit for the tree inside another repository; no commit and no failed build for a git error; `skellycam.spec` takes the file into `datas`; the CI step writes the file before a step changes the tree. Built: the tree state comes from the tree rule of 3.5.16, and the file holds `tree_rule` (T-CERT-202 to T-CERT-204) [U Q1183, Q1193]. |
 | T-CERT-135 | 3 OS; the Linux and macOS cases land with phase 7. `<label>:in-use` (20.2) with a fake holder in a second session child: the product refuses with `camera-in-use`; the product opens the camera (shared); the apply hangs. | `pass`; `fail` `not-refused` with `outcome` `shared`; `fail` `hung`. |
 | T-CERT-136 | 3 OS; the Linux and macOS cases land with phase 7; the holder is an OpenCV holder child (Q812). `<label>:in-use:other-program` (20.3) with a fake holder child of the backend of the OS: a refusal; a shared open; a holder that gets no frame. On Windows, a fake activity report with and without the holder. | `pass`; `fail` `not-refused`; `not-run` `holder-failed`; `holder_seen` true and false on Windows, `null` on Linux and macOS. |
 | T-CERT-137 | 3 OS; the macOS and Linux cases land with phase 7. `<label>:in-use-mid-take` (20.3) with fakes: Windows build 26100 where the product warns 1 s after the join and marks the rows; the same with no mark; build 22000; macOS with the in-use flag; Linux where the holder gets `EBUSY` at `VIDIOC_S_CTRL`. | `pass` with `warned_s` 1 and `marked` true; `fail` `not-marked`; `not-run` `no-shared-mode`; `pass`; `pass` with `control_blocked` true; `frames_lost` 0 in each case. |
@@ -4103,6 +4460,36 @@ tests only the self-check.
 | T-CERT-185 | 3 OS, a fake `interface_links` and the backend patched to `media-foundation`. Quick and full with two links of the detection (virtual devices), one of them an interface link in another case; a list that raises; the backends `v4l2` and `avfoundation`; `interface_links` with a fake API of the two list functions. | The row follows `system:quick-sync`, `record-only` with no reason and no `module`, numbers `interfaces` 2, `devices` 2, `matched` 1, and no link in the row; a list that raises gives `not-run` `crashed`; no row on Linux and macOS; the list call asks for the present interfaces of the class (flag 0) and gives the lower-case links (3.6.2) [31CX 3]. |
 | T-CERT-168 | 3 OS, fakes [U Q1082]. A camera of the rate rows whose capture reads and accepts controls; a camera whose capture gives none; the plan. | Each has the four rows `auto`, `sweep`, `chosen`, `opencv-controls` in this order; the controls row is `record-only` with the control numbers and no auto numbers; each change is back; the last set is the camera's own auto exposure; an iPhone still has only its one row. |
 | T-CERT-162 | 3 OS, fakes [U Q1076]. A macOS run with a fake iPhone: one control that changes and comes back, one that refuses the change, one that cannot be read, one whose old value does not come back. | One `opencv-controls` row, `record-only`, with `measured_fps` and `brightness`; for each control `<c>_read`, `<c>_accepted`, `<c>_restored` as the fake gives them; `null` for the control that cannot be read and no set of it; each changed control was set back; the control that did not come back gives `release:<label>` `camera-not-restored`; the camera ends on its own auto exposure. |
+| T-CERT-186 | 3 OS, no git [U Q1183 to Q1187, Q1194, Q1198, Q1199] (3.5.16; `skellycam/tests/certify/test_source_tree.py`). Each case of `certify-tree-rule-cases.toml` through `source_tree.judge(listing, changes, ignored, rule)`, with the shared block of the rule file and the `[repo]` values of the case. | Each case gives its expected `tree_modified`. The test reads the cases file and holds no copy of a case. |
+| T-CERT-187 | 3 OS, real git [U Q1178, Q1193]. "Real git" in T-CERT-187 to 196, 201, 203 and 211 to 214: a temporary repository with a package folder `skellycam/`, a folder `shared/`, the kit line-ends block in `.gitattributes`, a rule file with `[shared]` version 1 and `[repo]` version 2, and one commit; git runs with `HOME` and `XDG_CONFIG_HOME` set to temporary folders, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` set to an empty temporary file and each other `GIT_` variable removed; the author name and email are `t`. Case: the clean checkout, with a stale build file beside (another commit, `tree_modified` true). | `commit` is the commit of HEAD, `tree_modified` `false`, `tree_rule` `"1.2"` (a swapped order gives `"2.1"` and fails), `details.tree_read` `git`; the stale build file changes nothing; no `no-commit` and no `modified-tree`. |
+| T-CERT-188 | 3 OS, real git [U Q1183, Q1185]. One change at a time from the clean checkout: a changed tracked `.py` in `skellycam/`; a changed tracked `README.md`; a deleted tracked `docs/a.md`; an untracked `notes.txt`; an untracked `NOTES.md` in the root; an untracked `skellycam/new.py`; a changed `uv.lock`; a changed `skellycam-ui/package-lock.json`; a changed `skellycam-docs/package-lock.json`; a changed `.gitignore`; a staged move of a tracked doc into `skellycam/`. | `true`; `false`; `false`; `true`; `false`; `true`; `true`; `true`; `false`; `true`; `true`. |
+| T-CERT-189 | 3 OS, real git [U Q1184]. Ignored files; the `.gitignore` of the temporary repository has `lib/`, `*.py[cod]`, `*.so`, `__pycache__/`, `*.log`, `/skellycam/build_info.json`, `/shadow.py`, `/foo/`, `/x.pth` and `docs/*.py`: `skellycam/x.pyd`; `skellycam/lib/new.py`; `shared/x.so`; `skellycam/__pycache__/a.pyc`; `skellycam/run.log`; `skellycam/build_info.json`; in the source root `shadow.py`, `a.pyc`, `a.pyd`, `a.so` and `foo/__init__.py`; `x.pth` in the source root; `docs/x.py`. | `true`; `true`; `true`; `false`; `false`; `false`; `true` for each of the five root files; `false`; `false`. |
+| T-CERT-190 | 3 OS, real git [U Q1183, Q1201; P QW2Z]. Settings in the config of the temporary repository, each one with an untracked `skellycam/new.py` and then with a clean tree: `status.showUntrackedFiles=no`; `core.excludesFile` and `.git/info/exclude` with the line `*.py`; `diff.ignoreSubmodules=all`; `diff.autoRefreshIndex=true`; `core.quotepath=false`; `core.fsmonitor` and `diff.external` set to a script that writes a marker file. Then files outside the code roots: `notes.txt` and `uv.toml` hidden by `core.excludesFile` and by `.git/info/exclude`; an untracked `.venv/` that holds a `.gitignore` with `*` and a `.py` file. | Each setting gives `true` with the file and `false` with the clean tree; the marker file does not exist after the read. `notes.txt` and `uv.toml` give `true` each; `.venv/` gives `false`. |
+| T-CERT-191 | 3 OS, real git [U Q1194, Q1198]. Line ends: a tracked file saved again with CRLF line ends, with `core.autocrlf` `false`, `true` and `input`; the same with one changed line; the CRLF copy staged with `git add`; the file restored; a repository with no `.gitattributes` and `core.autocrlf=false` with a CRLF copy. Mode bits: on Linux and macOS only, `chmod +x` of a tracked file with `core.fileMode=true` (Windows has no exec bit); on each OS, a mode change staged with `git update-index --chmod=+x`; the same for a tracked binary file; the text file with one changed line and the staged mode change; the binary file with a changed byte and the staged mode change; an empty file staged as new. | Line ends: `false` for each value of `core.autocrlf`; `true` with the changed line; `false` staged; `false` restored; `true` with no attribute (the reason for the check of T-CERT-205). Mode bits: `false`; `false`; `false` for the binary file; `true`; `true`; `true`. The results are [O] for git 2.43.0.windows.1 only; the Linux and macOS CI jobs give them for their git. |
+| T-CERT-192 | 3 OS, real git. Other checkouts: a worktree (`.git` is a file); a shallow clone with `--depth 1` from a `file://` URL; a detached HEAD. | Each gives the commit of its own HEAD, and `false` when it is clean. |
+| T-CERT-193 | 3 OS, real git [U Q1195]. A source root that is not the top of its work tree: an empty `.git` folder beside the package folder, inside another repository that has a commit. A repository with no commit. | The first: `null`, `null`, `null` and `not-top`; never the commit of the other repository. The second: `null`, `null`, `null` and `git-failed`. |
+| T-CERT-194 | 3 OS, real git [P QW2Z]. The rule file: none; a file that does not parse; a file whose `version` is a string; each of these with and with no untracked `NOTES.md`; a changed rule file that allows `certify-tree-rule.toml` in `[repo]`. A spy counts the git calls. | No valid file: `tree_rule` `null` and `tree_modified` `true`, also with no `NOTES.md`, and only call 1 runs. The changed rule file gives `true`. |
+| T-CERT-195 | 3 OS, real git. A tracked file whose time changed but not its bytes (stat-dirty), and a CRLF copy of another tracked file; then the read with its four calls. | The bytes and the time of `.git/index` do not change (`--no-optional-locks`, `diff.autoRefreshIndex=false`); `tree_modified` is `false`. |
+| T-CERT-196 | real git on Linux; a fake on each OS. A name that does not decode as UTF-8: on Linux, a file name with the byte `0xff` in `skellycam/`; on each OS, a fake whose call 2 gives the bytes `b"? skellycam/\xff.py\0"`; a name that is not ASCII with `core.quotepath=false`. | No exception; `tree_modified` `true` in each case. |
+| T-CERT-197 | 3 OS, a fake `Popen` [U Q1195]. Git not found (`FileNotFoundError`); exit code 128 with a "dubious ownership" text on stderr; a call past the deadline; call 1 gives 39 hex digits, a junk line, or the prefix `sub/` with a commit; call 1 gives a good commit and call 4 ends with exit code 1. | `null`, `null`, `null`, with `no-git`; `git-failed`; `git-timed-out`; `not-top` for each answer of call 1; `null`, `null`, `null` with `git-failed` (no commit stays). No text of git is in the report or in a log record of the run. |
+| T-CERT-198 | 3 OS, a fake `Popen` and a fake clock [P QW2Z]. The form of the calls, with `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_ATTR_SOURCE`, `GIT_REPLACE_REF_BASE`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM` set before the read. (a) The fake clock moves 3 s at each call; (b) it moves 4 s at each call. | The four argument lists of 3.5.16 in order, each with the common start; no `shell`; `stdin` is `subprocess.DEVNULL`; `stdout` and `stderr` are files, not pipes; `cwd` is the source root; `creationflags` is `CREATE_NO_WINDOW` on Windows; each `GIT_` variable is gone except `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM`, which keep their values, and `GIT_TERMINAL_PROMPT` is `0`; the other variables stay. (a) The waits are 10, 7, 4 and 1 s. (b) The waits are 10, 6 and 2 s, there is no fourth call, and the result is `git-timed-out`. |
+| T-CERT-199 | 3 OS, a spy on `subprocess.run` and `subprocess.Popen` that fails the test on a `git` call [U Q1178]. A frozen run (`sys.frozen` true) with a `.git` folder beside the package folder and a valid build file; an installed package (no `.git`) with a valid build file; an installed package with no build file. | The frozen and the installed run give the values of the build file and `build-file`; no build file gives `null` and both reasons; no git call in each case. This replaces "no run reads git" of T-CERT-77. The test `test_a_build_file_in_a_source_checkout_is_ignored` changes: with a `.git` beside the package folder, it gets the values of a fake git, not `null`. `test_certify.py` line 383 does not change: the fixture of 3.5.16 "The tests" keeps it true. |
+| T-CERT-200 | 3 OS, fakes [U Q1186, Q1193]. A quick run of one fake camera with a fake git and a rule with `[shared]` version 1 and `[repo]` version 2: a clean checkout, then a changed one. | `package` has `name`, `version`, `commit`, `tree_modified` and no other key until the contract defines `tree_rule`; `details.tree_rule` is `"1.2"` and `details.tree_read` is `git`; no path, file name or count of a class is in the report; `evidence.reasons` follows 3.5.2 (`modified-tree` only with `true`). |
+| T-CERT-201 | 3 OS, real git [P QW2Z]. Two reports in one process: a clean tree for the first; an untracked `skellycam/new.py` before the second. | The first gives `false`, the second `true`: there is no cached value. |
+| T-CERT-202 | tools test, no git [U Q1187] (`tools/tests/test_build_info.py`). Each case of T-CERT-186 through `build_info.judge`. | Each case gives the same expected value as in T-CERT-186. |
+| T-CERT-203 | tools test, real git [U Q1183, Q1193, Q1194, Q1199]. `build_info.build_info` and `write` on a temporary source root with a rule file (`[shared]` version 1, `[repo]` version 2): clean; an untracked `NOTES.md`; an untracked `notes.txt`; an ignored `skellycam/x.pyd`; `status.showUntrackedFiles=no` with an untracked `skellycam/new.py`; a CRLF copy of a tracked file; an edit of a file marked `assume-unchanged`; no rule file, with `NOTES.md`. | `{"commit": "<HEAD>", "tree_modified": false, "tree_rule": "1.2"}`; `false`; `true`; `true`; `true`; `false`; `true`; `tree_modified` `true` and `tree_rule` `null`. |
+| T-CERT-204 | tools test and product test [P QW2Z]. The forms of the build file: two keys (an older build); three keys; a fourth key; a `tree_rule` that does not have the form `<integer>.<integer>`. | `read` of the tool and `read_build_info` of the product accept the first two forms (`tree_rule` `null` for the first) and refuse the other two. |
+| T-CERT-205 | tools test [U Q1187, Q1194; P QW2Z]. The rule file and `.gitattributes` of this repository. | The rule file parses with `tomllib`; `[shared]` and `[repo]` each have an integer `version` of 1 or more and lists of strings; each code root is a folder of the repository; `ignored_in_code` of `[repo]` holds `skellycam/build_info.json`; no pattern of `allowed` matches `skellycam/a.py`, `skellycam/a/b/c.py`, `shared/a.py`, `pyproject.toml`, `uv.lock`, `skellycam-ui/package-lock.json`, `tools/a.py` or the root probes `a.py`, `a.pyc`, `a.pyd`, `a.so`, `foo/__init__.py`; no pattern of `ignored_in_code` matches a root probe; `.gitattributes` holds the line `* text=auto eol=lf` in its kit block. |
+| T-CERT-206 | tools test, exists (`tools/tests/test_kit_sync.py`, `kit_sync.py check`) [U Q1187]. After the kit has the two units: the block `certify-tree-rule.toml#certify-tree-rule` and the file `certify-tree-rule-cases.toml`. | Each local text has the hash of `[kit.hashes]` or of `[kit.pending]`. |
+| T-CERT-207 | tools test, exists (`tools/tests/test_tools_import_no_product.py`, `test_no_file_in_tools_imports_the_product`). The rule code in `tools/build_info.py`. | No file in `tools/` imports `skellycam`. |
+| T-CERT-208 | tools test, a fake `Popen` [P QW2Z]. The call form of `tools/build_info.py`, with the same variables set as in T-CERT-198; then a call that passes its limit. | The four argument lists of 3.5.16 in order; the environment rule and `GIT_TERMINAL_PROMPT=0` as in T-CERT-198; a limit of 60 s for each call; `stdout` and `stderr` are files; at the time-out the fake gets `kill`, and `build_info` gives `None`. |
+| T-CERT-209 | 3 OS, a real process [P QW2Z]. `source_tree.GIT` is `[sys.executable, <fake git script>]`; the fake starts a child, the child starts a grandchild, both keep the output file open and sleep 30 s, each of the three processes writes its process id to a file, and the fake sleeps 30 s itself. | The read gives `git-timed-out` and returns within 10 s plus 2 s; within 1 s after the read (the test polls) no process with one of the three ids is alive. A build that kills only the direct children of git fails this test. The two time bounds are a `pace` test (Q619); a blocking half of one run checks `git-timed-out` and that each of the three processes ends within 10 s. |
+| T-CERT-210 | 3 OS, fakes [P QW2Z]. A quick run whose budget is used up before `_report`, with a fake git that answers; a run with a cancel; a run with an abandon. | The first: the values of the fake, and no row or reason `over-budget` from the read. The cancel and the abandon: no git call, `null`, `null`, `null` and `skipped`. |
+| T-CERT-211 | 3 OS, real git [U Q1199]. A tracked file marked `assume-unchanged`, then edited; a tracked file marked `skip-worktree` with no edit; the marks removed with the file restored; a sparse checkout (`git sparse-checkout set docs`); then `git sparse-checkout disable` and `git restore .`. | `true`; `true`; `false`; `true`; `false`. |
+| T-CERT-212 | 3 OS, real git [U Q1198; P QW2Z]. A submodule (cloned from a `file://` URL with `protocol.file.allow=always`): clean; with an untracked or changed file inside it; the same with `diff.ignoreSubmodules=all` in the config of the repository. skellycam has no submodule, but the rule is shared kit text. | `false`; `true`; `true` (the call keeps `--ignore-submodules=none`; the `160000` record is not mode-only). |
+| T-CERT-213 | 3 OS, real git [P QW2Z]. A changed tracked file whose committed object a `git replace` reference maps to the new content. | `true`: the call keeps `--no-replace-objects`. |
+| T-CERT-214 | 3 OS, real git [U Q1183]. A merge that stops with a conflict in `docs/a.md`. | `true` (tag `M` of call 2, although `docs/` is class B). |
+| T-CERT-215 | tools test, no git [P QW2Z; asked by the contract owner] (`tools/tests/test_product_reads_no_allowed_path.py`, in the style of `test_product_imports_no_other_app.py`). Each `.py` file of `skellycam/` outside `skellycam/tests/` (the tests are not the product at run time): its imports and its string constants that are not docstrings. A self-test with `import docs`, `open("specs/a.md")`, `root / ".github"` and `import_module("decisions.x")`. | No import and no string names a first path name (or first module name) that is the first name of a pattern of `allowed` of the rule file, unless a pattern of `code` matches the path. The self-test finds each of the four. The gaps, which the review covers: a path that the code builds at run time from data, and a pattern with a wildcard in its first name (`*.md`, `*.log`, `**/...`, `.venv*/**`, `*-docs/**`, `*.egg-info/**`, `certify-report-*.md`): a bare file name does not tell its folder. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:

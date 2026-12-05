@@ -1,0 +1,286 @@
+# The shared cases of the tree rule of certify. Each repository that takes the rule runs each case in its product
+# test and in its tool test, through `judge(listing, changes, ignored, rule)`, with `[shared]` of
+# `certify-tree-rule.toml`. A change of a case goes through the kit, with a decision entry, and adds 1 to `version`.
+#
+# A case has:
+# - `name`. Two or more cases can have one name: one for each part of one rule.
+# - `listing`: the records of the call `ls-files -v`, `<tag> <path>`.
+# - `changes`: the changes of the call `diff HEAD --raw --numstat`. `status`, `path`, `numstat`
+#   (`"<added>\t<deleted>"`; no key for no `--numstat` record), `modes` (default `["100644", "100644"]`) and
+#   `same_id` (default `false`: the old id is 40 digits `1` and the new id 40 zeros; `true`: both ids are 40
+#   digits `1`).
+# - `ignored`: the paths of the call `ls-files --others --ignored`.
+# - `repo`: the keys of `[repo]` that replace or add to the keys of the table `[repo]` below.
+# - `rule = false`: no valid rule file.
+# - `expected`: the expected `tree_modified`.
+version = 1
+
+[repo]
+version = 1
+code_roots = ["pkg/"]
+allowed = []
+ignored_in_code = ["pkg/build_info.json"]
+
+[[case]]
+name = "clean"
+listing = ["H pkg/a.py", "H README.md"]
+expected = false
+
+[[case]]
+name = "untracked-doc-in-root"
+listing = ["? NOTES.md"]
+expected = false
+
+[[case]]
+name = "untracked-py-in-code"
+listing = ["? pkg/new.py"]
+expected = true
+
+[[case]]
+name = "untracked-py-in-root"
+listing = ["? shadow.py"]
+expected = true
+
+[[case]]
+name = "unknown-untracked-file"
+listing = ["? data.bin"]
+expected = true
+
+[[case]]
+name = "thumbs-db-anywhere"
+listing = ["? pkg/sub/Thumbs.db"]
+expected = false
+
+[[case]]
+name = "thumbs-db-anywhere"
+listing = ["? Thumbs.db"]
+expected = false
+
+[[case]]
+name = "pycache-anywhere"
+listing = ["? pkg/__pycache__/a.pyc"]
+expected = false
+
+[[case]]
+name = "nested-repository"
+listing = ["? docs/nested/"]
+expected = false
+
+[[case]]
+name = "nested-repository"
+listing = ["? nested/"]
+expected = true
+
+[[case]]
+name = "tracked-doc-change"
+changes = [{ status = "M", path = "docs/guide.md", numstat = "1\t1" }]
+expected = false
+
+[[case]]
+name = "tracked-doc-deletion"
+changes = [{ status = "D", path = "docs/guide.md", numstat = "0\t2" }]
+expected = false
+
+[[case]]
+name = "code-change"
+changes = [{ status = "M", path = "pkg/a.py", numstat = "1\t0" }]
+expected = true
+
+[[case]]
+name = "line-ends-only"
+changes = [{ status = "M", path = "pkg/a.py" }]
+expected = false
+
+[[case]]
+name = "mode-only"
+changes = [{ status = "M", path = "pkg/run.sh", numstat = "0\t0", modes = ["100644", "100755"] }]
+expected = false
+
+[[case]]
+name = "binary-mode-only"
+changes = [{ status = "M", path = "pkg/x.bin", numstat = "-\t-", modes = ["100644", "100755"], same_id = true }]
+expected = false
+
+[[case]]
+name = "submodule-change"
+changes = [{ status = "M", path = "lib/sub", numstat = "0\t0", modes = ["160000", "160000"], same_id = true }]
+expected = true
+
+[[case]]
+name = "type-change"
+changes = [{ status = "T", path = "pkg/a.py", numstat = "1\t1", modes = ["100644", "120000"] }]
+expected = true
+
+[[case]]
+name = "empty-file-deleted"
+changes = [{ status = "D", path = "pkg/e.py", numstat = "0\t0" }]
+expected = true
+
+[[case]]
+name = "empty-file-added"
+changes = [{ status = "A", path = "pkg/__init__.py", numstat = "0\t0" }]
+expected = true
+
+[[case]]
+name = "binary-change"
+changes = [{ status = "M", path = "pkg/x.bin", numstat = "-\t-" }]
+expected = true
+
+[[case]]
+name = "uv-lock-change"
+changes = [{ status = "M", path = "uv.lock", numstat = "3\t3" }]
+expected = true
+
+[[case]]
+name = "ui-lock-change"
+changes = [{ status = "M", path = "app-ui/package-lock.json", numstat = "3\t3" }]
+expected = true
+
+[[case]]
+name = "docs-site-lock-change"
+changes = [{ status = "M", path = "app-docs/package-lock.json", numstat = "3\t3" }]
+expected = false
+
+[[case]]
+name = "gitignore-change"
+changes = [{ status = "M", path = ".gitignore", numstat = "1\t0" }]
+expected = true
+
+[[case]]
+name = "rule-file-allows-itself"
+changes = [{ status = "M", path = "certify-tree-rule.toml", numstat = "1\t0" }]
+repo = { allowed = ["certify-tree-rule.toml"] }
+expected = true
+
+[[case]]
+name = "unmerged"
+listing = ["M docs/a.md", "M docs/a.md", "M docs/a.md"]
+expected = true
+
+[[case]]
+name = "marked-files"
+listing = ["h docs/a.md"]
+expected = true
+
+[[case]]
+name = "marked-files"
+listing = ["S pkg/a.py"]
+expected = true
+
+[[case]]
+name = "marked-files"
+listing = ["s pkg/b.py"]
+expected = true
+
+[[case]]
+name = "rename-into-code"
+changes = [{ status = "D", path = "docs/a.md", numstat = "0\t1" }, { status = "A", path = "pkg/a.py", numstat = "1\t0" }]
+expected = true
+
+[[case]]
+name = "rename-in-docs"
+changes = [{ status = "D", path = "docs/a.md", numstat = "0\t1" }, { status = "A", path = "docs/b.md", numstat = "1\t0" }]
+expected = false
+
+[[case]]
+name = "case-of-allowed-names"
+listing = ["? README.MD", "? .VSCode/settings.json"]
+expected = false
+
+[[case]]
+name = "no-slash-is-root-only"
+listing = ["? pkg/notes.md"]
+expected = true
+
+[[case]]
+name = "editor-docs-decisions-ci"
+listing = ["? research/r.md"]
+changes = [
+  { status = "M", path = ".vscode/settings.json", numstat = "1\t0" },
+  { status = "M", path = "decisions/x.md", numstat = "1\t0" },
+  { status = "M", path = "specs/a.md", numstat = "1\t0" },
+  { status = "M", path = ".github/workflows/x.yml", numstat = "1\t0" },
+  { status = "M", path = ".githooks/pre-commit", numstat = "1\t0" },
+]
+expected = false
+
+[[case]]
+name = "tests-in-code"
+changes = [{ status = "M", path = "pkg/tests/test_a.py", numstat = "1\t0" }]
+expected = true
+
+[[case]]
+name = "name-that-did-not-decode"
+listing = ["? pkg/�.py"]
+expected = true
+
+[[case]]
+name = "ignored-binary-in-code"
+ignored = ["pkg/x.pyd"]
+expected = true
+
+[[case]]
+name = "ignored-noise-and-build-file"
+ignored = ["pkg/__pycache__/a.pyc", "pkg/run.log", "pkg/build_info.json"]
+expected = false
+
+[[case]]
+name = "ignored-importable-in-root"
+ignored = ["shadow.py"]
+expected = true
+
+[[case]]
+name = "ignored-importable-in-root"
+ignored = ["a.pyc"]
+expected = true
+
+[[case]]
+name = "ignored-importable-in-root"
+ignored = ["a.pyd"]
+expected = true
+
+[[case]]
+name = "ignored-importable-in-root"
+ignored = ["a.so"]
+expected = true
+
+[[case]]
+name = "ignored-importable-in-root"
+ignored = ["foo/__init__.py"]
+expected = true
+
+[[case]]
+name = "repo-additions"
+listing = ["? models/m.onnx"]
+ignored = ["pkg/zoo/a/m.onnx"]
+repo = { allowed = ["models/**"], ignored_in_code = ["pkg/zoo/**/*.onnx"] }
+expected = false
+
+[[case]]
+name = "code-under-allowed"
+listing = ["? docs/model.json"]
+repo = { code = ["docs/*.json"], ignored_in_code = ["docs/*.json"] }
+expected = true
+
+[[case]]
+name = "code-under-allowed"
+changes = [{ status = "M", path = "docs/data.json", numstat = "1\t0" }]
+repo = { code = ["docs/*.json"], ignored_in_code = ["docs/*.json"] }
+expected = true
+
+[[case]]
+name = "code-under-allowed"
+ignored = ["docs/cache.json"]
+repo = { code = ["docs/*.json"], ignored_in_code = ["docs/*.json"] }
+expected = true
+
+[[case]]
+name = "no-rule"
+changes = [{ status = "M", path = "docs/guide.md", numstat = "1\t0" }]
+rule = false
+expected = true
+
+[[case]]
+name = "no-rule"
+rule = false
+expected = true

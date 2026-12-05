@@ -56,6 +56,8 @@ PACE_TESTS = [
     ("skellycam.tests.take_recorder.test_second_ctrl_c", "test_one_press_with_two_signals_is_an_ordinary_quit"),
     # Q960 [ADR-TG83]: the writer p99 of T-RING-36 after a reader kill (as T-RING-12)
     ("skellycam.tests.frame_ring.test_bgr_ring", "test_t_ring_36_the_writer_timing_is_unchanged_after_a_reader_kill"),
+    # T-CERT-209: the bounds of the read and the kill of the git process tree (certify.md 3.5.16)
+    ("skellycam.tests.certify.test_source_tree", "test_t_cert_209_the_read_and_the_kill_end_within_their_bounds"),
 ]
 # A test whose failure does not depend on the pace blocks (16.1): the functional halves of the split tests, the
 # long-interval test (no bound of time), the slow stop (its row counts are the lock rule), and the tests of item 1
@@ -102,6 +104,8 @@ NOT_PACE = [
     ("skellycam.tests.take_recorder.test_second_ctrl_c", "test_a_hung_take_stop_ends_with_the_forced_exit"),
     # Q960 [ADR-TG83]: the other readers after the reader kill of T-RING-36
     ("skellycam.tests.frame_ring.test_bgr_ring", "test_t_ring_36_reader_killed"),
+    # T-CERT-209: each process of the git tree ends
+    ("skellycam.tests.certify.test_source_tree", "test_t_cert_209_the_killed_tree_is_gone"),
 ]
 
 

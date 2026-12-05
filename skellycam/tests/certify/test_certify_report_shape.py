@@ -112,14 +112,14 @@ def test_t_cert_77_the_build_file(monkeypatch, tmp_path):
     `null`, `null` and both reasons; no run reads git."""
     run = product(RUN)
     good_file = write_build_file(tmp_path / "good.json", commit=COMMIT, tree_modified=False)
-    assert run.read_build_info(good_file) == (COMMIT, False)
+    assert run.read_build_info(good_file) == (COMMIT, False, None)
     bad = [tmp_path / "missing.json", tmp_path / "broken.json",
            write_build_file(tmp_path / "short.json", commit=COMMIT[:39], tree_modified=False),
            write_build_file(tmp_path / "text.json", commit=COMMIT, tree_modified="false")]
     bad[1].write_text("{not json", encoding="utf-8")
     for path in bad:
-        assert run.read_build_info(path) == (None, None), path
-        reasons = run.evidence_reasons("2.0.0-alpha.6", *run.read_build_info(path), [])
+        assert run.read_build_info(path) == (None, None, None), path
+        reasons = run.evidence_reasons("2.0.0-alpha.6", *run.read_build_info(path)[:2], [])
         assert {"no-commit", "modified-tree"} <= set(reasons), path
     assert run.evidence_reasons("2.0.0-alpha.6", COMMIT, False, []) == []
     real_popen = subprocess.Popen
@@ -137,19 +137,24 @@ def test_t_cert_77_the_build_file(monkeypatch, tmp_path):
     assert not {"no-commit", "modified-tree"} & set(report["evidence"]["reasons"])
 
 
-def test_a_build_file_in_a_source_checkout_is_ignored(tmp_path):
-    """P2-M2 of the review, 3.5.2, ADR-0Z6Q item 17: a run from a source checkout (a `.git` folder, or the `.git` file
-    of a worktree, beside the package folder) ignores the build file and gives `null` and `null`; else it reads it."""
+def test_a_build_file_in_a_source_checkout_is_ignored(monkeypatch, tmp_path):
+    """P2-M2 of the review, 3.5.2, 3.5.16 (T-CERT-199): a run from a source checkout (a `.git` folder, or the `.git`
+    file of a worktree, beside the package folder) ignores the build file and gets the values of git in the source
+    root (here a fake git); else it reads the file."""
     run = product(RUN)
+    source_tree = product("skellycam.core.certify.source_tree")
+    roots = []
+    monkeypatch.setattr(source_tree, "read", lambda root: roots.append(root) or ("f" * 40, True, "1.2", "git"))
     package = tmp_path / "skellycam"
     package.mkdir()
     build = write_build_file(package / "build_info.json", commit=COMMIT, tree_modified=False)
-    assert run.build_values(build) == (COMMIT, False)
+    assert run.build_values(build) == (COMMIT, False, None, "build-file")
     (tmp_path / ".git").mkdir()
-    assert run.build_values(build) == (None, None)
+    assert run.build_values(build) == ("f" * 40, True, "1.2", "git")
     (tmp_path / ".git").rmdir()
     (tmp_path / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
-    assert run.build_values(build) == (None, None)
+    assert run.build_values(build) == ("f" * 40, True, "1.2", "git")
+    assert roots == [tmp_path, tmp_path]
 
 
 def test_t_cert_27_versions_the_tree_and_a_part_of_the_cameras(monkeypatch, tmp_path):
@@ -503,11 +508,12 @@ def test_done_equals_total_after_a_refused_run(monkeypatch, tmp_path):
     assert last["state"] == "done" and last["done"] == last["total"] == len(report["checks"]) + 1
 
 
-def test_the_default_build_file_path():
-    """3.5.2: the run reads `skellycam/build_info.json` beside the package code."""
+def test_the_default_build_file_path(installed_with_no_build_file):
+    """3.5.2: the run reads `skellycam/build_info.json` beside the package code. The autouse fixture of 3.5.16
+    replaces `BUILD_INFO` in each certify test and gives the real path."""
     import skellycam
     from pathlib import Path
-    assert product(RUN).BUILD_INFO == Path(skellycam.__file__).resolve().parent / "build_info.json"
+    assert installed_with_no_build_file == Path(skellycam.__file__).resolve().parent / "build_info.json"
 
 
 # ---------------------------------------------------------------------------

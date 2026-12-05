@@ -21,6 +21,7 @@ import queue
 import re
 import shutil
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -31,7 +32,7 @@ import psutil
 
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera.capture.source import CaptureRequest, ControlSetting
-from skellycam.core.certify import catalog, opencv_rate
+from skellycam.core.certify import catalog, opencv_rate, source_tree
 from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,7 @@ QUESTION_FULL = {"section": None, "id": "camera-ok-after",
                  "text": "Do all the cameras still work in other programs after the run?"}
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 COMMIT = re.compile(r"[0-9a-f]{40}")
+TREE_RULE = re.compile(r"[1-9][0-9]*\.[1-9][0-9]*")  # 3.5.16: "<shared>.<repo>"
 BUILD_INFO = Path(__file__).resolve().parents[2] / "build_info.json"  # 3.5.2: `skellycam/build_info.json` (P7)
 
 
@@ -1163,7 +1165,7 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
                 shutil.rmtree(work, ignore_errors=True)
                 if work.exists():
                     out["cleanup"].append(_row("delete-work-folder", "fail", "not-deleted"))
-    report = _report(level, created, out, backend)
+    report = _report(level, created, out, backend, skip_git=stops.cause() is not None)
     reporter.send("done", out["rows"])
     return report
 
@@ -1480,26 +1482,32 @@ def _write_record(rows, context, level, summary, checks_path):
 
 
 def read_build_info(path) -> tuple:
-    """3.5.2: (commit, tree_modified) from the build file that the wheel build writes (P7); (None, None) with no
-    file, a file that does not parse or a file of another form. A run never reads git."""
+    """3.5.2, 3.5.16: (commit, tree_modified, tree_rule) from the build file that the wheel build writes (P7). A file
+    of two keys (an older build) gives `tree_rule` None. (None, None, None) with no file, a file that does not parse
+    or a file of another form."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None, None
-    commit = data.get("commit") if isinstance(data, dict) else None
-    modified = data.get("tree_modified") if isinstance(data, dict) else None
-    if isinstance(commit, str) and COMMIT.fullmatch(commit) and isinstance(modified, bool):
-        return commit, modified
-    return None, None
+        return None, None, None
+    if not (isinstance(data, dict) and {"commit", "tree_modified"} <= set(data)
+            <= {"commit", "tree_modified", "tree_rule"}):
+        return None, None, None
+    commit, modified, rule = data["commit"], data["tree_modified"], data.get("tree_rule")
+    if (isinstance(commit, str) and COMMIT.fullmatch(commit) and isinstance(modified, bool)
+            and (rule is None or (isinstance(rule, str) and TREE_RULE.fullmatch(rule)))):
+        return commit, modified, rule
+    return None, None, None
 
 
-def build_values(path) -> tuple:
-    """3.5.2: (commit, tree_modified) of the build file at `path`. A source checkout (a `.git` folder, or the `.git`
-    file of a worktree, beside the package folder) ignores the file and gives (None, None): an editable run has no
-    build, and a file that `tools/build_info.py` wrote there can be stale [ADR-0Z6Q item 17]."""
-    if (Path(path).parents[1] / ".git").exists():
-        return None, None
-    return read_build_info(path)
+def build_values(path, skip_git=False) -> tuple:
+    """3.5.16: (commit, tree_modified, tree_rule, tree_read) for the build file at `path`. A frozen build and an
+    installed package read only the file (`build-file`). A source checkout (a `.git` folder, or the `.git` file of a
+    worktree, beside the package folder) ignores the file and reads git in the source root; with `skip_git` (a
+    cancel or an abandon) it reads nothing (`skipped`)."""
+    root = Path(path).parents[1]
+    if not getattr(sys, "frozen", False) and (root / ".git").exists():
+        return (None, None, None, "skipped") if skip_git else source_tree.read(root)
+    return (*read_build_info(path), "build-file")
 
 
 def evidence_reasons(version, commit, tree_modified, reasons) -> list:
@@ -1511,10 +1519,10 @@ def evidence_reasons(version, commit, tree_modified, reasons) -> list:
     return list(dict.fromkeys(common + list(reasons)))
 
 
-def _report(level, created, out, backend) -> dict:
+def _report(level, created, out, backend, skip_git=False) -> dict:
     version = _version()
     context = out["context"]
-    commit, tree_modified = build_values(BUILD_INFO)
+    commit, tree_modified, tree_rule, tree_read = build_values(BUILD_INFO, skip_git)  # 3.5.16: outside the budget
     evidence = evidence_reasons(version, commit, tree_modified, out["reasons"])
     report = {
         "schema": SCHEMA,
@@ -1526,7 +1534,8 @@ def _report(level, created, out, backend) -> dict:
         "cleanup": out["cleanup"],
         "details": {"backend": backend, "os_key": context.os_key if context else None,
                     "abi": context.abi if context else None,
-                    "not_built": catalog.not_built(level, context.unit_specs() if context else [], backend)},
+                    "not_built": catalog.not_built(level, context.unit_specs() if context else [], backend),
+                    "tree_rule": tree_rule, "tree_read": tree_read},  # 3.5.16: `package.tree_rule` from format 1.11.0
         "evidence": {"valid": not evidence, "reasons": evidence},
     }
     if out.get("opencv") is not None:  # 10.8

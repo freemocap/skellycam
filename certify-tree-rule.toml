@@ -1,0 +1,30 @@
+# kit:certify-tree-rule
+# The shared part of the tree rule of certify. A change of a path that matches no pattern of `allowed`
+# makes the tree modified. A change goes through the kit, with a decision entry, and adds 1 to `version`.
+[shared]
+version = 1
+allowed = [
+  # noise of tools and systems
+  "**/__pycache__/**", "**/.DS_Store", "**/._*", "**/Thumbs.db", "**/desktop.ini", ".venv*/**",
+  "**/node_modules/**", ".pytest_cache/**", ".ruff_cache/**", ".mypy_cache/**", "*.egg-info/**", "*.log",
+  "plans/**", ".private-terms", "certify-report-*.md", ".certify-work/**",
+  # editors
+  ".vscode/**", ".idea/**", ".cursor/**", ".claude/**",
+  # docs
+  "*.md", "LICENSE", "CITATION.cff", "references.bib", "CODEOWNERS", "docs/**", "*-docs/**",
+  # decisions, specs, research
+  "decisions/**", "specs/**", "research/**",
+  # CI and hooks
+  ".github/**", ".githooks/**", ".pre-commit-config.yaml", ".gitleaks.toml",
+]
+ignored_in_code = ["**/__pycache__/**", "**/*.log"]
+# /kit
+
+# The part of skellycam (specs/certify.md 3.5.16). A path goes in only with a decision entry, and `version`
+# then grows by 1.
+[repo]
+version = 1
+code_roots = ["skellycam/", "shared/"]
+allowed = []
+ignored_in_code = ["skellycam/build_info.json"]
+code = []
