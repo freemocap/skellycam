@@ -12,7 +12,7 @@ accepts it.
    `rev-parse --show-prefix HEAD`; `ls-files -v` (listing); `diff HEAD --raw --numstat` (changes); `ls-files` of
    the ignored files in the code roots and of the importable files in the root.
 2. **The listing replaces `git status`** and is the call of Q1199: `ls-files -v` gives untracked (`?`), unmerged
-   (`M`) and marked (lower case, `S`) files. Calls 2 and 4 use `--exclude-per-directory=.gitignore` (Q1201).
+   (`M`) and marked (lower case, `S`) files. Calls 2 and 4 use `--exclude-per-directory=.gitignore` (Q1201); an untracked `.gitignore` also applies (3.5.16, a limit).
 3. **The comparison of Q1194**: `diff HEAD --raw --numstat -z --no-abbrev` with `diff.autoRefreshIndex=false`. A
    path counts only with a `--numstat` record. Mode-only (Q1198): status `M`, two different modes of `100644` and
    `100755`, and `0 0` or equal non-zero ids.
@@ -34,7 +34,7 @@ accepts it.
 12. **`[repo]` of skellycam**: code roots `skellycam/` and `shared/`; the build file in `ignored_in_code`.
 13. **Shared list**: one `allowed` list of the five old groups; `ignored_in_code` is `**/__pycache__/**` and
     `**/*.log`.
-14. **Cases file** `certify-tree-rule-cases.toml` in the root, with the 38 cases of 3.5.16 and the code root `pkg/`.
+14. **Cases file** `certify-tree-rule-cases.toml` in the root, with the 39 cases of 3.5.16 and the code root `pkg/`.
 15. **Code places**: `skellycam/core/certify/source_tree.py` with `judge(listing, changes, ignored, rule)`; the
     tool has its own `judge`.
 16. **The build tool** follows the rules of the calls, with 60 s for each call, a kill of git only (no `psutil` in

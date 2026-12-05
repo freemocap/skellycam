@@ -100,8 +100,9 @@ task. Delete an item when its work is done. The PR that closes an item records t
   [ADR-Y80S](entries/Y80S-decisions-of-the-user-on-the-tree-rule.md),
   [ADR-3WYP](entries/3WYP-decisions-of-the-user-on-the-review-of-the-tree-rule.md),
   [ADR-QW2Z](entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md) proposed). Spec 3.5.16,
-  T-CERT-186 to 215. Next: the kit units (`kit_sync.py propose`); review. Contract 2.5 and 9: done (skellycertify `661a25a`).
-  Owed outside: `freemocap/skellycam` (Q1196), `package.tree_rule` (Q1193); the two kit units; freemocap takes them; freemocap, skellyforge,
+  T-CERT-186 to 215. Owner question: is an untracked `.gitignore` outside `allowed` class A (M1)? Code: give
+  `git` as a resolved path on Windows (L1); `_call` can leak its first temporary file (L5); four flags have only
+  the exact-argument test (T-CERT-198, 208). Owed outside: `freemocap/skellycam` (Q1196), `package.tree_rule` (Q1193); the two kit units; freemocap takes them; freemocap, skellyforge,
   skellysync, skellylogs take the line-ends block (Q1188). Here: `AGENTS.md` section 1 rows for the two root files;
   tester steps in the docs (Q1185). Q1190: the other sibling repos wait. [NV]: spec 3.5.16.
 - **Certify test lane** ([ADR-ZRA6](entries/ZRA6-choices-of-the-certify-test-lane.md),
