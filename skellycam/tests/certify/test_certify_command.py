@@ -140,8 +140,9 @@ def test_t_cert_237_plan_with_the_real_plan_function(monkeypatch, tmp_path, caps
         for name in ("_ChildSession", "_recheck"):
             monkeypatch.setattr(run, name, refuse)
         monkeypatch.setattr(skellycam, "certify", refuse)
-        monkeypatch.setattr(product("skellycam.core.camera.capture.media_foundation.source").MediaFoundationSource,
-                            "open", refuse)
+        # a stand-in for the module, as in T-CERT-32: its import loads comtypes, which only Windows has
+        monkeypatch.setitem(sys.modules, "skellycam.core.camera.capture.media_foundation.source",
+                            SimpleNamespace(MediaFoundationSource=type("MediaFoundationSource", (), {"open": refuse})))
         label = skellycam.certify_plan("quick")["details"]["cameras"][0]["label"]
         capsys.readouterr()
         assert command().main(["quick", "--plan"]) == 0

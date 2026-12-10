@@ -218,6 +218,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # as skellycam/__main__.py and the test conftest.py: the shared values of the fakes go to spawn children, and the
+    # default start method of POSIX (fork) makes them in a context that spawn refuses
+    multiprocessing.set_start_method("spawn", force=True)
     # the fakes must pickle by their module name, not as `__main__`: the camera processes import them
     from skellycam.tests.certify.ctrl_c_child import main as main_of_module
     main_of_module()

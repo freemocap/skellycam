@@ -933,7 +933,8 @@ def test_t_cert_261_a_cancel_sends_no_signal_to_a_child(monkeypatch, tmp_path):
     report = product(RUN).run("quick", progress, cancel, devices=factory.device_infos(), source_factory=factory,
                               **paths(tmp_path))
     assert "cancelled" in report["evidence"]["reasons"]
-    allowed = {getattr(signal, "SIGKILL", None)} - {None}
+    # 0 sends no signal: on POSIX psutil asks with `os.kill(pid, 0)` only whether a process exists
+    allowed = {0, getattr(signal, "SIGKILL", None)} - {None}
     assert [s for s in sent if s[1] not in allowed] == [], sent
     assert terminated == [], terminated
     deadline = time.monotonic() + 10
