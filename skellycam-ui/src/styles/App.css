@@ -13,3 +13,71 @@
 @import './toggle.css';
 @import './button-sm.css';
 @import './utilities.css';
+
+/* ============================================================
+   SkellyCam screen classes that the shared utilities.css does not have (FreeMoCap owns utilities.css)
+   ============================================================ */
+
+/* BasePanelLayout.tsx: the window, its panels and the handles between them */
+.main-app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.dir-ltr {
+  direction: ltr;
+}
+
+.panel-handle-col {
+  width: 4px;
+  cursor: col-resize;
+}
+
+.panel-handle-row {
+  height: 4px;
+  cursor: row-resize;
+}
+
+/* ServerConnectionStatus.tsx: the dot of the server state */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+
+/* ErrorBoundary.tsx: the stack keeps its lines */
+.error-details {
+  white-space: pre-wrap;
+}
+
+/* LanguageSwitcher.tsx and the custom flags */
+.flag-icon {
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* StartStopRecordingButton.tsx: a disabled record button that shows a tooltip (the wrapper takes the pointer) */
+.record-button-wrapper-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.record-button-wrapper-disabled > .button {
+  pointer-events: none;
+}
+
+/* floatingOnboarding.tsx: the layer of an onboarding box; it follows its target and takes no pointer */
+.floating-onboarding {
+  position: fixed;
+  z-index: calc(var(--z-sticky) - 1);  /* 99: under the welcome dialog (100) */
+  box-sizing: border-box;
+  transition: top 0.01s linear, left 0.01s linear;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}

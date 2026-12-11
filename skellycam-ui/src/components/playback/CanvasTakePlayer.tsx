@@ -221,7 +221,7 @@ export const CanvasTakePlayer: React.FC<CanvasTakePlayerProps> = ({ folderPath, 
 
     return (
         <div className="flex flex-col h-full w-full gap-1">
-            <div ref={gridContainerRef} data-testid="take-grid" className="flex-1 pos-rel overflow-hidden" style={{ backgroundColor: '#0a0a0a', minHeight: 0 }}>
+            <div ref={gridContainerRef} data-testid="take-grid" className="take-grid flex-1 pos-rel overflow-hidden">
                 {gridWidth > 0 && <ReactGridLayout
                     width={gridWidth}
                     layout={gridLayout}
@@ -234,14 +234,14 @@ export const CanvasTakePlayer: React.FC<CanvasTakePlayerProps> = ({ folderPath, 
                     onResizeStop={handleResizeStop}
                 >
                     {cameras.map((c, i) => (
-                        <div key={c.name} style={{ position: 'relative', overflow: 'hidden', backgroundColor: '#000', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)' }}>
+                        <div key={c.name} className="take-tile">
                             <canvas
                                 data-camera-label={c.label}
                                 ref={el => {
                                     if (el) canvases.current.set(i, el);
                                     else canvases.current.delete(i);
                                 }}
-                                style={{ width: '100%', height: '100%', display: 'block' }}
+                                className="take-tile-canvas"
                             />
                         </div>
                     ))}
@@ -249,7 +249,7 @@ export const CanvasTakePlayer: React.FC<CanvasTakePlayerProps> = ({ folderPath, 
             </div>
 
             {drawn.size < n && (
-                <div className="text-center p-1" style={{ backgroundColor: 'var(--color-warning)', color: '#fff' }}>
+                <div className="text-center p-1 bg-warning text-white">
                     <p className="text sm" title={t('loadingVideos', { ready: drawn.size, total: n })}>{drawn.size} / {n}</p>
                 </div>
             )}

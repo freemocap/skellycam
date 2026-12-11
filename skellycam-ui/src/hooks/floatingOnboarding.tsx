@@ -123,10 +123,7 @@ const childShouldRender =
 
     // const OFFSET_Y = 0;
 
-    const Z_INDEX = 99;
-
-    const POSITION_TRANSITION =
-      "top 0.01s linear, left 0.01s linear";
+    // the layer (99, under the welcome dialog), the transition and the pointer rules: .floating-onboarding of App.css
 
           // =========================================================
       // FIND / TRACK TARGET ELEMENT
@@ -479,30 +476,9 @@ const childShouldRender =
 
     return createPortal(
       <div
-        className={`prompt-tooltip-reference-container${className ? ` ${className}` : ''}`}
+        className={`prompt-tooltip-reference-container floating-onboarding${className ? ` ${className}` : ''}`}
         ref={tooltipRef}
-        style={{
-          position: "fixed",
-
-          top: position.top,
-          left: position.left,
-
-          zIndex: Z_INDEX,
-
-          boxSizing: "border-box",
-
-          transition:
-            POSITION_TRANSITION,
-
-          pointerEvents: "none",
-
-          userSelect: "none",
-          WebkitUserSelect: "none",
-
-          touchAction: "none",
-
-          WebkitTouchCallout: "none",
-        }}
+        style={{ top: position.top, left: position.left }}  // the place of the target, measured at run time
       >
         {content}
       </div>,

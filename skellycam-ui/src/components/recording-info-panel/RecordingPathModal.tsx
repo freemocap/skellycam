@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import useDraggableTooltips from '@/hooks/useDraggableTooltips';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
+import Modal from '@/components/ui-components/Modal';
 import { RecordingPathTreeItem } from './RecordingPathTreeItem';
 
 interface RecordingPathModalProps {
@@ -33,50 +33,13 @@ interface RecordingPathModalProps {
 }
 
 export const RecordingPathModal: React.FC<RecordingPathModalProps> = ({ open, onClose, ...itemProps }) => {
+    // Still mounted while the dialog is closed: it keeps each `.draggable` element of the app movable.
     useDraggableTooltips();
 
-    const modalRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!open) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-
-        const handleClickOutside = (e: MouseEvent) => {
-            if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
-                onClose();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        document.addEventListener('mousedown', handleClickOutside);
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [open, onClose]);
-
-    if (!open) return null;
-
+    // The shared dialog closes on Escape, on its close button and on a click on the backdrop.
     return (
-        <div
-            ref={modalRef}
-            className="file-directory-settings-container draggable border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 reveal fadeIn gap-1"
-            // style={{ position: 'fixed', zIndex: 50 }}
-        >
-            <div className="flex flex-col right-0 p-2 gap-1 bg-middark br-1 z-1">
-                <div className="flex justify-content-space-between items-center">
-                    <SubactionHeader text="Recording Path &amp; Settings" />
-                    <button className="button icon-button" onClick={onClose}>
-                        <span className="icon close-icon icon-size-20" />
-                    </button>
-                </div>
-
-                <RecordingPathTreeItem {...itemProps} />
-            </div>
-        </div>
+        <Modal open={open} onClose={onClose} title="Recording Path & Settings" size="sm" className="recording-path-modal">
+            <RecordingPathTreeItem {...itemProps} />
+        </Modal>
     );
 };

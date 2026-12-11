@@ -172,7 +172,7 @@
   left: 8px;
   
   opacity: 0.9;
-  z-index: 5;
+  z-index: var(--z-raised);
   background-color: var(--color-bg-secondary);
   padding: 0 4px;
   border-radius: 2px;
@@ -188,7 +188,7 @@
   top: 50%;
   right: 5px;
   transform: translateY(-50%);
-  z-index: 10;
+  z-index: var(--z-float);
   background-color: var(--color-text-muted);
   border-radius: 4px;
   display: flex;

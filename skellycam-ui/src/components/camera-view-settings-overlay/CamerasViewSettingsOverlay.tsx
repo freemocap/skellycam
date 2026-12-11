@@ -67,7 +67,7 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
                 position: 'fixed',
                 top: rect.bottom + 4,
                 right: window.innerWidth - rect.right,
-                zIndex: 200,
+                zIndex: 'var(--z-dropdown)',
             });
         }
         setIsOpen((prev) => !prev);

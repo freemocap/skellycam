@@ -15,7 +15,7 @@ const FlagIcon: React.FC<{ countryCode: string }> = ({ countryCode }) => {
     if (countryCode === "YIDDISH") return <YiddishFlag />;
     const Flag = Flags[countryCode as keyof typeof Flags];
     if (!Flag) return null;
-    return <Flag style={{ width: 20, height: 14, borderRadius: 2, flexShrink: 0 }} />;
+    return <Flag className="flag-icon" />;
 };
 
 export const LanguageSwitcher: React.FC = () => {
@@ -83,7 +83,7 @@ export const LanguageSwitcher: React.FC = () => {
                                     {label !== englishName && (
                                         <p className="text-darkgray text sm text-nowrap">{englishName}</p>
                                     )}
-                                    <p className="text-darkgray text sm" style={{ fontFamily: "monospace" }}>{code}</p>
+                                    <p className="text-darkgray text sm font-mono">{code}</p>
                                 </button>
                             ))}
                         </div>

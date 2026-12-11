@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ControlRowView } from '@/store/slices/cameras/control-row';
 import Tooltip from '@/components/ui-components/Tooltip';
+import ButtonSm from '@/components/ui-components/ButtonSm';
 
 
 interface CameraConfigControlProps {
@@ -34,7 +35,7 @@ export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label,
                     {t(row.key, { value: row.value })}{row.value != null && row.key !== 'gainAutoValue' ? `: ${row.value}` : ''}
                 </p>
             ) : (
-                <div className="camera-control tooltip-wrapper pos-rel flex flex-col gap-1" style={{ minWidth: 160 }}>
+                <div className="camera-control tooltip-wrapper pos-rel flex flex-col gap-1">
                     <input
                         type="range"
                         className="range-input"
@@ -57,10 +58,8 @@ export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label,
                     </div>
                     {row.note && <p className="camera-control-note text sm text-gray">{t(row.note)}</p>}
                     {row.backToAuto && onBackToAuto && (
-                        <button type="button" className="camera-control-auto text sm" title={t('focusBackToAutoTooltip')}
-                                disabled={row.disabledReason !== null} onClick={onBackToAuto}>
-                            {t('focusBackToAuto')}
-                        </button>
+                        <ButtonSm text={t('focusBackToAuto')} className="camera-control-auto" title={t('focusBackToAutoTooltip')}
+                                  disabled={row.disabledReason !== null} onClick={onBackToAuto} />
                     )}
                     {row.disabledReason && (
                         <Tooltip id={reasonId} position="pos-top" text={t(row.disabledReason)} />

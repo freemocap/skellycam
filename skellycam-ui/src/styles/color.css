@@ -222,6 +222,8 @@
   --color-status-ok: var(--color-success);
   --color-status-record-surface: var(--red-500-alpha-20);
   --color-scrim: var(--overlay-50);
+  /* Text boxes over video, such as the player tile labels */
+  --color-scrim-strong: var(--overlay-75);
   --color-link: var(--color-info-text);
   --color-banner-update: var(--color-bg-warning);
   --color-banner-ok: var(--green-500);

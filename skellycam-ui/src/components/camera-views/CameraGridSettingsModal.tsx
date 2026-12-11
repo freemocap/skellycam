@@ -8,6 +8,7 @@ import { useServer } from '@/services/server';
 import { useTranslation } from 'react-i18next';
 import { selectCameras } from '@/store/slices/cameras';
 import ButtonSm from '@/components/ui-components/ButtonSm';
+import IconButton from '@/components/ui-components/IconButton';
 import { areConfigsEqual, Camera, CameraConfig, ExposureMode, RotationValue, ROTATION_OPTIONS, ROTATION_DEGREE_LABELS } from '@/store/slices/cameras/cameras-types';
 import NameDropdownSelector from '@/components/ui-components/NameDropdownSelector';
 import { TrackingNote } from '@/components/camera-config-panel/TrackingNote';
@@ -50,8 +51,7 @@ const Row:React.FC<{ label: string; indent?: boolean; children: React.ReactNode 
         // style={{ paddingLeft: indent ? '1.5rem' : undefined }}
     >
         <p
-            className="text md text-gray text-nowrap flex items-center gap-1"
-            style={{ minWidth: 80 }}
+            className="settings-row-label text md text-gray text-nowrap flex items-center gap-1"
         >
             {indent && <span className="icon icon-size-20 subcat-icon"></span>}
             {label}
@@ -64,7 +64,7 @@ const Row:React.FC<{ label: string; indent?: boolean; children: React.ReactNode 
 
 /** The rows that the lock of camera-requests.md 1.8a disables: a disabled fieldset disables each control in it. */
 const Lockable: React.FC<{ locked: boolean; children: React.ReactNode }> = ({ locked, children }) => (
-    <fieldset disabled={locked} className="flex flex-col gap-1" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+    <fieldset disabled={locked} className="settings-lockable flex flex-col gap-1">
         {children}
     </fieldset>
 );
@@ -157,16 +157,9 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     return (
    
     <div
-          className="camera-settings-container fit-content reveal slide-down camera-settings-modal modal draggable border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 reveal fadeIn gap-1 z-2"
+          className="camera-settings-container fit-content reveal slide-down camera-settings-modal modal draggable border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 reveal fadeIn gap-1 pos-fixed cursor-grab"
           ref={modalRef}
-          style={{
-            position: "fixed",
-            top: pos.top,
-            left: pos.left,
-            zIndex: 300,
-            // width: 320,
-            cursor: "grab",
-          }}
+          style={{ top: pos.top, left: pos.left }}  // the place where it opened, then where the user drags it
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -199,7 +192,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
             </div>
           </div>
           {/* why the controls are locked (camera-requests.md 1.8a); a live region that stays mounted */}
-          <p role="status" className="settings-lock-line text sm text-gray" style={{ whiteSpace: 'normal' }}>{lock ? t(lock) : ''}</p>
+          <p role="status" className="settings-lock-line text sm text-gray text-wrap">{lock ? t(lock) : ''}</p>
 
           <Lockable locked={lock !== null}>
 
@@ -305,34 +298,31 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
           {/* Footer: "Update Settings" sends the cameras that "Copy to N others" prepared; Reset of this camera and of
               all cameras (camera-requests.md 1.8a) [U Q1433, Q1436] */}
           <div className="camera-settings-footer flex flex-row gap-1 pt-1">
-            <button
-              className="button sm br-1 flex-1"
-              style={{ background: 'var(--color-text-primary)', color: 'var(--color-bg-primary)', opacity: canUpdate ? 1 : 0.5 }}
+            <ButtonSm
+              text="Update Settings"
+              buttonType="accent"
+              className="flex-1"
               disabled={!canUpdate}
               onClick={() => { beforeCopy.current = null; void dispatch(applyCameraSettings()); }}
               title={t('updateSettingsTooltip')}
-            >
-              <p className="text md" style={{ color: 'var(--color-bg-primary)' }}>Update Settings</p>
-            </button>
+            />
             <ButtonSm
               text={t('resetCamera')}
               title={t('resetCameraTooltip')}
               disabled={lock !== null}
               onClick={() => void dispatch(resetCameraSettings([camera.id]))}
             />
-            <button
-              className="icon-button gap-1 br-1 button sm fit-content flex-inline text-left items-center"
+            <IconButton
+              icon="clear-icon"
               disabled={groupLocked}
               onClick={() => setAskResetAll(true)}
               title={t('resetAllCameraSettings')}
-              aria-label={t('resetAllCameraSettings')}
-            >
-              <span className="icon icon-size-20 clear-icon"></span>
-            </button>
+              ariaLabel={t('resetAllCameraSettings')}
+            />
           </div>
           {askResetAll && (
             <div className="reset-all-question flex flex-row flex-wrap items-center gap-1 p-1">
-              <p className="text sm text-gray flex-1" style={{ whiteSpace: 'normal' }}>{t('resetAllQuestion')}</p>
+              <p className="text sm text-gray flex-1 text-wrap">{t('resetAllQuestion')}</p>
               <ButtonSm text={t('cancel')} onClick={() => setAskResetAll(false)} />
               <ButtonSm text={t('resetCamera')} disabled={groupLocked} className="btn-danger"
                         onClick={() => { setAskResetAll(false); beforeCopy.current = null; void dispatch(resetCameraSettings()); }} />

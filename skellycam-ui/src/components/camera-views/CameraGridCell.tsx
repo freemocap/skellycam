@@ -13,6 +13,7 @@ import { openCameraSettings, closeCameraSettings } from '@/store/slices/ui/ui-sl
 import { CameraView } from './CameraView';
 import { CameraGridSettingsModal } from './CameraGridSettingsModal';
 import IconButton from '@/components/ui-components/IconButton';
+import ButtonSm from '@/components/ui-components/ButtonSm';
 
 interface CameraGridCellProps {
     cameraId: string;
@@ -78,7 +79,7 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     };
 
     return (
-        <div data-tile={cameraId} style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div data-tile={cameraId} className="pos-rel w-full h-full">
             <CameraView cameraId={cameraId} />
 
             {/* The search of this camera: a text box over the image, at full brightness */}
@@ -101,14 +102,12 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
                     )}
                     {failure?.rates && <p>{t('addLightOrRate', { fps: failure.rates.hintFps })}</p>}
                     <div className="camera-tile-error-buttons">
-                        <button type="button" className="button sm br-1 secondary" aria-label={t('retryCameraLabel', { label })}
-                                title={busyText} disabled={!canRetry || retrying} onClick={handleRetry}>
-                            <p className="text md">{t('retryCamera')}</p>
-                        </button>
-                        <button type="button" className="button sm br-1 secondary" aria-ariaLabel={closeName}
-                                title={busyText} disabled={!canClose} onClick={handleClose}>
-                            <p className="text md">{t('closeCamera')}</p>
-                        </button>
+                        <ButtonSm buttonType="secondary" text={t('retryCamera')} textColor="" textClass="md"
+                                  ariaLabel={t('retryCameraLabel', { label })}
+                                  title={busyText} disabled={!canRetry || retrying} onClick={handleRetry} />
+                        <ButtonSm buttonType="secondary" text={t('closeCamera')} textColor="" textClass="md"
+                                  ariaLabel={closeName}
+                                  title={busyText} disabled={!canClose} onClick={handleClose} />
                     </div>
                 </div>
             )}

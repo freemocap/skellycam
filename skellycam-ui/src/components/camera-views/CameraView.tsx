@@ -59,19 +59,7 @@ export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, ma
     }, [scale, maxWidth]);
 
     return (
-        <div
-            style={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#000',
-                position: 'relative',
-                overflow: 'hidden'
-            }}
-        >
+        <div className="camera-view-frame">
             <canvas
                 ref={canvasRef}
                 data-camera-id={cameraId}

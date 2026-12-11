@@ -21,7 +21,6 @@ import SegmentedControl from '@/components/ui-components/SegmentedControl';
 
 
 // An empty live region stays mounted but out of the layout (1.8)
-const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 export const CameraConfigSidebarPanel: React.FC = () => {
     const [isStoppingCameras, setIsStoppingCameras] = useState(false);
@@ -173,10 +172,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                      
                                                 <p className="flex flex-row text md text-gray">{t('cameraListCount', { count: cameras.length })}</p>
                             {connectedCameraIds.length > 0 && (  // preview-4b.md 5.6: the cameras that stream [Q10]
-                                <span
-                                    className="text md"
-                                    style={{ color: 'var(--color-success, #4ade80)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                >
+                                <span className="text md text-success flex-inline items-center gap-1">
                                     {/* <span className="icon icon-size-20 streaming-icon" /> */}
                                     {t('streamingCount', { count: connectedCameraIds.length })}
                                 </span>
@@ -197,8 +193,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                     </span>
                     {/* Buttons: Detect + Connect OR Pause/Stop (when connected) */}
                     {/* Right-justified; it wraps inside the header, so no button leaves the sidebar (camera-requests.md 1.8) */}
-                    <div data-onboarding="connect-cameras" className="button-group flex items-center gap-1 pos-rel"
-                         style={{ marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' }}>
+                    <div data-onboarding="connect-cameras" className="button-group flex items-center gap-1 pos-rel ml-auto flex-wrap flex-end camera-header-buttons">
                            
                            
                         
@@ -270,15 +265,15 @@ export const CameraConfigSidebarPanel: React.FC = () => {
 
             </div>
             {(rateChecking || rateNote) && (
-                <p className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>
+                <p className="text sm text-gray p-1 text-wrap">
                     {rateChecking ? t('checkingSixtyFps') : rateNote}
                 </p>
             )}
             {rateReason && (
-                <p id={rateReasonId} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{rateReason}</p>
+                <p id={rateReasonId} className="text sm text-gray p-1 text-wrap">{rateReason}</p>
             )}
             {/* a live region that stays mounted: only its text changes (1.8) */}
-            <p role="status" className="text sm text-warning p-1" style={noSpareNote || ringNote ? { whiteSpace: 'normal' } : EMPTY_LIVE_REGION}>
+            <p role="status" className={`text sm text-warning p-1 ${noSpareNote || ringNote ? 'text-wrap' : 'live-region-empty'}`}>
                 {[...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
                     .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
                   // an apply whose frame ring close failed (host-api.md 6) [ADR-VV21]; a camera with no row shows its ID
@@ -288,7 +283,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                   })].join(' ')}
             </p>
             {cameraError && (
-                <p role="alert" className="text sm text-error p-1" style={{ whiteSpace: 'normal' }}>{labelText(cameraError, cameras)}</p>
+                <p role="alert" className="text sm text-error p-1 text-wrap">{labelText(cameraError, cameras)}</p>
             )}
 
             {/* Camera list: only it scrolls (a scroll box shrinks in the panel of fixed height); the header and the lines

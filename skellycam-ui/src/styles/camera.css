@@ -63,17 +63,17 @@
 @keyframes recording-pulse {
   0% {
     border-color: var(--color-danger);
-    box-shadow: 0 0 4px var(--red-500-alpha-40);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-danger) 40%, transparent);
   }
 
   50% {
     border-color: var(--color-danger-strong);
-    box-shadow: 0 0 8px var(--red-500-alpha-15);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color-danger) 15%, transparent);
   }
 
   100% {
     border-color: var(--color-danger);
-    box-shadow: 0 0 4px var(--red-500-alpha-40);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-danger) 40%, transparent);
   }
 }
 
@@ -94,7 +94,7 @@
 }
 
 .camera-grid-container .react-grid-item > .react-resizable-handle {
-  z-index: 10;
+  z-index: var(--z-float);
   opacity: 0.4;
   transition: opacity 0.2s ease;
 }
@@ -149,7 +149,7 @@
   width: 16px;
   height: 16px;
   cursor: nwse-resize;
-  z-index: 2;
+  z-index: calc(var(--z-raised) + 1);
 }
 
 .resize-handle::after {
@@ -176,14 +176,14 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 100;
+  z-index: var(--z-sticky);
 }
 
 .settings-overlay-panel {
   position: absolute;
   top: 30px;
   right: 8px;
-  z-index: 99;
+  z-index: calc(var(--z-sticky) - 1);  /* under its trigger */
   min-width: 220px;
 }
 
@@ -599,7 +599,7 @@
 
   opacity: 0;
   transition: opacity 0.15s ease;
-  z-index: 10;
+  z-index: var(--z-float);
 }
 
 .camera-cell:hover .camera-cell-overlay,
@@ -615,12 +615,12 @@
 }
 
 .camera-cell-toggle {
-  background-color: var(--overlay-50);
+  background-color: var(--color-scrim);
   border: 1px solid var(--color-border-muted);
 }
 
 .camera-cell-toggle:hover {
-  background-color: var(--overlay-75);
+  background-color: var(--color-surface-overlay);
 }
 
 /* The tile controls (preview-4b.md 5.6, the requests of the owner of 2026-12-08). The X is an IconButton as the
@@ -645,7 +645,7 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 11;
+  z-index: calc(var(--z-float) + 1);  /* over the hover header of the tile */
   width: max-content;  /* left: 50% leaves half of the tile to a box that shrinks to fit */
   max-width: min(90%, 100% - 8px);   /* at least the 4 px inset of the buttons from each side (player.md 8.4) */
   text-align: center;
@@ -656,7 +656,7 @@
 /* a text box only, white on black 75 % as the overlay text of the tile: the image keeps its full brightness */
 .camera-tile-search {
   padding: 4px 8px;
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: rgba(0, 0, 0, 0.75);  /* the box of the tile canvas (player.md 8.4); no token yet: --color-scrim-strong */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -761,3 +761,105 @@
 --color-warning-soft: #ffcc80;
 
 */
+/* ============================================================
+   Camera settings box (CameraGridSettingsModal.tsx)
+   ============================================================ */
+
+/* over the camera grid and the side bar; the place (top, left) is set where the box opens */
+.camera-settings-container.camera-settings-modal {
+  z-index: var(--z-drawer);
+}
+
+.settings-row-label {
+  min-width: 80px;
+}
+
+/* a fieldset that only disables its rows: no frame of its own */
+.settings-lockable {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+/* the frame of one camera image (CameraView.tsx): the bars around the image are black, as the tile canvas draws them
+   (player.md 8.2); no token yet */
+.camera-view-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #000;
+}
+
+/* ============================================================
+   Camera list rows (CameraTreeItem.tsx, CameraConfigSidebarPanel.tsx)
+   ============================================================ */
+
+/* a virtual camera cannot be used: its row is greyed (G9 of ADR-JK79) */
+.camera-settings-button.camera-virtual {
+  opacity: 0.5;
+}
+
+/* One line: "Cam <n>" always shows (at least 40 px, so the names line up); the name takes the room left, with an
+   ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */
+.camera-row-label {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.camera-row-index {
+  flex: none;
+  min-width: 40px;
+  margin-right: 4px;
+}
+
+.camera-row-name {
+  flex: 1 1 0;
+  min-width: 40px;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* at the right end; the first line, and so the row, keeps its old height [ADR-60YZ] */
+.camera-row-gear {
+  margin: -2px 0 -2px auto;
+}
+
+/* the buttons of the header wrap inside the side bar (camera-requests.md 1.8) */
+.camera-header-buttons {
+  max-width: 100%;
+}
+
+/* an empty live region: it stays mounted, out of the layout (1.8) */
+.live-region-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* the age of a recording in the recording list (RecordingBrowser.tsx) */
+.recording-relative-date {
+  font-style: italic;
+}
+
+/* the recording path in the side bar (RecordingInfoPanel.tsx): drawn as a button, but only a text */
+.recording-path-display {
+  pointer-events: none;
+}
+
+/* a focus or gain slider of the camera settings box (CameraConfigControl.tsx) */
+.camera-control {
+  min-width: 160px;
+}

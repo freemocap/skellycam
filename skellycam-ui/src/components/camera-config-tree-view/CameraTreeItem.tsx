@@ -15,10 +15,8 @@ import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/
 import { deviceRowNote, selectionRowKey } from "@/store/slices/cameras/camera-updates";
 import { controlChips } from "@/store/slices/cameras/control-row";
 import Tooltip from '@/components/ui-components/Tooltip';
+import IconButton from '@/components/ui-components/IconButton';
 
-
-// An empty live region stays mounted but out of the layout (1.8)
-const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 interface CameraTreeItemProps {
     camera: Camera;
@@ -132,8 +130,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
                 <div
-                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", settingsOpen && "selected-camera-settings")}
-                    style={isVirtual ? { opacity: 0.5 } : undefined}
+                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", isVirtual && "camera-virtual", settingsOpen && "selected-camera-settings")}
                     onClick={handleOpenSettings}
                     onMouseDown={e => e.stopPropagation()}
                     title={isVirtual ? undefined : t('cameraSettings')}
@@ -142,29 +139,27 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     <div className="flex flex-row items-center gap-1">
                         {/* One line: "Cam <n>" always shows (at least 40 px, so the names line up); the name takes the room
                             left, with an ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */}
-                        <div className="text md" style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0, height: '1lh', overflow: 'hidden' }}>
-                            <p className="text sm text-gray text-nowrap" style={{ flex: 'none', minWidth: 40, marginRight: 4 }}>Cam {camera.index}</p>
+                        <div className="camera-row-label text md">
+                            <p className="camera-row-index text sm text-gray text-nowrap">Cam {camera.index}</p>
                             {/* a hover shows the full label */}
-                            <p className="text md text-white text-nowrap" title={cameraLabel(camera)} style={{ flex: '1 1 0', minWidth: 40, maxWidth: 'max-content', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <p className="camera-row-name text md text-white text-nowrap" title={cameraLabel(camera)}>
                                 · {camera.name}
                             </p>
                         </div>
                         {!isVirtual && (
-                            <button
+                            // the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG)
+                            <IconButton
                                 ref={settingsBtnRef}
-                                className={clsx("button icon-button camera-settings-toggle", settingsOpen && "activated")}
-                                aria-expanded={settingsOpen}
+                                icon="settings-icon"
+                                className={clsx("camera-settings-toggle camera-row-gear", settingsOpen && "activated")}
+                                ariaExpanded={settingsOpen}
                                 onClick={e => {
                                     e.stopPropagation();
                                     handleOpenSettings(e);
                                 }}
                                 onMouseDown={e => e.stopPropagation()}
                                 title={t('cameraSettings')}
-                                style={{ margin: '-2px 0 -2px auto' }}  // at the right end; the first line, and so the row, keeps its old height [ADR-60YZ]
-                            >
-                                {/* the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG) */}
-                                <span className="icon icon-size-20 settings-icon" />
-                            </button>
+                            />
                         )}
                     </div>
 
@@ -184,7 +179,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     {exposureRow.keys.map(key => key in warningOf ? (
                         <span key={key} className="camera-config-chip text-warning text-nowrap" title={tooltipOf(key)}>{t(key)}</span>
                     ) : (
-                        <p key={key} className="text sm text-warning" style={{ whiteSpace: 'normal' }}>{t(key)}</p>
+                        <p key={key} className="text sm text-warning text-wrap">{t(key)}</p>
                     ))}
 
                     {/* The chips of the warnings of focus and gain, with the text as the tooltip (1.8, step 3c) */}
@@ -193,12 +188,12 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     ))}
 
                     {/* a live region that stays mounted: only its text changes (1.8) */}
-                    <p role="status" className="text sm text-gray" style={selectionKey ? undefined : EMPTY_LIVE_REGION}>
+                    <p role="status" className={clsx("text sm text-gray", !selectionKey && "live-region-empty")}>
                         {selectionKey ? t(selectionKey) : ''}
                     </p>
 
                     {failed && (
-                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning" style={{ whiteSpace: 'normal' }}>
+                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning text-wrap">
                             {failureLine}
                         </p>
                     )}

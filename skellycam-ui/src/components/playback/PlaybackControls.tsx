@@ -120,7 +120,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
         position: "fixed",
         bottom: window.innerHeight - rect.top + 4,
         right: window.innerWidth - rect.right,
-        zIndex: 200,
+        zIndex: "var(--z-dropdown)",
       });
     }
 

@@ -175,7 +175,7 @@
 
   transform: translateY(-50%);
 
-  z-index: 2;
+  z-index: calc(var(--z-raised) + 1);  /* the same as the class z-2 on these elements */
 
   pointer-events: none;
 
@@ -248,7 +248,7 @@
 
   border: 1px solid var(--color-surface-active);
 
-  border-radius: 3px;
+  border-radius: 4px;
 
   font-size: 0.85rem;
 
@@ -270,7 +270,7 @@
 
   border-color: var(--color-info-medium);
 
-  box-shadow: 0 0 4px rgba(59, 130, 246, 0.3);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--color-info) 30%, transparent);
 }
 
 .playback-speed-select:active {
@@ -343,4 +343,81 @@
   to {
     transform: scale(1);
   }
+}
+/* =========================================
+   Take grid of the players (CanvasTakePlayer.tsx, SyncedVideoPlayer.tsx)
+========================================= */
+
+.take-grid {
+  min-height: 0;
+  background-color: var(--color-surface-ground);
+}
+
+/* one camera: the bars around the image stay black, as the tile canvas draws them (player.md 8.2); no token yet */
+.take-tile {
+  position: relative;
+  overflow: hidden;
+  background-color: #000;
+  border: 1px solid var(--color-border-hairline-strong);
+  border-radius: 4px;
+}
+
+.take-tile-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.take-tile-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the overlay texts of a video (SyncedVideoPlayer.tsx) */
+.take-tile-text {
+  position: absolute;
+  z-index: var(--z-float);
+  font-family: var(--font-mono);
+  user-select: none;
+  pointer-events: none;
+}
+
+.take-tile-frame {
+  top: 6px;
+  right: 6px;
+  min-width: 60px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-status-ok) 30%, transparent);
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.88);  /* no token for black 88 % */
+  color: var(--color-status-ok);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--color-status-ok) 40%, transparent);
+}
+
+.take-tile-camera {
+  bottom: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--color-surface-overlay);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+/* the timestamp has a title, so it takes the pointer */
+.take-tile-time {
+  bottom: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--color-surface-overlay);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  pointer-events: auto;
 }

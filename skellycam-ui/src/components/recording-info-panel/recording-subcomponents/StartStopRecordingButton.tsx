@@ -52,7 +52,6 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
             )}
             onClick={onClick}
             disabled={isDisabled}
-            style={isDisabled && tooltipText ? { pointerEvents: "none" } : undefined}
         >
             {countdown !== null && countdown > 0 ? (
                 <div className="flex items-center gap-1">
@@ -83,7 +82,7 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
 
     if (isDisabled && tooltipText) {
         return (
-            <div className="tooltip-wrapper pos-rel flex flex-1 w-full" style={{ opacity: 0.5, cursor: "not-allowed" }}>
+            <div className="tooltip-wrapper pos-rel flex flex-1 w-full record-button-wrapper-disabled">
                 {buttonEl}
                 <Tooltip position="pos-top" text={tooltipText} />
             </div>
