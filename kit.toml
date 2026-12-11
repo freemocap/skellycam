@@ -122,3 +122,38 @@ values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 "tools/tests/test_private_data.py" = "554941bd3fdab2507cb03d1bb2089e2e43769950f0a783d753527067f28ffd82"
 "tools/tests/test_references_repo.py" = "093d8c6b33de4e24a57aa87713efa6569b96285e9345412c5b45ad53e413f754"
 "tools/tests/test_tools_import_no_product.py" = "3358386e689cc71f6e82796ede8bdc968aca342df289038d3afc4c9e1ea4434f"
+
+[check_ui_style]
+ui_roots = ["skellycam-ui/src"]
+# The test harness pages and the player benches stand in for a host app and draw test pictures.
+exclude = [
+    "skellycam-ui/src/player/tests",
+    "skellycam-ui/src/components/camera-config-tree-view/tests",
+    "skellycam-ui/src/components/camera-views/tests",
+    "skellycam-ui/src/components/playback/tests",
+    "skellycam-ui/src/components/ui-components/tests",
+]
+# Tests and benches hold colours, raw elements and inline styles as data.
+exclude_patterns = ["*.test.ts", "*.test.tsx", "*.spec.ts"]
+# The style files that tools/style_copy.py of FreeMoCap copies here. SkellyCam does not edit them.
+token_files = ["skellycam-ui/src/styles/color.css"]
+component_dir = "skellycam-ui/src/components/ui-components"
+# The canvas tile reads the tokens from CSS. Its fallback values must stay literal (decision Q20).
+literal_paths = [
+    "skellycam-ui/src/player/tile/tile.ts",
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+]
+# Flags and charts draw SVG.
+element_paths = [
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+    "skellycam-ui/src/components/framerate-viewer/BaseD3ChartView.tsx",
+]
+runtime_tokens = []
+ramp_prefixes = ["--gray-", "--red-", "--green-", "--blue-", "--warning-", "--overlay-"]
+raw_elements = ["button", "checkbox", "dialog", "select", "svg", "switch"]
+font_sizes_px = ["11", "12", "13", "14", "16", "20"]
+# Pooya's corner utilities, the pill, and the 1 and 2 of his checkbox mark, for marks of 12px or less.
+radii_px = ["1", "2", "4", "6", "8", "12", "999"]
+baseline = "skellycam-ui/ui-style-baseline.json"
+# The record that tools/style_copy.py of FreeMoCap writes: the check reports edits to the copied files.
+copy_record = "skellycam-ui/style-copy.toml"

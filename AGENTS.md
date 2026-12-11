@@ -50,6 +50,7 @@ The rules in this file also apply.
 | [`lanes-and-worktrees`](.claude/skills/lanes-and-worktrees/SKILL.md) | Give work to lanes or sub-agents, review or merge it, or make or remove a worktree |
 | [`verify-on-other-systems`](.claude/skills/verify-on-other-systems/SKILL.md) | Get a fact from another system: another OS, or hardware that the system that you work on does not have |
 | [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md) | Supervise lanes: start, test, review and merge them, and push the product branch |
+| [`ui-style-system`](.agents/skills/ui-style-system/SKILL.md) | Add or change a screen, a component, a CSS file, a colour, an icon, a dialog or a tooltip, or fix a finding of the UI style check |
 
 ### Way of work
 
@@ -168,6 +169,25 @@ Do not change code that your task does not need.
 SkellyCam must stay usable alone. No file in `skellycam/`, also a test, imports `freemocap`, `skellytracker` or
 `skellyforge` (Q1104, [ADR-3M79](decisions/entries/3M79-decisions-of-the-user-on-the-upstream-development-merge.md)).
 `tools/tests/test_product_imports_no_other_app.py` checks this rule.
+
+### UI style
+
+The UI uses one style system: the tokens in `skellycam-ui/src/styles/color.css`, the shared
+components in `skellycam-ui/src/components/ui-components`, and one type scale and corner scale.
+FreeMoCap holds the source of the shared files. Its `tools/style_copy.py` copies them here and lists
+them in `skellycam-ui/style-copy.toml`. Do not edit a listed file here: change it in FreeMoCap first.
+Load the skill [`ui-style-system`](.agents/skills/ui-style-system/SKILL.md) before you change the UI.
+Use a shared component or class when one does the job. When it does not, extend it. Do not make a
+new variant in a screen.
+Do not write a literal colour, a ramp token, a z-index number or a size off the scale outside the
+token files.
+`tools/check_ui_style.py` checks these rules. The pre-commit hook runs it on the files of the
+commit, CI runs it on each file, and an agent hook (`tools/ui_style_hook.py`, in
+`.claude/settings.json` for Claude Code) runs it after each UI edit. A file fails when it has more
+findings than the baseline `skellycam-ui/ui-style-baseline.json`. Do not raise the baseline without
+the agreement of the user and a decision entry.
+The UI rules of [`skellycam-ui/AGENTS.md`](skellycam-ui/AGENTS.md) name the parts.
+This text is staged as the kit unit "UI style" and moves into a kit block when the kit takes it.
 
 <!-- kit:kit-text -->
 Some text of this repository comes from the agents and ADR kit of freemocap/project. This is each

@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [{"type": "command", "command": "uv run python tools/ui_style_hook.py"}]
+      }
+    ]
+  }
+}
