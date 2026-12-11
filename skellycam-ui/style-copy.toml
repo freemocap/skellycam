@@ -1,6 +1,6 @@
 # Written by tools/style_copy.py push of the freemocap repository. Do not edit it.
-commit = "900be301ff7adb95dd4e2ee6790bb99eb6d04cd6"
-tree_sha256 = "ce64e072c3c3c1024c8dca929b919d7b5a03d71cc898fb78e82f6dee25c12e8b"
+commit = "fffe5caf6b495bdb728ac6b460f8343cee9d06a2"
+tree_sha256 = "ef94dc9451852ba6fa8ac7c6fbbfb71c3a62a7b1d170aa211cac6f903d4a15cc"
 files = [
   "skellycam-ui/eslint.ui-style.mjs",
   "skellycam-ui/src/assets/icons/2dtracking_active_icon.svg",

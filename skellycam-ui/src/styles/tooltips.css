@@ -475,3 +475,15 @@
 .tooltip-container.tooltip-surface.tooltip-wide { width: 270px; max-width: 90vw !important; }
 .tooltip-break { white-space: normal; word-break: break-all; }
 .tooltip-container.tooltip-surface::backdrop { pointer-events: none; }
+
+/* Floating onboarding portal: top, left and z-index are set at run time. */
+.floating-onboarding-portal {
+  position: fixed;
+  box-sizing: border-box;
+  transition: top 0.01s linear, left 0.01s linear;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
