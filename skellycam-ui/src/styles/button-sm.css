@@ -238,3 +238,16 @@ button.rotate-button {
   margin-left: auto;
   flex-shrink: 0;
 }
+
+/* Disabled filled buttons drop their fill, so the grey disabled label sits on a
+   control surface it can be read on (the Q11 rule dims by colour, not opacity). */
+.button:disabled:is(.accent, .primary, .btn-danger) {
+  background-color: var(--color-surface-control);
+  border: 1px solid var(--color-border-control);
+}
+.button:disabled:is(.accent, .primary, .btn-danger) > p {
+  color: var(--color-text-disabled);
+}
+.button:disabled.accent > .icon {
+  background-color: var(--color-text-disabled);
+}
