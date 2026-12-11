@@ -66,7 +66,7 @@ test('T-REQ-114 a tick opens and an untick closes at once; one request at a time
             expect(reason, `camera ${i}: the checkbox names its reason`).toContain('Stop the recording first');
         }
         await row(page, 0).locator('.checkbox-group label').hover({position: {x: 2, y: 2}});
-        await expect(page.locator('.tooltip-layer'), 'the reason shows in the tooltip layer').toHaveText('Stop the recording first');
+        await expect(page.locator('.tooltip-container:popover-open'), 'the reason shows in the tooltip layer').toHaveText('Stop the recording first');
 
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam3'], {failed: ['cam3']}));
         const update = page.getByText('Update Cameras', {exact: true});

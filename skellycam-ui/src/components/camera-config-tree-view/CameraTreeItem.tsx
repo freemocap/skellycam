@@ -14,9 +14,8 @@ import { useServer } from "@/services/server";
 import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
 import { deviceRowNote, selectionRowKey } from "@/store/slices/cameras/camera-updates";
 import { controlChips } from "@/store/slices/cameras/control-row";
-import { installTooltipLayer } from "@/components/ui-components/tooltip-layer";
+import Tooltip from '@/components/ui-components/Tooltip';
 
-installTooltipLayer();  // the reason of a disabled checkbox shows in the one layer (camera-requests.md 1.8)
 
 // An empty live region stays mounted but out of the layout (1.8)
 const EMPTY_LIVE_REGION: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
@@ -127,11 +126,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         }}
                     />
                     {isRecording && (
-                        <div id={`${rowId}-recording`} className="tooltip-container elevated-sharp pos-right p-01 br-2 bg-dark">
-                            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                                <p className="text-white text md">{t('stopRecordingFirst')}</p>
-                            </div>
-                        </div>
+                        <Tooltip id={`${rowId}-recording`} position="pos-right" text={t('stopRecordingFirst')} />
                     )}
                 </div>
 

@@ -4,37 +4,18 @@ interface SegmentedControlOption {
   label: string;
   value: string;
   iconClass?: string;
+  /** The option shows but cannot be picked; dimmed by colour. */
   disabled?: boolean;
 }
 
 interface SegmentedControlProps {
-  /**
-   * Array of options to display.
-   */
   options: SegmentedControlOption[];
-  /**
-   * Default selected value (uncontrolled mode).
-   */
   defaultValue?: string;
-  /**
-   * Callback when selection changes.
-   */
   onChange?: (value: string) => void;
-  /**
-   * Additional class for the container.
-   */
   className?: string;
-  /**
-   * Size of the text: "sm" for small, "md" for medium (default).
-   */
   size?: "sm" | "md";
-  /**
-   * Optional value for controlled mode.
-   */
   value?: string;
-  /**
-   * Optional id of the text that describes the control, for example why an option is disabled.
-   */
+  /** The id of the text that describes the control, for example why an option is disabled. */
   describedBy?: string;
 }
 
@@ -69,8 +50,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
 
   return (
     <div
-      className={`segmented-control-container br-1-1 gap-1 p-1 bg-middark flex flex-row ${className}`}
-      role="group"
+      className={`segmented-control-container br-1-1 gap-1 p-1 bg-middark flex flex-row main-segmented-control ${className}`}
       aria-describedby={describedBy}
     >
       {options.map((option) => (

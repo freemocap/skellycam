@@ -4,7 +4,7 @@
 
   IMPORT BOTH
   import {FloatingOnboarding} from "@/hooks/floatingOnboarding";
-  import PromptTooltip from "@/components/ui-components/promptTooltip";
+  import PromptTooltip from "@/components/ui-components/PromptTooltip";
   ADD [data-onboarding="XXXXXX"] TO THE REFERENCE DOM DELEMENT TO ANCHOR TO
 
 

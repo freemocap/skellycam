@@ -1,185 +1,280 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, {useEffect, useRef, useState} from "react";
 import IconButton from "@/components/ui-components/IconButton";
 
-// Reusable InputWithUnit
+/**
+ * Rounds to the precision of `step` and clamps to [min, max],
+ * avoiding float drift like:
+ * 0.005 - 0.0005 = 0.0045000000000000005
+ */
+function roundToStep(
+    value: number,
+    step: number,
+    min: number,
+    max: number
+): number {
+    const decimals = (step.toString().split(".")[1] || "").length;
+    const rounded = Number(value.toFixed(decimals));
+
+    return Math.max(min, Math.min(max, rounded));
+}
+
 interface InputWithUnitProps {
-  value: number;
-  onChange: (value: number) => void;
-  unit?: string;
-  placeholder?: string;
-  className?: string;
-  inputClassName?: string;
-  unitClassName?: string;
-  min?: number;
-  max?: number;
-  onEnter?: () => void;
-  onBlur?: () => void;
+    value: number;
+    onChange: (value: number) => void;
+    unit?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+    disabled?: boolean;
+    ariaLabel?: string;
+    empty?: boolean;
 }
 
 const InputWithUnit: React.FC<InputWithUnitProps> = ({
-  value,
-  onChange,
-  unit = "",
-  placeholder = "",
-  className = "",
-  inputClassName = "",
-  unitClassName = "",
-  min = 1,
-  max = 999,
-  onEnter, // ✅ new prop
-  onBlur,
+    value,
+    onChange,
+    unit = "",
+    min = 1,
+    max = 999,
+    step = 1,
+    disabled = false,
+    ariaLabel,
+    empty = false,
 }) => {
-  const inputRef = useRef<HTMLInputElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const cancelOnBlur = useRef(false);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      onEnter?.();
-      inputRef.current?.blur(); // optional: remove focus
-    }
-  };
+    /*
+     * The text that stands for the external value. An empty field has no
+     * value to show, so its text is blank and the placeholder shows instead.
+     */
+    const valueText = empty ? "" : String(value);
 
-  return (
-    <div className={`input-with-unit tooltip${className}`}>
-      <input
-        ref={inputRef}
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          const val = Math.max(
+    /*
+     * Keep the user's current text separate from the numeric Redux value.
+     *
+     * This allows temporary editing states such as:
+     * "", "0", "0.", and "0.01"
+     */
+    const [inputText, setInputText] = useState(valueText);
+    const [isEditing, setIsEditing] = useState(false);
+
+    /*
+     * Synchronize with external value changes, such as the plus/minus buttons,
+     * as long as the user is not currently typing in the field.
+     */
+    useEffect(() => {
+        if (!isEditing) {
+            setInputText(valueText);
+        }
+    }, [valueText, isEditing]);
+
+    const commitValue = () => {
+        // blur fires synchronously before Escape's state updates render.
+        if (cancelOnBlur.current) {
+            cancelOnBlur.current = false;
+            setInputText(valueText);
+            setIsEditing(false);
+            return;
+        }
+        const trimmedInput = inputText.trim();
+        const parsedValue = Number(trimmedInput);
+
+        /*
+         * An empty or invalid value should restore the last valid external
+         * value instead of being converted immediately to `min`.
+         */
+        if (
+            trimmedInput === "" ||
+            !Number.isFinite(parsedValue)
+        ) {
+            setInputText(valueText);
+            setIsEditing(false);
+            return;
+        }
+
+        const nextValue = roundToStep(
+            parsedValue,
+            step,
             min,
-            Math.min(max, Number(e.target.value) || min)
-          );
-          onChange(val);
-        }}
-        onFocus={(e) => e.target.select()}
-        onKeyDown={handleKeyDown} // ✅ handle Enter
-        onBlur={onBlur}
-        placeholder={placeholder}
-        className={`input-field text md text-center ${inputClassName}`}
-      />
-      {unit && (
-        <span className={`unit-label text md${unitClassName}`}>{unit}</span>
-      )}
-    </div>
-  );
+            max
+        );
+
+        onChange(nextValue);
+        setInputText(String(nextValue));
+        setIsEditing(false);
+    };
+
+    const handleFocus = (
+        event: React.FocusEvent<HTMLInputElement>
+    ) => {
+        setIsEditing(true);
+
+        /*
+         * Select the current value when entering the field so that typing
+         * immediately replaces it.
+         */
+        event.currentTarget.select();
+    };
+
+    const handleKeyDown = (
+        event: React.KeyboardEvent<HTMLInputElement>
+    ) => {
+        if (event.key === "Enter") {
+            inputRef.current?.blur();
+            return;
+        }
+
+        if (event.key === "Escape") {
+            cancelOnBlur.current = true;
+            setInputText(valueText);
+            setIsEditing(false);
+            inputRef.current?.blur();
+        }
+    };
+
+    return (
+        <div className="input-with-unit tooltip">
+            <input
+                ref={inputRef}
+                type="number"
+                aria-label={ariaLabel}
+                placeholder={empty ? "—" : undefined}
+                value={inputText}
+                min={min}
+                max={max}
+                step={step}
+                disabled={disabled}
+                onChange={(event) =>
+                    setInputText(event.target.value)
+                }
+                onFocus={handleFocus}
+                onBlur={commitValue}
+                onKeyDown={handleKeyDown}
+                className="input-field text md w-full text-center"
+            />
+
+            {unit && (
+                <span className="unit-label text md">
+                    {unit}
+                </span>
+            )}
+        </div>
+    );
 };
 
-// Main component
 interface ValueSelectorProps {
-  unit?: string;
-  initialValue?: number;
-  min?: number;
-  max?: number;
-  onChange?: (value: number) => void;
-  // the end of an edit: a click of minus or plus, Enter or the blur of the field (camera-requests.md 1.8a)
-  onCommit?: (value: number) => void;
-  value?: number;
+    value?: number;
+    unit?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+    onChange?: (value: number) => void;
+    /** The end of an edit: a click of minus or plus, Enter, or the blur of the field. */
+    onCommit?: (value: number) => void;
+    disabled?: boolean;
+    /** Names the number field; the steppers become "Decrease …" and "Increase …". */
+    ariaLabel?: string;
+    /**
+     * There is no value to show yet: the field is blank with a "—" placeholder
+     * and the steppers are off. Typing still sets a value; add `disabled` to
+     * lock the field as well.
+     */
+    empty?: boolean;
 }
 
-const POPUP_HEIGHT = 60;
-
 const ValueSelector: React.FC<ValueSelectorProps> = ({
-  unit = "mm",
-  initialValue = 1,
-  min = 1,
-  max = 999,
-  onChange,
-  onCommit,
-  value,
+    value,
+    unit = "",
+    min = 1,
+    max = 999,
+    step = 1,
+    onChange,
+    onCommit,
+    disabled = false,
+    ariaLabel,
+    empty = false,
 }) => {
-  const [open, setOpen] = useState(false);
-  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({});
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  const currentValue = value !== undefined ? value : initialValue;
-
-  // Close on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+    const change = (next: number) => {
+        onChange?.(next);
+        onCommit?.(next);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const currentValue = value ?? min;
+    /* An empty field has no value to step from. */
+    const steppersDisabled = disabled || empty;
 
-  const increment = () => {
-    if (currentValue < max) { onChange?.(currentValue + 1); onCommit?.(currentValue + 1); }
-  };
-  const decrement = () => {
-    if (currentValue > min) { onChange?.(currentValue - 1); onCommit?.(currentValue - 1); }
-  };
-
-  const handleOpen = () => {
-    if (!open && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const style: React.CSSProperties = {
-       
-      };
-      if (spaceBelow < POPUP_HEIGHT + 8) {
-        style.bottom = window.innerHeight - rect.top + 4;
-      } else {
-        style.top = rect.bottom + 4;
-      }
-      setPopupStyle(style);
-    }
-    setOpen((prev) => !prev);
-  };
-
-  return (
-    <div ref={containerRef} className="value-selector pos-rel inline-block">
-      {/* Trigger Button */}
-      <button
-        ref={buttonRef}
-        className="input-with-unit button sm fit-content dropdown"
-        onClick={handleOpen}
-      >
-        <span className="value-label text md">{currentValue}</span>
-        <span className="unit-label text md">{unit}</span>
-      </button>
-
-      {/* Tooltip */}
-      {open && (
-        <div className="value-selector-container border-1 border-black elevated-sharp pos-abs flex flex-row right-0 p-1 bg-dark br-2 z-1 reveal slide-down">
-          <div className="flex right-0 p-2 gap-2 bg-middark br-1 z-1">
-            {/* Minus button */}
+    return (
+        <div
+            className={
+                `value-selector-container flex flex-row items-center ` +
+                `gap-2 bg-middark br-1 ${disabled ? "disabled" : ""}`
+            }
+        >
             <IconButton
-              icon="minus-icon"
-              onClick={decrement}
-              disabled={currentValue <= min}
-              className={`icon-size-28 ${currentValue <= min ? "deactivated" : ""}`}
-              iconSize="icon-size-20"
+                icon="minus-icon"
+                onClick={() => {
+                    if (currentValue > min) {
+                        change(
+                            roundToStep(
+                                currentValue - step,
+                                step,
+                                min,
+                                max
+                            )
+                        );
+                    }
+                }}
+                disabled={steppersDisabled || currentValue <= min}
+                ariaLabel={ariaLabel && `Decrease ${ariaLabel}`}
+                className={
+                    `icon-size-25 ${
+                        steppersDisabled || currentValue <= min
+                            ? "deactivated"
+                            : ""
+                    }`
+                }
+                iconSize="icon-size-20"
             />
 
-            {/* Input */}
             <InputWithUnit
-              value={currentValue}
-              onChange={onChange || (() => {})}
-              unit={unit}
-              min={min}
-              max={max}
-              onEnter={() => setOpen(false)} // ✅ close tooltip on Enter
-              onBlur={() => onCommit?.(currentValue)}
+                value={currentValue}
+                onChange={change}
+                unit={unit}
+                min={min}
+                max={max}
+                step={step}
+                disabled={disabled}
+                ariaLabel={ariaLabel}
+                empty={empty}
             />
 
-            {/* Plus button */}
-           <IconButton
-  icon="plus-icon"
-  onClick={increment}
-  disabled={currentValue >= max}
-  className={`icon-size-28 ${currentValue >= max ? "deactivated" : ""}`}
-  iconSize="icon-size-20"
-/>
-          </div>
+            <IconButton
+                icon="plus-icon"
+                onClick={() => {
+                    if (currentValue < max) {
+                        change(
+                            roundToStep(
+                                currentValue + step,
+                                step,
+                                min,
+                                max
+                            )
+                        );
+                    }
+                }}
+                disabled={steppersDisabled || currentValue >= max}
+                ariaLabel={ariaLabel && `Increase ${ariaLabel}`}
+                className={
+                    `icon-size-25 ${
+                        steppersDisabled || currentValue >= max
+                            ? "deactivated"
+                            : ""
+                    }`
+                }
+                iconSize="icon-size-20"
+            />
         </div>
-      )}
-    </div>
-  );
+    );
 };
 
 export default ValueSelector;

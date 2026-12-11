@@ -4,7 +4,7 @@
 
 .tooltip-container, .prompt-tooltip-container {
   position: absolute;
-  z-index: 9999;
+  z-index: var(--z-tooltip);
   min-width: max-content;
 
 }
@@ -82,6 +82,16 @@
   background: var(--color-bg-primary);
   will-change: transform, opacity;
 }
+.floating-tooltip-inner {
+
+  background: var(--color-bg-primary);
+ 
+}
+.tooltip-help-content { color: var(--color-text-secondary); line-height: 1.4; font-weight: 400; }
+.tooltip-help-content p { margin: 0; }
+.tooltip-help-content p + p { margin-top: 8px; }
+.tooltip-help-content strong { color: var(--color-text-primary); font-weight: 600; }
+.tooltip-help-content em { color: var(--color-text-muted); }
 
 /* =========================================
    POSITION : BOTTOM
@@ -396,70 +406,72 @@
   border-right: 6px solid var(--color-bg-primary);
 }
 
-/* =========================================
-   THE TOOLTIP LAYER (camera-requests.md 1.8, ADR-H6MG)
-   A hover tooltip stays in its host as the source and never shows there;
-   tooltip-layer.ts shows a copy in one layer, placed inside the window.
-========================================= */
-
-.tooltip-container:not(.prompt-tooltip-container) {
-  display: none !important;
-}
-
-.camera-settings-toggle.activated,
-.camera-settings-toggle.activated:hover {
-  background-color: var(--color-border-primary);
-}
-
-.tooltip-layer {
-  position: fixed;
-  z-index: 10000;
-  pointer-events: none;
-  width: max-content;
-  max-width: min(400px, calc(100vw - 16px));
-}
-
-.tooltip-layer[hidden] {
-  display: none;
-}
-
-.tooltip-layer p,
-.tooltip-layer span {
+/* Shared top-layer surfaces escape overflow and stacking contexts. Geometry is
+   measured by TooltipSurface; the legacy position classes remain placement hints. */
+.tooltip-container.tooltip-surface {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  overflow-wrap: anywhere;
   white-space: normal;
+  transition: none;
 }
-
-.tooltip-layer::before {
+.tooltip-container.tooltip-surface.prompt-tooltip-container {
+  width: 248px;
+}
+.tour-bubble-layer .tooltip-container.tooltip-surface { width: 300px; }
+.tooltip-container.tooltip-surface:popover-open {
+  opacity: 1;
+  visibility: visible;
+}
+/* Pooya's arrow on the top-layer surface. TooltipSurface sets data-side to the
+   side it chose and --tooltip-arrow to the middle of the anchor, so the arrow
+   follows a clamp or a flip. Callouts (prompt tooltips) scroll, so they have no arrow. */
+.tooltip-container.tooltip-surface::before { display: none; }
+.tooltip-container.tooltip-surface[data-side]:not(.prompt-tooltip-container) {
+  overflow: visible;
+}
+.tooltip-container.tooltip-surface[data-side]:not(.prompt-tooltip-container)::before {
+  display: block;
   content: "";
   position: absolute;
   width: 0;
   height: 0;
+  transform: none;
   border: 6px solid transparent;
 }
-
-.tooltip-layer[data-side="bottom"]::before {
-  top: -12px;
-  left: var(--tooltip-arrow, 50%);
-  transform: translateX(-50%);
+.tooltip-container.tooltip-surface[data-side="bottom"]::before {
+  top: -12px; bottom: auto; left: calc(var(--tooltip-arrow, 50%) - 6px); right: auto;
   border-bottom-color: var(--color-bg-primary);
 }
-
-.tooltip-layer[data-side="top"]::before {
-  bottom: -12px;
-  left: var(--tooltip-arrow, 50%);
-  transform: translateX(-50%);
+.tooltip-container.tooltip-surface[data-side="top"]::before {
+  bottom: -12px; top: auto; left: calc(var(--tooltip-arrow, 50%) - 6px); right: auto;
   border-top-color: var(--color-bg-primary);
 }
-
-.tooltip-layer[data-side="left"]::before {
-  right: -12px;
-  top: var(--tooltip-arrow, 50%);
-  transform: translateY(-50%);
+.tooltip-container.tooltip-surface[data-side="left"]::before {
+  right: -12px; left: auto; top: calc(var(--tooltip-arrow, 50%) - 6px); bottom: auto;
   border-left-color: var(--color-bg-primary);
 }
-
-.tooltip-layer[data-side="right"]::before {
-  left: -12px;
-  top: var(--tooltip-arrow, 50%);
-  transform: translateY(-50%);
+.tooltip-container.tooltip-surface[data-side="right"]::before {
+  left: -12px; right: auto; top: calc(var(--tooltip-arrow, 50%) - 6px); bottom: auto;
   border-right-color: var(--color-bg-primary);
 }
+
+/* Pooya's fade and slide, on the content: the surface keeps its own transform. */
+@keyframes tooltip-in-bottom { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes tooltip-in-top { from { opacity: 0; transform: translateY(4px); } }
+@keyframes tooltip-in-left { from { opacity: 0; transform: translateX(4px); } }
+@keyframes tooltip-in-right { from { opacity: 0; transform: translateX(-4px); } }
+.tooltip-container.tooltip-surface:popover-open > * { animation: tooltip-in-bottom var(--speed-2, 220ms) ease; }
+.tooltip-container.tooltip-surface[data-side="top"]:popover-open > * { animation-name: tooltip-in-top; }
+.tooltip-container.tooltip-surface[data-side="left"]:popover-open > * { animation-name: tooltip-in-left; }
+.tooltip-container.tooltip-surface[data-side="right"]:popover-open > * { animation-name: tooltip-in-right; }
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-container.tooltip-surface:popover-open > * { animation: none; }
+}
+
+.tooltip-container.tooltip-surface.tooltip-wide { width: 270px; max-width: 90vw !important; }
+.tooltip-break { white-space: normal; word-break: break-all; }
+.tooltip-container.tooltip-surface::backdrop { pointer-events: none; }

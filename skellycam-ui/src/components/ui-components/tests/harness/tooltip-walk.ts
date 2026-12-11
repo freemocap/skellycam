@@ -35,7 +35,7 @@ export function shown(page: Page, host: string): Promise<Shown> {
     return page.evaluate(([sel, hosts]) => {
         const h = document.querySelector(sel)!;
         const own = [...h.querySelectorAll('.tooltip-container:not(.prompt-tooltip-container)')].find(t => t.closest(hosts) === h);
-        const layers = [...document.querySelectorAll<HTMLElement>('.tooltip-layer')].filter(l => !l.hidden && l.getBoundingClientRect().width > 0);
+        const layers = [...document.querySelectorAll<HTMLElement>('.tooltip-container:popover-open')].filter(l => !l.hidden && l.getBoundingClientRect().width > 0);
         const inPlaceShown = [...document.querySelectorAll('.tooltip-container:not(.prompt-tooltip-container)')].filter(t => {
             const s = getComputedStyle(t);
             return s.display !== 'none' && s.visibility === 'visible' && Number(s.opacity) > 0 && t.getBoundingClientRect().width > 0;

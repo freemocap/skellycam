@@ -3,7 +3,7 @@
 // box until the connection state hides and shows it again (camera-requests.md 1.8, Q1092 of ADR-4SXX).
 import React from "react";
 import {FloatingOnboarding} from "@/hooks/floatingOnboarding";
-import PromptTooltip from "@/components/ui-components/promptTooltip";
+import PromptTooltip from "@/components/ui-components/PromptTooltip";
 
 export const ConnectionPrompts = ({showServiceUI, isFailed, showConnectCameras}: { showServiceUI: boolean; isFailed: boolean; showConnectCameras: boolean }) => (
     <>

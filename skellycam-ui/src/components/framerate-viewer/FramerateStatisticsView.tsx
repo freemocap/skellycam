@@ -5,9 +5,9 @@ import {SERIES, SERIES_KEY} from "./viewer-cameras";
 import type {Series, ViewerCamera} from "./viewer-cameras";
 import {useTranslation} from "react-i18next";
 import {useServer} from "@/services/server/ServerContextProvider";
-import {installTooltipLayer} from "@/components/ui-components/tooltip-layer";
+import Tooltip from '@/components/ui-components/Tooltip';
+import type {TooltipPosition} from '@/components/ui-components/ui-component-types';
 
-installTooltipLayer();  // its tooltips show in the one layer (camera-requests.md 1.8)
 
 const STATS_POLL_INTERVAL_MS = 500;
 
@@ -109,12 +109,8 @@ export default function FramerateStatisticsView({cameras}: FramerateStatisticsVi
         min: {short: t("statsMinShort"), long: t("statsMinLong")},
     };
 
-    const renderTooltip = (text: string, position: string = "pos-bottom") => (
-        <div className={`tooltip-container elevated-sharp ${position} p-01 br-2 bg-dark stats-tooltip`}>
-            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                <span className="text-xs">{text}</span>
-            </div>
-        </div>
+    const renderTooltip = (text: string, position: TooltipPosition = "pos-bottom") => (
+        <Tooltip position={position} className="stats-tooltip" text={text} />
     );
 
     const renderMetricCell = (key: string, metric: MetricKey) => (

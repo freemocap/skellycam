@@ -16,14 +16,11 @@ const TextSelector: React.FC<TextSelectorProps> = ({
   popupClassName = "",
 }) => {
   const [open, setOpen] = useState(false);
-  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({});
   const containerRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const currentValue = value !== undefined ? value : initialValue;
 
-  // Close on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -37,7 +34,6 @@ const TextSelector: React.FC<TextSelectorProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Focus input when dropdown opens
   useEffect(() => {
     if (open && inputRef.current) {
       inputRef.current.focus();
@@ -45,7 +41,6 @@ const TextSelector: React.FC<TextSelectorProps> = ({
     }
   }, [open]);
 
-  // Close on Enter key
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       setOpen(false);
@@ -53,38 +48,26 @@ const TextSelector: React.FC<TextSelectorProps> = ({
     }
   };
 
-  const handleToggle = () => {
-    if (!open && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-
-    }
-    setOpen((prev) => !prev);
-  };
-
   return (
     <div
       ref={containerRef}
       className="flex flex-1 text-selector pos-rel inline-block"
     >
-      {/* Trigger Button */}
       <button
-        ref={buttonRef}
         className="recording-name-field-container overflow-hidden input-with-string flex-1 button sm w-full dropdown"
-        onClick={handleToggle}
+        onClick={() => setOpen((prev) => !prev)}
       >
         <span className="text-nowrap value-label text md">
           {currentValue || placeholder}
         </span>
       </button>
 
-      {/* Popup — fixed position so it escapes overflow clipping */}
       {open && (
         <div
-          className={`border-1 border-black elevated-sharp pos-abs flex flex-row right-0 p-1 bg-dark br-2 z-1 reveal slide-down ${popupClassName}`}
-          
+          className={`string-selector pos-abs border-1 w-full border-black elevated-sharp flex flex-row  p-1 bg-dark br-2 z-1 reveal slide-down ${popupClassName}`}
         >
-          <div className="min-w-full  flex p-2 gap-2 bg-middark br-1">
-            <div className="text-input">
+          <div className="min-w-full w-full flex p-2 gap-2 bg-middark br-1">
+            <div className="text-input w-full">
               <input
                 ref={inputRef}
                 type="text"
@@ -92,7 +75,7 @@ const TextSelector: React.FC<TextSelectorProps> = ({
                 onChange={(e) => onChange?.(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={placeholder}
-                className={`text-nowrap input-field text md text-center ${popupClassName}`}
+                className={`text-nowrap w-full input-field text md text-center ${popupClassName}`}
               />
             </div>
           </div>

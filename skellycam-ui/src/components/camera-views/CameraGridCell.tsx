@@ -105,7 +105,7 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
                                 title={busyText} disabled={!canRetry || retrying} onClick={handleRetry}>
                             <p className="text md">{t('retryCamera')}</p>
                         </button>
-                        <button type="button" className="button sm br-1 secondary" aria-label={closeName}
+                        <button type="button" className="button sm br-1 secondary" aria-ariaLabel={closeName}
                                 title={busyText} disabled={!canClose} onClick={handleClose}>
                             <p className="text md">{t('closeCamera')}</p>
                         </button>
@@ -120,7 +120,7 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
                 <IconButton
                     icon="close-icon"
                     className="icon-size-28 camera-tile-close"
-                    label={closeName}
+                    ariaLabel={closeName}
                     disabled={!canClose}
                     onClick={handleClose}
                     onMouseDown={stop}

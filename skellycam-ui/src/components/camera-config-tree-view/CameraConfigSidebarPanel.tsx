@@ -242,7 +242,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                                 {/* An icon: its text is the tooltip and the name (1.8, Q1048 of ADR-H6MG) */}
                                 <IconButton
                                     icon={isSearching ? 'loader-icon' : 'autoexposure-icon'}
-                                    label={t('autoSetExposureAll')}
+                                    ariaLabel={t('autoSetExposureAll')}
                                     onClick={handleSearchExposure}
                                     disabled={isSearching || searchDisabledText !== undefined}
                                     tooltip={true}

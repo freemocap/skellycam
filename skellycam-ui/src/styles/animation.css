@@ -1,5 +1,5 @@
   /* ANIMATION SPEED AND OTHER ANIMATION RELATED PROPS */
- 
+
  :root {
   --speed-0: 50ms;
   --speed-1: 120ms;
@@ -126,6 +126,13 @@
 ========================= */
 
 @media (prefers-reduced-motion: reduce) {
+  /* The certification table's running row keeps its "Running" text; the icon stops turning. */
+  .certify-table .loader-icon,
+  .certify-busy .loader-icon,
+  .realtime-processing-button .loader-icon {
+    animation: none;
+  }
+
   .reveal {
     animation: none;
     /* skip animation, show element instantly */
@@ -164,12 +171,12 @@
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg,
-      #1b1b1b 25%,
-      #2a2a2a 50%,
-      #1b1b1b 75%);
+      var(--color-bg-primary) 25%,
+      var(--color-bg-secondary) 50%,
+      var(--color-bg-primary) 75%);
   background-size: 200% 100%;
   animation: skeleton-loader 1.5s infinite;
-  z-index: 10;
+  z-index: var(--z-float);
   transition: opacity 0.5s;
   pointer-events: none;
   opacity: 1;
@@ -183,4 +190,21 @@
   100% {
     background-position: -200% 0;
   }
+}
+
+/* =========================
+   Pulse Animation
+   ========================= */
+
+@keyframes fmcPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.pulse-dot {
+  animation: fmcPulse 1.4s ease-in-out infinite;
 }

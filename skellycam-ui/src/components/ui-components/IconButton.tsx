@@ -1,95 +1,26 @@
 import React from "react";
+import Tooltip from './Tooltip';
 import clsx from "clsx";
-import type { TooltipPosition } from "./types";
-import { installTooltipLayer } from "./tooltip-layer";
-
-installTooltipLayer();  // the tooltips show in one layer, inside the window (camera-requests.md 1.8)
-
-/**
- * =========================================
- * ICON BUTTON COMPONENT
- * =========================================
- *
- * Reusable icon-only button component with:
- *
- * - Dynamic icon support
- * - Click handling
- * - Disabled state
- * - Tooltip system
- * - Tooltip position support
- * - Custom className support
- *
- * -----------------------------------------
- * BASIC USAGE
- * -----------------------------------------
- *
- * <IconButton
- *   icon="close-icon"
- *   onClick={onClose}
- * />
- *
- * -----------------------------------------
- * DIFFERENT ICONS
- * -----------------------------------------
- *
- * <IconButton
- *   icon="copyover-icon"
- * />
- *
- * <IconButton
- *   icon="trash-icon"
- * />
- *
- * -----------------------------------------
- * TOOLTIP USAGE
- * -----------------------------------------
- *
- * <IconButton
- *   icon="copyover-icon"
- *   tooltip={true}
- *   tooltipText="Copy to clipboard"
- * />
- *
- * -----------------------------------------
- * TOOLTIP POSITIONS
- * -----------------------------------------
- *
- * - pos-bottom (default)
- * - pos-top
- * - pos-left
- * - pos-right
- *
- * -----------------------------------------
- * FULL EXAMPLE
- * -----------------------------------------
- *
- * <IconButton
- *   icon="close-icon"
- *   onClick={onClose}
- *   tooltip={true}
- *   tooltipText="Close modal"
- *   tooltipPosition="pos-left"
- * />
- *
- * =========================================
- */
-
+import { TooltipPosition } from "./ui-component-types";
 
 interface IconButtonProps {
   icon: string;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onMouseDown?: (e: React.MouseEvent) => void;
   disabled?: boolean;
   title?: string;
+  /** The accessible name. Without it, the title names the button, else the tooltip text. */
+  ariaLabel?: string;
+  /** For a button that opens a menu or a panel. */
+  ariaExpanded?: boolean;
   className?: string;
   iconSize?: string;
-  label?: string;  // the accessible name; else the tooltip text (camera-requests.md 1.8)
-  ariaExpanded?: boolean;
-
-  // TOOLTIP
+  style?: React.CSSProperties;
+  iconStyle?: React.CSSProperties;
   tooltip?: boolean;
   tooltipText?: string;
   tooltipPosition?: TooltipPosition;
+  tooltipPortal?: boolean;
 }
 
 const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
@@ -98,52 +29,39 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
   onMouseDown,
   disabled = false,
   title,
-  className = "icon-size-28",
-  iconSize = "icon-size-20",
-  label,
+  ariaLabel,
   ariaExpanded,
-
-  // TOOLTIP
+  className = "icon-size-25",
+  iconSize = "icon-size-20",
+  style,
+  iconStyle,
   tooltip = false,
   tooltipText = "",
   tooltipPosition = "pos-bottom",
+  tooltipPortal = false,
 }, ref) => {
-  const name = label ?? (tooltipText || undefined);
-  const iconEl = (
-    <span className={clsx("icon", icon, iconSize)} />
-  );
+  // The name: ariaLabel; else the title names it; else the tooltip text.
+  const name = ariaLabel ?? (title && !tooltipPortal ? undefined : tooltipText || title || undefined);
+  const iconEl = <span className={clsx("icon", icon, iconSize)} style={iconStyle} />;
 
   const tooltipEl = tooltip && tooltipText && (
-    <div
-      className={clsx(
-        "tooltip-container elevated-sharp",
-        tooltipPosition,
-        "p-01 br-2 bg-dark"
-      )}
-    >
-      <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-        <p className="text-white text md">{tooltipText}</p>
-      </div>
-    </div>
+    <Tooltip text={tooltipText} position={tooltipPosition} />
   );
 
-  // When disabled with a tooltip, use a div wrapper so hover still fires.
-  // button:disabled may suppress pointer events in some environments,
-  // but the parent div reliably receives hover and shows the tooltip.
   if (disabled && tooltip && tooltipText) {
     return (
       <div
-        className="tooltip-wrapper pos-rel"
-        title={title}
-        style={{ opacity: 0.5, cursor: "not-allowed", display: "inline-flex" }}
+        className="tooltip-wrapper icon-button pos-rel flex-inline is-disabled"
+        title={tooltipPortal ? undefined : title}
+        tabIndex={0}
       >
         <button
+          aria-label={name}
           ref={ref}
           disabled
-          aria-label={name}
           onMouseDown={onMouseDown}
-          className={clsx("button icon-button pos-rel br-1", className)}
-          style={{ pointerEvents: "none" }}
+          className={clsx("button icon-button icon-size-25 pos-rel br-1", className)}
+          style={style}
         >
           {iconEl}
         </button>
@@ -154,17 +72,15 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
 
   return (
     <button
+      aria-label={name}
+      aria-expanded={ariaExpanded}
       ref={ref}
       onClick={onClick}
       onMouseDown={onMouseDown}
       disabled={disabled}
-      title={title}
-      aria-label={name}
-      aria-expanded={ariaExpanded}
-      className={clsx(
-        "button icon-button pos-rel br-1",
-        className
-      )}
+      title={tooltipPortal ? undefined : title}
+      className={clsx("button icon-button pos-rel br-1", className)}
+      style={style}
     >
       {iconEl}
       {tooltipEl}
@@ -172,4 +88,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(({
   );
 });
 
+IconButton.displayName = "IconButton";
+
 export default IconButton;
+

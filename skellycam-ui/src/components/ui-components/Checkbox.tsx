@@ -1,14 +1,4 @@
-import React from "react";
-
-/**
- * Reusable Checkbox Component
- * ----------------------------
- * - Entire row clickable
- * - Accessible
- * - Large hit area
- * - Small visual checkbox
- * - Smooth hover/focus states
- */
+import React, {useEffect, useRef} from "react";
 
 interface CheckboxProps {
   label: string;
@@ -17,7 +7,12 @@ interface CheckboxProps {
   inputClassName?: string;
   className?: string;
   disabled?: boolean;
-  inputProps?: React.InputHTMLAttributes<HTMLInputElement>;  // e.g. aria-label when the label is empty
+  /** Names a box that has no visible label, for assistive technology. */
+  ariaLabel?: string;
+  /** Some, not all, of what the box switches is on: drawn as a bar, announced as mixed. */
+  indeterminate?: boolean;
+  /** More attributes for the input, for example title or aria-describedby. */
+  inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
 
 const Checkbox: React.FC<CheckboxProps> = ({
@@ -27,26 +22,51 @@ const Checkbox: React.FC<CheckboxProps> = ({
   inputClassName = "",
   className = "",
   disabled = false,
+  ariaLabel,
+  indeterminate = false,
   inputProps,
 }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  /*
+   * "Partly on" is a DOM property with no HTML attribute, and the browser
+   * clears it whenever the box is clicked, so it is set after every render.
+   */
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+  });
+
+  /*
+   * A click that the caller ignores causes no render, so the flag is also put
+   * back here. It goes back before the caller's handler runs, so that a render
+   * the handler causes has the last word.
+   */
+  const handleChange = onChange && ((event: React.ChangeEvent<HTMLInputElement>) => {
+    event.target.indeterminate = indeterminate;
+    onChange(event);
+  });
+
   return (
-  <label
-  className={`
-    checkbox
-    text-nowrap
-    button
-    p-2
-    select-none
-    cursor-pointer
-    ${className}
-    ${disabled ? "opacity-50 cursor-not-allowed" : ""}
-  `}
->
+    <label
+      className={`
+        checkbox
+        text-nowrap
+        button
+        p-2
+        select-none
+        cursor-pointer
+        ${className}
+        ${disabled ? "opacity-50 cursor-not-allowed" : ""}
+      `}
+    >
       <input
         {...inputProps}
+        ref={inputRef}
         type="checkbox"
+        aria-label={ariaLabel}
+        aria-checked={indeterminate ? "mixed" : undefined}
         checked={checked}
-        onChange={onChange}
+        onChange={handleChange}
         disabled={disabled}
         className={`
           button

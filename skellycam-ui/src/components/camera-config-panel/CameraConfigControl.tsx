@@ -1,9 +1,8 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ControlRowView } from '@/store/slices/cameras/control-row';
-import { installTooltipLayer } from '@/components/ui-components/tooltip-layer';
+import Tooltip from '@/components/ui-components/Tooltip';
 
-installTooltipLayer();  // the disabled reason shows in the one tooltip layer (camera-requests.md 1.8)
 
 interface CameraConfigControlProps {
     label: string;          // the name of the control: the accessible name of the slider
@@ -64,11 +63,7 @@ export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label,
                         </button>
                     )}
                     {row.disabledReason && (
-                        <div id={reasonId} className="tooltip-container elevated-sharp pos-top p-01 br-2 bg-dark">
-                            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                                <p className="text-white text md">{t(row.disabledReason)}</p>
-                            </div>
-                        </div>
+                        <Tooltip id={reasonId} position="pos-top" text={t(row.disabledReason)} />
                     )}
                 </div>
             )}
