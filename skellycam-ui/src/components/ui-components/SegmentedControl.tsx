@@ -51,6 +51,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
   return (
     <div
       className={`segmented-control-container br-1-1 gap-1 p-1 bg-middark flex flex-row main-segmented-control ${className}`}
+      role="group"
       aria-describedby={describedBy}
     >
       {options.map((option) => (

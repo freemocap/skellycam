@@ -79,8 +79,6 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     const isLoading = useAppSelector(state => state.cameras.isLoading);
     const applyingIds = useAppSelector(state => state.cameras.applyingIds);
     const [askResetAll, setAskResetAll] = useState(false);
-    const [exposureDraft, setExposureDraft] = useState<number | null>(null);  // a typed value before Enter or blur
-    const exposureEdited = useRef(false);  // 1.8a: a blur or an Enter with no edit sends nothing
     // 1.8a [U Q1457]: the other desired configs from before the first copy; the close puts them back if not sent
     const beforeCopy = useRef<Record<string, CameraConfig> | null>(null);
     const otherCamerasCount = allCameras.length - 1;
@@ -152,7 +150,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     const groupLocked = isRecording || isLoading;
     const appliedConfigs = Object.assign({}, ...groups.map(group => group.configs)) as Record<string, CameraConfig>;
     const canUpdate = !groupLocked && settingsRequest(allCameras, appliedConfigs, undefined, (a, d) => !areConfigsEqual(a, d)) !== null;
-    const exposureShown = exposureDraft ?? Math.max(EXPOSURE_MIN, Math.min(EXPOSURE_MAX, config.exposure ?? -7));
+    const exposureShown = Math.max(EXPOSURE_MIN, Math.min(EXPOSURE_MAX, config.exposure ?? -7));
 
     return (
    
@@ -276,12 +274,8 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
                 min={EXPOSURE_MIN}
                 max={EXPOSURE_MAX}
                 unit=""
-                onChange={(v) => { exposureEdited.current = true; setExposureDraft(v); }}
-                onCommit={(v) => {
-                  setExposureDraft(null);
-                  if (exposureEdited.current && v !== config.exposure) handleConfigChange({ exposure: v });
-                  exposureEdited.current = false;
-                }}
+                // The field reports a typed value only at Enter or blur; 1.8a: a commit of the shown value sends nothing
+                onCommit={(v) => { if (v !== exposureShown) handleConfigChange({ exposure: v }); }}
               />
             </Row>
           )}
