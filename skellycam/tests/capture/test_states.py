@@ -1,7 +1,8 @@
 """Camera states, start-up, live changes, recordings with warnings and dead cameras, and the group
 rules (specs/windows-capture.md, sections 5.2, 5.7, 5.8, 7.5, 8 to 12).
 
-T-CAP-13, 14, 19 to 21, 29 to 38, 42, 81, 83, 84, 86, 90, 91, 105, 107, 108, 112 and 113. Each test runs fake cameras
+T-CAP-13, 14, 19 to 21, 29 to 38, 42, 81, 83, 84, 86, 90, 91, 105, 107, 108, 112, 113 and 310 to 312. Each test runs
+fake cameras
 through the HTTP endpoints with THREAD workers and a virtual clock (`capture_session`). A
 `StateTracker` keeps the state of each camera at each read of a fake, with the virtual time.
 """
@@ -267,6 +268,119 @@ def test_t_cap_30_live_exposure_change_and_resolution_reopen(monkeypatch):
         assert app.status(changed)["measured_fps"] is not None
         assert [e for e in spies.of("jpeg", other) if t_starting <= e["arrival_ns"] <= t_ready], \
             "the other camera had no preview while the camera reopened"
+
+
+def reopen_in_a_check(monkeypatch, scripts, change, after_s):
+    """T-CAP-310 to T-CAP-312: a live exposure change of the first camera, then `change` (a reopen) in its check. The
+    loop waits for the second request from `after_s` after the set (None: from when the result of the exposure change
+    waits for the loop), so the moment does not depend on the real time of a request. The main-process stall watch runs
+    on the virtual clock. Gives (the states of the first camera from the reopen to 4 s after `ready`, its `measured_fps`
+    writes in that time, the check at the second request, the trips of the watch, the largest gap in s between two
+    frames of the last camera from `starting` to `waiting`, the config of the loop)."""
+    import skellycam.core.camera_group.camera_group as group_module
+    from skellycam.core.camera.capture.camera_loop import CameraLoop
+    from skellycam.core.camera_group.camera_status import CameraStatus
+    from skellycam.tests.capture.test_stall_watch import watch_on_the_clock
+
+    held, events, trips = {}, [], []
+    end_process = group_module.CameraGroup._end_process
+    monkeypatch.setattr(group_module.CameraGroup, "_end_process",
+                        staticmethod(lambda worker, status: (trips.append(1), end_process(worker, status))))
+    with capture_app(monkeypatch, scripts, full_modes=True) as app:
+        watch_on_the_clock(monkeypatch, app.clock)
+        spies = Spies(monkeypatch, app)
+        ready_app_steps(app)
+        changed, *others = app.factory.camera_ids
+        status = app.group.cameras.orchestrator.camera_statuses[changed]
+        check_updates, set_state, update_info = CameraLoop._check_updates, CameraStatus.set_state, CameraStatus.update_info
+
+        def wait_for_the_change(loop):
+            due = loop.camera_id == changed and not held and (
+                not loop.signals.empty() if after_s is None else
+                loop.check is not None and app.clock.now_ns() - loop.check["after"] >= after_s * 1e9)
+            if due:
+                held.update(loop=loop, check=dict(loop.check) if loop.check else None)
+                deadline = time.monotonic() + 30
+                while loop.update_sub.empty() and time.monotonic() < deadline:
+                    time.sleep(0.002)  # not a wait on the clock: the time moves only by the forced steps
+            check_updates(loop)
+
+        def spy_state(self, state):
+            set_state(self, state)
+            if self is status:
+                events.append(("state", state, app.clock.now_ns()))
+
+        def spy_info(self, **fields):
+            if self is status and "measured_fps" in fields:
+                events.append(("measured_fps", fields["measured_fps"], app.clock.now_ns()))
+            update_info(self, **fields)
+
+        monkeypatch.setattr(CameraLoop, "_check_updates", wait_for_the_change)
+        rest = [app.config(camera_id) for camera_id in others]
+        assert app.apply([app.config(changed, exposure=-6), *rest]).status_code == 200
+        app.wait(lambda: held, "the moment of the second change")
+        monkeypatch.setattr(CameraStatus, "set_state", spy_state)
+        monkeypatch.setattr(CameraStatus, "update_info", spy_info)
+        response = app.apply([app.config(changed, exposure=-6, **change), *rest])
+        assert response.status_code == 200, response.text
+        at_response = [value for kind, value, _ in list(events) if kind == "state"]
+        app.wait_state(changed, "ready", "dead", "failed")
+        app.wait_clock(4.0)
+        seen = list(events)
+        states = [value for kind, value, _ in seen if kind == "state"]
+        start = next(t for kind, value, t in seen if value == "starting")
+        end = next((t for kind, value, t in seen if value in ("waiting", "dead")), None)
+        times = [e["arrival_ns"] for e in spies.of("jpeg", others[-1]) if start <= e["arrival_ns"] <= end] if others else []
+        gap = max((b - a for a, b in zip([start, *times], [*times, end])), default=0) / 1e9 if others else None
+        measured = [value for kind, value, _ in seen if kind == "measured_fps"]
+        assert "waiting" in at_response, (f"the apply returned before the camera was settled: {at_response}; then "
+                                          f"{states}, measured_fps {measured}, gap of the last camera {gap} s")
+        return states, measured, held["check"], trips, gap, held["loop"].config
+
+
+def only_the_start_up_judges(states, measured, trips, rate=30):
+    """No state between `starting` and `waiting`, and no decision of a check of the old open (8.2, 10.2)."""
+    assert [state for state in states if state != "starting"] == ["waiting", "ready"], states
+    assert states[0] == "starting"
+    assert len(measured) == 2 and measured[0] is None and abs(measured[1] - rate) <= 0.03 * rate, measured
+    assert not trips, "the stall watch ended a healthy camera"
+
+
+REAL_TIMES = dict(open_delay_s=0.35, close_delay_s=0.34)  # an open and a close of a C922
+
+
+def test_t_cap_310_a_resolution_change_in_the_window_of_a_check(monkeypatch):
+    """T-CAP-310, 8.2 and 10.2 [ADR-9K4F]: the deadline of the old check falls in the warm-up of the reopen, a loop pass
+    of 3 s. A `too_slow` there trips the stall watch, ends the wait of the apply and shuts the gate of the second
+    camera."""
+    scripts = [FakeScript(modes=MODES_30_60, **REAL_TIMES), FakeScript()]
+    states, measured, check, trips, gap, _ = reopen_in_a_check(monkeypatch, scripts, dict(width=1280, height=720), 1.8)
+    assert check["deadline"] is not None, "the window of the check was not open"
+    only_the_start_up_judges(states, measured, trips)
+    assert gap <= 0.2, f"the second camera got no frame for {gap:.2f} s while the first reopened"
+
+
+@pytest.mark.parametrize("after_s", [0.2, None], ids=["no window yet", "result not read"])
+def test_t_cap_311_a_resolution_change_before_the_window_of_a_check(monkeypatch, after_s):
+    """T-CAP-311, 10.2 [ADR-9K4F]: the check has no window yet, or the loop did not read the result of the exposure
+    change. After the reopen, no check of the old open runs, and the old config does not come back. The set takes 0.1 s,
+    so that its result never comes in the loop pass that asked for it."""
+    script = FakeScript(modes=MODES_30_60, live_set_delay_s=0.1)
+    states, measured, check, trips, _, config = reopen_in_a_check(
+        monkeypatch, [script], dict(width=1280, height=720), after_s)
+    assert check is None if after_s is None else check["start"] is None, check
+    only_the_start_up_judges(states, measured, trips)
+    assert (config.resolution.width, config.resolution.height) == (1280, 720)
+
+
+@pytest.mark.parametrize("change, rate", [(dict(framerate=60.0), 60), (dict(capture_fourcc="YUY2"), 30)],
+                         ids=["rate", "format"])
+def test_t_cap_312_each_other_reopen_in_the_window_of_a_check(monkeypatch, change, rate):
+    """T-CAP-312, 8.2 and 10.2 [ADR-9K4F]: as T-CAP-310, for a change of the rate and a change of the format."""
+    script = FakeScript(modes=(*MODES_30_60, (640, 480, 30, 1, "YUY2")), **REAL_TIMES)
+    states, measured, check, trips, _, _ = reopen_in_a_check(monkeypatch, [script], change, 1.8)
+    assert check["deadline"] is not None, "the window of the check was not open"
+    only_the_start_up_judges(states, measured, trips, rate)
 
 
 def test_t_cap_31_the_skip_counts_the_frames_of_a_slow_set(monkeypatch):
