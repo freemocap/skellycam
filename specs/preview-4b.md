@@ -519,7 +519,6 @@ The functions of `server-messages.ts` [Q824]: `appStateValues(message, cameraLis
 
 The grid, the settings modal and the layout code stay: `CameraViewsGrid.tsx`,
 `CameraGridCell.tsx`, `CameraGridSettingsModal.tsx`, the tiling, the drag swap and the resize.
-`ResizableCameraView.tsx` stays (nothing imports it today).
 The overlay of a tile has no select checkbox. A camera is ticked only in the camera list. The X of a tile
 (below) only unticks its camera. The settings
 button of the overlay follows `camera-requests.md` 1.8: it keeps its icon, it has the pressed shade
