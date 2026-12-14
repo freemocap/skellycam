@@ -458,6 +458,7 @@ def _as_the_test_fixtures():
     importlib.import_module("skellycam.core.device_detection.device_notifications").interface_links = lambda: []
     catalog, run = product(CATALOG), product(RUN)
     catalog.firmware_text = lambda device: device.name
+    catalog.model_product = lambda device, private_terms=(): None
     catalog.system_backend = lambda: "media-foundation"
     run._private_terms = lambda: ()
     run.PROGRESS_GAP_S = 0.0

@@ -125,8 +125,11 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
         # Windows only, and it can load comtypes (U18): import it only here.
         from skellycam.core.camera.capture.media_foundation.detect import detect_media_foundation_cameras
         from skellycam.core.camera.capture.camera_checks import mark_devices
+        from skellycam.core.certify import catalog
         cameras = detect_media_foundation_cameras(modes=modes, known=known, hold=hold)
-        return mark_devices(_add_usb_links(cameras) if modes else cameras)
+        terms = catalog.machine_terms()  # certify.md 3.1 [ADR-ABF7]: the model is the USB id and the product text
+        return mark_devices(_add_usb_links(cameras) if modes else cameras,
+                            product=lambda device: catalog.model_product(device, terms))
     if backend_id is None:
         backend = determine_opencv_camera_backend()
     else:

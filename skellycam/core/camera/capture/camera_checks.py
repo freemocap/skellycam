@@ -48,36 +48,43 @@ def read_evidence(path: Path = EVIDENCE_PATH) -> list[dict]:
     return _read(path, "cameras", lambda data: data.get("schema") == 1)
 
 
-def _newest(rows: list[dict], device: str, backend: str, os_key: str, abi: str, level: str | None = None) -> dict | None:
+def _newest(rows: list[dict], device: str, backend: str, os_key: str, abi: str, level: str | None = None,
+            product: str | None = None) -> dict | None:
+    """The newest row of the model (the USB id and the product text, certify.md 2.5, ADR-ABF7) on this backend, OS key
+    and ABI. A row with no `product` has the product `null`, so a row from before the product text matches only a
+    model with no product text."""
     found = None
     for row in rows:
-        if ((row.get("device"), row.get("backend"), row.get("os_key"), row.get("abi")) == (device, backend, os_key, abi)
-                and (level is None or row.get("level") == level)):
+        if ((row.get("device"), row.get("product"), row.get("backend"), row.get("os_key"), row.get("abi"))
+                == (device, product, backend, os_key, abi) and (level is None or row.get("level") == level)):
             found = row
     return found
 
 
-def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str) -> bool:
+def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *, product: str | None = None) -> bool:
     """A `quick` or `full` row of the model on this backend, OS key and ABI (certify.md 2.5)."""
-    return _newest(rows, device, backend, os_key, abi) is not None
+    return _newest(rows, device, backend, os_key, abi, product=product) is not None
 
 
-def local_pass(rows: list[dict], device: str, backend: str, os_key: str, abi: str) -> bool:
+def local_pass(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *,
+               product: str | None = None) -> bool:
     """The local pass of certify.md 11.3: the newest row of the key is `full`, and each turn-on check passed."""
-    row = _newest(rows, device, backend, os_key, abi)
+    row = _newest(rows, device, backend, os_key, abi, product=product)
     gate = row.get("gate") if row is not None and row.get("level") == "full" else None
     return isinstance(gate, dict) and bool(gate) and all(value == "pass" for value in gate.values())
 
 
-def control_routes(rows: list[dict], device: str, backend: str, os_key: str, abi: str) -> dict:
+def control_routes(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *,
+                   product: str | None = None) -> dict:
     """The result of each route of exposure, gain and focus of the newest `full` row of the key (certify.md 2.5)."""
-    row = _newest(rows, device, backend, os_key, abi, level="full")
+    row = _newest(rows, device, backend, os_key, abi, level="full", product=product)
     return dict(row.get("controls") or {}) if row is not None else {}
 
 
-def evidence_state(cameras: list[dict], device: str, backend: str, os_key: str, abi: str) -> str:
+def evidence_state(cameras: list[dict], device: str, backend: str, os_key: str, abi: str, *,
+                   product: str | None = None) -> str:
     """`verified`, `known-bad` or `unknown` (a key with no row) (certify.md 11.2)."""
-    row = _newest(cameras, device, backend, os_key, abi)
+    row = _newest(cameras, device, backend, os_key, abi, product=product)
     return row["state"] if row is not None and row.get("state") in ("verified", "known-bad") else "unknown"
 
 
@@ -104,14 +111,18 @@ def current_abi() -> str:
 
 
 def mark_devices(devices: list, *, checks_path: Path | None = None, evidence_path: Path = EVIDENCE_PATH,
-                 os_key: str | None = None, abi: str | None = None) -> list:
+                 os_key: str | None = None, abi: str | None = None, product=None) -> list:
     """Set `evidence` and `checked` of each detected camera with a backend and USB ids (unix-capture.md 4.2
-    item 8). Returns the same list."""
+    item 8). Returns the same list. `product(device)` gives the product text of the model (certify.md 3.1,
+    ADR-ABF7); the caller gives it, because this module reads only files. With no `product`, each model has the
+    product `null`."""
     rows, cameras = read_rows(checks_path), read_evidence(evidence_path)
     os_key, abi = os_key or current_os_key(), abi or current_abi()
     for device in devices:
         if device.backend is None or device.vendor_id is None or device.product_id is None:
             continue
         key = (f"{device.vendor_id:04x}:{device.product_id:04x}", device.backend, os_key, abi)
-        device.evidence, device.checked = evidence_state(cameras, *key), checked(rows, *key)
+        text = product(device) if product is not None else None
+        device.evidence = evidence_state(cameras, *key, product=text)
+        device.checked = checked(rows, *key, product=text)
     return devices

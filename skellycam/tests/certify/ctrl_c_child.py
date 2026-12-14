@@ -158,6 +158,7 @@ def main():
     run._private_terms = lambda: ()
     run.BUILD_INFO = folder / "installed" / "skellycam" / "build_info.json"
     catalog.firmware_text = lambda device: device.name
+    catalog.model_product = lambda device, private_terms=(): None
     device_notifications.interface_links = lambda: []
     encoder.check_quick_sync_rate = lambda *args, **kwargs: rate_answer()
     encoder.check_quick_sync = lambda **kwargs: SimpleNamespace(**WORKS)
