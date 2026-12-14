@@ -228,11 +228,13 @@ test('T-REQ-108 the drop-downs of the settings box are as wide as their widest o
     });
 });
 
-/** The relative luminance of the first background that is not transparent, from the element up. */
-const luminance = (l: Locator) => l.evaluate(el => {
+/** The relative luminance of the first background that is not transparent, from the element up. It waits for the colour
+ *  transition of each element that it reads: a shade that fades out keeps its RGB until its alpha is 0. */
+const luminance = (l: Locator) => l.evaluate(async el => {
     let e: Element | null = el;
     let rgb = [0, 0, 0];
     for (; e; e = e.parentElement) {
+        await Promise.allSettled(e.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
         const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(getComputedStyle(e).backgroundColor);
         if (m && (m[4] === undefined || Number(m[4]) > 0)) { rgb = [Number(m[1]), Number(m[2]), Number(m[3])]; break; }
     }
