@@ -440,20 +440,19 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
           <div role="group" aria-label={t("recentlyOpened", "Recently Opened")} className="flex flex-col flex-start gap-1 min-w-full">
             <SubactionHeader text={t("recentlyOpened", "Recently Opened")} />
             {recent.map((folder) => (
-              // the name and the path are isolated from the direction of the text around them (ar); the full path
-              // is in the accessible name, so two folders with one name differ
-              <button
-                type="button"
+              // U+2068 and U+2069 isolate the name and the path from the direction of the text around them (ar); the
+              // full path is in the accessible name, so two folders with one name differ
+              <ButtonSm
                 key={folder}
-                className="button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left text-black select-path bg-middark"
+                iconClass="subfolder-icon"
+                text={`\u2068${folderNameOf(folder)}\u2069`}
                 title={`\u2068${folder}\u2069`}
-                aria-label={`\u2068${folderNameOf(folder)}\u2069, \u2068${folder}\u2069`}
+                ariaLabel={`\u2068${folderNameOf(folder)}\u2069, \u2068${folder}\u2069`}
                 onClick={() => handleOpenRecent(folder)}
                 disabled={isLoadingRecording}
-              >
-                <span className="icon icon-size-20 subfolder-icon" />
-                <p className="text-gray text-nowrap text md text-align-left text-wrap flex-1"><bdi>{folderNameOf(folder)}</bdi></p>
-              </button>
+                className="select-path bg-middark"
+                textClass="md text-wrap flex-1"
+              />
             ))}
             <ButtonSm text={t("clearList", "Clear list")} onClick={handleClearRecent} className="fit-content" />
           </div>

@@ -107,9 +107,9 @@ const WARNING: Colour = ['--color-status-warning-text', '#fff'];   // the state 
 const RECORD: Colour = ['--color-status-record', '#fff'];          // the state recording (coral)
 const MARK_ERROR: Colour = ['--color-status-error-text', '#ffcc00'];     // a mark of a lost or damaged file part
 const MARK_WARNING: Colour = ['--color-status-warning-text', '#ffcc00']; // a mark of a missing or flagged frame
-// The box behind each text: an optional colour of the host (--tile-box-bg), else the strong scrim of the tokens when
-// the host defines one (--color-scrim-strong; color.css has none yet), else black 75 %. --color-scrim (50 %) and
-// --overlay-50 are not this colour.
+// The box behind each text: an optional colour of the host (--tile-box-bg), else the strong scrim of the tokens
+// (--color-scrim-strong, 75 %), else black 75 % for a host without the tokens. --color-scrim (50 %) and --overlay-50
+// are not this colour.
 const BOX: readonly string[] = ['--tile-box-bg', '--color-scrim-strong'];
 const BOX_FALLBACK = 'rgba(0, 0, 0, 0.75)';
 const LETTERBOX = '#000';   // the bars around the image stay black (8.2, T-PLAY-105)

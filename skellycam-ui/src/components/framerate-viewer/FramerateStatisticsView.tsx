@@ -128,7 +128,7 @@ export default function FramerateStatisticsView({cameras}: FramerateStatisticsVi
         const key = `${camera.id}-${series}`;
         return (
             <tr key={key}>
-                <td className={`stats-td stats-source-cell stats-source-${series}`} style={{color: camera.colour}}>
+                <td className={`stats-td stats-source-cell stats-source-${series} camera-series-text`} style={{"--camera-colour": camera.colour} as React.CSSProperties}>
                     {camera.label} {t(SERIES_KEY[series])}
                     <div className="stats-source-samples">
                         <span ref={setSpanRef(`${key}-samples`)}>--</span>

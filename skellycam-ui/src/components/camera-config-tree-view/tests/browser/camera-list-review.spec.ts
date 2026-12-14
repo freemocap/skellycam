@@ -5,7 +5,7 @@
 // cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
-import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {HARNESS_MAIN, launch, runLogged} from '../../../../player/tests/browser/harness.ts';
@@ -145,6 +145,36 @@ test('T-REQ-157 the app bundles the font Inter: no built file and no request of 
     });
 });
 
+test('the app bundles the font JetBrains Mono for --font-mono, with its licence (ADR-M8NG)', async () => {
+    test.setTimeout(60_000);
+    const ui = path.resolve(path.dirname(HARNESS_MAIN), '../..');
+    const licence = path.join(ui, 'public', 'licenses', 'JetBrainsMono-OFL.txt');
+    expect(existsSync(licence), 'the licence file that each build copies').toBe(true);
+    expect(readFileSync(licence, 'utf8')).toBe(readFileSync(path.join(ui, 'node_modules', '@fontsource-variable', 'jetbrains-mono', 'LICENSE'), 'utf8'));
+    await withPage(async page => {
+        const faces = await page.evaluate(() => [...document.fonts].filter(face => /jetbrains mono/i.test(face.family)).map(face => face.status));
+        expect(faces.length, 'the faces of JetBrains Mono').toBeGreaterThan(0);
+        expect(faces.filter(status => status !== 'loaded'), JSON.stringify(faces)).toEqual([]);
+        const mono = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim());
+        expect(mono, 'the data text uses the bundled family first').toMatch(/^['"]JetBrains Mono Variable['"],/);
+    });
+});
+
+test('a long recording folder shows in full in the sidebar of the default window', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        // 355 px: the inner width of the sidebar (24 %) in the default window of 1280 x 720
+        await page.evaluate(() => window['camera-list'].recordingFolder('D:\\motion_capture_project\\skellycam_data\\recordings', 355));
+        const folder = page.locator('#recording-folder .select-path .recording-path-preview');
+        await expect(folder).toContainText('skellycam_data');
+        const [content, box] = await page.locator('#recording-folder .select-path').locator('..').evaluate(e => [e.scrollWidth, e.clientWidth]);
+        expect(content, 'the button "Add subfolder" stays inside the panel').toBeLessThanOrEqual(box);
+        const [right, below] = await folder.evaluate(e => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+        expect(right, 'px cut at the right').toBe(0);
+        expect(below, 'px cut below; the face is 1 to 2 px higher than its line, with no ink there').toBeLessThanOrEqual(2);
+    });
+});
+
 /** The fake answer (200) of each apply request that a selection sent: no request leaves the harness (ADR-8HHG). */
 const answerApplies = (page: Page) => expect.poll(() => page.evaluate(() => {
     const list = window['camera-list'];
@@ -198,11 +228,13 @@ test('T-REQ-108 the drop-downs of the settings box are as wide as their widest o
     });
 });
 
-/** The relative luminance of the first background that is not transparent, from the element up. */
-const luminance = (l: Locator) => l.evaluate(el => {
+/** The relative luminance of the first background that is not transparent, from the element up. It waits for the colour
+ *  transition of each element that it reads: a shade that fades out keeps its RGB until its alpha is 0. */
+const luminance = (l: Locator) => l.evaluate(async el => {
     let e: Element | null = el;
     let rgb = [0, 0, 0];
     for (; e; e = e.parentElement) {
+        await Promise.allSettled(e.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
         const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(getComputedStyle(e).backgroundColor);
         if (m && (m[4] === undefined || Number(m[4]) > 0)) { rgb = [Number(m[1]), Number(m[2]), Number(m[3])]; break; }
     }

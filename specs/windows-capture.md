@@ -2002,7 +2002,7 @@ gain of the exposure search is in [`camera-requests.md`](camera-requests.md) 1.3
   not the lens position, and the image blurs (4 runs of 4: read 65 each time, read-back auto off 65, sharpness
   before/after 1612/524, 1374/557, 1554/561, 1543/565; each restore ok; no wedge). Linux and macOS: [NV].
 - Later work (ADR-GXE9 rule 7): the check of auto focus in the certify level `full` that flags a camera model
-  whose image blurs when auto focus goes off (Q1419) is specified in [`certify.md`](certify.md) 5.4.1, not built.
+  whose image blurs when auto focus goes off (Q1419) is specified in [`certify.md`](certify.md) 5.4.1, and built.
   It uses the live focus change and the request `focus: "auto"` of 11.5.4, not `af_off_ok`. Since 2026-12-09
   `af_off_ok` null has two meanings: focus absent, or no focus value in the config (no write asked, 11.5.2 item 5).
   The focus setting in a calibration process stays later work. Auto focus of the app stays a later item
@@ -4111,7 +4111,8 @@ side of these rules is the certify checks of section 20 of [`certify.md`](certif
   of 7.5 stays.
 - **The size in the UI [U Q888, Q889].** The one resolution control, in the camera settings box
   (`CameraGridSettingsModal`), offers only sizes at the floor: its presets are 640x480, 1280x720 and 1920x1080, and
-  it has no custom size [YQN1 5]. The custom size and its error line went with the deleted `CameraConfigResolution`,
+  it has no custom size [YQN1 5]. This is a fixed list. It is not the list of the sizes of the camera [U Q1509,
+  [ADR-M778](../decisions/entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)]. The custom size and its error line went with the deleted `CameraConfigResolution`,
   which no live control replaced [U Q1452, ADR-4E3A rule 7, ADR-KK0S]. When the chosen size is below 1280x720 (a width below 1280 or a height below
   720), a note under the control tells the user that hand and face tracking will be limited by the
   resolution. The note does not block the choice. Its English text is "Hand and face tracking will be

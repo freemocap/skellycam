@@ -85,7 +85,7 @@ export const RecordingCompleteDialog: React.FC = () => {
             open
             onClose={handleClose}
             title="Recording Complete!"
-            size="sm"
+            size="md"
             className="recording-complete-modal"
             footer={
                 <div className="flex gap-1 justify-content-space-between w-full">

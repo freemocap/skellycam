@@ -13,9 +13,9 @@ FreeMoCap holds the source of the shared style. Do not edit a file that `style-c
 - Colours: Skull colours are the colour layer. Use the semantic tokens of `src/styles/color.css`.
   `.accent` is the teal primary action. Status colours: error red, warning orange, info light teal,
   recording coral. Do not use yellow.
-- Fonts: Inter (`--font-sans`) for each control. `--font-mono` for data only: numbers in tables,
-  logs and timings. SkellyCam does not bundle JetBrains Mono yet, so `--font-mono` falls back to
-  the system mono face.
+- Fonts: Inter (`--font-sans`) for each control. JetBrains Mono (`--font-mono`) for data only:
+  numbers in tables, logs and timings. The app bundles the two fonts (`src/styles/font.css`). Their
+  licences are in `public/licenses/`.
 - Scale: type 11, 12 or 13px (headings 14, 16 or 20px). Corners 4, 6, 8 or 12px, or 999px for a
   pill; 1 or 2px only for a mark of 12px or less. Use the utilities of `utilities.css` for gaps
   and padding.

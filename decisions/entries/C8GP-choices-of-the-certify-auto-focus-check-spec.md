@@ -1,6 +1,6 @@
 # C8GP — Choices of the spec of the certify auto focus check
 
-**Status:** proposed, 2026-12-09 (agent; design lane of [ADR-4E3A](4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md) rules 4 and 5; fix rounds 1 to 5 after the design reviews).
+**Status:** absorbed into [`specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p`](../../specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p), [`specs/certify.md#93-cancel-and-time-limits-a`](../../specs/certify.md#93-cancel-and-time-limits-a), [`specs/certify.md#113-how-the-product-uses-it-u`](../../specs/certify.md#113-how-the-product-uses-it-u), 2026-12-14 (commit to dom/log-q1503; was accepted, 2026-12-10 (user, Q1503 of [ADR-M778](M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md); commit to dom/log-q1503; was proposed, 2026-12-09 (agent; design lane of [ADR-4E3A](4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md) rules 4 and 5; fix rounds 1 to 5 after the design reviews))).
 
 ## Decision
 

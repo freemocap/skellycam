@@ -2,6 +2,7 @@
 // The frame rate viewer (specs/preview-4b.md 5.8): two series for each camera, "Captured" and "Displayed", with
 // one colour for each camera in the order of the camera list; the Captured line is solid, the Displayed line dashed.
 import {useEffect, useRef, useState} from "react"
+import type {CSSProperties} from "react"
 import clsx from "clsx"
 import FramerateTimeseriesView from "./FramerateTimeseriesView"
 import FramerateHistogramView from "./FramerateHistogramView"
@@ -40,7 +41,7 @@ const FramerateCollapsedView = () => {
         <div className="framerate-collapsed-summary flex items-center h-full gap-2">
             <p className="text bg text-gray">{t("cameraPerformanceMetrics")}</p>
             {cameras.map(camera => (
-                <p key={camera.id} className="text sm text-gray" style={{color: camera.colour}}>
+                <p key={camera.id} className="text sm camera-series-text" style={{"--camera-colour": camera.colour} as CSSProperties}>
                     {camera.label}: {t("capturedFramerate")} <span ref={el => { refs.current[`${camera.id}-captured`] = el }}>--</span> fps,{" "}
                     {t("displayedFramerate")} <span ref={el => { refs.current[`${camera.id}-displayed`] = el }}>--</span> fps
                 </p>

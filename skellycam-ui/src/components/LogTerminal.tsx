@@ -372,13 +372,14 @@ const LogTerminalFull = ({
                         const count = snapshot.countsByLevel[level] || 0;
                         const isActive = selectedLevels.includes(level.toLowerCase());
                         return (
-                            <button
+                            <ButtonSm
                                 key={level}
-                                className={clsx("button sm br-1 log-level-filter", level.toLowerCase(), isActive && "active")}
+                                text={`${level}${count > 0 ? ` (${count})` : ''}`}
+                                textColor={isActive ? "" : "text-white"}  // an active chip keeps the colour of its level
+                                textClass="sm"
+                                className={clsx("log-level-filter", level.toLowerCase(), isActive && "active")}
                                 onClick={() => toggleLevel(level.toLowerCase())}
-                            >
-                                <p className="text sm">{level}{count > 0 ? ` (${count})` : ''}</p>
-                            </button>
+                            />
                         );
                     })}
                 </div>
