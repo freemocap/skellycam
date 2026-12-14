@@ -1,6 +1,6 @@
 # P0TX — Bundle JetBrains Mono and finish the move to the shared UI style
 
-**Status:** accepted, 2026-12-14 (user, Q1537, Q1538; items 4 to 6 are choices of the agent; commit to dom/ui-style-finish).
+**Status:** absorbed into [`skellycam-ui/AGENTS.md#ui-rules`](../../skellycam-ui/AGENTS.md#ui-rules), [`AGENTS.md#ui-style`](../../AGENTS.md#ui-style), 2026-12-14 (commit to dom/ui-style-finish; was accepted, 2026-12-14 (user, Q1537, Q1538; items 4 to 6 are choices of the agent)).
 
 ## Decision
 
