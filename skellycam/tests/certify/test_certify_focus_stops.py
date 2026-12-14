@@ -524,7 +524,9 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     factory, logs = fakes(tmp_path, 1, **(dict(live_set_delays=HELD) if where == "held-write" else {}))
     (label,) = labels(factory.device_infos())
     af, autofocus = names(label)
-    trigger, delay_s = (("begin", autofocus), 1.5) if where == "step-4" else (("begin", af), 0.5)
+    # step-4: the caller waits 0.5 s more before its death (`_caller_that_dies_in_the_step`), so the death comes 1.5 s
+    # after the `begin`, inside step 4 (1 s to 2 s); 1.5 + 0.5 put it at the earliest start of step 5
+    trigger, delay_s = (("begin", autofocus), 1.0) if where == "step-4" else (("begin", af), 0.5)
     info_path = tmp_path / "caller.json"
     caller = multiprocessing.get_context("spawn").Process(
         target=_caller_that_dies_in_the_step, args=(factory, str(tmp_path), str(info_path), trigger, delay_s))

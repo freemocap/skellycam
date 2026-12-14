@@ -83,6 +83,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - The skellycertify contract must learn `opencv_checks`. Its owner has the request, and the request is open (Q1511).
     FreeMoCap gives the argument now (freemocap ADR-Z7EQ)
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).
+- **Linux CI** ([ADR-X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). Not verified until a CI run [NV]: the
+  collect of `specs/certify.md` 2.1.1 (22.2 there), one browser worker, the test fixes of 58a1ecea7.
 - **Camera names of 9.4** ([ADR-4P4M](entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
   [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)). Open: the record-only check
   `<label>:firmware-text` (the [NV] firmware read on each system); `name_usb` and `details.cameras` (T-CERT-95);
@@ -172,7 +174,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Answers of 2026-12-10** ([ADR-M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)).
   - Q1504: the focus step of certify `full` made no write on the C930e (sharpness 70, floor 100). When the user is at
     the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
-  - Q1500 to Q1502: another lane does them. The merge of that lane deletes this item.
   - Q1505: a study that only reads looks for the causes of the other fails of the real-camera run. Delete this item when
     the user has its result and each fix that the user wants has its own item.
   - Q1508: two of the four unused images, `close_icon_icon.svg` and `reset_icon.svg`, are still here. They are shared
