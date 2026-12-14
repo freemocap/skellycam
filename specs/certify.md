@@ -194,7 +194,7 @@ folder. It opens no camera for this.
 
 #### 2.1.1 The collect of an ended child [U Q1500; P [ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)]
 
-Status: proposed, not built. The tests are T-CERT-305 to T-CERT-310 (section 17).
+Status: proposed, built. The tests are T-CERT-305 to T-CERT-310 (section 17).
 
 On Linux and macOS a child that ended stays in the process table (a zombie) until its parent takes its exit code. A
 zombie runs no code and has no open file, so it holds no camera. The next start of a `multiprocessing` process in the
@@ -5697,7 +5697,7 @@ T-CERT-247 (built). They patch `certify()` and `certify_plan()` or use the fakes
 camera. The Ctrl-C rules of 9.3.1 add T-CERT-248 to T-CERT-261 (built); they use fakes only and open no real camera. In
 their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
 after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The collect of
-an ended child (2.1.1) adds T-CERT-305 to T-CERT-310 (the tests are written, the code is not built). Each
+an ended child (2.1.1) adds T-CERT-305 to T-CERT-310 (built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 

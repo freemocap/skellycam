@@ -49,6 +49,7 @@ RECHECK_CRASH_LIMIT_S = 20.0  # 8.3: after a crash or a time-out, at most 20 s f
 ANSWER_END_S = 1.0  # 9.3.1 rule 7.4: after its answer a phase G child gets this long to end, then the kill
 GRACE_S = 12.0  # 9.3: after a time-out, the camera processes get this long to finish and restore
 EXIT_LIMIT_S = 5.0
+REAP_LIMIT_S = 1.0  # 2.1.1: an ended child gets this long to give its exit code
 ACK_POLL_S = 1.0  # the session child looks for a dead caller at least this often
 CALLER_GONE_CLOSE_S = 15.0  # the session child closes its group within this time after its caller died
 FOCUS_RESTORE_LIMIT_S = 23.0  # 5.4.1: a stop cause in a window of the auto focus step waits at most this long
@@ -292,6 +293,15 @@ def _sentinels(objects, timeout) -> list:
         return []
 
 
+def _reap(process) -> None:
+    """2.1.1: collect a child whose sentinel shows its end: else a zombie stays on Linux and macOS. The sentinel can
+    show the end a moment before the exit code is there, so ask again, at most `REAP_LIMIT_S`. `exitcode` never blocks;
+    `join` with a timeout above 0 waits with no limit there. A child that `kill_tree` collected has no pid any more."""
+    deadline = time.monotonic() + REAP_LIMIT_S
+    while process.exitcode is None and psutil.pid_exists(process.pid) and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
 def _watch_caller(parent, kill, manager, loop_box) -> None:
     """2.1: the session child must not outlive its caller. On the death of the caller: set the kill flag (each camera
     loop ends and its close restores the camera), close the group within a limit, and end the child."""
@@ -436,13 +446,15 @@ class _ChildSession:
 
     def remember(self):
         """Keep the camera processes of the child: after the child ends, its children have no parent to find."""
+        if not self.alive():  # 2.1.1 rule 7: on POSIX its pid can belong to another process
+            return
         with contextlib.suppress(psutil.Error):
             for process in psutil.Process(self.process.pid).children(recursive=True):
                 self.tree.setdefault(process.pid, process)
 
     def _find_unseen(self):
         """9.3: add the processes of the session child that `remember()` did not see, and their children. Windows keeps
-        the pid of a dead parent as the parent pid; on Linux and macOS this finds nothing after the death (Q1220)."""
+        the pid of a dead parent as the parent pid; on Linux and macOS a stop asks only while it lives (Q1220)."""
         try:
             pid = self.process.pid  # rule 3: ValueError when the handle is closed, so the pid can be reused
         except ValueError:
@@ -480,7 +492,10 @@ class _ChildSession:
             self.waited = True
             with contextlib.suppress(ValueError):  # a closed handle: the lookup finds nothing
                 _sentinels([self.process.sentinel], EXIT_LIMIT_S)
-        self._find_unseen()
+        if os.name == "nt" or self.alive():  # 2.1.1 rule 7: as in `remember()`; Windows keeps the pid
+            self._find_unseen()
+        if not self.alive():  # before the grace wait: a Ctrl-C can end that wait, and no stop follows
+            _reap(self.process)
         if mode == "grace":
             with contextlib.suppress(psutil.Error):
                 psutil.wait_procs(self._left(), timeout=GRACE_S)
@@ -821,6 +836,8 @@ class _RecheckChild:
 
     def close(self):
         self.receiver.close()
+        if self.ended():
+            _reap(self.process)
 
 
 def _recheck_loop(start, limit_s: float, clock=time.monotonic) -> str:

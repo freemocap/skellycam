@@ -7,16 +7,19 @@
 The user answered Q1500, Q1501 and Q1502 with "agree". The lane made these choices on top of the answers.
 
 1. **The rule of Q1500** is in [certify.md 2.1.1](../../specs/certify.md#211-the-collect-of-an-ended-child-u-q1500-p-adr-x9dc).
-   The code is not built: a design review reads the rule first.
+   The code is `_reap` of `run.py`, with its calls in `_ChildSession.stop()` and `_RecheckChild.close()`.
 2. **Not one `join(0)`.** The code asks for `exitcode` again for at most 1 s (`REAP_LIMIT_S`). One question just after
    the sentinel can come too early.
-3. **No `join` with a timeout above 0.** On POSIX it waits with no limit when the sentinel shows the end.
+3. **No `join` with a timeout above 0** in this collect. On POSIX it waits with no limit when the sentinel shows the end.
 4. **The place in `stop()`.** The collect comes after the lookup of the unseen camera processes and before the wait of
    `GRACE_S`.
-5. **The pid.** After the collect, `remember()` and the lookup do not use the pid of the session child. This is more
-   than the "one line in two places" of Q1500. Without it, the earlier collect makes the time longer in which a stop
-   could kill the children of another program that got the pid.
-6. **The tests** T-CERT-300 to T-CERT-303 look at the process table and at a plain attribute. They do not read
+5. **The pid.** On Linux and macOS a stop makes the lookup only while the session child still lives. `remember()` does
+   nothing after its end. This is more than the "one line in two places" of Q1500. Without it, the earlier collect
+   makes the time longer in which a stop could kill the children of another program that got the pid. On Windows the
+   caller holds the handle, so the pid stays with the child, and each stop makes its lookup as before.
+   No stop keeps a mark "collected": each stop asks the sentinel again. Thus a Ctrl-C in the first wait or in the
+   collect does not stop the collect of the next stop.
+6. **The tests** T-CERT-305 to T-CERT-310 look at the process table and at a plain attribute. They do not read
    `exitcode`, because that read collects the child.
 7. **Q1501.** `workers` of `playwright.player.config.ts` is 1 when `CI` is set and the system is Linux. Windows CI and
    macOS CI keep 2. The local count does not change.
@@ -51,6 +54,8 @@ The user answered Q1500, Q1501 and Q1502 with "agree". The lane made these choic
 
 ## Alternatives rejected
 
+- A mark "collected" that also ends the lookups (the first candidate): on Windows a later stop then missed a camera
+  process after a failed snapshot, and after a Ctrl-C in the first wait the child was not collected.
 - One `join(0)`: it can miss the exit code (item 2).
 - `join(1.0)`, as before 8a5169080: it can wait with no limit (item 3).
 - `multiprocessing.active_children()`: it also collects the children of the program that calls `certify()`.
