@@ -19,7 +19,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Q1362: a later lane writes the missing sentences of the entries that the absorb documents nearly state, then
     absorbs them.
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
-  skellycam in stage 1a. The skellyspecs session makes it name only skellysync.
+  skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
+  (Q1511). This item is open until the change lands.
 - **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md), `specs/frame-ring.md`).
   - The BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on 2026-11-19
     that the reader does not change in phase 2. A read into a reader buffer waits for the first BGR consumer.
@@ -60,9 +61,11 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Order of work** ([ADR-J83M](entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md) rule 1): step 3c items 1 and 2; the same frame at a pause; phase 7; phase 6 (the v1
   reader; audio waits); step 5c; step 5d. The 60 fps lane (`camera-requests.md` 2.4) runs beside them (ADR-JHK0 rule 7).
 - **Step 6c part 1 (v1 playback)** (`specs/player-legacy.md`;
-  [ADR-2Z2D](entries/2Z2D-answers-of-the-owner-q800-to-q803-and-acceptance-of-the-v1-playback-spec.md)). Open: the skellyspecs pin `fd41818e4` (2.1) needs the owner's yes to push `dom/v1-player-rules`
-  (better: a merge to its main); outside the player, the Origin and Host checks for `/connect` and the other routes
-  (Q748); later, the Dependabot entries, the upstream watch and its fork settings (10, Q767); the owner decides the
+  [ADR-2Z2D](entries/2Z2D-answers-of-the-owner-q800-to-q803-and-acceptance-of-the-v1-playback-spec.md)). Open:
+  skellycam moves its skellyspecs pin `fd41818e4` (2.1) to `2594a67b8` of the skellyspecs main, which holds the rules, and changes its citations by
+  [skellyspecs ADR-Z89M](https://github.com/domisjustanumber/skellyspecs/blob/2594a67b8b790b9c4ff13087f71b742570b1124a/decisions/entries/Z89M-new-ids-for-the-v1-camera-file-rules.md):
+  SFF-896 to SFF-903 become SFF-899 to SFF-906, and SFT-774 to SFT-778 become SFT-775 to SFT-779;
+  outside the player, the Origin and Host checks for `/connect` and the other routes (Q748); later, the Dependabot entries, the upstream watch and its fork settings (10, Q767); the owner decides the
   patent position (Q733); the full reader result and the conformance run of the JavaScript reader (L2 of
   [ADR-4HNY](entries/4HNY-missing-frames-m1-to-m10-and-player-decisions-l1-to-l8.md)).
 - **Option B for the take files of the player** (Y2 of [ADR-J2BQ](entries/J2BQ-phase-6-player-decisions-y1-to-y7.md)):
@@ -75,7 +78,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Format 1.11.0 (spec 3.7, [ADR-TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md)): not built:
     `package.dependencies`. Not checked: C 5.6 and C 5.8
     for each check. The owner decides.
-  - FreeMoCap and the skellycertify contract must learn `opencv_checks`
+  - The skellycertify contract must learn `opencv_checks`. Its owner has the request, and the request is open (Q1511).
+    FreeMoCap gives the argument now (freemocap ADR-Z7EQ)
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).
 - **Camera names of 9.4** ([ADR-4P4M](entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
   [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)). Open: the record-only check
@@ -138,8 +142,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Shutdown and UI messages** ([ADR-9V4Y](entries/9V4Y-decisions-of-the-user-on-the-shutdown-lane-q924-to-q928.md)):
   the user tries the two boxes of `recorder.md` 9.2 by hand. Q926, another lane: in skellylogs,
   `_cleanup_log_queue` cancels the join of the log queue in place of the join (a branch there; no push without a
-  yes). The start with no output limit (`recorder.md` 9.3, ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows
-  app (Q975). Q990 (ADR-XJA8), test first: a second close of one camera group does nothing (today `ValueError`).
+  yes). The request is not sent to skellylogs yet (Q1511). The start with no output limit (`recorder.md` 9.3,
+  ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows app (Q975). Q990 (ADR-XJA8), test first: a second close of one camera group does nothing (today `ValueError`).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10): `preview-4b.md` 5.9
   states the work of Q951.
   `docs/core/generic-usb-cameras.mdx` and the technical pages of skellycam-docs still describe OpenCV; Media
@@ -163,10 +167,14 @@ task. Delete an item when its work is done. The PR that closes an item records t
   Open: item 6 (`capture-timings.md` 7) and `rotationCwDeg` (`player.md` 8.3).
 - **The player module for FreeMoCap** ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)):
   code steps 1 and 2, then Q1443 and Q1450 after the push; `player.md` 4.5 states them.
-- **Answers of 2026-12-09** ([ADR-6KDS](entries/6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md)).
-  - Before the push (Q1475, Q1476): one run of the certify focus step on real cameras, one at a time, each Kiyo Pro
-    last; the user can be away. At a wedge: log it, stop the hardware runs, tell the user.
-  - After the push: one docs lane for eight stale spec sentences (Q1488).
+- **Answers of 2026-12-10** ([ADR-M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)).
+  - Q1504: the focus step of certify `full` made no write on the C930e (sharpness 70, floor 100). When the user is at
+    the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
+  - Q1500 to Q1502: another lane does them. The merge of that lane deletes this item.
+  - Q1505: a study that only reads looks for the causes of the other fails of the real-camera run. Delete this item when
+    the user has its result and each fix that the user wants has its own item.
+  - Q1508: two of the four unused images, `close_icon_icon.svg` and `reset_icon.svg`, are still here. They are shared
+    files of FreeMoCap (`skellycam-ui/style-copy.toml`), so FreeMoCap must delete them first.
   - After the end-to-end test of the user, minor (Q1485): a host setting for the folder of the camera restore store.
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).

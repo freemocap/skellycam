@@ -41,13 +41,12 @@ These entries are `accepted`.
 | [4E3A](entries/4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md) | Q1404 to Q1461: no `research/` module log; the certify auto focus check passes when it measures; certify inside FreeMoCap is FreeMoCap's | accepted |
 | [T34V](entries/T34V-choices-of-the-auto-focus-stays-on-spec.md) | Auto focus stays on: config holds only a user value, `focus: "auto"` back to auto, the "Auto" row, old stored focus dropped, no D37 item | accepted |
 | [HS5Q](entries/HS5Q-speed-settings-of-the-fake-hang-s-and-warm-up-frames.md) | Speed settings of the fake: `hang_s` per script (1.5 s floor at a 1 s gap bound, seven tests keep 5 s), `warm_up_frames` set only in a child or by `capture_app` | accepted |
-| [TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md) | Format 1.11.0: kit 4e67134, the check list `specs/certify-checks.yaml`, calls 1a and 1b, `tree_check`, `tree_rule` as sha256, `tree-not-checked`, MiB, `setups` | accepted |
 | [XCX0](entries/XCX0-choices-of-the-format-sync-to-skellyspecs.md) | Format sync choices: checkout paths, NV12 row, `FORMAT_FIELD`; converter deleted; the old-name choices are void (H606) | accepted |
 | [Y1NP](entries/Y1NP-choices-of-the-test-selector-tool.md) | Test selector `tools/select_tests.py`: "When to run" rows as data, a drift test; docs and test files in a mix add their row; direct-import search | accepted |
 | [SPZ0](entries/SPZ0-choices-of-the-camera-name-order-and-plan-total-lane.md) | Q1428, Q1429, Q1458 lane: pin c6a0518, no `session:exit`, rows of a failed detection, both forms of step 2, the word `Mac` | accepted |
 | [8HHG](entries/8HHG-no-request-outside-the-browser-test-harness.md) | A browser test sends no request outside its harness: the main process blocks, the close fails the test, the page fetch refuses; T-REQ-108 fixed | accepted |
-| [6KDS](entries/6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md) | Q1475 to Q1488: the focus step runs on real cameras with the user away; the push waits for that run; 23 s cancel limit; 8HHG, SPZ0, KK0S accepted; later lanes | accepted |
 | [KK0S](entries/KK0S-choices-of-the-ui-clean-up-lane.md) | UI clean-up: nine dead panel and tree view files deleted, `loading` counter becomes a list of request ids, refused resolution pick test | accepted |
+| [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
 
 ### Proposed
 
@@ -59,8 +58,6 @@ These entries wait for a decision of the user. Section is the section or area of
 | [AT04](entries/AT04-choices-of-the-linux-and-macos-capture-spec.md) | Spec `specs/unix-capture.md`, tests T-UNX: stdlib V4L2, PyObjC 13.0, identity, exposure map, controls, JPEG fallback, failure codes, diagnostics | `skellycam.core.camera.capture` | proposed |
 | [0XH1](entries/0XH1-the-ui-offers-no-60-fps-for-now.md) | The UI offers no 60 fps for now: one switch `OFFER_60`, 30 fps in each request, no reason text; the server keeps 60 fps | `skellycam_ui` | proposed |
 | [FS8V](entries/FS8V-choices-of-the-phase-7-spec-update.md) | Phase 7 spec: system turn-on, failures, quick list, full-run alternatives (phase P), build order | `skellycam.core.camera.capture` | proposed |
-| [C8GP](entries/C8GP-choices-of-the-certify-auto-focus-check-spec.md) | Certify auto focus check: two checks from one live write, the write conditions, the waits, the flag, the notice, the window that defers a stop | `certify` | proposed |
-| [6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md) | Certify auto focus build: the deadline grows at each write, the live-at-close of a camera that left in its step, `set_log`, process workers for close dicts | `certify` | proposed |
 | [EK6H](entries/EK6H-choices-of-the-second-ui-clean-up-lane.md) | Second UI clean-up: ten unreached files and six i18n keys deleted; `ResizableCameraView`, icons, types and configs stay | `skellycam_ui` | proposed |
 | [FMD7](entries/FMD7-choices-of-the-kit-pull-to-29cd542.md) | Kit pull to 29cd542: block `tests` in `AGENTS.md`, the lists of the open-work move-out named, rule 6 of 16ZV in the skill, 16ZV and YJB5 absorbed | none | proposed |
 

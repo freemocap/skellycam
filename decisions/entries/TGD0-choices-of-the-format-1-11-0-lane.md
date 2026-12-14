@@ -1,6 +1,6 @@
 # TGD0 — Choices of the format 1.11.0 lane
 
-**Status:** accepted, 2026-12-09 (user, Q1464 of [ADR-YJB5](YJB5-decisions-of-the-user-of-2026-12-09-q1464-to-q1467-and-q1472-to-q1474.md); commit to dom/answers-q1462; was proposed, 2026-12-09 (agent; waits for the user)). It stays accepted: no absorb document states item 3 (the own reader and the strict placeholder patterns of T-CERT-262) or the part of item 2 that leaves out a name that the code does not write and that `not_built` does not give. [ADR-ZP56](ZP56-decisions-of-the-user-on-the-camera-name-order-and-the-exact-plan-total-q1428-to-q1430.md) built the rule-16 order and the exact `total` of item 9.
+**Status:** superseded by [M778](M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md), 2026-12-14 (user, Q1506; commit to dom/log-q1503; was accepted, 2026-12-09 (user, Q1464 of [ADR-YJB5](YJB5-decisions-of-the-user-of-2026-12-09-q1464-to-q1467-and-q1472-to-q1474.md); commit to dom/answers-q1462; was proposed, 2026-12-09 (agent; waits for the user))). [ADR-ZP56](ZP56-decisions-of-the-user-on-the-camera-name-order-and-the-exact-plan-total-q1428-to-q1430.md) built the rule-16 order and the exact `total` of item 9.
 
 ## Decision
 

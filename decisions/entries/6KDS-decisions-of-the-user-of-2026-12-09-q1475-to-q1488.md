@@ -1,10 +1,7 @@
 # 6KDS — Decisions of the user of 2026-12-09: Q1475 to Q1488
 
-**Status:** accepted, 2026-12-09 (user; commit to dom/answers-q1475). It stays accepted: rules 3 to 6 and 9 have
-no absorb document on this branch. The spec text of the certify focus step and of the UI clean-up is on their own
-branches, which are not merged. Rules 12 and 13 are kit text: the supervisor sends them to the kit session. Rules 1,
-2, 8, 10 and 11 are one-off or time-bound permissions and orders of work. Rule 7 is a complete action of this commit
-for 8HHG and SPZ0.
+**Status:** superseded by [M778](M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md), 2026-12-14 (user, Q1509; commit to
+dom/log-q1503; was accepted, 2026-12-09 (user; commit to dom/answers-q1475)).
 
 ## Decision
 

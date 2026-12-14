@@ -1,6 +1,6 @@
 # 6NQA — Choices of the build of the certify auto focus step
 
-**Status:** proposed, 2026-12-09 (agent; build lane of [ADR-C8GP](C8GP-choices-of-the-certify-auto-focus-check-spec.md)).
+**Status:** absorbed into [`specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p`](../../specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p), [`specs/certify.md#93-cancel-and-time-limits-a`](../../specs/certify.md#93-cancel-and-time-limits-a), [`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code), 2026-12-14 (commit to dom/log-q1503; was accepted, 2026-12-10 (user, Q1503 of [ADR-M778](M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md); commit to dom/log-q1503; was proposed, 2026-12-09 (agent; build lane of [ADR-C8GP](C8GP-choices-of-the-certify-auto-focus-check-spec.md)))).
 
 ## Decision
 
