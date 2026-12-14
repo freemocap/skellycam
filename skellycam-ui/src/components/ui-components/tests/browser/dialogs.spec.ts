@@ -1,5 +1,5 @@
-// Browser tests of the dialogs RecordingInterruptionModal and WelcomeModal on the shared dialog Modal (ADR-M8NG):
-// their texts, each way to close them, the focus and the stacking. The recording dialog protects a recording: each
+// Browser tests of the dialogs RecordingInterruptionModal, WelcomeModal and RecordingCompleteDialog on the shared dialog
+// Modal (ADR-M8NG): their texts, each way to close them, the focus, the stacking and the width. The recording dialog protects a recording: each
 // way out of it except its confirm button keeps the recording. The harness page `camera-list`, with no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -131,6 +131,7 @@ test('the recording dialog at a close of the window: it is over an open dialog, 
         await expect(guard(page)).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(guard(page)).toHaveCount(0);
+        await expect(welcome(page), 'Escape closes each open dialog').toHaveCount(0);
         expect((await fakes(page)).closeResults).toEqual([false, false]);
 
         await requestClose(page);
@@ -195,4 +196,37 @@ test('the welcome dialog: the language list is in sight, and the box "Service Un
             return e.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2));
         }), 'the box is not behind the backdrop').toBe(true);
     });
+});
+
+test('the dialog of a finished recording: no column is cut, also with the widest values', async () => {
+    test.setTimeout(60_000);
+    const summary = (median: number, mean: number, std: number, min: number, max: number) => ({median, mean, std, min, max});
+    const usual = {
+        recording_name: 'take', recording_path: 'recordings/take', number_of_cameras: 2, number_of_frames: 900, total_duration_sec: 30.02,
+        mean_framerate: 29.98, mean_inter_camera_sync_ms: 4.21,
+        framerate_stats: summary(30.001, 29.982, 0.412, 27.114, 33.405),
+        frame_duration_stats: summary(33.332, 33.354, 0.458, 29.936, 36.881),
+        inter_camera_grab_range_ms_stats: summary(4.183, 4.21, 1.027, 0.312, 9.874),
+    };
+    const name = '2026-12-14T16_24_36_gmt-5_a_long_name_of_a_recording_session_with_a_tag';
+    const widest = {   // 60 fps with a gap of 12.8 s: a short frame pair after it gives a rate of 4 digits
+        ...usual, recording_name: name, recording_path: `recordings/a_long_folder_name/${name}`, number_of_cameras: 12, number_of_frames: 216000,
+        mean_framerate: 59.94, framerate_stats: summary(60.002, 59.941, 102.417, 0.078, 3205.128),
+        frame_duration_stats: summary(16.667, 116.683, 483.514, 0.312, 12850.117),
+        inter_camera_grab_range_ms_stats: summary(104.183, 114.21, 421.027, 0.312, 12873.874),
+    };
+    for (const [values, data] of [['usual values at 30 fps', usual], ['the widest values', widest]] as const) {
+        await withPage(async page => {
+            await page.evaluate(async data => {
+                await window['camera-list'].start({cameras: 2, can60: true});
+                window['camera-list'].recordingComplete(data);
+            }, data);
+            const dialog = page.getByRole('dialog', {name: 'Recording Complete!'});
+            await expect(dialog).toBeVisible();
+            const [content, box] = await dialog.locator('.modal-body').evaluate(e => [e.scrollWidth, e.clientWidth]);
+            expect(content, `${values}: the dialog scrolls sideways`).toBeLessThanOrEqual(box);
+            const max = (await dialog.locator('.stats-td').last().boundingBox())!, panel = (await dialog.boundingBox())!;
+            expect(max.x + max.width, `${values}: the right edge of the column Max`).toBeLessThanOrEqual(panel.x + panel.width);
+        });
+    }
 });

@@ -68,7 +68,7 @@ export const RecordingPathTreeItem: React.FC<RecordingPathTreeItemProps> = ({
                 onClick={handleSelectDirectory}
                 title="Click to select recording folder"
                 disabled={!isElectron}
-                className="select-path bg-middark border-1 border-black flex-1"
+                className="select-path bg-middark border-1 border-black flex-1 min-w-0"
                 textColor=""
                 textClass="recording-path-preview text-wrap flex-1 md"
             />

@@ -20,11 +20,14 @@ import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/Cam
 import {SidebarPanel} from '@/layout/SidebarPanel';
 import PromptTooltip from '@/components/ui-components/PromptTooltip';
 import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
+import {RecordingCompleteDialog} from '@/components/recording-info-panel/RecordingCompleteDialog';
+import {RecordingPathTreeItem} from '@/components/recording-info-panel/RecordingPathTreeItem';
 import {AutoUpdateProvider} from '@/hooks/AutoUpdateContext';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {applyCameraSettings, detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {USER_DETECT} from '@/store/slices/cameras/camera-updates';
 import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
+import type {RecordingCompletionData} from '@/store/slices/recording/recording-types';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera, CameraConfig} from '@/store/slices/cameras/cameras-types';
@@ -368,6 +371,28 @@ const cameraList = {
         document.body.appendChild(host);
         flushSync(() => ReactDOM.createRoot(host).render(
             <Provider store={store}><ServerContextProvider><HashRouter><AutoUpdateProvider><Welcome/></AutoUpdateProvider></HashRouter></ServerContextProvider></Provider>));
+    },
+    /** The recording folder in `#recording-folder`, a box of `width` px over the page. */
+    recordingFolder(recordingDirectory: string, width: number): void {
+        const host = document.body.appendChild(document.createElement('div'));
+        host.id = 'recording-folder';
+        Object.assign(host.style, {position: 'fixed', inset: '0 auto auto 0', zIndex: '2000', width: `${width}px`});
+        const ignore = () => {};
+        flushSync(() => ReactDOM.createRoot(host).render(
+            <Provider store={store}>
+                <RecordingPathTreeItem recordingDirectory={recordingDirectory} recordingName="take" countdown={null} recordingTag=""
+                                       useDelayStart={false} delaySeconds={3} useTimestamp baseName="recording" useIncrement={false} currentIncrement={1}
+                                       createSubfolder={false} customSubfolderName="" isRecording onDelayToggle={ignore} onDelayChange={ignore}
+                                       onTagChange={ignore} onNameChange={ignore} onUseTimestampChange={ignore} onBaseNameChange={ignore}
+                                       onUseIncrementChange={ignore} onIncrementChange={ignore} onCreateSubfolderChange={ignore}
+                                       onCustomSubfolderNameChange={ignore}/>
+            </Provider>));
+    },
+    /** The dialog RecordingCompleteDialog over the page, with the stop answer `data`. */
+    recordingComplete(data: RecordingCompletionData): void {
+        store.dispatch(stopRecording.fulfilled(data, 'camera-list-stop', undefined));
+        flushSync(() => ReactDOM.createRoot(document.body.appendChild(document.createElement('div'))).render(
+            <Provider store={store}><HashRouter><RecordingCompleteDialog/></HashRouter></Provider>));
     },
 };
 

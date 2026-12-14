@@ -160,6 +160,21 @@ test('the app bundles the font JetBrains Mono for --font-mono, with its licence 
     });
 });
 
+test('a long recording folder shows in full in the sidebar of the default window', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        // 355 px: the inner width of the sidebar (24 %) in the default window of 1280 x 720
+        await page.evaluate(() => window['camera-list'].recordingFolder('D:\\motion_capture_project\\skellycam_data\\recordings', 355));
+        const folder = page.locator('#recording-folder .select-path .recording-path-preview');
+        await expect(folder).toContainText('skellycam_data');
+        const [content, box] = await page.locator('#recording-folder .select-path').locator('..').evaluate(e => [e.scrollWidth, e.clientWidth]);
+        expect(content, 'the button "Add subfolder" stays inside the panel').toBeLessThanOrEqual(box);
+        const [right, below] = await folder.evaluate(e => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+        expect(right, 'px cut at the right').toBe(0);
+        expect(below, 'px cut below; the face is 1 to 2 px higher than its line, with no ink there').toBeLessThanOrEqual(2);
+    });
+});
+
 /** The fake answer (200) of each apply request that a selection sent: no request leaves the harness (ADR-8HHG). */
 const answerApplies = (page: Page) => expect.poll(() => page.evaluate(() => {
     const list = window['camera-list'];
