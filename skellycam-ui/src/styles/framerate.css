@@ -149,6 +149,11 @@
   color: var(--color-text-muted);
 }
 
+/* the text of one camera in the colour of its series; the component sets --camera-colour */
+.camera-series-text {
+  color: var(--camera-colour);
+}
+
 /* Divider row */
 .stats-divider > td {
   padding: 0;

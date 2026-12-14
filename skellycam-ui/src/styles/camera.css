@@ -573,7 +573,7 @@
 
   background: linear-gradient(
     to bottom,
-    var(--overlay-65) 0%,
+    var(--color-surface-overlay) 0%,
     transparent 100%
   );
 
@@ -636,7 +636,7 @@
 /* a text box only, white on black 75 % as the overlay text of the tile: the image keeps its full brightness */
 .camera-tile-search {
   padding: 4px 8px;
-  background-color: rgba(0, 0, 0, 0.75);  /* the box of the tile canvas (player.md 8.4); no token yet: --color-scrim-strong */
+  background-color: rgba(0, 0, 0, 0.75);  /* pure black (T-PRV-64 of preview-4b.md); --color-scrim-strong is rgba(6, 6, 6, 0.75) */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -773,8 +773,8 @@ when the open failed), and it reads the list again when the call returns true. T
 - The section is a group with the label "Recently Opened". The accessible name of each entry is its folder name
   and its full path, so two folders with one name differ.
 - When the clicked entry or the whole section goes, the focus moves to the folder button.
-- The folder names and paths are isolated from the direction of the text around them (`<bdi>`, and U+2068 and
-  U+2069 in the tooltip and the accessible name), for `ar`.
+- The folder names and paths are isolated from the direction of the text around them (U+2068 and U+2069
+  in the text, the tooltip and the accessible name), for `ar`.
 - A picked path keeps a root as a root: `D:\` stays `D:\` and `/` stays `/`; a root shows as itself as the name. White space stays: it is part of a folder name.
 
 **Tests.** T-PLAY-87, T-PLAY-88, T-PLAY-90 to T-PLAY-97 (unit), T-PLAY-89 and T-PLAY-62 (electron) test these
