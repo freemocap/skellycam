@@ -61,9 +61,11 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Order of work** ([ADR-J83M](entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md) rule 1): step 3c items 1 and 2; the same frame at a pause; phase 7; phase 6 (the v1
   reader; audio waits); step 5c; step 5d. The 60 fps lane (`camera-requests.md` 2.4) runs beside them (ADR-JHK0 rule 7).
 - **Step 6c part 1 (v1 playback)** (`specs/player-legacy.md`;
-  [ADR-2Z2D](entries/2Z2D-answers-of-the-owner-q800-to-q803-and-acceptance-of-the-v1-playback-spec.md)). Open: the skellyspecs pin `fd41818e4` (2.1) needs the owner's yes to push `dom/v1-player-rules`
-  (better: a merge to its main); outside the player, the Origin and Host checks for `/connect` and the other routes
-  (Q748); later, the Dependabot entries, the upstream watch and its fork settings (10, Q767); the owner decides the
+  [ADR-2Z2D](entries/2Z2D-answers-of-the-owner-q800-to-q803-and-acceptance-of-the-v1-playback-spec.md)). Open:
+  skellycam moves its skellyspecs pin `fd41818e4` (2.1) to `2594a67b8` of the skellyspecs main, which holds the rules, and changes its citations by
+  [skellyspecs ADR-Z89M](https://github.com/domisjustanumber/skellyspecs/blob/2594a67b8b790b9c4ff13087f71b742570b1124a/decisions/entries/Z89M-new-ids-for-the-v1-camera-file-rules.md):
+  SFF-896 to SFF-903 become SFF-899 to SFF-906, and SFT-774 to SFT-778 become SFT-775 to SFT-779;
+  outside the player, the Origin and Host checks for `/connect` and the other routes (Q748); later, the Dependabot entries, the upstream watch and its fork settings (10, Q767); the owner decides the
   patent position (Q733); the full reader result and the conformance run of the JavaScript reader (L2 of
   [ADR-4HNY](entries/4HNY-missing-frames-m1-to-m10-and-player-decisions-l1-to-l8.md)).
 - **Option B for the take files of the player** (Y2 of [ADR-J2BQ](entries/J2BQ-phase-6-player-decisions-y1-to-y7.md)):
@@ -168,7 +170,11 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Answers of 2026-12-10** ([ADR-M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)).
   - Q1504: the focus step of certify `full` made no write on the C930e (sharpness 70, floor 100). When the user is at
     the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
-  - Other lanes do Q1500 to Q1502, Q1505, Q1507 and Q1508. The merge of a lane deletes its numbers here.
+  - Q1500 to Q1502: another lane does them. The merge of that lane deletes this item.
+  - Q1505: a study that only reads looks for the causes of the other fails of the real-camera run. Delete this item when
+    the user has its result and each fix that the user wants has its own item.
+  - Q1508: two of the four unused images, `close_icon_icon.svg` and `reset_icon.svg`, are still here. They are shared
+    files of FreeMoCap (`skellycam-ui/style-copy.toml`), so FreeMoCap must delete them first.
   - After the end-to-end test of the user, minor (Q1485): a host setting for the folder of the camera restore store.
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).

@@ -39,7 +39,7 @@ On 2026-11-23 the user decided the report shape of quick and full (Q591 to Q599,
 [ADR-H2A0](../decisions/entries/H2A0-decisions-of-the-user-on-the-certify-report-shape.md); Q608 to Q618,
 [ADR-BW5M](../decisions/entries/BW5M-decisions-of-the-user-on-the-two-verdicts-and-the-certify-test-set.md)). Section 3.6 states
 it, with the choices of the agent ([ADR-MEE1](../decisions/entries/MEE1-choices-of-the-certify-report-shape.md)).
-Steps 1 to 4 of its build order (3.6.7) are built, and the code writes the schema 1.11.0 (3.7) [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md). The other steps are
+Steps 1 to 4 of its build order (3.6.7) are built, and the code writes the schema 1.12.0 (3.8) [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md). The other steps are
 not built. The list of built checks above tells what the code gives today. Where an older section and 3.6
 differ, 3.6 is the rule.
 
@@ -418,7 +418,9 @@ that `details.not_built` does not name, for example the 300-frame take and the p
 [ADR-M778](../decisions/entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)]. An entry of an experimental check (10.9 item 8) also has `device_classes`:
 `usb-camera-v4l2` (a USB camera on uvcvideo) or `usb-camera-avfoundation` (a USB camera on AVFoundation, not an
 iPhone or an iPad). The names in the text of this spec tell what each check does. They are not the list: a new
-check goes into the list before its code or in the same commit. T-CERT-262 checks the list against the code. It has
+check goes into the list before its code or in the same commit. The list does not hold these names: a check that Q624
+dropped (3.6.12) and that no later decision brought back, for example `system:backend`; a group name with no
+condition, for example `group:take-30`; and a filled-in example. T-CERT-262 checks the list against the code. It has
 its own small reader of the fixed form, and it reuses no older test. It has a strict pattern for each of these
 placeholders: `<label>`, `<model>`, `<base>`, `<mode>`, `<largest>`, `<w>`, `<h>` and `<format>`.
 
@@ -1445,8 +1447,8 @@ only the six checks of full (Q902, 3.6.1) are built; the other steps are not bui
 
 #### 3.6.1 Rules of the rows
 
-- **Schema.** Each module report has the schema `skellycertify.report/1.11.0` (3.7) [U Q1413; 1.7.0 before:
-  U, earlier decision restated in ADR-H2A0].
+- **Schema.** Each module report has the schema `skellycertify.report/1.12.0` (3.8) [U Q1512; 1.11.0 before (3.7):
+  U Q1413; 1.7.0 before that: U, earlier decision restated in ADR-H2A0].
 - **Not built [U Q591].** A check that has no code in this version is not in `checks`. Its name stands one time in
   `details.not_built` (3.6.3). The plan does not count it.
   - Only a check with no code leaves `checks`. A check that has code, but whose product value is missing at run
@@ -2600,7 +2602,7 @@ supersedes their entry, [ADR-TGD0](../decisions/entries/TGD0-choices-of-the-form
 
 **What the code writes.**
 
-- `schema` is `skellycertify.report/1.11.0` [C 3.1].
+- `schema` was `skellycertify.report/1.11.0` at this build [C 3.1]. Now it is `skellycertify.report/1.12.0` (3.8).
 - `package.tree_check` [C 3.2] [P]: `git` when the read of 3.5.16 gave a `true` or a `false` from git;
   `build-file` when the build file gave the value (3.5.16 rules 1 and 2); `none` when `tree_modified` is `null`.
   skellycam has no `record` and no `manifest` check.
@@ -3842,9 +3844,12 @@ Quick: section 4.7. Full: section 16.
   for each camera; a probe child of 10.7: the listing 15 s, a JPEG probe 60 s, a control probe 60 s,
   an endpoint-0 probe 90 s, the device-open probes 20 s each; a probe child of 10.8 30 s with no message, 300 s in
   all and 60 s for its start; the auto focus step of 5.4.1 adds 120 s for each camera of the step to the limit of
-  the session child [A, not calibrated]: `_drive` adds 120 s to its deadline each time it answers `True` to
-  `begin("<label>:auto-off:af")` [6NQA 1]. A child over its
+  the session child [A, not calibrated]: `_drive` adds 120 s to its deadline one time for each label, at its first
+  answer `True` to `begin("<label>:auto-off:af")` [6NQA 1, 8]. A child over its
   limit gives `fail` with `timed-out` [C 2.5].
+- The caller compares the deadline at each `begin` of each check, also with no open window of the auto focus step. A
+  deadline that passed refuses the `begin`: the check does not start. With no open window, the time-out applies at
+  once. In a window, the caller holds it (5.4.1, "The caller") [6NQA 8].
 - A check that cannot start because the time limit of the level was used up is `not-run` with the
   common code `over-budget` [C 5.3].
 - The bound of the call [U] [ADR-X8XE](../decisions/entries/X8XE-choices-of-the-certify-review-fixes-and-format-1-6-0.md). The budget of quick starts at the call, so it holds the detection: the
@@ -5958,7 +5963,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-260 | 3 OS, a fresh interpreter (rule 7.1). After `import skellycam`, the test records `sys.modules`, unpickles the argument tuple of each child of rule 1 as the product gives it, with each object of `multiprocessing` left out (a queue or a pipe end pickles only while a child starts), and imports `skellycam.core.certify.children`. | The arguments are plain data, the objects of `multiprocessing` and the source factory; each new module is in `sys.stdlib_module_names`, or is the package `skellycam.core.certify` (a docstring only) or `skellycam.core.certify.children`; `cv2`, `numpy`, `pydantic` and each module of `skellycam.core.camera` are not new. Mutation M17 fails this test. |
 | T-CERT-261 | 3 OS, unit (rule 6). A cancelled run with the child seam and fakes; `os.kill`, `psutil.Process.send_signal` and `multiprocessing.Process.terminate` patched to record. | No `SIGINT`, `SIGBREAK` or `SIGTERM` goes to a child, and no child gets `terminate`; each child of the run ends by its own end or by `kill_tree` (`SIGKILL`, or `TerminateProcess` on Windows). Mutation M18 fails this test. |
 | T-CERT-262 | 3 OS, no camera [C 5.7; P, 3.1, 3.7] (`skellycam/tests/certify/test_certify_check_list.py`). The list `specs/certify-checks.yaml`, a fake run at each level, and each name that the code can write at each level on each backend: `planned_checks`, the names of `not_built`, the cleanup rows, `<label>:not-reached`, `session:exit` and the names of the OpenCV block, with a camera of each kind (a mode of `<base>`, no `<base>`, a phone). | The file has the top-level key `checks` and the form of 3.1; each name is unique and is not one placeholder alone; each name that the code writes as a row matches an entry with `built: true` whose `level` holds that level; each entry with `built: true` matches a name that the code writes at each level of its `level`, and no other level; each name of `not_built` matches an entry with `built: false` whose `level` holds that level; each entry with `device_classes` is `built: false` and names only classes of 3.1. A run of two good fakes at each level on the backend of the system: each name of `checks` and `cleanup` matches an entry with `built: true` of that level. |
-| T-CERT-263 | 3 OS, fakes [C 2.2, 2.6, 3.2, 3.3, 5.3, 7.1; P, 3.7]. A quick run with no camera for each source of the values: git with a clean tree, git with a change, git with a commit with no rule file, a build file with `false`, no build file; the plan; `certify()` and `certify_plan()` with `setups=["x"]`; `memory_bytes` of `_host` with a fake total. | `schema` `skellycertify.report/1.11.0`; `tree_check` `git`, `git`, `none`, `build-file`, `none`; `tree_rule` the sha256 of the committed rule file, the same, `null`, absent, absent; with `no-git`, `git-failed`, `git-timed-out` and `not-top`, `tree_check` `none` and no `tree_rule`; `tree-not-checked` only for the build file with `false`; the plan has `setups` `[]`; the option changes no check; `memory_bytes` is a multiple of 1048576 and at most the fake total. |
+| T-CERT-263 | 3 OS, fakes [C 2.2, 2.6, 3.2, 3.3, 5.3, 7.1; P, 3.7]. A quick run with no camera for each source of the values: git with a clean tree, git with a change, git with a commit with no rule file, a build file with `false`, no build file; the plan; `certify()` and `certify_plan()` with `setups=["x"]`; `memory_bytes` of `_host` with a fake total. | `schema` `skellycertify.report/1.12.0` (3.8); `tree_check` `git`, `git`, `none`, `build-file`, `none`; `tree_rule` the sha256 of the committed rule file, the same, `null`, absent, absent; with `no-git`, `git-failed`, `git-timed-out` and `not-top`, `tree_check` `none` and no `tree_rule`; `tree-not-checked` only for the build file with `false`; the plan has `setups` `[]`; the option changes no check; `memory_bytes` is a multiple of 1048576 and at most the fake total. |
 | T-CERT-264 | 3 OS, fakes, a thread session [C 2.6, C 2.7; U Q1429, Q1458, 3.6.1, 9.1]. A clean quick run and a clean full run with 0, 1 and 4 fake cameras, and the plan of each before the run. A quick and a full run with no camera whose detection fails (`crashed`). | `details.checks` of the plan names the rows of `checks` of the run in the same order; no `session:exit` row; `total` and the last `done` equal the count of those rows in each case; with 0 cameras quick has `total` 0, no row and `no-camera`. The failed detection gives `detect` `fail` `crashed` and the other rows of the level; the last `done` equals the `total` of the run, the count of those rows; no `done` is above `total`. |
 | T-CERT-265 | 3 OS, no camera [5.4.1 place and plan; C8GP 3, 4, 17]. The plans of quick and full on each backend with a C922, a second C922, a Kiyo Pro (`1532:0e05`) listed first and a C930e. | Full on `media-foundation`: `<label>:auto-off:af`, then `<label>:control:autofocus`, for the first unit of each model only, after the take and clock rows and before `live-at-close` of each camera; the Kiyo Pro pair last; `total` counts them; `details.limits` has `sharpness_floor` 100 and `sharpness_ratio_min` 0.8; `risks` holds the focus sentence of 5.4.1. Full on `v4l2` and `avfoundation` (the OpenCV source): no such name and no focus sentence. Quick: no such name, no such limit, no focus sentence. |
 | T-CERT-266 | 3 OS, fakes [5.4.1 steps 1 to 6]. A full run; a fake with focus `auto: true`, `auto_supported` true, value 30, `focus_before_auto` true, and a detailed pattern at each focus state (`detail_by_focus`). | `auto-off:af` `pass` with `focus_value` 30 and no other number; `control:autofocus` `pass` with `focus_read_true` true and `sharpness_auto`, `sharpness_off`, `sharpness_auto_again`, `luma_mean`, each with at most 4 significant digits, and no ratio key; the fake log has exactly two focus sets in the step, `auto=False, value=30` and then `auto=True`, and no exposure or gain set in the step; the state stays `ready` through the step; the status gives `auto: true` at the end of the step; no cleanup row and no notice; the model item and `<model>:gate` are the same as in a run with the step left out. |
@@ -6002,7 +6007,7 @@ differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also change
 
 - T-CERT-01: `total` counts no check with no code and counts `session:exit`; full: `risks` empty and the estimate
   from the built checks (Q610).
-- T-CERT-03: the schema id `skellycertify.report/1.11.0` (3.7; 1.7.0 before); the pipeline item of `group` `component` (3.6.10).
+- T-CERT-03: the schema id `skellycertify.report/1.12.0` (3.8; 1.11.0 and 1.7.0 before); the pipeline item of `group` `component` (3.6.10).
 - T-CERT-05 and T-CERT-70: replaced by T-CERT-94 (the name rule of 9.4).
 - T-CERT-07: each camera has the eleven quick checks of 3.6.2 (with `live-at-close`, [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md) item 15); the run has five checks; the pipeline item `pass`.
 - T-CERT-12 and T-CERT-73: the later checks are one `not-reached` row; a camera that fails at the open keeps
@@ -6567,7 +6572,7 @@ and of the phase G child. It is a separate camera-safety lane, and this lane mer
 
 This section holds open work that moved from [`decisions/open-work.md`](../decisions/open-work.md) by rule 3 of
 [ADR-YJB5](../decisions/entries/YJB5-decisions-of-the-user-of-2026-12-09-q1464-to-q1467-and-q1472-to-q1474.md).
-Each item is word for word.
+Each item is word for word. An item that names another source came from that source.
 
 ### 22.1 Not built
 
@@ -6600,3 +6605,11 @@ Each item is word for word.
   `known_cameras()` caches `{}` after a read error until the process ends.
 - **Git in a source checkout and the tree rule** (spec 3.5.16). Code: `git` as a resolved path on Windows (L1); `_call`
   can leak its first temporary file (L5); four flags have only the exact-argument test (T-CERT-198, 208).
+- **The auto focus step (5.4.1) against the contract.** Source: the points for the audit of Q1460 in
+  [ADR-C8GP](../decisions/entries/C8GP-choices-of-the-certify-auto-focus-check-spec.md). The audit of Q1460 did not
+  examine them.
+  - A camera with no auto focus gets two `not-run` rows. C 5.8 rule 1 asks for no row. But the plan cannot know the
+    focus before the open, and `total` must be exact (ADR-ZP56).
+  - `control:autofocus` is `pass` when it measured [U Q1422]. C 5.1 has `record-only` for such a result.
+  - C 5.6 item 5 says that the check puts back each thing that it changed. A kill of the process tree, a hang or a
+    failed restore can leave auto focus off. The notice `camera-focus-off` tells the person, when there is a report.
