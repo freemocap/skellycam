@@ -188,8 +188,8 @@ def _caller_that_dies(factory, folder, pids_path):
     """A caller process that dies (os._exit) in the middle of a run."""
     import os
     from skellycam.core.certify import run
-    (label,) = [lab for lab, _ in product(CATALOG).camera_labels(factory.device_infos(),
-                                                                  product(CATALOG).system_backend())]
+    (label,) = [lab for lab, _, _ in product(CATALOG).camera_units(factory.device_infos(),
+                                                                    product(CATALOG).system_backend(), ())]
 
     def progress(message):
         if (message.get("step") or {}).get("name") == f"{label}:native-jpeg:format":
@@ -523,14 +523,14 @@ def test_format_1_6_0_abandon(monkeypatch, tmp_path):
     with capture_app(monkeypatch, [good()]) as app:
         report = run_with(app, tmp_path, progress=progress, cancel=cancel, abandon=abandon)
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.12.0"
+    assert report["schema"] == "skellycertify.report/1.13.0-alpha.1"
     assert by_name(report)["group:take:finished"]["reason"] == "cancelled"
     assert "cancelled" in report["evidence"]["reasons"]
     assert record(tmp_path) == []
 
 
 def base_report():
-    return {"schema": "skellycertify.report/1.12.0",
+    return {"schema": "skellycertify.report/1.13.0-alpha.1",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-21T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "pass", "reason": None}],

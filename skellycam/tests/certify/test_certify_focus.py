@@ -157,7 +157,7 @@ def test_t_cert_265_the_plan(monkeypatch, tmp_path, backend, level):
     options = {k: v for k, v in paths(tmp_path).items() if k != "recording_folder"}
     plan = RUN.plan(level, devices=devices, private_terms=(), **options)
     checks = plan["details"]["checks"]
-    kiyo, c922, second, c930e = [lab for lab, _ in CATALOG.camera_labels(devices, backend)]
+    kiyo, c922, second, c930e = [lab for lab, _, _ in CATALOG.camera_units(devices, backend, ())]
     focus_rows = [n for n in checks if n.endswith(f":{AF}") or n.endswith(f":{AUTOFOCUS}")]
     if level == "quick" or backend != "media-foundation":
         assert focus_rows == [] and RISK not in plan["risks"] and "limits" not in plan["details"]

@@ -78,6 +78,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Format 1.11.0 (spec 3.7, [ADR-TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md)): not built:
     `package.dependencies`. Not checked: C 5.6 and C 5.8
     for each check. The owner decides.
+  - The schema 1.13.0-alpha.2 waits for the failure facts in `facts` (Q1553, spec 3.9,
+    [ADR-PAV7](entries/PAV7-choices-of-the-camera-model-by-usb-id-and-product-text.md)).
   - The skellycertify contract must learn `opencv_checks`. Its owner has the request, and the request is open (Q1511).
     FreeMoCap gives the argument now (freemocap ADR-Z7EQ)
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).

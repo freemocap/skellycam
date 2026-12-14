@@ -317,7 +317,7 @@ def test_the_device_list_looks_up_no_usb_link(monkeypatch):
     looked_up = []
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", lambda modes, **_: [
         detect_cameras_devices.CameraDeviceInfo(index=0, name="Camera 0", path=fake_link(0))])
-    monkeypatch.setattr(camera_checks, "mark_devices", lambda cameras: cameras)
+    monkeypatch.setattr(camera_checks, "mark_devices", lambda cameras, **_: cameras)
     monkeypatch.setattr(detect_cameras_devices, "usb_link", lambda path: looked_up.append(path) or "USB 2")
     assert detect_cameras_devices.detect_available_cameras(modes=False)[0].usb_link != "USB 2"
     assert looked_up == []

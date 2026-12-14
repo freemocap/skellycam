@@ -8,11 +8,14 @@ that the run reports.
 """
 
 import functools
+import getpass
+import hashlib
 import json
 import logging
 import os
 import platform
 import re
+import socket
 import unicodedata
 from pathlib import Path
 
@@ -146,24 +149,37 @@ def device_key(device) -> str | None:
     return f"{device.vendor_id:04x}:{device.product_id:04x}"
 
 
-def model_name(backend: str, vendor_id: int | None, product_id: int | None) -> str:
-    """`cam.<backend>.<vid>-<pid>` (3.1)."""
+def product_mark(product: str | None) -> str:
+    """3.1 [skellyspecs ADR-ABF7]: `-<h>`, the first 6 hex digits of the SHA-256 of the UTF-8 of the product text,
+    or "" for `null`. Six hex digits with a hyphen before them are not a serial number by rule 6 of C 6."""
+    return f"-{hashlib.sha256(product.encode('utf-8')).hexdigest()[:6]}" if product else ""
+
+
+def model_name(backend: str, vendor_id: int | None, product_id: int | None, product: str | None = None) -> str:
+    """`cam.<backend>.<vid>-<pid>[-<h>]` (3.1): `<h>` marks the product text of the model [skellyspecs ADR-ABF7]."""
     ids = "nousb-nousb" if vendor_id is None or product_id is None else f"{vendor_id:04x}-{product_id:04x}"
-    return f"cam.{backend}.{ids}"
+    return f"cam.{backend}.{ids}{product_mark(product) if vendor_id is not None and product_id is not None else ''}"
 
 
-def label(backend: str, vendor_id: int | None, product_id: int | None, n: int) -> str:
-    return f"{model_name(backend, vendor_id, product_id)}.{n}"
+def label(backend: str, vendor_id: int | None, product_id: int | None, n: int, product: str | None = None) -> str:
+    return f"{model_name(backend, vendor_id, product_id, product)}.{n}"
 
 
-def camera_labels(devices, backend: str) -> list:
-    """(label, device) of each real camera, `<n>` for each model in the detection order (3.1)."""
+def model_of(label_: str) -> str:
+    """The model part of a camera label: the label with no `.<n>` (3.1)."""
+    return label_.rsplit(".", 1)[0]
+
+
+def camera_units(devices, backend: str, private_terms) -> list:
+    """(label, device, product) of each real camera, `<n>` for each model in the detection order (3.1). The model is
+    the USB id and the product text (`model_product`) [skellyspecs ADR-ABF7]."""
     out, counts = [], {}
     for device in devices:
         if device.virtual:
             continue
-        model = model_name(backend, device.vendor_id, device.product_id)
-        out.append((f"{model}.{counts.get(model, 0)}", device))
+        product = model_product(device, private_terms)
+        model = model_name(backend, device.vendor_id, device.product_id, product)
+        out.append((f"{model}.{counts.get(model, 0)}", device, product))
         counts[model] = counts.get(model, 0) + 1
     return out
 
@@ -218,8 +234,8 @@ def focus_order(units: list, last=()) -> list:
     of the run, with each label of `last` (a Kiyo Pro) at the end."""
     seen, out = set(), []
     for lab in units:
-        if lab.rsplit(".", 1)[0] not in seen:
-            seen.add(lab.rsplit(".", 1)[0])
+        if model_of(lab) not in seen:
+            seen.add(model_of(lab))
             out.append(lab)
     return sorted(out, key=lambda lab: lab in last)
 
@@ -234,7 +250,7 @@ def planned_checks(level: str, units: list, backend: str, last=()) -> list:
     by_unit = [(lab, module, camera_names(lab, base, level, unix, lab in stepped)) for lab, base, module in units]
     models = {}
     for lab, _, module in units:
-        models.setdefault(lab.rsplit(".", 1)[0], module)
+        models.setdefault(model_of(lab), module)
     out = [("detect", None)]
     if backend == "media-foundation":  # 3.6.2 [U Q879]: the row stays on this source only
         out += [(QUICK_SYNC, None), (CAMERA_LINKS, None)]
@@ -318,7 +334,8 @@ def opencv_units(devices, private_terms=(), keep=None) -> list:
     for device in devices:
         if device.virtual:
             continue
-        model = model_name("opencv", device.vendor_id, device.product_id)
+        product = model_product(device, private_terms)
+        model = model_name("opencv", device.vendor_id, device.product_id, product)
         n = counts.get(model, 0)
         counts[model] = n + 1
         key = device_key(device)
@@ -326,7 +343,8 @@ def opencv_units(devices, private_terms=(), keep=None) -> list:
             continue
         seen.add(model)
         name = camera_name(device, private_terms, detection_apple=True)
-        out.append(dict(label=f"{model}.{n}", device=device, name=name, kind="phone" if name in PHONE_CLASSES else "rate"))
+        out.append(dict(label=f"{model}.{n}", device=device, name=name, product=product,
+                        kind="phone" if name in PHONE_CLASSES else "rate"))
     return sorted(out, key=lambda unit: kiyo_pro(unit["device"]))
 
 
@@ -471,9 +489,14 @@ def control_result(readback: str, holds: str, image: dict) -> str | None:
     return None
 
 
-def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls) -> dict:
+RECORD_KEY = ("device", "product", "backend", "os_key", "abi", "level")  # 2.5: `product` absent is `null`
+
+
+def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls, product=None) -> dict:
     row = dict(device=device, backend=backend, os_key=os_key, abi=abi, level=level, item=item, skellycam=version,
                date=date)
+    if product is not None:  # 2.5 [skellyspecs ADR-ABF7]: a row with no `product` has the product `null`
+        row["product"] = product
     if level == "full":
         row["gate"] = gate
     if controls:
@@ -482,13 +505,15 @@ def record_row(device, backend, os_key, abi, level, item, version, date, gate, c
 
 
 def write_record(path: Path, rows: list) -> None:
-    """Replace the rows of the same key (device, backend, OS key, ABI, level); keep the other good rows. A damaged
-    file or a row with a missing field counts as no row (2.5)."""
+    """Replace the rows of the same key (device, product, backend, OS key, ABI, level); keep the other good rows. A
+    damaged file or a row with a missing field counts as no row; a row with no `product` has the product `null`
+    (2.5)."""
     path = Path(path)
-    keys = {tuple(row[f] for f in ("device", "backend", "os_key", "abi", "level")) for row in rows}
+    keys = {tuple(row.get(f) for f in RECORD_KEY) for row in rows}
     kept = [row for row in camera_checks.read_rows(path)
             if all(isinstance(row.get(f), str) for f in ROW_FIELDS)
-            and tuple(row[f] for f in ("device", "backend", "os_key", "abi", "level")) not in keys]
+            and isinstance(row.get("product"), (str, type(None)))
+            and tuple(row.get(f) for f in RECORD_KEY) not in keys]
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     try:
@@ -527,10 +552,36 @@ _REFUSED = re.compile("|".join((  # step 8: the ASCII patterns of C 6 rules 1, 3
     r"(?i:\b(?:usb|pci|hid|swd|root|acpi|usbstor)\\|\b(?:pciroot|usbroot|acpi)\(|\bvid_[0-9a-f]{4})")))
 
 
+def machine_terms() -> tuple:
+    """Step 10 of 9.4: the user name and the host name of this machine, the private terms of a run and of the
+    detection."""
+    terms = []
+    for get in (getpass.getuser, socket.gethostname):
+        try:
+            terms.append(get())
+        except Exception:  # a missing fact must not break the detection or certify
+            pass
+    return tuple(terms)
+
+
+def known_key(key: str, product: str | None) -> str:
+    """Rule 1 [skellyspecs ADR-ABF7]: the key of the shipped list for a USB id and a product text:
+    `vvvv:pppp|<product>`. A filtered product text never holds `|` (step 3)."""
+    return f"{key}|{product}"
+
+
+def known_entry(key: str | None, product: str | None) -> dict:
+    """Rule 1: the entry of the USB id and the product text, else the entry of the USB id alone, else {}."""
+    if key is None:
+        return {}
+    cameras = known_cameras()
+    return (cameras.get(known_key(key, product)) if product else None) or cameras.get(key) or {}
+
+
 @functools.cache
 def known_cameras() -> dict:
-    """Rule 1: `{vvvv:pppp: {name, usb3_capable}}` of the shipped list (T-CERT-100 checks the file). A missing,
-    damaged or wrongly formed file gives no list, so each camera gets the name of rule 2, 3 or 4, and one log line
+    """Rule 1: `{vvvv:pppp or vvvv:pppp|<product>: {name, usb3_capable}}` of the shipped list (T-CERT-100 checks the
+    file). A missing, damaged or wrongly formed file gives no list, so each camera gets the name of rule 2, 3 or 4, and one log line
     with no path [ADR-51AH]."""
     try:
         cameras = json.loads(KNOWN_CAMERAS.read_text(encoding="utf-8"))["cameras"]
@@ -549,12 +600,25 @@ def firmware_text(device) -> str | None:
     return usb_connection.usb_product_text(device.path)
 
 
+def model_product(device, private_terms=()) -> str | None:
+    """The product text of the camera model (3.1, 3.4) [skellyspecs ADR-ABF7]: the firmware text after the filter of
+    9.4, or None with no USB id, for a text with an Apple word (rule 2), for a text that cannot be read and for a
+    refused text."""
+    key = device_key(device)
+    text = firmware_text(device) if key else None
+    if not text or apple_class(text):
+        return None
+    name = name_filter(text, key, private_terms)
+    return None if name == f"Camera {key}" else name
+
+
 def camera_name(device, private_terms, detection_apple=False) -> str:
     """9.4: the name of a camera in each output of a run and a plan; the first rule that applies, in the order of the
     sources of rule 16 of C 6 [U Q1428]. With `detection_apple` (the OpenCV block, 10.8) rule 2 also tests the name
-    of the detection, so a phone with no USB id gets its class before rule 4."""
+    of the detection, so a phone with no USB id gets its class before rule 4. Rule 1 takes the entry of the USB id
+    and the product text first [skellyspecs ADR-ABF7]."""
     key = device_key(device)
-    listed = known_cameras().get(key, {}).get("name") if key else None
+    listed = known_entry(key, model_product(device, private_terms) if key else None).get("name")
     if listed:
         return listed
     text = firmware_text(device) if key else None

@@ -1,4 +1,4 @@
-"""The rules of a module report of `report-format.md` format 1.12.0 (repository `skellycertify`) that code can
+"""The rules of a module report of `report-format.md` format 1.13.0-alpha.1 (repository `skellyspecs`) that code can
 check (specs/certify.md T-CERT-03, T-CERT-04, T-CERT-30, T-CERT-67, T-CERT-70). Test code only.
 
 `problems(report)` gives one text for each broken rule; an empty list means that the report obeys each rule
@@ -6,8 +6,8 @@ below. The rules: the fields of C 3.1 and their forms (C 3.2, C 3.3), the check 
 unique names, one result, a reason for `fail` and `not-run`, flat `numbers`, `module` length; format 1.11.0:
 `package.tree_check` and `package.tree_rule`), the summary items
 of C 3.7 (group, name, device of the form `vvvv:pppp` for a camera, result, `reason` only for `skipped`, and
-`not-installed` only for a `component`, `gate` names a roll-up check of the report, one `camera` item for each
-`device`), `notices` of C 3.8, `cleanup` as `fail` check objects, `test_media` of C 3.9,
+`not-installed` only for a `component`, `gate` names a roll-up check of the report, `product` of format 1.13.0 only
+for a `camera` with a `device`, one `camera` item for each `device` and `product`), `notices` of C 3.8, `cleanup` as `fail` check objects, `test_media` of C 3.9,
 `host.gpus[].shared_memory_bytes` of C 3.3, `evidence` of C 7.1 (with the reasons that the package fields give),
 and the privacy rules 1 to 7, 9, 10 and 19 of C 6 on each string of the JSON object (format 1.7.0: the `name` of an
 item of `test_media` is exempt from rule 7). The Markdown rules (8, 17, 20)
@@ -20,7 +20,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA = "skellycertify.report/1.12.0"
+SCHEMA = "skellycertify.report/1.13.0-alpha.1"
 PROVED = ("git", "record", "manifest")  # C 3.2: the values of `tree_check` that prove a `false`
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 REASON = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
@@ -213,8 +213,13 @@ def problems(report) -> list[str]:
         device = item.get("device")
         if device is not None and (not isinstance(device, str) or len(device) > 40):
             out.append(f"summary[{i}]: device {device!r}")
+        if "product" in item:  # C 3.7, format 1.13.0 [skellyspecs ADR-ABF7]
+            text = item["product"]
+            if text is not None and (item.get("group") != "camera" or device is None or not isinstance(text, str)
+                                     or not 1 <= len(text) <= 60 or text != " ".join(text.split())):
+                out.append(f"summary[{i}]: product {text!r}")
         if item.get("group") == "camera":
-            devices.append(device)
+            devices.append((device, item.get("product")))
             if device is not None and not DEVICE.match(str(device)):
                 out.append(f"summary[{i}]: camera device {device!r} is not vvvv:pppp")
         if item.get("result") not in ITEM_RESULTS:
@@ -232,9 +237,9 @@ def problems(report) -> list[str]:
                 out.append(f"summary[{i}]: gate {gate!r} is not a check of the report")
             elif target.get("reason") not in ROLL_UP_REASONS or target.get("result") not in ("pass", "fail", "not-run"):
                 out.append(f"summary[{i}]: gate {gate!r} is not a roll-up check")
-    camera_devices = [d for d in devices if d is not None]
+    camera_devices = [d for d in devices if d[0] is not None]
     if len(camera_devices) != len(set(camera_devices)):
-        out.append("two camera items for one device")
+        out.append("two camera items for one device and product")
     for check in checks:
         name = str(check.get("name"))
         if name.startswith("cam.") and check.get("module") is not None and check["module"] not in item_names:

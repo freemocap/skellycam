@@ -75,7 +75,7 @@ def by_name(report):
 
 
 def labels(devices):
-    return [label for label, _ in product(CATALOG).camera_labels(devices, product(CATALOG).system_backend())]
+    return [label for label, _, _ in product(CATALOG).camera_units(devices, product(CATALOG).system_backend(), ())]
 
 
 # 3.6.1 (Q593, Q902): the six camera checks of full only; a quick run leaves them out
@@ -354,7 +354,7 @@ def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
 
 def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap):
     """T-CERT-03, T-CERT-07, T-CERT-17, T-CERT-26: three good fakes, two of one model. The report obeys the
-    rules of the contract (schema `skellycertify.report/1.12.0`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
+    rules of the contract (schema `skellycertify.report/1.13.0-alpha.1`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
     detection order, with `<model>:units`; no row would be in the table of the checks that did not pass, except
     the checks that are not built; the work folder is gone; no cleanup row and no notice; one record row for each
     model; the progress names each check before its result; at most 10 messages each second."""
@@ -365,7 +365,7 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
         report = run_with(app, tmp_path, devices=devices,
                           progress=lambda m: messages.append((time.monotonic(), json.loads(json.dumps(m)))))
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.12.0"
+    assert report["schema"] == "skellycertify.report/1.13.0-alpha.1"
     checks = by_name(report)
     a0, a1, b0 = labels(devices)
     assert a0.endswith(".0") and a1.endswith(".1") and b0.endswith(".0")
@@ -482,7 +482,7 @@ def test_t_cert_10_a_camera_in_use(monkeypatch, tmp_path):
         assert check["result"] == "not-run" and check["reason"] == "camera-in-use", check
     assert checks[f"{busy}:not-reached"]["numbers"] == {"checks": planned_count(busy) - 5}
     assert report["summary"][0] == {"group": "camera", "name": "Fake camera 0", "device": "feed:0000",
-                                    "result": "skipped", "reason": "busy"}
+                                    "product": None, "result": "skipped", "reason": "busy"}
     assert report["summary"][1]["result"] == "pass"
     assert "cameras-busy" not in report["evidence"]["reasons"]
     assert factory.logs[factory.camera_ids[0]].opens.value == 1

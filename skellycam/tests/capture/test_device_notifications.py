@@ -408,7 +408,7 @@ def test_t_cap_205_the_hold_reaches_the_media_foundation_detection(monkeypatch):
     detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
     got = {}
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", lambda **kwargs: got.update(kwargs) or [])
-    monkeypatch.setattr(camera_checks, "mark_devices", lambda cameras: cameras)
+    monkeypatch.setattr(camera_checks, "mark_devices", lambda cameras, **_: cameras)
     known = {"a1b2": _camera("a1b2")}
     detect_cameras_devices.detect_available_cameras(known=known, hold={"dead"})
     assert got["known"] is known and got["hold"] == {"dead"}

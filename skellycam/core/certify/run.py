@@ -1,6 +1,6 @@
 """The caller part of a certify run of skellycam (specs/certify.md 2.1, 2.5, 4.1, 8.3, 9; contract `report-format.md`
-of `skellycertify`, format 1.12.0): the plan, the progress, the cancel, the time limits, phase G, the local record and
-the module report.
+of `skellyspecs`, format 1.13.0-alpha.1): the plan, the progress, the cancel, the time limits, phase G, the local
+record and the module report.
 
 The caller imports no `comtypes` and opens no camera. The camera steps (`session.py`) run in a spawn session child
 with the product `CameraGroupManager` and its camera processes. A test can give `manager` (the session then runs in
@@ -11,7 +11,6 @@ import asyncio
 import contextlib
 import dataclasses
 import datetime
-import getpass
 import importlib
 import json
 import logging
@@ -21,7 +20,6 @@ import platform
 import queue
 import re
 import shutil
-import socket
 import sys
 import tempfile
 import threading
@@ -38,7 +36,7 @@ from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = "skellycertify.report/1.12.0"  # 3.6.1, 3.7
+SCHEMA = "skellycertify.report/1.13.0-alpha.1"  # 3.6.1, 3.7, 3.9 [skellyspecs ADR-ABF7]
 MIB = 1048576  # 3.7: `memory_bytes` in whole MiB (format 1.10.0)
 LEVELS = ("quick", "full")
 QUICK_BUDGET_S = 30.0  # 4.1
@@ -99,11 +97,7 @@ def _version() -> str:
 
 
 def _private_terms() -> tuple:
-    terms = []
-    for get in (getpass.getuser, socket.gethostname):
-        with contextlib.suppress(Exception):
-            terms.append(get())
-    return tuple(terms)
+    return catalog.machine_terms()
 
 
 def _enumerate(backend: str) -> list:
@@ -127,18 +121,21 @@ class _Context:
         terms = _private_terms() if private_terms is None else private_terms
         rows, evidence = camera_checks.read_rows(checks_path), camera_checks.read_evidence(evidence_path)
         self.cameras, self.models = [], {}
-        for unit_label, device in catalog.camera_labels(devices, backend):
+        for unit_label, device, product in catalog.camera_units(devices, backend, terms):
             key = catalog.device_key(device)
             name = catalog.camera_name(device, terms)
             record_key = key or f"nousb:{device.name}"  # 2.5: the raw display name; the record never leaves the system
-            model = unit_label.rsplit(".", 1)[0]
-            info = dict(label=unit_label, name=name, device=key, record_key=record_key, model=model, raw=device,
-                        evidence=camera_checks.evidence_state(evidence, key, backend, self.os_key, self.abi)
-                        if key else "unknown",
-                        checked=camera_checks.checked(rows, record_key, backend, self.os_key, self.abi),
+            model = catalog.model_of(unit_label)  # the USB id and the product text [skellyspecs ADR-ABF7]
+            info = dict(label=unit_label, name=name, device=key, product=product, record_key=record_key, model=model,
+                        raw=device,
+                        evidence=camera_checks.evidence_state(evidence, key, backend, self.os_key, self.abi,
+                                                              product=product) if key else "unknown",
+                        checked=camera_checks.checked(rows, record_key, backend, self.os_key, self.abi,
+                                                      product=product),
                         base=catalog.base_mode(device))
             self.cameras.append(info)
-            self.models.setdefault(model, dict(module=name, device=key, record_key=record_key, units=[]))
+            self.models.setdefault(model, dict(module=name, device=key, product=product, record_key=record_key,
+                                               units=[]))
             self.models[model]["units"].append(info)
         self.virtual = sum(1 for d in devices if d.virtual)
         selected = set(cameras) if cameras is not None else None
@@ -182,7 +179,7 @@ def plan(level, *, cameras=None, devices=None, checks_path=None, evidence_path=c
         opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
                                             _opencv_keep(cameras, context))
         checks += _opencv_planned(opencv_units)
-    unchecked = [dict(label=m["units"][0]["label"], name=m["module"], device=m["device"])
+    unchecked = [dict(label=m["units"][0]["label"], name=m["module"], device=m["device"], product=m["product"])
                  for model, m in context.models.items()
                  if not m["units"][0]["checked"] and m["units"][0]["evidence"] != "verified"]
     risks = [] if level == "quick" else [catalog.RISK] + ([catalog.RISK_FOCUS] if focus else []) + (
@@ -202,8 +199,8 @@ def plan(level, *, cameras=None, devices=None, checks_path=None, evidence_path=c
         "questions": QUESTIONS + ([QUESTION_FULL] if level == "full" else []),
         "setups": [],  # 3.7: no setup check
         "details": {
-            "cameras": [dict(label=c["label"], name=c["name"], device=c["device"], evidence=c["evidence"],
-                             checked=c["checked"]) for c in context.cameras],
+            "cameras": [dict(label=c["label"], name=c["name"], device=c["device"], product=c["product"],
+                             evidence=c["evidence"], checked=c["checked"]) for c in context.cameras],
             "unchecked": unchecked,
             "system_evidence": system["state"] if system else "unknown",
             "virtual": context.virtual,
@@ -1402,8 +1399,8 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         opencv_row, found = _opencv_devices(backend, devices, opencv, stops)
         opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
                                             _opencv_keep(cameras, context))
-        out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=catalog.device_key(u["device"]))
-                                      for u in opencv_units],
+        out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=catalog.device_key(u["device"]),
+                                           product=u["product"]) for u in opencv_units],
                              exposure_unit=opencv_rate.UNITS.get(backend), limits=dict(opencv_rate.LIMITS))
     if block:
         planned += [(name, None) for name in _opencv_planned(opencv_units)]
@@ -1624,7 +1621,7 @@ def _summary(rows, context, level, unix) -> list:
     """One `camera` item for each model (3.4), with the private key `_model` that the record uses."""
     items = []
     for model, m in context.models.items():
-        item = dict(group="camera", name=m["module"], device=m["device"], _model=model)
+        item = dict(group="camera", name=m["module"], device=m["device"], product=m["product"], _model=model)
         if model in context.reviewed:
             items.append(dict(item, result="skipped", reason="reviewed"))
             continue
@@ -1700,7 +1697,7 @@ def _write_record(rows, context, level, summary, checks_path):
         controls = {"exposure": {path: result}} if path not in (None, "none") and result else {}
         for record_key in dict.fromkeys(c["record_key"] for c in units):  # 2.5: one row for each raw name with no USB id
             out.append(catalog.record_row(record_key, context.backend, context.os_key, context.abi, level,
-                                          item["result"], _version(), date, gate, controls))
+                                          item["result"], _version(), date, gate, controls, product=m["product"]))
     if out:
         catalog.write_record(checks_path, out)
 

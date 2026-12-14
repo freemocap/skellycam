@@ -3,7 +3,7 @@
 works, and the rows `system:quick-sync-rate:...` of full the values of an encoder that keeps up; T-CERT-152 and
 T-CERT-175 to T-CERT-178 replace the fakes. No certify test reads the firmware text of a real device (9.4 rule 4): the
 firmware text of a fake is its detection name, as for the two Logitech cameras of 9.4; T-CERT-94 and T-CERT-216 give
-other texts. No certify test reads the login name or the host name of the machine (9.4 filter step 10): the default
+other texts. The product text of a model is `null` (3.1); T-CERT-300 to T-CERT-304 give it. No certify test reads the login name or the host name of the machine (9.4 filter step 10): the default
 terms are none, and a test that needs terms gives `private_terms` itself. No certify test waits the gap of 9.6 between two progress
 messages, except T-CERT-17."""
 
@@ -73,6 +73,15 @@ def fake_camera_links(monkeypatch):
 def fake_firmware_text(monkeypatch):
     catalog = importlib.import_module("skellycam.core.certify.catalog")
     monkeypatch.setattr(catalog, "firmware_text", lambda device: device.name)  # a renamed product call fails each test
+
+
+@pytest.fixture(autouse=True)
+def no_product_text_of_the_model(monkeypatch):
+    """3.1 [skellyspecs ADR-ABF7]: the product text of a model is `null` in each test, so a label is
+    `cam.<backend>.<vid>-<pid>.<n>` and the units of `same_model` are one model. T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322
+    give product texts."""
+    catalog = importlib.import_module("skellycam.core.certify.catalog")
+    monkeypatch.setattr(catalog, "model_product", lambda device, private_terms=(): None)
 
 
 @pytest.fixture(autouse=True)
