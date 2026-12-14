@@ -5,7 +5,7 @@
 // cameras in the store and no server.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
-import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {HARNESS_MAIN, launch, runLogged} from '../../../../player/tests/browser/harness.ts';
@@ -142,6 +142,21 @@ test('T-REQ-157 the app bundles the font Inter: no built file and no request of 
         expect(family, 'the text uses the bundled family first').toMatch(/^"?Inter Variable"?,/);
         const requests = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
         expect(requests.filter(url => FONT_HOST.test(url)), 'requests to a font host').toEqual([]);
+    });
+});
+
+test('the app bundles the font JetBrains Mono for --font-mono, with its licence (ADR-M8NG)', async () => {
+    test.setTimeout(60_000);
+    const ui = path.resolve(path.dirname(HARNESS_MAIN), '../..');
+    const licence = path.join(ui, 'public', 'licenses', 'JetBrainsMono-OFL.txt');
+    expect(existsSync(licence), 'the licence file that each build copies').toBe(true);
+    expect(readFileSync(licence, 'utf8')).toBe(readFileSync(path.join(ui, 'node_modules', '@fontsource-variable', 'jetbrains-mono', 'LICENSE'), 'utf8'));
+    await withPage(async page => {
+        const faces = await page.evaluate(() => [...document.fonts].filter(face => /jetbrains mono/i.test(face.family)).map(face => face.status));
+        expect(faces.length, 'the faces of JetBrains Mono').toBeGreaterThan(0);
+        expect(faces.filter(status => status !== 'loaded'), JSON.stringify(faces)).toEqual([]);
+        const mono = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim());
+        expect(mono, 'the data text uses the bundled family first').toMatch(/^['"]JetBrains Mono Variable['"],/);
     });
 });
 

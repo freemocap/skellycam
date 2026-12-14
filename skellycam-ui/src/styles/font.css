@@ -2,11 +2,14 @@
    its seven subsets; licence in public/licenses/Inter-OFL.txt [ADR-VV21] */
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource-variable/inter/opsz-italic.css';
+/* JetBrains Mono, bundled (Q1537): the faces that freemocap-ui imports; licence in public/licenses/JetBrainsMono-OFL.txt */
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght-italic.css';
 
 /* The UI face of freemocap-ui (its src/styles/font.css); the tile canvas names the same face [ADR-G46F] */
 :root {
     --font-sans: 'Inter Variable', sans-serif;
-    /* Data face (Q3): freemocap-ui bundles JetBrains Mono; SkellyCam falls back to the system mono until it does */
+    /* The data face: numbers in tables, logs and timings (Q3) */
     --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 }
 
