@@ -11,8 +11,9 @@ export default defineConfig({
     expect: {timeout: 10_000},
     // Each test launches its own Electron app with its own temporary folders, so tests run in parallel (276 s at 1 worker, 48 s at 8).
     fullyParallel: true,
-    // 2 in CI; locally at most 8 and at most half the logical cores, so a small machine does not get timing failures.
-    workers: process.env.CI ? 2 : Math.max(1, Math.min(8, Math.floor(os.availableParallelism() / 2))),
+    // CI: 1 on Linux, where all workers share one virtual display and a new window ends the hover of another test (Q1501);
+    // else 2. Locally at most 8 and at most half the logical cores, so a small machine does not get timing failures.
+    workers: process.env.CI ? (process.platform === 'linux' ? 1 : 2) : Math.max(1, Math.min(8, Math.floor(os.availableParallelism() / 2))),
     globalSetup: './playwright.global-setup.ts',  // the Electron download once, before the workers
     retries: 0,
     forbidOnly: !!process.env.CI,
