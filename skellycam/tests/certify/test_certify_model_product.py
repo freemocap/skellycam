@@ -211,10 +211,11 @@ def test_t_cert_320_the_detection_marks_a_model_by_its_product_text(catalog, mon
     import skellycam.system.default_paths as default_paths
 
     checks = product(CHECKS_MODULE)
-    found = [device("HD Webcam", path="a"), device("Laptop Camera", path="b"),
-             device("Webcam of someone", product_id=0x5679, path="c")]
-    for camera in found:
-        camera.backend = "media-foundation"
+    firmware = {"a": "HD Webcam", "b": "Laptop Camera", "c": "Webcam of someone"}
+    found = [detection.CameraDeviceInfo(index=i, name="Display name", path=path, vendor_id=0x1234,
+                                        product_id=usb_product, backend="media-foundation")
+             for i, (path, usb_product) in enumerate((("a", 0x5678), ("b", 0x5678), ("c", 0x5679)))]
+    monkeypatch.setattr(catalog, "firmware_text", lambda d: firmware[d.path])
     monkeypatch.setitem(sys.modules, "skellycam.core.camera.capture.media_foundation.detect",
                         SimpleNamespace(detect_media_foundation_cameras=lambda **_: found))
     monkeypatch.setattr(detection, "platform", SimpleNamespace(system=lambda: "Windows"))
