@@ -3,11 +3,12 @@
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
 import '../../../../../player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
-import {createRef, useEffect} from 'react';
+import {createRef, useEffect, useState} from 'react';
 import ReactDOM from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {Provider} from 'react-redux';
 import {Panel, PanelGroup, PanelResizeHandle} from 'react-resizable-panels';
+import {HashRouter} from 'react-router-dom';
 import type {ImperativePanelHandle} from 'react-resizable-panels';
 import '@/index.css';
 import i18n from '@/i18n/i18n';
@@ -18,6 +19,8 @@ import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {SidebarPanel} from '@/layout/SidebarPanel';
 import PromptTooltip from '@/components/ui-components/PromptTooltip';
+import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
+import {AutoUpdateProvider} from '@/hooks/AutoUpdateContext';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
 import {applyCameraSettings, detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {USER_DETECT} from '@/store/slices/cameras/camera-updates';
@@ -92,6 +95,12 @@ function Page() {
             </ServerContextProvider>
         </Provider>
     );
+}
+
+/** The welcome dialog, opened and closed as AppContent.tsx does it. */
+function Welcome() {
+    const [open, setOpen] = useState(true);
+    return <WelcomeModal open={open} onClose={() => setOpen(false)}/>;
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -353,6 +362,13 @@ const cameraList = {
                                             showConnectCameras={state === 'connect'}/>));
     },
 
+    /** dialogs.spec.ts: the welcome dialog, open, in a root of its own with the providers of AppContent.tsx. */
+    welcome(): void {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        flushSync(() => ReactDOM.createRoot(host).render(
+            <Provider store={store}><ServerContextProvider><HashRouter><AutoUpdateProvider><Welcome/></AutoUpdateProvider></HashRouter></ServerContextProvider></Provider>));
+    },
 };
 
 declare global {

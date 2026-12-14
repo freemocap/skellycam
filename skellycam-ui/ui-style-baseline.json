@@ -20,9 +20,5 @@
     "skellycam-ui/src/components/playback/PlaybackControls.tsx": 2,
     "skellycam-ui/src/components/playback/RecordingBrowser.tsx": 1,
     "skellycam-ui/src/components/recording-info-panel/recording-subcomponents/StartStopRecordingButton.tsx": 1
-  },
-  "z-index": {
-    "skellycam-ui/src/components/ui-components/RecordingInterruptionModal.tsx": 1,
-    "skellycam-ui/src/components/ui-components/WelcomeModal.tsx": 1
   }
 }

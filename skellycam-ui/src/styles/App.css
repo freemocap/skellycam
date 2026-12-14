@@ -69,10 +69,16 @@
   pointer-events: none;
 }
 
+/* WelcomeModal.tsx: two columns in the body of the shared dialog */
+.welcome-dialog-body {
+  flex-direction: row;
+  height: 310px;
+}
+
 /* floatingOnboarding.tsx: the layer of an onboarding box; it follows its target and takes no pointer */
 .floating-onboarding {
   position: fixed;
-  z-index: calc(var(--z-sticky) - 1);  /* 99: under the welcome dialog (100) */
+  z-index: calc(var(--z-sticky) - 1);  /* 99: under each dialog */
   box-sizing: border-box;
   transition: top 0.01s linear, left 0.01s linear;
   pointer-events: none;
