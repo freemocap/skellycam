@@ -6,7 +6,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.test_close_result import cameras_not_closed, failing_ring, zombie_worker
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import camera_items, assert_valid
 from skellycam.tests.certify.test_certify import by_name, good, labels, run_with
 from skellycam.tests.certify.test_certify_review import record
 
@@ -71,10 +71,17 @@ def run_close(monkeypatch, tmp_path, caplog, plant):
     return report, names, failed[0].exc_info[0].__name__ if failed else None
 
 
+def _reason(row):
+    """The reason of a row; for the common code `raised`, `raised` and the fact `error` (format 1.13.0, ADR-9BCA)."""
+    if row["reason"] == "raised":
+        return f"raised {row['facts']['error']}"
+    return row["reason"]
+
+
 def outcome(report, names):
     checks = by_name(report)
-    return dict(rows=[(checks[f"{n}:live-at-close"]["result"], checks[f"{n}:live-at-close"]["reason"]) for n in names],
-                items=[item["result"] for item in report["summary"]],
+    return dict(rows=[(checks[f"{n}:live-at-close"]["result"], _reason(checks[f"{n}:live-at-close"])) for n in names],
+                items=[item["result"] for item in camera_items(report)],
                 cleanup=[(c["name"], c["reason"]) for c in report.get("cleanup", [])],
                 notices=[(n["code"], n["values"]["camera"]) for n in report.get("notices", [])])
 
@@ -87,7 +94,7 @@ def test_t_cert_179_a_camera_that_does_not_close_keeps_the_rows_and_raises(monke
     `camera-not-restored`; the second, which closed, is re-checked and is healthy."""
     report, (first, second), error = run_close(monkeypatch, tmp_path, caplog, plant)
     assert outcome(report, (first, second)) == dict(
-        rows=[("fail", "CamerasNotClosed"), ("pass", None)], items=["fail", "pass"],
+        rows=[("fail", "raised CamerasNotClosed"), ("pass", None)], items=["fail", "pass"],
         cleanup=[(f"release:{first}", "camera-not-restored")], notices=[("camera-not-restored", "Fake camera 0")])
     assert error == "CamerasNotClosed"
     assert record(tmp_path) == []
@@ -99,10 +106,10 @@ def test_t_cert_180_181_a_close_error_that_names_no_judged_camera_raises_at_once
                                                                                  plant, reason):
     """T-CERT-180: `CamerasNotClosed` names no camera that the close judges (a `group:<id>` key). T-CERT-181: the
     close raises another error. The close step raises at once, as before Q1154: each `live-at-close` row is `not-run`
-    with the class name, each item `partial`, and phase G gives `camera-not-restored` to each camera."""
+    with `raised` and the class name in the fact `error`, each item `partial`, and phase G gives `camera-not-restored` to each camera."""
     report, (first, second), error = run_close(monkeypatch, tmp_path, caplog, plant)
     assert outcome(report, (first, second)) == dict(
-        rows=[("not-run", reason), ("not-run", reason)], items=["partial", "partial"],
+        rows=[("not-run", f"raised {reason}"), ("not-run", f"raised {reason}")], items=["partial", "partial"],
         cleanup=[(f"release:{first}", "camera-not-restored"), (f"release:{second}", "camera-not-restored")],
         notices=[("camera-not-restored", "Fake camera 0"), ("camera-not-restored", "Fake camera 1")])
     assert error == reason

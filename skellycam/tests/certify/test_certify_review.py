@@ -18,7 +18,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid, problems
+from skellycam.tests.certify.report_rules import camera_items, assert_valid, problems
 from skellycam.tests.certify.test_certify import (
     CATALOG, RUN, SOURCE_FACTS, by_name, good, group_checks, labels, paths, product, run_with, unit)
 
@@ -81,7 +81,7 @@ def test_review_4_two_models_with_one_name_write_their_own_rows(monkeypatch, tmp
     scripts = [good(name="USB Video Device", rate=25.0), good(name="USB Video Device")]
     with capture_app(monkeypatch, scripts) as app:
         report = run_with(app, tmp_path)
-    assert [(i["device"], i["result"]) for i in report["summary"]] == [("feed:0000", "fail"), ("feed:0001", "pass")]
+    assert [(i["device"], i["result"]) for i in camera_items(report)] == [("feed:0000", "fail"), ("feed:0001", "pass")]
     assert sorted((r["device"], r["item"]) for r in record(tmp_path)) == [("feed:0000", "fail"), ("feed:0001", "pass")]
 
 
@@ -360,7 +360,8 @@ def test_review_8_a_crash_in_the_group_open_blames_no_camera(monkeypatch, tmp_pa
     assert_valid(report)
     assert not [c for c in report["checks"] if c["result"] == "fail"]
     first, _ = labels(app.factory.device_infos())
-    assert by_name(report)[f"{first}:opens"]["reason"] == "KeyboardInterrupt"
+    opens = by_name(report)[f"{first}:opens"]
+    assert (opens["reason"], opens["facts"]["error"]) == ("raised", "KeyboardInterrupt"), opens
     assert record(tmp_path) == []
 
 
@@ -375,7 +376,8 @@ def test_review_8_a_refused_apply_blames_no_camera(monkeypatch, tmp_path):
     assert_valid(report)
     assert not [c for c in report["checks"] if c["result"] == "fail"]
     first, _ = labels(app.factory.device_infos())
-    assert by_name(report)[f"{first}:opens"]["reason"] == "RequestRefused"
+    opens = by_name(report)[f"{first}:opens"]
+    assert (opens["reason"], opens["facts"]["error"]) == ("raised", "RequestRefused"), opens  # ADR-9BCA
     assert record(tmp_path) == []
 
 
@@ -409,7 +411,8 @@ def test_review_10_a_failed_record_write_gives_a_cleanup_row(monkeypatch, tmp_pa
         report = run_with(app, tmp_path)
     assert_valid(report)
     rows = [c for c in report["cleanup"] if c["name"] == "write-record"]
-    assert len(rows) == 1 and rows[0]["result"] == "fail" and rows[0]["reason"].endswith("Error")
+    assert len(rows) == 1 and rows[0]["result"] == "fail" and rows[0]["reason"] == "raised"  # ADR-9BCA
+    assert rows[0]["facts"]["error"].endswith("Error"), rows
 
 
 # ---------------------------------------------------------------------------
@@ -525,14 +528,14 @@ def test_format_1_6_0_abandon(monkeypatch, tmp_path):
     with capture_app(monkeypatch, [good()]) as app:
         report = run_with(app, tmp_path, progress=progress, cancel=cancel, abandon=abandon)
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.13.0-alpha.1"
+    assert report["schema"] == "skellycertify.report/1.13.0-alpha.3"
     assert by_name(report)["group:take:finished"]["reason"] == "cancelled"
     assert "cancelled" in report["evidence"]["reasons"]
     assert record(tmp_path) == []
 
 
 def base_report():
-    return {"schema": "skellycertify.report/1.13.0-alpha.1",
+    return {"schema": "skellycertify.report/1.13.0-alpha.3",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-21T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "pass", "reason": None}],

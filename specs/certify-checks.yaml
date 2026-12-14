@@ -1,119 +1,177 @@
 # The list of the check names of skellycam (report-format.md 5.7 of skellycertify; specs/certify.md 3.1).
 # `certify_spec` of kit.toml names this file. Each entry has `name` (the template form of 3.1), `level`
 # (quick, full or both) and `built` (true when the code writes the row). An experimental check (3.1, 10.9
-# item 8) also has `device_classes`. T-CERT-262 checks this list against the code.
+# item 8) also has `device_classes`. A built check that can fail has `failure_facts` (report-format.md 5.7, format
+# 1.13.0): the facts of failure-facts.toml that its `fail` row can write. T-CERT-262 checks this list against the
+# code.
 checks:
   # The run (3.6.2)
   - name: detect
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "system:quick-sync"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "system:camera-links"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "system:quick-sync-rate:<format>:<w>x<h>@30"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "system:quick-sync-rate:<format>:<w>x<h>@60"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "system:quick-sync-rate:<format>:<w>x<h>:max"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
+  - name: "system:jpeg-encode-rate:<format>:<w>x<h>@30"
+    level: [quick, full]
+    built: true
+    failure_facts: [exit_code, error, stage, call]
+  - name: "system:jpeg-encode-rate:<format>:<w>x<h>@60"
+    level: [full]
+    built: true
+    failure_facts: [exit_code, error, stage, call]
+  - name: "system:jpeg-encode-rate:<format>:<w>x<h>:max"
+    level: [full]
+    built: true
+    failure_facts: [exit_code, error, stage, call]
+  - name: "system:recording-space"
+    level: [quick, full]
+    built: true
+    failure_facts: [exit_code, error, stage, call]
+  - name: "system:disk"
+    level: [full]
+    built: true
+    failure_facts: [error, errno, stage]
   # Each camera (3.4, 3.6.2)
   - name: "<label>:detect"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:detect:mjpg-mode"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:opens"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:rate"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:modes:granted"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:modes:granted:<base>"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:format"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:valid"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:not-reencoded"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:source-equals-ring"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:size"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:native-jpeg:ring-equals-mkv"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:settings-stick:readback"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:settings-stick:holds"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:settings-stick:image-effect"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:records:rows-complete"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:records:blocks-decode"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:records:gaps-explained"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:clock:base"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:clock:before-arrival"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:clock:near-arrival"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:sequence"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:time-gaps"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:live-at-close"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:not-reached"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   # The group take (3.6.2)
   - name: "group:take:finished"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "group:take:csv-rows"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "group:take:no-missing"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "group:take:frame-count"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "group:take:rate"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   # Each camera model (3.4, 3.6.2, 11.3)
   - name: "<model>:units"
     level: [quick, full]
@@ -149,36 +207,42 @@ checks:
   - name: "session:exit"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "release:<label>"
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: delete-work-folder
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: write-record
     level: [quick, full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   # The block of the OpenCV source, only with opencv_checks=True (10.8)
   - name: "opencv:detect"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call]
   - name: "<label>:opencv-rate:auto"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:opencv-rate:sweep"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:opencv-rate:chosen"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:opencv-controls"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   # Not built: the run checks of quick (3.6.11, 3.6.12) and the self-check of quick (7)
   - name: "group:open"
-    level: [quick, full]
-    built: false
-  - name: "system:recording-space"
     level: [quick, full]
     built: false
   - name: "system:memory"
@@ -257,9 +321,11 @@ checks:
   - name: "<label>:auto-off:af"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:control:autofocus"
     level: [full]
     built: true
+    failure_facts: [exit_code, error, stage, call, failed_index, hresult, errno, code, controller, hub_depth]
   - name: "<label>:auto-off:ae-stays"
     level: [full]
     built: false
@@ -343,9 +409,6 @@ checks:
     level: [full]
     built: false
   - name: "system:usb"
-    level: [full]
-    built: false
-  - name: "system:disk"
     level: [full]
     built: false
   - name: "system:power"

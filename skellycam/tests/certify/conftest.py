@@ -98,3 +98,51 @@ def no_progress_gap(monkeypatch):
     real = run.PROGRESS_GAP_S
     monkeypatch.setattr(run, "PROGRESS_GAP_S", 0.0)
     return real
+
+
+@pytest.fixture(autouse=True)
+def fake_jpeg_encode_rate(monkeypatch):
+    """The rows `system:jpeg-encode-rate:...` (3.6.2 [new checks Q6]) of a CPU encoder that keeps up. The answer has
+    only the rows of `keys` (quick asks for "30" only)."""
+    encoder = importlib.import_module("skellycam.core.camera.capture.encoder")
+    calls = []
+
+    def check(*args, keys=None, **kwargs):
+        calls.append((args, keys))
+        answer = rate_answer()
+        answer["rows"] = {k: v for k, v in answer["rows"].items() if keys is None or k in keys}
+        return answer
+
+    monkeypatch.setattr(encoder, "check_jpeg_encode_rate", check)  # a renamed or removed product call fails each test
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def fake_disk_check(monkeypatch, request):
+    """The row `system:disk` of full (3.6.11 [new checks Q2]) writes no test recording in a certify test: the fake
+    gives a pass row of a fast SSD at once. `test_certify_disk.py` keeps the real call."""
+    disk = importlib.import_module("skellycam.core.certify.disk")
+    calls = []
+    if request.module.__name__.endswith("test_certify_disk"):
+        return calls
+
+    def check(folder, loads, **kwargs):
+        calls.append(list(loads))
+        return (dict(name="system:disk", result="pass", reason=None,
+                     numbers=dict(file_system=None, cameras=len(loads), need_mb_per_s=10.0, write_mb_per_s=400.0,
+                                  fsync_ms_max=2.0, give_waits=0, give_wait_ms_max=0.0, queue_high_water_s=0.0,
+                                  cameras_supported=2 * len(loads))),
+                dict(kind="ssd", write_mib_s=380))
+
+    monkeypatch.setattr(disk, "disk_row", check)
+    monkeypatch.setattr(disk, "disk_kind", lambda folder: "ssd")
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def no_usb_place_of_the_machine(monkeypatch):
+    """No certify test reads the USB tree of the machine: the place of each camera is unknown. A test gives places
+    itself."""
+    usb = importlib.import_module("skellycam.core.device_detection.usb_connection")
+    monkeypatch.setattr(usb, "usb_place", lambda path: usb.UsbPlace())
+    return usb

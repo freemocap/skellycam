@@ -190,13 +190,16 @@ def test_review2_n5_an_abandon_that_comes_late_stores_no_row(monkeypatch, tmp_pa
 
 
 def test_review2_n9_a_lock_error_that_is_not_a_held_lock(tmp_path):
-    """9.5: only a held lock gives `cameras-busy`; another error of the lock file gives its class name."""
+    """9.5: only a held lock gives `cameras-busy`; another error of the lock file gives `raised` with its class name in
+    the fact `error` (ADR-9BCA), and the evidence reason `raised`."""
     (tmp_path / product(RUN).LOCK_FILE).mkdir()  # a folder where the lock file must be: the open fails
     factory = FakeSourceFactory([good()])
     report = product(RUN).run("quick", devices=factory.device_infos(), source_factory=factory, **paths(tmp_path))
     assert_valid(report)
     reasons = {c["reason"] for c in report["checks"]}
-    assert len(reasons) == 1 and reasons != {"cameras-busy"} and next(iter(reasons)).endswith("Error")
+    assert reasons == {"raised"}, reasons
+    assert all(c["facts"]["error"].endswith("Error") for c in report["checks"])
+    assert "raised" in report["evidence"]["reasons"]
 
 
 def test_review2_n9_a_failed_record_write_leaves_no_temporary_file(tmp_path):

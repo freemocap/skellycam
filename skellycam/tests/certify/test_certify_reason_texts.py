@@ -54,7 +54,8 @@ def test_t_cert_296_each_reason_code_has_a_text_or_the_mark():
     """T-CERT-296, C 5.3, C 5.4: "Codes of skellycam" is the first table with `Code` and `Text for the person`;
     "Common codes" has no such column; each row has the cell count of its header; each code of `REASON_CODES` that
     is not a common code has a text or exactly the mark, also `camera-wedged` and `camera-not-restored`; no common
-    code of C 5.3 has a row there (C 5.3 gives their texts); `<ExceptionClass>` has `did not pass a check`; each
+    code of C 5.3 has a row there (C 5.3 gives their texts); no class name of an exception has a row (format 1.13.0,
+    ADR-9BCA: the common code `raised`); each
     notice code has a row in "Notice codes" whose last cell starts with `Camera <name>`."""
     tables = reason_tables()
     first = next(t for t in tables if {"Code", "Text for the person"} <= set(t[1]))
@@ -69,7 +70,7 @@ def test_t_cert_296_each_reason_code_has_a_text_or_the_mark():
                                                          and texts[c] != NOTE_MARK)]
     assert not missing, missing
     assert not [c for c in COMMON_CODES if c in texts]
-    assert texts["<ExceptionClass>"] == "did not pass a check"
+    assert not [c for c in texts if c.startswith("<")]
     assert texts["camera-wedged"] == "stopped responding; unplug it and plug it in again"
     assert texts["camera-not-restored"] == "a setting was not put back after the check"
     _, header, rows = next(t for t in tables if t[0] == "Notice codes")

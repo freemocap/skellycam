@@ -22,7 +22,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import camera_items, assert_valid
 from skellycam.tests.certify.test_certify import by_name, good, labels, paths, run_with
 
 RUN = importlib.import_module("skellycam.core.certify.run")
@@ -180,7 +180,7 @@ def test_t_cert_265_the_plan(monkeypatch, tmp_path, backend, level):
 def item_and_gate(out):
     model = out.labels[0].rsplit(".", 1)[0]
     gate = {n: (r["result"], r["reason"]) for n, r in out.checks.items() if n.startswith(f"{model}:gate")}
-    return [item["result"] for item in out.report["summary"]], gate
+    return [item["result"] for item in camera_items(out.report)], gate
 
 
 def without_step(out):

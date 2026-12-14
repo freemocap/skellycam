@@ -10,7 +10,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.certify.conftest import RATE_ROW, rate_answer
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import camera_items, assert_valid
 from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, paths, product, run_with
 
 ENCODER = "skellycam.core.camera.capture.encoder"
@@ -82,9 +82,13 @@ def test_t_cert_152_the_row_changes_no_summary_item(monkeypatch, tmp_path, backe
     with capture_app(monkeypatch, [good()]) as app:
         report = run_with(app, tmp_path)
     assert_valid(report)
-    assert [item["result"] for item in report["summary"]] == ["pass"], report["summary"]
+    assert [item["result"] for item in camera_items(report)] == ["pass"], camera_items(report)
     assert not [c for c in report["checks"] if c["name"] != NAME and c["result"] not in ("pass", "record-only")]
-    assert by_name(report)[NAME]["numbers"]["failure"] == ANSWERS[kind]["failure"]
+    row, failure = by_name(report)[NAME], ANSWERS[kind]["failure"]
+    if failure == "RuntimeError":  # ADR-9BCA: the class name is the fact `error`, the reason is `raised`
+        assert row["reason"] == "raised" and row["facts"]["error"] == failure, row
+    else:
+        assert row["numbers"]["failure"] == failure, row
 
 
 def test_t_cert_152_a_cancel_during_the_check(monkeypatch, tmp_path, backend):
@@ -186,7 +190,7 @@ def test_t_cert_175_the_plan_lists_the_rate_rows_in_full(tmp_path, backend, name
     assert [n for n in checks if n.startswith(RATE)] == rate_names()
     assert full["total"] == len(checks)
     assert not [n for n in quick["details"]["checks"] if n.startswith(RATE)]
-    assert product(CATALOG).seconds_estimate("full", 0, 1) == 265 + 25 + 100
+    assert product(CATALOG).seconds_estimate("full", 0, 1) == 265 + 25 + 16 + 35 + 100  # and the encode rate and the disk
 
 
 LATE = dict(RATE_ROW, late_frames=2)
@@ -202,7 +206,7 @@ RATE_ANSWERS = {
 EXPECTED = {  # (result, reason) of @30, @60, :max
     "on-time": [("pass", None), ("pass", None), ("record-only", None)],
     "late": [("pass", None), ("fail", "frames-late"), ("record-only", None)],
-    "raises": [("fail", "RuntimeError"), ("pass", None), ("record-only", None)],
+    "raises": [("fail", "raised"), ("pass", None), ("record-only", None)],  # ADR-9BCA: the class name is a fact
     "open": [("not-run", "no-quick-sync")] * 3,
     "timed-out": [("fail", "timed-out"), ("fail", "timed-out"), ("not-run", "timed-out")],
     "crashed": [("fail", "crashed"), ("fail", "crashed"), ("not-run", "crashed")],
@@ -212,7 +216,8 @@ EXPECTED = {  # (result, reason) of @30, @60, :max
 @pytest.mark.parametrize("kind", list(RATE_ANSWERS))
 def test_t_cert_176_each_answer_gives_its_rate_rows(monkeypatch, tmp_path, backend, kind):
     """T-CERT-176: a full run with no camera, with each answer of the fake rate call for each case. The rows of each
-    case have the results of 3.6.2, the numbers of the fake, no `module`; the report is valid; one call per case."""
+    case have the results of 3.6.2, the numbers of the fake, no `module`; the report is valid; one call per case. The
+    class name of an error and the exit code are facts (format 1.13.0-alpha.3, ADR-9BCA)."""
     calls = []
     rate_fake(monkeypatch, RATE_ANSWERS[kind], calls)
     report = quick_no_camera(tmp_path, "full")
@@ -226,12 +231,15 @@ def test_t_cert_176_each_answer_gives_its_rate_rows(monkeypatch, tmp_path, backe
         assert not [row for row in got if "module" in row], got
         for row, key in zip(got, ("30", "60", "max")):
             if key in answer["rows"]:
-                expected = {k: v for k, v in answer["rows"][key].items() if v is not None or k != "failure"}
+                given = answer["rows"][key]
+                expected = {k: v for k, v in given.items() if k != "failure"}
                 assert row["numbers"] == expected, row
+                assert row.get("facts") == ({"error": given["failure"]} if given.get("failure") else None), row
             elif kind == "open":
-                assert row["numbers"] == {"failure": "RuntimeError"}, row
+                assert "numbers" not in row and row["facts"] == {"error": "RuntimeError"}, row
             else:
-                assert row["numbers"] == {"exit_code": answer["exit_code"]}, row
+                assert "numbers" not in row, row
+                assert row.get("facts") == ({"exit_code": answer["exit_code"]} if answer["exit_code"] else None), row
 
 
 def test_t_cert_177_failed_rate_rows_change_no_summary_item(monkeypatch, tmp_path, backend):
@@ -243,7 +251,7 @@ def test_t_cert_177_failed_rate_rows_change_no_summary_item(monkeypatch, tmp_pat
     assert_valid(report)
     rows = by_name(report)
     assert all(rows[name]["result"] in ("fail", "not-run") for name in rate_names())
-    assert [item["result"] for item in report["summary"]] == ["pass"], report["summary"]
+    assert [item["result"] for item in camera_items(report)] == ["pass"], camera_items(report)
 
 
 def test_t_cert_178_a_cancel_during_the_rate_rows_and_a_refused_run(monkeypatch, tmp_path, backend):

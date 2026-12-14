@@ -269,12 +269,14 @@ class CpuJpegEncoder:
         """Nothing to release: `cv2.imencode` holds no frame and no device."""
 
 
-def _cpu_rate_in_child(fmt, width, height, sender) -> None:
-    """The CPU rate child: each row of `RATE_ROWS` with a new `CpuJpegEncoder`. One message ("ok", {rows,
+def _cpu_rate_in_child(fmt, width, height, keys, sender) -> None:
+    """The CPU rate child: each row of `RATE_ROWS` whose key is in `keys` (None: all), with a new `CpuJpegEncoder`. One message ("ok", {rows,
     open_error}) or ("error", class name). `open_error` is always None: the CPU encoder has no device to open."""
     try:
         frames, rows = _rate_frames(fmt, width, height), {}
         for key, rate, count in RATE_ROWS:
+            if keys is not None and key not in keys:
+                continue
             t0 = time.perf_counter()
             encoder = CpuJpegEncoder(fmt, width, height, quality=QUALITY)
             open_ms = round((time.perf_counter() - t0) * 1e3, 1)
@@ -289,14 +291,15 @@ def _cpu_rate_in_child(fmt, width, height, sender) -> None:
 
 
 def check_jpeg_encode_rate(format: str, width: int, height: int, *, limit_s: float = RATE_LIMIT_S,  # noqa: A002
-                           ignore_ctrl_c: bool = False) -> dict:
-    """The CPU JPEG encode rate of one format and size, in a child with a hard limit (certify.md 3.6.2). The answer
-    has the shape of the answer of `check_quick_sync_rate`. Never raises an `Exception`; opens no camera and writes
+                           ignore_ctrl_c: bool = False, keys=None) -> dict:
+    """The CPU JPEG encode rate of one format and size, in a child with a hard limit (certify.md 3.6.2). `keys`: the
+    keys of `RATE_ROWS` to measure (None: all; quick measures only "30"). The answer has the shape of the answer of
+    `check_quick_sync_rate`. Never raises an `Exception`; opens no camera and writes
     no file."""
     out = dict(failure=None, exit_code=None, open_error=None, rows={})
     try:
         kind, value = capture_bounded.in_child("jpeg encode rate", "the JPEG encode rate process", _cpu_rate_in_child,
-                                               (format, width, height), limit_s=limit_s,
+                                               (format, width, height, None if keys is None else tuple(keys)), limit_s=limit_s,
                                                name="skellycam jpeg encode rate",
                                                ignore_ctrl_c=ignore_ctrl_c)  # certify.md 9.3.1 rule 2
         if kind == "ok":

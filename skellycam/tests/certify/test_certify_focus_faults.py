@@ -160,6 +160,11 @@ def numbers(out, check):
     return out.checks[f"{out.first}:{check}"].get("numbers") or {}
 
 
+def facts(out, check):
+    """The failure facts of a row (format 1.13.0, 5.9)."""
+    return out.checks[f"{out.first}:{check}"].get("facts") or {}
+
+
 def notices(report, code):
     """The camera names of the notices of one code."""
     return [n["values"]["camera"] for n in report.get("notices", []) if n["code"] == code]
@@ -589,9 +594,9 @@ def test_t_cert_272_the_camera_hangs_ends_or_is_removed_at_the_write(monkeypatch
     else:
         reason = "hung" if case == "hang" else "crashed"
         assert result(out, AF) == ("fail", reason)
-        assert numbers(out, AF).get("stage") is not None, numbers(out, AF)  # the failure facts of 3.5.3
+        assert facts(out, AF).get("stage") is not None, facts(out, AF)  # the failure facts of 3.5.3
         if case == "exit":
-            assert numbers(out, AF)["exit_code"] == 3
+            assert facts(out, AF)["exit_code"] == 3
         assert result(out, AUTOFOCUS) == ("not-run", "prior-failure")
         assert focus_sets(out.paths[0]) == []  # the write never passed: no focus call at all, no restore
         if case == "hang":

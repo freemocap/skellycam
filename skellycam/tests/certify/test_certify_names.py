@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.certify.report_rules import assert_valid, markdown_problems
+from skellycam.tests.certify.report_rules import camera_items, assert_valid, markdown_problems
 from skellycam.tests.certify.test_certify import CATALOG, RUN, good, paths, product, run_with
 
 USER, HOST = "someone", "box-42"  # placeholders, not the names of a machine
@@ -372,7 +372,7 @@ def test_t_cert_127_and_216_a_run_gives_no_private_text_to_any_output(monkeypatc
     plan = product(RUN).plan("quick", devices=devices, private_terms=TERMS,
                              **{k: v for k, v in paths(tmp_path).items() if k != "recording_folder"})
     assert [c["name"] for c in plan["details"]["cameras"]] == NAMES
-    assert [i["name"] for i in report["summary"]] == ["Logitech C922", "Camera 1234:5678", "Camera (no USB id)"]
+    assert [i["name"] for i in camera_items(report)] == ["Logitech C922", "Camera 1234:5678", "Camera (no USB id)"]
     modules = {c["module"] for c in report["checks"] + report.get("cleanup", []) if c.get("module")}
     assert modules <= set(NAMES), modules
     for value in (report, plan, messages):

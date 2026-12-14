@@ -1,5 +1,5 @@
 """The caller part of a certify run of skellycam (specs/certify.md 2.1, 2.5, 4.1, 8.3, 9; contract `report-format.md`
-of `skellyspecs`, format 1.13.0-alpha.1): the plan, the progress, the cancel, the time limits, phase G, the local
+of `skellyspecs`, format 1.13.0-alpha.3): the plan, the progress, the cancel, the time limits, phase G, the local
 record and the module report.
 
 The caller imports no `comtypes` and opens no camera. The camera steps (`session.py`) run in a spawn session child
@@ -31,15 +31,28 @@ import psutil
 
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera.capture.source import CaptureRequest, ControlSetting
-from skellycam.core.certify import catalog, children, opencv_rate, source_tree
+from skellycam.core.certify import catalog, children, disk, opencv_rate, source_tree
+from skellycam.core.certify.facts import RAISED, with_facts
+from skellycam.core.certify.facts import REASON as REASON_FORM
 from skellycam.core.certify.session import Stopped, Unit, run_session
+from skellycam.core.device_detection import usb_connection
+
+try:  # 3.5.11 [U Q9 of the new checks]: the log window of skellylogs; an older skellylogs has none, and then the run
+    # writes no window
+    from skellylogs import LogWindow, Scrubber, prune_windows
+except ImportError:  # pragma: no cover - depends on the installed skellylogs
+    LogWindow = Scrubber = prune_windows = None
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = "skellycertify.report/1.13.0-alpha.1"  # 3.6.1, 3.7, 3.9 [skellyspecs ADR-ABF7]
+SCHEMA = "skellycertify.report/1.13.0-alpha.3"  # 3.6.1, 3.7, 3.9 [skellyspecs ADR-ABF7]
+PACKAGE = "skellycam"
+WINDOW_REASONS = ("crashed", "timed-out", "hung", "bad-output")  # 3.5.11: a `not-run` row with a window
 MIB = 1048576  # 3.7: `memory_bytes` in whole MiB (format 1.10.0)
+HELD = 0.99  # 3.7 "USB controller": a camera held its rate in the take of the group at 99 % of its mode rate or more
+CAPACITY_MAX = 8  # 3.7 "USB controller": at most 8 loads in `capacity`
 LEVELS = ("quick", "full")
-QUICK_BUDGET_S = 30.0  # 4.1
+QUICK_BUDGET_S = float(catalog.QUICK_BUDGET_SECONDS)  # 4.1 [new checks Q6]: 30 s and the encode rate rows
 FULL_SESSION_LIMIT_S = 240.0  # 9.3: the limit of a camera block, for the session of this step
 DETECT_LIMIT_S = 20.0  # 9.3
 RECHECK_LIMIT_S = 5.0  # 8.3: after a cancel, at most 5 s for each touched camera
@@ -344,6 +357,46 @@ def _unit_of_plain(item: dict) -> Unit:
     return Unit(**{**item, "device": getattr(importlib.import_module(module), name).model_validate(fields)})
 
 
+def _window(devices):
+    """3.5.11 [U Q9 of the new checks]: a log window of skellylogs (the warnings and above, the last 200 lines) whose
+    scrubber knows the names and the device paths of `devices` (units or detected devices). None when the installed
+    skellylogs has no window."""
+    if LogWindow is None:
+        return None
+    devices = [getattr(d, "device", d) for d in devices or ()]
+    return LogWindow(Scrubber.for_this_system(camera_names=[d.name for d in devices if getattr(d, "name", None)],
+                                              device_paths=[d.path for d in devices if getattr(d, "path", None)]))
+
+
+def _wants_window(row) -> bool:
+    """3.5.11: a check that did not pass writes a window: each `fail`, and a `not-run` of a fault of the run."""
+    return row.get("result") == "fail" or (row.get("result") == "not-run" and row.get("reason") in WINDOW_REASONS)
+
+
+def write_windows(window, rows, child_lines, data_folder, report_id, devices=()) -> list:
+    """3.5.11: one file `<data folder>/certify/logs/<report id>/skellycam/<check>.log` for each check row that did not
+    pass: the lines that the session child sent for that check, then the lines of this process (the window keeps the
+    last 200). Then only the windows of the 5 newest reports stay. Returns the written paths. Never raises: a window
+    is a help for a failure issue, not a part of the result."""
+    if window is None or LogWindow is None:
+        return []
+    written = []
+    try:
+        own = window.lines()
+        for row in rows:
+            if not _wants_window(row):
+                continue
+            one = _window(devices) or LogWindow(window.scrubber)  # scrubbed again with the camera names
+            one.extend(list(child_lines.get(row["name"], [])) + own)
+            path = one.write(data_folder, report_id, PACKAGE, row["name"])
+            if path is not None:
+                written.append(path)
+        prune_windows(data_folder, protect=(report_id,))
+    except Exception as error:  # noqa: BLE001 - 3.5.11: a window never breaks the report
+        logger.warning(f"certify: the log windows were not written: {type(error).__name__}")
+    return written
+
+
 def _config_and_request(camera_id, index, base, **extra) -> tuple:
     """The `CameraConfig` and the `CaptureRequest` of one camera at `base` (width, height, rate)."""
     from skellycam.core.camera.config.camera_config import CameraConfig
@@ -404,10 +457,18 @@ def session_in_child(events, acks, units, work, level, unix, source_factory) -> 
             if not ok:
                 raise Stopped()
 
+        window = _window(units)
+
+        def done(result):  # 3.5.11: the window of the session child goes before the row of a check that did not pass
+            if window is not None and _wants_window(result):
+                events.put(("fact", ("log", (result["name"], window.lines()))))
+            events.put(("done", result))
+
         async def main():
             loop_box["loop"] = asyncio.get_running_loop()
-            await run_session(manager, units, work, level, unix, begin, lambda r: events.put(("done", r)),
-                              lambda kind, value: events.put(("fact", (kind, value))), time.sleep)
+            with window.capture() if window is not None else contextlib.nullcontext():
+                await run_session(manager, units, work, level, unix, begin, done,
+                                  lambda kind, value: events.put(("fact", (kind, value))), time.sleep)
 
         asyncio.run(main())
     except Stopped:
@@ -603,7 +664,10 @@ RESULTS = ("pass", "fail", "not-run", "record-only")  # C 3.4
 _PAIR = lambda item: isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str)  # noqa: E731
 FACTS = {"closing": lambda item: item is None, "touched": lambda item: isinstance(item, list),
          "before": _PAIR, "release": _PAIR, "prior": _PAIR,
-         "focus": lambda item: _PAIR(item) and item[1] == "on"}  # 5.4.1
+         "focus": lambda item: _PAIR(item) and item[1] == "on",  # 5.4.1
+         # 3.4.2: the frame rate of each camera in the group take; 3.5.11: the log window of a check that did not pass
+         "take_fps": lambda item: _PAIR(item) and (item[1] is None or isinstance(item[1], (int, float))),
+         "log": lambda item: _PAIR(item) and isinstance(item[1], list) and all(isinstance(x, str) for x in item[1])}
 
 
 def _well_formed(event, rows) -> bool:
@@ -626,7 +690,7 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
     """Serve the session until its end, a stop of the caller or the end of the time (9.3). A stop cause in a window of
     the auto focus step is held (5.4.1, "The caller"): it applies when the windows are empty and no `begin` was
     refused in them, at `closing` (then the close rule N3), or `FOCUS_RESTORE_LIMIT_S` after the cause."""
-    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}), [])
+    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}, take_fps={}, log={}), [])
     stopped = False
     deadline = [deadline]  # 5.4.1: it grows for each camera of the auto focus step
     held_at = [None]  # the time at which the caller saw a cause in a window
@@ -681,6 +745,8 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
                 out.facts["touched"] += item
             elif name in ("before", "release", "prior"):
                 out.facts[name].setdefault(item[0], item[1])
+            elif name in ("take_fps", "log"):
+                out.facts[name][item[0]] = item[1]
             elif name == "focus":
                 out.windows.discard(item[0])
 
@@ -1279,14 +1345,58 @@ def _quick_sync_rate(rows, stops):
         thread.join(0.05)
     for case, result, cause in list(done):
         if not (result["failure"] == "crashed" and cause is not None):  # 9.3.1 rule 5, as `_quick_sync`
-            rows.update(_rate_rows(case, result))
+            rows.update(_rate_rows(result, catalog.quick_sync_rate_names(case)))
     return stops.cause()
 
 
-def _rate_rows(case, result) -> dict:
-    """3.6.2: the three rows of one case from the answer of `check_quick_sync_rate`."""
+def _jpeg_encode_rate(rows, stops, reporter):
+    """3.6.2 [new checks Q6]: the rows `system:jpeg-encode-rate:...` of the plan. Full has the three rows of each
+    case; quick has only the row `@30` of the two 1080p cases, and its child measures only that row. One bounded call
+    for each case on a thread, as `_quick_sync_rate`. When a case starts, the progress names each of its rows (9.6).
+    Returns the stop."""
+    from skellycam.core.camera.capture import encoder
+
+    cases = []
+    for case in catalog.JPEG_ENCODE_RATE_CASES:
+        names = catalog.jpeg_encode_rate_names(case)
+        keys = tuple(key for (key, _), name in zip(catalog.QUICK_SYNC_RATE_SUFFIXES, names) if name in rows)
+        if keys:
+            cases.append((case, names, keys))
+    done, begun = [], []
+
+    def work():
+        for case, names, keys in cases:
+            if stops.cause() is not None:
+                return
+            begun.append(names)
+            result = encoder.check_jpeg_encode_rate(*case, ignore_ctrl_c=True,  # 9.3.1 rule 2
+                                                    keys=None if len(keys) == len(names) else keys)
+            done.append((names, result, stops.cause()))
+    thread = threading.Thread(target=work, name="certify jpeg encode rate", daemon=True)
+    thread.start()
+    named = 0
+    while stops.cause() is None:
+        alive = thread.is_alive()  # before the names: a case that starts after this is named in the next pass
+        for names in begun[named:]:
+            named += 1
+            for name in names:
+                if name in rows:
+                    reporter.send("running", rows, step=name)
+        if not alive:
+            break
+        thread.join(0.05)
+    for names, result, cause in list(done):
+        if not (result["failure"] == "crashed" and cause is not None):  # 9.3.1 rule 5, as `_quick_sync`
+            rows.update({name: r for name, r in _rate_rows(result, names).items() if name in rows})
+    return stops.cause()
+
+
+def _rate_rows(result, names) -> dict:
+    """3.6.2: the three rows of one case (`names`, in the order of `QUICK_SYNC_RATE_SUFFIXES`) from the answer of
+    `check_quick_sync_rate` or `check_jpeg_encode_rate`. A row that the answer does not have and no failure: the
+    open of Quick Sync raised (the CPU encoder opens no device)."""
     out = {}
-    for (key, _), name in zip(catalog.QUICK_SYNC_RATE_SUFFIXES, catalog.quick_sync_rate_names(case)):
+    for (key, _), name in zip(catalog.QUICK_SYNC_RATE_SUFFIXES, names):
         paced = key != "max"
         numbers = result["rows"].get(key)
         if result["failure"]:  # a hang, a crash or an error of the child call
@@ -1313,18 +1423,19 @@ def _detect_row(devices, seconds):
                              modes_read=all(d.modes_read for d in devices if not d.virtual)))
 
 
-def _host() -> dict:
+def _host(recording_disk=None) -> dict:
+    """3.3 of the format. From 1.13.0 also `os.key` (3.10), `os.distro` (Linux) and `recording_disk`."""
     system = platform.system()
     name = {"Windows": "Windows", "Linux": "Linux", "Darwin": "macOS"}.get(system)
     machine = camera_checks.native_machine().lower()
     arch = camera_checks.ARCHES.get(machine, machine or None)  # the table of `host.os.key`, so the two agree (C 3.10)
     os_info = dict(name=name, release=platform.release() or None, version=platform.version() or None, build=None,
-                   label=None, arch=arch, key=camera_checks.current_platform())  # C 3.10
+                   label=None, arch=arch, key=camera_checks.current_platform(), distro=None)  # C 3.10
     cpu = platform.processor() or None
     if system == "Windows":
         with contextlib.suppress(Exception):
             os_info["build"] = int(platform.version().split(".")[-1])
-            os_info["label"] = f"Windows {camera_checks.current_os_key()}"
+            os_info["label"] = f"Windows {camera_checks.windows_feature_label()}"
         with contextlib.suppress(Exception):
             import winreg
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
@@ -1333,14 +1444,16 @@ def _host() -> dict:
         os_info["label"] = f"macOS {platform.mac_ver()[0]}"
     elif system == "Linux":
         with contextlib.suppress(Exception):
-            os_info["label"] = platform.freedesktop_os_release().get("PRETTY_NAME")
+            release = platform.freedesktop_os_release()
+            os_info["label"] = release.get("PRETTY_NAME")
+            os_info["distro"] = (release.get("ID") or "").lower() or None
         with contextlib.suppress(Exception):
             cpu = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                        if line.startswith("model name"))
     memory = None
     with contextlib.suppress(Exception):
         memory = int(psutil.virtual_memory().total) // MIB * MIB
-    return dict(os=os_info, cpu=dict(name=cpu), memory_bytes=memory)
+    return dict(os=os_info, cpu=dict(name=cpu), memory_bytes=memory, recording_disk=recording_disk)
 
 
 def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=None, abandon=None, devices=None,
@@ -1364,9 +1477,14 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     reporter.send("starting", {})
     stops = _Stops(cancel, abandon)
     limit = budget_s if budget_s is not None else QUICK_BUDGET_S if level == "quick" else FULL_SESSION_LIMIT_S
-    out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None)
+    out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None,
+               items=[], recording_disk=None, places={}, child_log={}, session_exit_code=None)
     work = None
+    report_id = str(uuid.uuid4())  # 3.1 of the format: the `id` of this module report and of its log windows
+    window = _window(())
     with contextlib.ExitStack() as stack:
+        if window is not None:
+            stack.enter_context(window.capture())
         refused = _run_lock(checks_path, stack)
         try:
             if refused is None:
@@ -1380,7 +1498,10 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
                 shutil.rmtree(work, ignore_errors=True)
                 if work.exists():
                     out["cleanup"].append(_row("delete-work-folder", "fail", "not-deleted"))
-    report = _report(level, created, out, backend, skip_git=stops.cause() is not None)
+    report = _report(level, created, out, backend, skip_git=stops.cause() is not None, report_id=report_id)
+    context = out["context"]
+    write_windows(window, report["checks"] + report["cleanup"], out["child_log"], checks_path.parent, report_id,
+                  [c["raw"] for c in context.cameras] if context else ())
     reporter.send("done", out["rows"])
     return report
 
@@ -1427,7 +1548,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     reporter.total = len(rows)  # 3.6.1: also after a failed detection, `done` ends at `total`
     if busy:  # 9.5, 9.7: the run is refused; it opens no camera. No summary item, so no `module` (C 3.4)
         out["rows"] = {name: _row(name, "not-run", refused) for name in rows}
-        out["reasons"].append(refused)
+        out["reasons"].append(refused if REASON_FORM.fullmatch(refused) else RAISED)  # ADR-9BCA: no class name
         return
     detect = detect_row or _detect_row(devices, time.monotonic() - t0)
     if not nothing:
@@ -1448,9 +1569,17 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if catalog.QUICK_SYNC_RATE[0] in rows and stop is None:  # 3.6.2 [U Q1146]: full, each system, also with no camera
         reporter.send("running", rows, step=catalog.QUICK_SYNC_RATE[0])
         stop = _quick_sync_rate(rows, stops)
+    jpeg_names = [name for name in rows if name.startswith(catalog.JPEG_ENCODE_RATE[0].rsplit(":", 2)[0] + ":")]
+    if jpeg_names and stop is None:  # 3.6.2 [new checks Q6]: each level, each system, also with no camera
+        stop = _jpeg_encode_rate(rows, stops, reporter)
+    if catalog.RECORDING_SPACE in rows and stop is None:  # 3.6.11 [new checks Q2]: the kind of the disk only
+        reporter.send("running", rows, step=catalog.RECORDING_SPACE)
+        rows[catalog.RECORDING_SPACE] = disk.recording_space_row(work)
+        out["recording_disk"] = dict(kind=rows[catalog.RECORDING_SPACE]["numbers"]["volume_kind"], write_mib_s=None)
+    out["places"] = _places(context.units)
     units = [Unit(label=c["label"], camera_id=c["raw"].camera_id, index=c["raw"].index, base=c["base"],
                   module=c["module"], device=c["raw"]) for c in context.units]
-    facts = dict(touched=[], before={}, release={}, prior={})
+    facts = dict(touched=[], before={}, release={}, prior={}, take_fps={}, log={})
     if units and stop is None:
         session = (_ThreadSession(manager, units, work, level, unix, sleep) if manager is not None else
                    _ChildSession(units, work, level, unix, source_factory))
@@ -1474,6 +1603,15 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
                                                     mapped={unit.camera_id: unit.label for unit in units},
                                                     release=facts["release"])
         stop = stops.cause()
+    out["child_log"] = facts["log"]
+    if catalog.DISK in rows and stop is None and stops.cause() is None:  # 3.6.11 [new checks Q2]: after the cameras
+        loads = _disk_loads(rows, units)
+        if loads:  # with no camera that held its rate, `_fill` gives `prior-check-failed`
+            reporter.send("running", rows, step=catalog.DISK)
+            rows[catalog.DISK], recording_disk = disk.disk_row(work, loads, stop=lambda: stops.cause() is not None)
+            if recording_disk is not None:
+                out["recording_disk"] = recording_disk
+            stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}
     if driven is not None and stop in ("crashed", "timed-out", "bad-output"):
@@ -1487,6 +1625,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         _computed_rows(rows, context, level, reporter)
     _fill(rows, modules, context, level, stop, facts["prior"], skip=set())
     out["summary"] = _summary(rows, context, level, unix)
+    out["items"] = _usb_controller_items(rows, units, out["places"], facts["take_fps"]) + _codec_items(rows)
     clean = driven is not None and driven.clean
     _phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager, out["cleanup"],
              out["notices"])
@@ -1635,6 +1774,76 @@ def _computed_rows(rows, context, level, reporter):
             rows[gate_row["name"]] = gate_row
 
 
+def _places(cameras) -> dict:
+    """{label: `UsbPlace`} of each camera unit, before the session opens a camera (3.7 "USB controller"). A camera
+    whose place the OS does not give has an empty place."""
+    out = {}
+    for camera in cameras:
+        try:
+            out[camera["label"]] = usb_connection.usb_place(getattr(camera["raw"], "path", None))
+        except Exception:  # noqa: BLE001 - a place is a help for a failure, never a stop of the run
+            out[camera["label"]] = usb_connection.UsbPlace()
+    return out
+
+
+def _disk_loads(rows, units) -> list:
+    """3.6.11 [new checks Q2]: the load of the disk check, one (width, height, rate, JPEG bytes) for each camera
+    whose rate check passed, from the mean JPEG size of its rate row."""
+    loads = []
+    for unit in units:
+        row = rows.get(f"{unit.label}:rate") or {}
+        size = (row.get("numbers") or {}).get("jpeg_kb_mean")
+        if row.get("result") == "pass" and unit.base is not None and size:
+            width, height, rate = unit.base
+            loads.append((width, height, rate, int(size * 1000)))
+    return loads
+
+
+def _mode(base) -> str:
+    width, height, rate = base
+    return f"{width}x{height}@{round(float(rate), 3):g}/MJPG"
+
+
+def _usb_controller_items(rows, units, places, take_fps) -> list:
+    """3.7 "USB controller" [new checks Q5]: one item for each controller with a camera in the take of the group.
+    The load is the take of the group: all the cameras of the controller at their modes. A camera held its rate
+    alone when its rate check passed, and together when its rate in the take is 99 % of its mode rate or more.
+    `pass`: each camera of the controller held its rate together. `fail`: each held its rate alone but not each
+    together, so the controller is the limit. `partial`: each other case, for example a camera that cannot hold its
+    rate alone. One `capacity` entry for each mode in the load, with the count of cameras at that mode."""
+    groups = {}
+    for unit in units:
+        controller = getattr(places.get(unit.label), "controller", None)
+        if controller is not None and unit.base is not None and take_fps.get(unit.label) is not None:
+            groups.setdefault(controller, []).append(unit)
+    items = []
+    for controller, members in groups.items():
+        alone = all((rows.get(f"{u.label}:rate") or {}).get("result") == "pass" for u in members)
+        together = all(take_fps[u.label] >= HELD * u.base[2] for u in members)
+        by_mode = {}
+        for unit in members:
+            by_mode.setdefault(_mode(unit.base), []).append(take_fps[unit.label])
+        capacity = [dict(cameras=len(fps), mode=mode, fps_held=round(max(0.0, min(fps)), 1))
+                    for mode, fps in by_mode.items()][:CAPACITY_MAX]
+        items.append(dict(group="usb-controller", name=catalog.USB_CONTROLLER_NAME, device=controller,
+                          result="pass" if together else "fail" if alone else "partial", capacity=capacity))
+    return items
+
+
+def _codec_items(rows) -> list:
+    """3.7 "Codec" [new checks Q6]: the item of the CPU JPEG encode (`libjpeg-turbo`, on no device), from its paced
+    rows (`@30` and `@60`): `pass` when each judged row passed, `fail` when none passed, else `partial`. No item when
+    no paced row was judged. The Quick Sync encode gives no item yet: its `device` must be a GPU of `host.gpus`, and
+    skellycam does not write `host.gpus`."""
+    names = [name for case in catalog.JPEG_ENCODE_RATE_CASES for name in catalog.jpeg_encode_rate_names(case)[:2]]
+    results = [rows[name]["result"] for name in names if rows.get(name) and rows[name]["result"] in ("pass", "fail")]
+    if not results:
+        return []
+    result = "pass" if all(r == "pass" for r in results) else "fail" if "pass" not in results else "partial"
+    return [dict(group="codec", name="JPEG encode", device=None, codec="jpeg", direction="encode",
+                 implementation=catalog.JPEG_ENCODE_IMPLEMENTATION, result=result)]
+
+
 def _summary(rows, context, level, unix) -> list:
     """One `camera` item for each model (3.4), with the private key `_model` that the record uses."""
     items = []
@@ -1761,7 +1970,13 @@ def evidence_reasons(version, commit, tree_modified, tree_check, reasons) -> lis
     return list(dict.fromkeys(common + list(reasons)))
 
 
-def _report(level, created, out, backend, skip_git=False) -> dict:
+def _place_of(name, places):
+    """The `UsbPlace` of the camera of a check row (`<label>:...` or `release:<label>`), or None."""
+    label = name.split(":", 2)[1] if name.startswith("release:") else name.split(":", 1)[0]
+    return places.get(label)
+
+
+def _report(level, created, out, backend, skip_git=False, report_id=None) -> dict:
     version = _version()
     context = out["context"]
     commit, tree_modified, tree_rule, tree_read, rule_sha256 = build_values(BUILD_INFO, skip_git)  # 3.5.16: outside
@@ -1772,14 +1987,17 @@ def _report(level, created, out, backend, skip_git=False) -> dict:
     if tree_read in ("git", "no-rule"):  # only a read of the commit knows whether it holds a valid rule file
         package["tree_rule"] = rule_sha256
     evidence = evidence_reasons(version, commit, tree_modified, tree_check, out["reasons"])
+    places = out.get("places") or {}
     report = {
         "schema": SCHEMA,
+        "id": report_id or str(uuid.uuid4()),  # 3.1 of the format: the name of the folder of the log windows
         "package": package,
         "kind": level,
         "created_utc": created,
-        "host": _host(),
-        "checks": [r for r in out["rows"].values() if r is not None],
-        "cleanup": out["cleanup"],
+        "host": _host(out.get("recording_disk")),
+        # 3.4, 5.8 rule 9: the failure facts of a `fail` row are in `facts`
+        "checks": [with_facts(r, _place_of(r["name"], places)) for r in out["rows"].values() if r is not None],
+        "cleanup": [with_facts(r, _place_of(r["name"], places)) for r in out["cleanup"]],
         "details": {"backend": backend, "os_key": context.os_key if context else None,
                     "abi": context.abi if context else None,
                     "not_built": catalog.not_built(level, context.unit_specs() if context else [], backend),
@@ -1790,6 +2008,7 @@ def _report(level, created, out, backend, skip_git=False) -> dict:
     if out.get("opencv") is not None:  # 10.8
         report["details"]["opencv"] = out["opencv"]
     summary = [{k: v for k, v in item.items() if not k.startswith("_")} for item in out["summary"]]
+    summary += out.get("items") or []
     if summary:
         report["summary"] = summary
     if out["notices"]:

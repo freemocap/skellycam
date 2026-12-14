@@ -61,9 +61,32 @@ def quick_sync_rate_names(case) -> list:
 
 
 QUICK_SYNC_RATE = tuple(name for case in QUICK_SYNC_RATE_CASES for name in quick_sync_rate_names(case))
+# 3.6.2 [U Q6 of the new checks]: the CPU JPEG encode rate of a camera that sends YUY2 or NV12, the cases of the
+# Quick Sync rate check; quick runs only the two 1080p rows at 30 fps
+JPEG_ENCODE_RATE_CASES = QUICK_SYNC_RATE_CASES
+
+
+def jpeg_encode_rate_names(case) -> list:
+    """The three rows of one case of the CPU JPEG encode rate check, in the order of `QUICK_SYNC_RATE_SUFFIXES`."""
+    fmt, width, height = case
+    return [f"system:jpeg-encode-rate:{fmt}:{width}x{height}{suffix}" for _, suffix in QUICK_SYNC_RATE_SUFFIXES]
+
+
+JPEG_ENCODE_RATE = tuple(name for case in JPEG_ENCODE_RATE_CASES for name in jpeg_encode_rate_names(case))
+JPEG_ENCODE_RATE_QUICK = tuple(jpeg_encode_rate_names(case)[0] for case in JPEG_ENCODE_RATE_CASES
+                               if case[1:] == (1920, 1080))
+JPEG_ENCODE_IMPLEMENTATION = "libjpeg-turbo"  # the codec item of the CPU encode (report-format.md 3.7, "Codec")
+QUICK_SYNC_IMPLEMENTATION = "qsv"
+JPEG_ENCODE_RATE_QUICK_SECONDS = 4  # [new checks Q6]: the two 1080p rows of quick, about 3 s, and the start of the child
+JPEG_ENCODE_RATE_SECONDS = 16  # full: the three rows of the four cases
+QUICK_BUDGET_SECONDS = 30 + JPEG_ENCODE_RATE_QUICK_SECONDS  # 4.1: the budget of quick grows by the encode rate rows
+DISK_SECONDS = 35  # full: `system:disk`, 20 s and 10 s of writes and the set-up
+RECORDING_SPACE = "system:recording-space"
+DISK = "system:disk"
+USB_CONTROLLER_NAME = "USB controller"  # report-format.md 3.7: the `name` of a `usb-controller` item
 TAKE = tuple(f"group:take:{c}" for c in ("finished", "csv-rows", "no-missing", "frame-count", "rate"))
 # with the retry alone of 4.2; the quick checks of 3.6.11 and 3.6.12 (Q822)
-QUICK_NOT_BUILT = ("group:open", "system:recording-space", "system:memory", "system:camera-access", "group:in-step",
+QUICK_NOT_BUILT = ("group:open", "system:memory", "system:camera-access", "group:in-step",
                    "report:rules")
 QUICK_CAMERA_NOT_BUILT = ("records:mkv-opens",)  # 3.6.12 (i), both levels
 SELF_QUICK = ("self:hang-100ms:gap", "self:hang-100ms:hard-end")  # 7: not built in this step
@@ -76,7 +99,7 @@ FULL_CAMERA_NOT_BUILT = (
 CAMERA_NOT_BUILT = {"v4l2": ("usb3-trial",), "avfoundation": ("usb3-trial",)}  # 3.6.13: full, Linux and macOS
 FULL_NOT_BUILT = (
     "group:take-30:finished", "group:take-30:rate", "group:contention",  # Q598: two take rows
-    "system:usb", "system:disk",  # Q612: the benchmark is part of `system:disk`; Q624a, b
+    "system:usb",  # Q624a, b
     "group:cycles", "group:restore-after-kill", "group:take-again", "group:preview-during-take", "system:power",
     "system:timer",  # 3.6.11, 3.6.12
     "self:crash-take:finishes", "self:crash-take:equal-rows", "self:crash-take:others-record",
@@ -102,7 +125,7 @@ UNITLESS = ("ev", "native", "native-data")  # 10.2: the exposure routes with no 
 # Each reason code that this code can give (T-CERT-30); each one is in skellycam/REASON_CODES.md.
 REASON_CODES = (
     "timed-out", "crashed", "bad-output", "hung-at-exit", "cancelled", "not-built", "no-version", "no-commit",
-    "modified-tree", "tree-not-checked", "cameras-busy", "over-budget", "backend-missing", "no-camera", "same-model",
+    "modified-tree", "tree-not-checked", "raised", "cameras-busy", "over-budget", "backend-missing", "no-camera", "same-model",
     "ring-lapped",
     "no-mjpg-mode", "camera-in-use", "hung", "rate-low", "rate-high", "too-dark", "too-bright", "readback-differs",
     "setting-reverted", "no-image-effect", "no-native-jpeg", "jpeg-damaged", "jpeg-size-differs", "mode-not-granted",
@@ -111,6 +134,7 @@ REASON_CODES = (
     "clock-unknown", "sample-after-arrival", "sample-too-early", "sequence-unreliable", "no-sequence", "has-sequence", "frame-gaps",
     "gate-check-failed", "gate-check-not-run", "no-manual-exposure", "prior-failure", "prior-check-failed",
     "camera-wedged", "camera-not-restored", "not-deleted", "no-frame", "no-quick-sync", "frames-late",
+    "disk-slow", "disk-full", "usb-controller-limit",  # `system:disk` and the `usb-controller` item (3.6.2)
     # the product failure codes of unix-capture.md 4.6.3 that a failed open gives as its reason
     "not-found", "no-access", "no-permission", "usb-bandwidth", "no-mode", "below-floor", "open-failed",
     "first-frame-timeout", "not-ready", "control-failed", "device-removed", "stalled",
@@ -256,6 +280,8 @@ def planned_checks(level: str, units: list, backend: str, last=()) -> list:
         out += [(QUICK_SYNC, None), (CAMERA_LINKS, None)]
     if level == "full":  # 3.6.2 [U Q1146]: each system
         out += [(name, None) for name in QUICK_SYNC_RATE]
+    out += [(name, None) for name in (JPEG_ENCODE_RATE if level == "full" else JPEG_ENCODE_RATE_QUICK)]
+    out += [(RECORDING_SPACE, None)]
     for step in ("detect", "open", "ready", "settings"):
         out += [(name, module) for _, module, names in by_unit for name in names[step]]
     if units:
@@ -265,6 +291,8 @@ def planned_checks(level: str, units: list, backend: str, last=()) -> list:
     focus = {lab: (module, names["focus"]) for lab, module, names in by_unit}
     out += [(name, focus[lab][0]) for lab in stepped for name in focus[lab][1]]
     out += [(name, module) for _, module, names in by_unit for name in names["close"]]
+    if level == "full" and units:  # 6.2 [U Q612, Q2 of the new checks]: after the cameras, from their JPEG sizes
+        out += [(DISK, None)]
     out += [(f"{model}:units", module) for model, module in models.items()]
     if level == "full":
         out += [(f"{model}:gate{step}", module) for model, module in models.items()
@@ -310,8 +338,9 @@ def image_effect(luma_m7, luma_m8, exposure_unit) -> tuple:
 def seconds_estimate(level: str, cameras: int, models: int, focus_models: int = 0) -> int:
     """4.7 for quick (0 with no camera to check); 16 for full, with `focus_models` the models with the focus step."""
     if level == "quick":
-        return min(30, -(-(80 + cameras) // 4) + 10) if cameras else 0
-    return 265 + QUICK_SYNC_RATE_SECONDS + 100 * models + FOCUS_SECONDS * focus_models
+        return min(QUICK_BUDGET_SECONDS, -(-(80 + cameras) // 4) + 10 + JPEG_ENCODE_RATE_QUICK_SECONDS) if cameras else 0
+    return (265 + QUICK_SYNC_RATE_SECONDS + JPEG_ENCODE_RATE_SECONDS + DISK_SECONDS + 100 * models
+            + FOCUS_SECONDS * focus_models)
 
 
 # ----- the block of the OpenCV source (10.8) -----

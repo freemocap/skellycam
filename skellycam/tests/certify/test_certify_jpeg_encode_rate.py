@@ -86,3 +86,11 @@ def test_check_jpeg_encode_rate_when_the_child_does_not_start(monkeypatch):
         raise OSError("a fake start error")
     monkeypatch.setattr(encoder.capture_bounded, "in_child", no_start)
     assert REAL_CHECK("YUY2", 64, 48) == dict(failure="OSError", exit_code=None, open_error=None, rows={})
+
+
+@pytest.mark.capture_timing  # a spawned child: slow under load
+def test_check_jpeg_encode_rate_with_keys_measures_only_those_rows():
+    """Quick measures only the row "30" (the two 1080p rows of quick take about 3 s): `keys=("30",)` gives only the
+    row "30"."""
+    result = REAL_CHECK("NV12", 640, 480, keys=("30",))
+    assert result["failure"] is None and set(result["rows"]) == {"30"}, result
