@@ -1,4 +1,4 @@
-"""The rules of a module report of `report-format.md` format 1.13.0-alpha.2 (repository `skellyspecs`) that code can
+"""The rules of a module report of `report-format.md` format 1.13.0-alpha.1 (repository `skellyspecs`) that code can
 check (specs/certify.md T-CERT-03, T-CERT-04, T-CERT-30, T-CERT-67, T-CERT-70). Test code only.
 
 `problems(report)` gives one text for each broken rule; an empty list means that the report obeys each rule
@@ -20,7 +20,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA = "skellycertify.report/1.13.0-alpha.2"
+SCHEMA = "skellycertify.report/1.13.0-alpha.1"
 PROVED = ("git", "record", "manifest")  # C 3.2: the values of `tree_check` that prove a `false`
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 REASON = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")

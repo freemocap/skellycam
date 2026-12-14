@@ -77,8 +77,9 @@ def fake_firmware_text(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_product_text_of_the_model(monkeypatch):
-    """3.1 [ADR-ABF7]: the product text of a model is `null` in each test, so a label is `cam.<backend>.<vid>-<pid>.<n>`
-    and the units of `same_model` are one model. T-CERT-300 to T-CERT-304 give product texts."""
+    """3.1 [skellyspecs ADR-ABF7]: the product text of a model is `null` in each test, so a label is
+    `cam.<backend>.<vid>-<pid>.<n>` and the units of `same_model` are one model. T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322
+    give product texts."""
     catalog = importlib.import_module("skellycam.core.certify.catalog")
     monkeypatch.setattr(catalog, "model_product", lambda device, private_terms=(): None)
 

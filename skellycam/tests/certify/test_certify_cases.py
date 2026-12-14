@@ -46,7 +46,7 @@ def test_t_cert_30_the_product_codes_and_each_reason_of_a_report_are_in_the_list
     product_codes = [c for c in failure_codes.CODES if c != "process-ended"]
     assert not [c for c in product_codes if c not in catalog.REASON_CODES], "a product code is not in REASON_CODES"
     assert not [c for c in (*catalog.REASON_CODES, *catalog.NOTICE_CODES, "crashed") if c not in codes]
-    base = {"schema": "skellycertify.report/1.13.0-alpha.2",
+    base = {"schema": "skellycertify.report/1.13.0-alpha.1",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-25T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "fail", "reason": "timed-out"},

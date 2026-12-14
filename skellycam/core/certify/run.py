@@ -1,6 +1,6 @@
 """The caller part of a certify run of skellycam (specs/certify.md 2.1, 2.5, 4.1, 8.3, 9; contract `report-format.md`
-of `skellycertify`, format 1.13.0-alpha.2): the plan, the progress, the cancel, the time limits, phase G, the local record and
-the module report.
+of `skellyspecs`, format 1.13.0-alpha.1): the plan, the progress, the cancel, the time limits, phase G, the local
+record and the module report.
 
 The caller imports no `comtypes` and opens no camera. The camera steps (`session.py`) run in a spawn session child
 with the product `CameraGroupManager` and its camera processes. A test can give `manager` (the session then runs in
@@ -36,7 +36,7 @@ from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = "skellycertify.report/1.13.0-alpha.2"  # 3.6.1, 3.7, 3.9 [ADR-ABF7]
+SCHEMA = "skellycertify.report/1.13.0-alpha.1"  # 3.6.1, 3.7, 3.9 [skellyspecs ADR-ABF7]
 MIB = 1048576  # 3.7: `memory_bytes` in whole MiB (format 1.10.0)
 LEVELS = ("quick", "full")
 QUICK_BUDGET_S = 30.0  # 4.1
@@ -125,7 +125,7 @@ class _Context:
             key = catalog.device_key(device)
             name = catalog.camera_name(device, terms)
             record_key = key or f"nousb:{device.name}"  # 2.5: the raw display name; the record never leaves the system
-            model = catalog.model_of(unit_label)  # the USB id and the product text [ADR-ABF7]
+            model = catalog.model_of(unit_label)  # the USB id and the product text [skellyspecs ADR-ABF7]
             info = dict(label=unit_label, name=name, device=key, product=product, record_key=record_key, model=model,
                         raw=device,
                         evidence=camera_checks.evidence_state(evidence, key, backend, self.os_key, self.abi,

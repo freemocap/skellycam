@@ -150,13 +150,13 @@ def device_key(device) -> str | None:
 
 
 def product_mark(product: str | None) -> str:
-    """3.1 [ADR-ABF7]: `-<h>`, the first 6 hex digits of the SHA-256 of the UTF-8 of the product text, or "" for
-    `null`. Six hex digits with a hyphen before them are not a serial number by rule 6 of C 6."""
+    """3.1 [skellyspecs ADR-ABF7]: `-<h>`, the first 6 hex digits of the SHA-256 of the UTF-8 of the product text,
+    or "" for `null`. Six hex digits with a hyphen before them are not a serial number by rule 6 of C 6."""
     return f"-{hashlib.sha256(product.encode('utf-8')).hexdigest()[:6]}" if product else ""
 
 
 def model_name(backend: str, vendor_id: int | None, product_id: int | None, product: str | None = None) -> str:
-    """`cam.<backend>.<vid>-<pid>[-<h>]` (3.1): `<h>` marks the product text of the model [ADR-ABF7]."""
+    """`cam.<backend>.<vid>-<pid>[-<h>]` (3.1): `<h>` marks the product text of the model [skellyspecs ADR-ABF7]."""
     ids = "nousb-nousb" if vendor_id is None or product_id is None else f"{vendor_id:04x}-{product_id:04x}"
     return f"cam.{backend}.{ids}{product_mark(product) if vendor_id is not None and product_id is not None else ''}"
 
@@ -172,7 +172,7 @@ def model_of(label_: str) -> str:
 
 def camera_units(devices, backend: str, private_terms) -> list:
     """(label, device, product) of each real camera, `<n>` for each model in the detection order (3.1). The model is
-    the USB id and the product text (`model_product`) [ADR-ABF7]."""
+    the USB id and the product text (`model_product`) [skellyspecs ADR-ABF7]."""
     out, counts = [], {}
     for device in devices:
         if device.virtual:
@@ -495,7 +495,7 @@ RECORD_KEY = ("device", "product", "backend", "os_key", "abi", "level")  # 2.5: 
 def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls, product=None) -> dict:
     row = dict(device=device, backend=backend, os_key=os_key, abi=abi, level=level, item=item, skellycam=version,
                date=date)
-    if product is not None:  # 2.5 [ADR-ABF7]: a row with no `product` has the product `null`
+    if product is not None:  # 2.5 [skellyspecs ADR-ABF7]: a row with no `product` has the product `null`
         row["product"] = product
     if level == "full":
         row["gate"] = gate
@@ -565,8 +565,8 @@ def machine_terms() -> tuple:
 
 
 def known_key(key: str, product: str | None) -> str:
-    """Rule 1 [ADR-ABF7]: the key of the shipped list for a USB id and a product text: `vvvv:pppp|<product>`. A
-    filtered product text never holds `|` (step 3)."""
+    """Rule 1 [skellyspecs ADR-ABF7]: the key of the shipped list for a USB id and a product text:
+    `vvvv:pppp|<product>`. A filtered product text never holds `|` (step 3)."""
     return f"{key}|{product}"
 
 
@@ -580,8 +580,8 @@ def known_entry(key: str | None, product: str | None) -> dict:
 
 @functools.cache
 def known_cameras() -> dict:
-    """Rule 1: `{vvvv:pppp or vvvv:pppp|<product>: {name, usb3_capable}}` of the shipped list (T-CERT-100 checks the file). A missing,
-    damaged or wrongly formed file gives no list, so each camera gets the name of rule 2, 3 or 4, and one log line
+    """Rule 1: `{vvvv:pppp or vvvv:pppp|<product>: {name, usb3_capable}}` of the shipped list (T-CERT-100 checks the
+    file). A missing, damaged or wrongly formed file gives no list, so each camera gets the name of rule 2, 3 or 4, and one log line
     with no path [ADR-51AH]."""
     try:
         cameras = json.loads(KNOWN_CAMERAS.read_text(encoding="utf-8"))["cameras"]
@@ -601,8 +601,9 @@ def firmware_text(device) -> str | None:
 
 
 def model_product(device, private_terms=()) -> str | None:
-    """The product text of the camera model (3.1, 3.4) [ADR-ABF7]: the firmware text after the filter of 9.4, or None
-    with no USB id, for a text with an Apple word (rule 2), for a text that cannot be read and for a refused text."""
+    """The product text of the camera model (3.1, 3.4) [skellyspecs ADR-ABF7]: the firmware text after the filter of
+    9.4, or None with no USB id, for a text with an Apple word (rule 2), for a text that cannot be read and for a
+    refused text."""
     key = device_key(device)
     text = firmware_text(device) if key else None
     if not text or apple_class(text):
@@ -615,7 +616,7 @@ def camera_name(device, private_terms, detection_apple=False) -> str:
     """9.4: the name of a camera in each output of a run and a plan; the first rule that applies, in the order of the
     sources of rule 16 of C 6 [U Q1428]. With `detection_apple` (the OpenCV block, 10.8) rule 2 also tests the name
     of the detection, so a phone with no USB id gets its class before rule 4. Rule 1 takes the entry of the USB id
-    and the product text first [ADR-ABF7]."""
+    and the product text first [skellyspecs ADR-ABF7]."""
     key = device_key(device)
     listed = known_entry(key, model_product(device, private_terms) if key else None).get("name")
     if listed:

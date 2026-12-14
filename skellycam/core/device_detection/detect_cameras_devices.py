@@ -127,7 +127,7 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
         from skellycam.core.camera.capture.camera_checks import mark_devices
         from skellycam.core.certify import catalog
         cameras = detect_media_foundation_cameras(modes=modes, known=known, hold=hold)
-        terms = catalog.machine_terms()  # certify.md 3.1 [ADR-ABF7]: the model is the USB id and the product text
+        terms = catalog.machine_terms()  # certify.md 3.1 [skellyspecs ADR-ABF7]: the model has the product text
         return mark_devices(_add_usb_links(cameras) if modes else cameras,
                             product=lambda device: catalog.model_product(device, terms))
     if backend_id is None:
