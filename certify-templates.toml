@@ -1,0 +1,730 @@
+# The template file of the reason codes of skellycam (failure-text.md of skellyspecs).
+#
+# Each reason code and each notice code of skellycam/REASON_CODES.md has an entry here. The common
+# codes of the contract (report-format.md 5.3) have no entry here. skellyspecs keeps them in
+# common-templates.toml. The `text` of each entry is the cell "Text for the person" of
+# REASON_CODES.md. A code with the cell "A note for the team: no row." has `team_note = true`.
+# The CI job "Certify templates" in .github/workflows/certify-templates.yml runs the checker of
+# skellyspecs on this file. skellycam/tests/certify/test_certify_templates.py compares this file
+# with REASON_CODES.md and specs/certify-checks.yaml.
+#
+# An error with no code of skellycam has the common code `raised` (common-templates.toml of
+# skellyspecs). Its class name is the fact `error`, never a code (format 1.13.0, ADR-9BCA).
+
+format = "skellycertify.templates/1.0.0-alpha.2"
+package = "skellycam"
+names = ["USB controller", "CPU JPEG encode", "Quick Sync JPEG encode"]
+
+[checks]
+# The run (specs/certify.md 3.6.2)
+"detect" = "camera detection"
+"system:quick-sync" = "Intel Quick Sync JPEG"
+"system:camera-links" = "camera USB links"
+"system:quick-sync-rate:<format>:<w>x<h>@30" = "Quick Sync JPEG rate at 30 fps"
+"system:quick-sync-rate:<format>:<w>x<h>@60" = "Quick Sync JPEG rate at 60 fps"
+"system:quick-sync-rate:<format>:<w>x<h>:max" = "Quick Sync JPEG maximum rate"
+"system:jpeg-encode-rate:<format>:<w>x<h>@30" = "CPU JPEG encode rate at 30 fps"
+"system:jpeg-encode-rate:<format>:<w>x<h>@60" = "CPU JPEG encode rate at 60 fps"
+"system:jpeg-encode-rate:<format>:<w>x<h>:max" = "CPU JPEG encode maximum rate"
+# Each camera (3.4, 3.6.2)
+"<label>:detect" = "camera modes"
+"<label>:detect:mjpg-mode" = "MJPG mode"
+"<label>:opens" = "camera open"
+"<label>:rate" = "frame rate"
+"<label>:modes:granted" = "video mode"
+"<label>:modes:granted:<base>" = "video mode at the base mode"
+"<label>:native-jpeg:format" = "JPEG format"
+"<label>:native-jpeg:valid" = "complete JPEG frames"
+"<label>:native-jpeg:not-reencoded" = "own JPEG frames of the camera"
+"<label>:native-jpeg:source-equals-ring" = "JPEG frames in memory"
+"<label>:native-jpeg:size" = "JPEG frame size"
+"<label>:native-jpeg:ring-equals-mkv" = "JPEG frames in the recording"
+"<label>:settings-stick:readback" = "setting read back"
+"<label>:settings-stick:holds" = "setting stays set"
+"<label>:settings-stick:image-effect" = "setting effect on the image"
+"<label>:records:rows-complete" = "complete timing rows"
+"<label>:records:blocks-decode" = "readable recorded frames"
+"<label>:records:gaps-explained" = "gaps in the recording"
+"<label>:clock:base" = "frame time clock"
+"<label>:clock:before-arrival" = "frame time before arrival"
+"<label>:clock:near-arrival" = "frame time near arrival"
+"<label>:sequence" = "frame numbers"
+"<label>:time-gaps" = "frame time gaps"
+"<label>:live-at-close" = "camera live at close"
+"<label>:not-reached" = "checks not reached"
+# The test recording of the group (4.5)
+"group:take:finished" = "test recording finished"
+"group:take:csv-rows" = "timing rows of the test recording"
+"group:take:no-missing" = "no missing frames in the test recording"
+"group:take:frame-count" = "frame count of the test recording"
+"group:take:rate" = "frame rate of the test recording"
+# Each model (3.6.1, 11.3)
+"<model>:units" = "cameras of the model"
+"<model>:gate:opens" = "open result of the model"
+"<model>:gate:mode" = "video mode result of the model"
+"<model>:gate:rate" = "frame rate result of the model"
+"<model>:gate:native-jpeg" = "JPEG result of the model"
+"<model>:gate:timestamps" = "frame time result of the model"
+"<model>:gate:sequence" = "frame number result of the model"
+"<model>:gate:records" = "recording result of the model"
+"<model>:gate:no-hang" = "no hang result of the model"
+"<model>:gate" = "result of the model"
+# Cleanup (8.3)
+"session:exit" = "camera session exit"
+"release:<label>" = "camera release"
+"delete-work-folder" = "test file cleanup"
+"write-record" = "record write"
+# The OpenCV source (10.8)
+"opencv:detect" = "OpenCV camera detection"
+"<label>:opencv-rate:auto" = "OpenCV frame rate with auto exposure"
+"<label>:opencv-rate:sweep" = "OpenCV frame rate sweep"
+"<label>:opencv-rate:chosen" = "OpenCV frame rate at the chosen exposure"
+"<label>:opencv-controls" = "OpenCV camera settings"
+# Checks that are not built yet
+"group:open" = "cameras open together"
+"system:recording-space" = "free recording space"
+"system:memory" = "free memory"
+"system:camera-access" = "camera access"
+"group:in-step" = "cameras in step"
+"report:rules" = "report rules"
+"<label>:records:mkv-opens" = "MKV file opens"
+"<label>:firmware-text" = "firmware text"
+"self:hang-100ms:gap" = "gap at a fake camera hang"
+"self:hang-100ms:hard-end" = "hard end at a fake camera hang"
+"<label>:identity:stable" = "stable camera identity"
+"<label>:identity:unique" = "unique camera identity"
+"<label>:controls" = "camera settings"
+"<label>:controls:exposure-scale" = "exposure scale"
+"<label>:exposure:<base>" = "exposure at the base mode"
+"<label>:exposure:<base>:readback" = "exposure read back at the base mode"
+"<label>:exposure:<w>x<h>@60" = "exposure at 60 fps"
+"<label>:settings-stick:each-open" = "settings at each open"
+"<label>:auto-exposure:searched:<base>" = "SkellyCam Auto at the base mode"
+"<label>:auto-exposure:searched:<w>x<h>@60" = "SkellyCam Auto at 60 fps"
+"<label>:auto-exposure:holds-rate:<base>" = "frame rate with SkellyCam Auto at the base mode"
+"<label>:auto-exposure:holds-rate:<mode>" = "frame rate with SkellyCam Auto at each mode"
+"<label>:auto-exposure:holds-rate:<w>x<h>@60" = "frame rate with SkellyCam Auto at 60 fps"
+"<label>:control:gain" = "gain setting"
+"<label>:control:focus" = "focus setting"
+"<label>:auto-off:ae" = "auto exposure off"
+"<label>:auto-off:af" = "auto focus off"
+"<label>:control:autofocus" = "auto focus on again"
+"<label>:auto-off:ae-stays" = "auto exposure stays off"
+"<label>:group-open" = "open with the other cameras"
+"<label>:timestamps" = "frame times"
+"<label>:in-use" = "camera in use"
+"<label>:in-use:other-program" = "camera in use by another program"
+"<label>:in-use-mid-take" = "camera taken during a recording"
+"<label>:control-read:gaps" = "frame gaps during a setting read"
+"<label>:cycles" = "open and close cycles"
+"<label>:bursts" = "frame bursts"
+"<label>:rate:<mode>" = "frame rate at each mode"
+"<label>:rate:<largest>" = "frame rate at the largest mode"
+"<label>:rate:<w>x<h>@60" = "frame rate at 60 fps"
+"<label>:modes:granted:<mode>" = "video mode at each mode"
+"<label>:modes:granted:<largest>" = "video mode at the largest mode"
+"<label>:modes:granted:<w>x<h>@60" = "video mode at 60 fps"
+"<label>:usb3-trial" = "USB 3 trial"
+"group:take-30:finished" = "30 second recording finished"
+"group:take-30:rate" = "frame rate of the 30 second recording"
+"group:take-60:finished" = "60 second recording finished"
+"group:take-60:rate" = "frame rate of the 60 second recording"
+"group:take-300:finished" = "300 second recording finished"
+"group:take-300:rate" = "frame rate of the 300 second recording"
+"group:contention" = "cameras together on one USB controller"
+"group:cycles" = "group open and close cycles"
+"group:restore-after-kill" = "cameras after a forced stop"
+"group:take-again" = "second recording"
+"group:preview-during-take" = "preview during a recording"
+"system:usb" = "USB controllers"
+"system:disk" = "recording disk speed"
+"system:power" = "power plan"
+"system:timer" = "system timer"
+"system:camera-apps" = "other camera apps"
+"system:kernel" = "kernel version"
+"system:video-effects" = "video effects"
+"pipeline:gate" = "pipeline result"
+"self:crash-take:finishes" = "recording after a camera crash"
+"self:crash-take:equal-rows" = "timing rows after a camera crash"
+"self:crash-take:others-record" = "other cameras after a camera crash"
+"self:server-gone:ends" = "end after the server stops"
+"self:server-gone:files-finished" = "files after the server stops"
+"self:server-gone:source-closed" = "camera close after the server stops"
+"self:stall:take-error" = "recording error at a camera stall"
+"self:stall:others-finished" = "other cameras at a camera stall"
+"self:stall:stalled-failed" = "stalled camera result"
+"self:stall:no-healthy-dead" = "healthy cameras at a camera stall"
+"self:idle-cpu" = "idle CPU use"
+"self:ring:torn" = "torn frames in memory"
+"self:ring:lapped" = "frame memory overrun"
+"self:scale-3" = "three fake cameras"
+"self:scale-12" = "twelve fake cameras"
+"probe:camera-holders" = "programs that hold a camera"
+"probe:<model>:hog-mode" = "exclusive camera mode"
+"probe:<model>:<approach>" = "camera access method"
+"probe:<model>:<approach>:<control>" = "camera setting through an access method"
+"probe:<model>:<approach>:take" = "recording through an access method"
+"probe:<model>:v4l2-io-modes" = "V4L2 input and output modes"
+"probe:<model>:v4l2-mmap-count" = "V4L2 buffer count"
+"probe:<model>:v4l2-userptr" = "V4L2 user buffers"
+"probe:<model>:v4l2-time-sources" = "V4L2 time sources"
+
+# ---------------------------------------------------------------------------------------------
+# The codes of the table "Codes of skellycam", in the order of REASON_CODES.md
+
+[codes.backend-missing]
+meaning = "The capture backend is not on this system."
+results = ["fail"]
+text = "the camera system of this computer is missing"
+summary = "The capture backend of {package} is missing on {os_name}. No camera check can run."
+affects.all = "This failure occurs on each computer with {os_name} that has no capture backend."
+fix.none = "Install the media features of the operating system. Then run the check again."
+
+[codes.no-camera]
+meaning = "The run found no real camera. The camera part of the report reads \"not checked\"."
+results = ["not-run"]
+text = "no camera was found"
+
+[codes.same-model]
+meaning = "Another camera of the same model had these checks in this run."
+results = ["not-run"]
+team_note = true
+
+[codes.ring-lapped]
+meaning = "The frame ring no longer held the frames that the check compares."
+results = ["not-run"]
+text = "frames were lost before the check compared them"
+
+[codes.no-mjpg-mode]
+meaning = "The camera has no MJPG mode at 30 fps or more."
+results = ["fail", "not-run"]
+text = "does not send MJPG video at 30 fps or more"
+summary = "{item_name} does not send MJPG video at 30 fps or more on {os_name}. {package} cannot record from it."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Use a camera that sends MJPG video at 30 fps or more."
+
+[codes.camera-in-use]
+meaning = "Another program holds the camera."
+results = ["not-run"]
+text = "another program is using the camera"
+
+[codes.hung]
+meaning = "A bounded call of the camera did not return. The camera process ended hard."
+results = ["fail"]
+text = "stopped responding"
+summary = "{item_name} stops responding during the {check_text} check on {os_name}. The camera process of {package} ends."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Unplug the camera and plug it in again. No other workaround is known."
+
+[codes.rate-low]
+meaning = "The frame rate is more than 3 % below the mode rate. Try more light."
+results = ["fail"]
+text = "sends too few frames per second; try more light"
+summary = "{item_name} sends fewer frames per second than its video mode on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Add more light to the scene. In low light, the camera can use a long exposure that lowers the frame rate."
+
+[codes.rate-high]
+meaning = "The frame rate is more than 3 % above the mode rate."
+results = ["fail"]
+text = "sends too many frames per second"
+summary = "{item_name} sends more frames per second than its video mode on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.too-dark]
+meaning = "The frame is too dark to judge the check."
+results = ["not-run"]
+text = "the image was too dark to check"
+
+[codes.too-bright]
+meaning = "The frame is too bright to judge the check."
+results = ["not-run"]
+text = "the image was too bright to check"
+
+[codes.no-frame]
+meaning = "The check got no frame to measure its brightness, so it cannot judge."
+results = ["not-run"]
+text = "no frames from the camera"
+
+[codes.readback-differs]
+meaning = "A set value reads back as a different value."
+results = ["fail"]
+text = "does not keep a setting that was set"
+summary = "{item_name} does not keep a setting that {package} sets on {os_name}. The value that it reads back is different."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.setting-reverted]
+meaning = "A set value changed back to another value later."
+results = ["fail"]
+text = "changed a setting back by itself"
+summary = "{item_name} changes a setting back by itself on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.no-image-effect]
+meaning = "The image did not change as the set value requires."
+results = ["fail"]
+text = "a setting did not change the image"
+summary = "A setting of {item_name} does not change the image on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.no-native-jpeg]
+meaning = "The frames are not the own JPEG frames of the camera, or skellycam encoded the frames."
+results = ["fail"]
+team_note = true
+summary = "{item_name} does not send its own JPEG frames on {os_name}. {package} encodes the frames itself."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.jpeg-damaged]
+meaning = "A frame is not a complete JPEG, or its bytes differ from the bytes of the same frame in another place."
+results = ["fail"]
+text = "sends damaged JPEG frames"
+summary = "{item_name} sends damaged JPEG frames on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Try another USB port or another USB cable. No other workaround is known."
+
+[codes.jpeg-size-differs]
+meaning = "The JPEG size of a frame is not the size of the mode."
+results = ["fail"]
+text = "sends frames of the wrong size"
+summary = "{item_name} sends JPEG frames that are not the size of its video mode on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.mode-not-granted]
+meaning = "The granted format, size or rate is not the requested one."
+results = ["fail"]
+text = "did not give the video format that was asked for"
+summary = "{item_name} does not give the video format that {package} asks for on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.take-not-finished]
+meaning = "The take did not start, or its manifest is not `finished`."
+results = ["fail"]
+text = "the test recording did not finish"
+summary = "The test recording of {package} does not finish on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.take-error]
+meaning = "The manifest of the take holds a `take_error`."
+results = ["fail"]
+text = "the test recording had an error"
+summary = "The test recording of {package} has an error on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.rows-differ]
+meaning = "A timing sidecar does not have the frame count of the take as its row count."
+results = ["fail"]
+text = "the timing data of the test recording does not match its frames"
+summary = "The timing data of the test recording does not match its frames on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.missing-rows]
+meaning = "A camera has a `missing` row, or the take has a `camera_dead` or `camera_file_short` warning."
+results = ["fail"]
+text = "frames are missing from the test recording"
+summary = "Frames are missing from the test recording on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.gaps-unexplained]
+meaning = "The gaps of the source frame numbers are not equal to the replaced frames of the camera."
+results = ["fail"]
+text = "the test recording has gaps that cannot be explained"
+summary = "The test recording of {item_name} has gaps that the replaced frames do not explain on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.group-rate-off]
+meaning = "The frame rate of the take is more than 1 % from the mode rate."
+results = ["fail"]
+text = "the frame rate of the test recording is wrong"
+summary = "The frame rate of the test recording is more than 1 % from the mode rate on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "Add more light to the scene, or connect fewer cameras to one USB controller."
+
+[codes.too-few-frames]
+meaning = "The take has fewer than 80 % of the frames of 3 seconds at the mode rate."
+results = ["fail"]
+text = "the test recording has too few frames"
+summary = "The test recording has fewer than 80 % of the frames that it must have on {os_name}."
+affects.all = "This failure occurs with the cameras of this run on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.frame-not-decodable]
+meaning = "A block of the camera file does not decode."
+results = ["fail"]
+text = "the test recording has frames that cannot be read"
+summary = "The test recording of {item_name} has frames that cannot be read on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.fat-disk]
+meaning = "The recording folder is on a FAT file system, which limits the file size, so the take cannot start."
+results = ["fail"]
+text = "the recording folder is on a FAT disk that cannot store files over 2 GB"
+summary = "The recording folder is on a FAT disk on {os_name}. A FAT disk cannot store large recording files."
+affects.all = "This failure occurs with each recording folder on a FAT disk."
+fix.none = "Choose a recording folder on an NTFS, APFS or ext4 disk. Then run the check again."
+
+[codes.disk-stall]
+meaning = "A write of the take stopped for longer than the stall limit."
+results = ["fail"]
+text = "writing the test recording stalled"
+summary = "A write of the test recording stops for longer than the stall limit on {os_name}."
+affects.all = "This failure occurs with the disk of the recording folder on {os_name}."
+fix.none = "Choose a recording folder on a faster internal disk. Then run the check again."
+
+[codes.disk-slow]
+meaning = "The recorder did not write the test take fast enough: a write waited longer than the limit."
+results = ["fail"]
+text = "the disk was too slow for the test recording"
+summary = "The disk of the recording folder is too slow for the test recording on {os_name}. A write waits longer than the limit."
+affects.all = "This failure occurs with the disk of the recording folder on {os_name}."
+fix.none = "Choose a recording folder on a faster internal disk. Then run the check again."
+
+[codes.disk-full]
+meaning = "The disk of the recording folder had less free space than two times the bytes of the disk check, so the check did not write."
+results = ["not-run"]
+text = "the disk of the recording folder is too full for the disk check"
+
+[codes.write-error]
+meaning = "A write of the take failed."
+results = ["fail"]
+text = "writing the test recording failed"
+summary = "A write of the test recording fails on {os_name}."
+affects.all = "This failure occurs with the disk of the recording folder on {os_name}."
+fix.none = "Make sure that the disk of the recording folder has free space. Then run the check again."
+
+[codes.clock-base-differs]
+meaning = "The time of a frame is not on the clock of its arrival time."
+results = ["fail"]
+text = "its frame times use a different clock"
+summary = "The frame times of {item_name} do not use the clock of the arrival times on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.clock-unknown]
+meaning = "The source cannot tell the clock of its frame times, so the check of the clock base cannot run."
+results = ["not-run"]
+text = "the clock of its frame times is not known"
+
+[codes.sample-after-arrival]
+meaning = "A sample time is later than its arrival time."
+results = ["fail"]
+text = "its frame times are later than the arrival times"
+summary = "The frame times of {item_name} are later than the arrival times on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.sample-too-early]
+meaning = "The 95th percentile of the sample time minus the arrival time is more than 200 ms from zero."
+results = ["fail"]
+text = "its frame times are too far from the arrival times"
+summary = "The frame times of {item_name} are too far from the arrival times on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.sequence-unreliable]
+meaning = "A long interval between two frames has no gap of the sequence number."
+results = ["fail"]
+text = "its frame numbers do not show the dropped frames"
+summary = "The frame numbers of {item_name} do not show the dropped frames on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.no-sequence]
+meaning = "The source gives no sequence number, so `time-gaps` judges the gaps."
+results = ["not-run"]
+team_note = true
+
+[codes.has-sequence]
+meaning = "The source gives a sequence number, so `sequence` judges the gaps."
+results = ["not-run"]
+text = "sends frame numbers"
+
+[codes.frame-gaps]
+meaning = "The count of long intervals between arrivals went up during the take."
+results = ["fail"]
+text = "dropped frames during the test recording"
+summary = "{item_name} drops frames during the test recording on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Try another USB port, or connect fewer cameras to one USB controller."
+
+[codes.gate-check-failed]
+meaning = "A check that the roll-up check requires is `fail`."
+results = ["fail"]
+text = "a required check failed"
+summary = "A check that the {check_text} check requires fails for {item_name} on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Look at the failure of the required check. It gives the cause."
+
+[codes.gate-check-not-run]
+meaning = "A check that the roll-up check requires is `not-run`."
+results = ["not-run"]
+text = "a required check did not run"
+
+[codes.no-manual-exposure]
+meaning = "The camera has no manual exposure, so skellycam cannot set its exposure."
+results = ["not-run"]
+text = "has no manual exposure"
+
+[codes.prior-failure]
+meaning = "The camera hung, crashed or was removed earlier in the run, so certify does not open it again."
+results = ["not-run"]
+text = "failed earlier in the check, so it was not opened again"
+
+[codes.prior-check-failed]
+meaning = "A check that this check needs did not pass."
+results = ["not-run"]
+text = "an earlier check of this camera did not pass"
+
+[codes.not-deleted]
+meaning = "The work folder of the run was not deleted."
+results = ["fail"]
+text = "the test files were not deleted"
+summary = "{package} does not delete the test files of the run on {os_name}."
+affects.all = "This failure occurs on {os_name}."
+fix.none = "No workaround is known. The test files use some disk space, but they do no other harm."
+
+[codes.not-found]
+meaning = "The camera was gone at the open."
+results = ["fail"]
+text = "was not found when it was opened"
+summary = "{item_name} is not found when {package} opens it on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Make sure that the camera is connected. Then run the check again."
+
+[codes.no-access]
+meaning = "The process has no access to the camera."
+results = ["fail"]
+text = "FreeMoCap has no access to the camera"
+summary = "{package} has no access to {item_name} on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Give your user account access to the video devices. Then run the check again."
+
+[codes.no-permission]
+meaning = "The application has no camera permission."
+results = ["fail"]
+text = "FreeMoCap has no camera permission"
+summary = "{package} has no camera permission on {os_name}."
+affects.all = "This failure occurs on {os_name}."
+fix.none = "Give FreeMoCap the camera permission in the privacy settings. Then run the check again."
+
+[codes.usb-bandwidth]
+meaning = "The USB controller refused the stream for bandwidth."
+results = ["fail"]
+text = "the USB port does not have enough bandwidth; try another USB port"
+summary = "The USB controller does not have enough bandwidth for {item_name} on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Connect the camera to another USB port, or connect fewer cameras to one USB controller."
+
+[codes.no-mode]
+meaning = "The camera does not declare this mode."
+results = ["fail"]
+text = "does not have the video mode that was asked for"
+summary = "{item_name} does not have the video mode that {package} asks for on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.below-floor]
+meaning = "The nearest mode is below 30 fps, or the size is below 640 wide or 360 high."
+results = ["fail"]
+text = "has no mode of 30 fps or more at 640 x 360 or larger"
+summary = "{item_name} has no mode of 30 fps or more at 640 x 360 or larger."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Use a camera with a mode of 30 fps or more at 640 x 360 or larger."
+
+[codes.open-failed]
+meaning = "The open failed for another cause."
+results = ["fail"]
+text = "did not open"
+summary = "{item_name} does not open on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Unplug the camera and plug it in again. Then run the check again."
+
+[codes.first-frame-timeout]
+meaning = "No first frame came in 5 seconds."
+results = ["fail"]
+text = "sent no image within 5 seconds"
+summary = "{item_name} sends no image within 5 seconds after it opens on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.not-ready]
+meaning = "The camera was not ready in 15 seconds."
+results = ["fail"]
+text = "was not ready within 15 seconds"
+summary = "{item_name} is not ready within 15 seconds after it opens on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.control-failed]
+meaning = "A set call of a control failed."
+results = ["fail"]
+text = "a camera setting did not change"
+summary = "A camera setting of {item_name} does not change on {os_name}. The set call fails."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.device-removed]
+meaning = "The camera was removed."
+results = ["fail"]
+text = "was unplugged during the check"
+summary = "{item_name} disconnects during the {check_text} check on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Make sure that the cable is tightly attached. Try another USB port or another cable."
+
+[codes.stalled]
+meaning = "The camera gave no frame for 2 seconds."
+results = ["fail"]
+text = "stopped sending images"
+summary = "{item_name} stops sending images during the {check_text} check on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Unplug the camera and plug it in again. No other workaround is known."
+
+[codes.previous-process-alive]
+meaning = "An earlier camera process still holds the camera."
+results = ["fail"]
+text = "an earlier camera process still holds the camera"
+summary = "An earlier camera process of {package} still holds {item_name} on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Close FreeMoCap and SkellyCam. Then run the check again. If the failure stays, restart the computer."
+
+[codes.start-method-fork]
+meaning = "The start method of the process is `fork`, so skellycam did not start the camera process."
+results = ["fail"]
+text = "the camera process did not start"
+summary = "The camera process of {package} does not start on {os_name}, because the start method is fork."
+affects.all = "This failure occurs with each host program that uses the start method fork."
+fix.none = "The host program must set the start method spawn before it starts a process."
+
+[codes.stream-error]
+meaning = "The stream gave an error."
+results = ["fail"]
+text = "the video stream gave an error"
+summary = "The video stream of {item_name} gives an error on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.format-changed]
+meaning = "The format changed during the stream."
+results = ["fail"]
+text = "the video format changed during the check"
+summary = "The video format of {item_name} changes during the {check_text} check on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.no-jpeg]
+meaning = "The Quick Sync check gave no JPEG (`numbers.failure` of `system:quick-sync`)."
+results = ["fail", "not-run"]
+text = "Intel Quick Sync gave no JPEG"
+summary = "Intel Quick Sync gives no JPEG on {os_name}. {package} uses the CPU JPEG encoder."
+affects.all = "This failure occurs with all drivers seen so far."
+affects.drivers = "This failure occurs with {failing_drivers}. It does not occur with {passing_drivers}."
+fix.driver = "Use {newest_passing_driver} until a release with a fix is available."
+fix.none = "No workaround is known. {package} uses the CPU JPEG encoder."
+
+[codes.no-quick-sync]
+meaning = "The Quick Sync JPEG encoder does not open on this system, so its rate rows cannot run."
+results = ["not-run"]
+team_note = true
+
+[codes.frames-late]
+meaning = "Too many frames came out of the JPEG encoder (Quick Sync or the CPU) later than two frame periods after they were due, or never."
+results = ["fail"]
+text = "JPEG encoding was too slow"
+summary = "{item_name} encodes JPEG frames too slowly for the {check_text} check on {os_name}."
+affects.all = "This failure occurs with all drivers seen so far."
+affects.drivers = "This failure occurs with {failing_drivers}. It does not occur with {passing_drivers}."
+fix.driver = "Use {newest_passing_driver} until a release with a fix is available."
+fix.none = "Use fewer cameras, or a lower frame rate, on this computer."
+
+[codes.auto-not-off]
+meaning = "The camera still reads auto focus on after SkellyCam turned it off."
+results = ["fail"]
+text = "auto focus did not turn off"
+summary = "{item_name} keeps auto focus on after {package} turns it off on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "No workaround is known. Wait for a release with a fix."
+
+[codes.control-absent]
+meaning = "The camera has no such control."
+results = ["not-run"]
+text = "does not have this control"
+
+[codes.no-auto-focus]
+meaning = "The camera has no auto focus that SkellyCam can turn on again."
+results = ["not-run"]
+team_note = true
+
+[codes.auto-off-as-found]
+meaning = "The camera had auto focus off now or at the first open of the run, so the auto focus step wrote nothing."
+results = ["not-run"]
+team_note = true
+
+[codes.focus-not-settable]
+meaning = "The capture source of the camera does not set focus."
+results = ["not-run"]
+text = "focus cannot be set"
+
+[codes.no-focus-value]
+meaning = "The camera gave no focus value to write."
+results = ["not-run"]
+text = "gave no focus value"
+
+[codes.too-little-detail]
+meaning = "The image with auto focus on has too little detail to show a blur."
+results = ["not-run"]
+text = "the image has too little detail to check focus"
+
+[codes.focus-step-stopped]
+meaning = "The auto focus step stopped at an earlier camera after a fault there."
+results = ["not-run"]
+text = "the focus check stopped at an earlier camera"
+
+[codes.focus-before-unknown]
+meaning = "The run has no known state of focus from before the run, so the close cannot put focus back."
+results = ["not-run"]
+team_note = true
+
+[codes.camera-wedged]
+meaning = "The camera hung, its process ended, or its open after the run failed (cleanup row and notice)."
+results = ["fail", "notice"]
+text = "stopped responding; unplug it and plug it in again"
+summary = "{item_name} stops responding after the checks of {package} on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Unplug the camera and plug it in again."
+
+[codes.camera-not-restored]
+meaning = "A setting of the camera is not as it was before the run (cleanup row and notice)."
+results = ["fail", "notice"]
+text = "a setting was not put back after the check"
+summary = "A setting of {item_name} is not put back after the checks on {os_name}."
+affects.all = "This failure occurs with {item_name} on {os_name}."
+fix.none = "Open the camera in SkellyCam and set the setting again."
+
+[codes.usb-controller-limit]
+meaning = "The cameras held their rate alone but not together on one USB host controller."
+results = ["fail"]
+text = "the cameras keep their frame rate alone but not together on one USB controller"
+summary = "The cameras on {controller_name} keep their frame rate alone but not together on {os_name}."
+affects.all = "This failure occurs with the cameras on {controller_name}."
+fix.none = "Connect some cameras to another USB controller, or use fewer cameras on {controller_name}."
+
+# ---------------------------------------------------------------------------------------------
+# The codes of the table "Notice codes" that the table "Codes of skellycam" does not have.
+# The `text` is the cell with no "Camera <name>: " at the start, because a text cannot hold "<".
+
+[codes.camera-focus-off]
+meaning = "The auto focus step turned auto focus off, and nothing shows that it is on again."
+results = ["notice"]
+text = "auto focus is still off after the run. Open it in SkellyCam and press Auto in the Focus row, or unplug it and plug it in again."
