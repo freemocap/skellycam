@@ -19,7 +19,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Q1362: a later lane writes the missing sentences of the entries that the absorb documents nearly state, then
     absorbs them.
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
-  skellycam in stage 1a. The skellyspecs session makes it name only skellysync.
+  skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
+  (Q1511). This item is open until the change lands.
 - **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md), `specs/frame-ring.md`).
   - The BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on 2026-11-19
     that the reader does not change in phase 2. A read into a reader buffer waits for the first BGR consumer.
@@ -75,7 +76,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Format 1.11.0 (spec 3.7, [ADR-TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md)): not built:
     `package.dependencies`. Not checked: C 5.6 and C 5.8
     for each check. The owner decides.
-  - FreeMoCap and the skellycertify contract must learn `opencv_checks`
+  - The skellycertify contract must learn `opencv_checks`. Its owner has the request, and the request is open (Q1511).
+    FreeMoCap gives the argument now (freemocap ADR-Z7EQ)
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).
 - **Camera names of 9.4** ([ADR-4P4M](entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
   [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)). Open: the record-only check
@@ -138,8 +140,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Shutdown and UI messages** ([ADR-9V4Y](entries/9V4Y-decisions-of-the-user-on-the-shutdown-lane-q924-to-q928.md)):
   the user tries the two boxes of `recorder.md` 9.2 by hand. Q926, another lane: in skellylogs,
   `_cleanup_log_queue` cancels the join of the log queue in place of the join (a branch there; no push without a
-  yes). The start with no output limit (`recorder.md` 9.3, ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows
-  app (Q975). Q990 (ADR-XJA8), test first: a second close of one camera group does nothing (today `ValueError`).
+  yes). The request is not sent to skellylogs yet (Q1511). The start with no output limit (`recorder.md` 9.3,
+  ADR-YR3G, ADR-D6YZ): the user tries the packaged Windows app (Q975). Q990 (ADR-XJA8), test first: a second close of one camera group does nothing (today `ValueError`).
 - **Docs** (Q951, [ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 10): `preview-4b.md` 5.9
   states the work of Q951.
   `docs/core/generic-usb-cameras.mdx` and the technical pages of skellycam-docs still describe OpenCV; Media
@@ -163,10 +165,10 @@ task. Delete an item when its work is done. The PR that closes an item records t
   Open: item 6 (`capture-timings.md` 7) and `rotationCwDeg` (`player.md` 8.3).
 - **The player module for FreeMoCap** ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)):
   code steps 1 and 2, then Q1443 and Q1450 after the push; `player.md` 4.5 states them.
-- **Answers of 2026-12-09** ([ADR-6KDS](entries/6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md)).
-  - Before the push (Q1475, Q1476): one run of the certify focus step on real cameras, one at a time, each Kiyo Pro
-    last; the user can be away. At a wedge: log it, stop the hardware runs, tell the user.
-  - After the push: one docs lane for eight stale spec sentences (Q1488).
+- **Answers of 2026-12-10** ([ADR-M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)).
+  - Q1504: the focus step of certify `full` made no write on the C930e (sharpness 70, floor 100). When the user is at
+    the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
+  - Other lanes do Q1500 to Q1502, Q1505, Q1507 and Q1508. The merge of a lane deletes its numbers here.
   - After the end-to-end test of the user, minor (Q1485): a host setting for the folder of the camera restore store.
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).
