@@ -134,9 +134,11 @@
     transform 120ms ease,
     background-color 120ms ease;
 
-  will-change: transform;
+  /* No permanent will-change: it forces a standing GPU layer for every checkbox
+     mark (many in the camera config tree). The toggle transition is rare, so let
+     the browser promote on demand instead. */
 
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 
 /* Checked */
@@ -147,6 +149,13 @@
 /* Streaming checked */
 .checkbox input.streaming[type="checkbox"]:checked::before {
   background: var(--color-success);
+}
+
+/* Partly on: a bar instead of the square */
+.checkbox input[type="checkbox"]:indeterminate::before {
+  width: 8px;
+  height: 2px;
+  transform: translate(-50%, -50%) scale(1);
 }
 
 /* =========================================

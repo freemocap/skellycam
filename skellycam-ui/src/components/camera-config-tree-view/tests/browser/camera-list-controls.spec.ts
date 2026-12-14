@@ -96,7 +96,7 @@ test('T-REQ-174 the focus slider takes the range of the camera and goes in the a
         const reason = await page.evaluate(id => document.getElementById(id ?? '')?.textContent ?? '', described);
         expect(reason, 'the slider names its reason').toBe('Stop the recording to change camera settings');
         await modal(page).locator('.camera-control', {has: page.getByRole('slider', {name: 'Focus'})}).locator('p').first().hover();
-        await expect(page.locator('.tooltip-layer'), 'the reason shows as the tooltip').toHaveText('Stop the recording to change camera settings');
+        await expect(page.locator('.tooltip-container:popover-open'), 'the reason shows as the tooltip').toHaveText('Stop the recording to change camera settings');
     });
 });
 

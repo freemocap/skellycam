@@ -10,6 +10,6 @@ export const TrackingNote: React.FC<{ id: string; width: number; height: number 
     const { t } = useTranslation();
     if (!trackingLimited(width, height)) return null;
     return (
-        <p id={id} className="text sm text-gray p-1" style={{ whiteSpace: 'normal' }}>{t('trackingLimitedByResolution')}</p>
+        <p id={id} className="text sm text-gray p-1 text-wrap">{t('trackingLimitedByResolution')}</p>
     );
 };

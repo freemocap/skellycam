@@ -163,7 +163,7 @@ export const RecordingInfoPanel: React.FC = () => {
     <div className="main-side-actions flex flex-col gap-1 z-3">
         <div className="file-directory-group bg-middark br-2 p-1 flex flex-col gap-1 br-1 p-1 pb-2">
             <p className="text-nowrap text-left bg-md text-darkgray p-1">File directory</p>
-                <div className="button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black full-width" style={{pointerEvents: "none"}}>
+                <div className="recording-path-display button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black full-width">
                     <span className="icon icon-size-20 subfolder-icon" />
                     <p className="text-gray text-nowrap text md text-align-left flex flex-end">
                         {displayPath || "Set recording path"}
@@ -235,7 +235,7 @@ export const RecordingInfoPanel: React.FC = () => {
             </div>
             {startError && <p role="alert" className="text sm text-error">{labelText(startError, cameras)}</p>}
             {recordingInfo.endedTake && (
-                <p role="alert" className="text sm text-error" style={{ whiteSpace: 'normal' }}>
+                <p role="alert" className="text sm text-error text-wrap">
                     {t('takeEndedWithError', { error: takeErrorText(recordingInfo.endedTake, cameras) })}
                 </p>
             )}

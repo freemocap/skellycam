@@ -85,8 +85,7 @@ test('T-REQ-193 a slider sends one request at its release; the controls lock whi
         await noMoreRequests(page, 1);
 
         await openBox(page, 0);
-        await listButton(page, 'Change exposure').click();
-        const number = modal(page).locator('.value-selector input[type="number"]');
+        const number = modal(page).locator('.value-selector-container input[type="number"]');
         await number.fill('-9');
         await page.waitForTimeout(1000);
         expect((await sent(page)).length, '(D) a typed value sends nothing').toBe(1);
@@ -302,13 +301,11 @@ test('T-REQ-199 a blur or an Enter with no edit of the exposure number sends not
         await page.evaluate(() => window['camera-list'].desire('cam0', {exposure_mode: 'MANUAL', exposure: -3}));
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1']));
         await openBox(page, 0);
-        await listButton(page, 'Change exposure').click();
-        const number = modal(page).locator('.value-selector input[type="number"]');
+        const number = modal(page).locator('.value-selector-container input[type="number"]');
         await expect(number, 'the shown value is in the range').toHaveValue('-5');
         await number.focus();
         await number.press('Enter');
         await noMoreRequests(page, 0);
-        await listButton(page, 'Change exposure').click();
         await number.focus();
         await number.blur();
         await noMoreRequests(page, 0);
@@ -404,7 +401,6 @@ test('T-REQ-202 minus and plus of the exposure number send one request for each 
         await page.evaluate(() => window['camera-list'].desire('cam0', {exposure_mode: 'MANUAL', exposure: -7}));
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1']));
         await openBox(page, 0);
-        await listButton(page, 'Change exposure').click();
         const minus = modal(page).locator('.value-selector-container button').first();
         const plus = modal(page).locator('.value-selector-container button').last();
         await plus.click();

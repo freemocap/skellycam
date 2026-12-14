@@ -36,7 +36,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             return (
                 <div>
                     <h1>{i18n.t('somethingWentWrong')}</h1>
-                    <details style={{whiteSpace: 'pre-wrap'}}>
+                    <details className="error-details">
                         {this.state.error && this.state.error.toString()}
                         <br/>
                         {this.state.errorInfo && this.state.errorInfo.componentStack}

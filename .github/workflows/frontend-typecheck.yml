@@ -50,3 +50,10 @@ jobs:
       - name: Typecheck the test code
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npx tsc -p tsconfig.tests.json --noEmit
+
+      # The UI style system: no file has more findings than skellycam-ui/ui-style-baseline.json.
+      # Python standard library and git only.
+      - name: UI style check
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: python3 tools/check_ui_style.py --all

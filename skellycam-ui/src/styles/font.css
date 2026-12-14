@@ -6,6 +6,8 @@
 /* The UI face of freemocap-ui (its src/styles/font.css); the tile canvas names the same face [ADR-G46F] */
 :root {
     --font-sans: 'Inter Variable', sans-serif;
+    /* Data face (Q3): freemocap-ui bundles JetBrains Mono; SkellyCam falls back to the system mono until it does */
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 }
 
 

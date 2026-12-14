@@ -1,47 +1,28 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import clsx from "clsx";
-import { shiftInside } from "./tooltip-place";
-
-// COMPONENTS
 import IconButton from "./IconButton";
 import ButtonSm from "./ButtonSm";
+import TooltipSurface from './TooltipSurface';
 
-type TooltipPosition =
-  | "pos-top"
-  | "pos-bottom"
-  | "pos-left"
-  | "pos-right";
-
-type TooltipVariant =
-  | "default"
-  | "warning"
-  | "boarding";
+type TooltipPosition = "pos-top" | "pos-top-left" | "pos-top-right" | "pos-bottom" | "pos-bottom-left" | "pos-bottom-right" | "pos-left" | "pos-right";
+type TooltipVariant = "default" | "warning" | "boarding";
 
 interface PromptTooltipProps {
+  onClick?: () => void;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
   show?: boolean;
-
-  // CONTENT
   title?: string;
-  text: string;
-
-  // IMAGE
+  text: React.ReactNode;
   image?: boolean;
   imageSrc?: string;
-
-  // BUTTON
   button?: boolean;
   buttonText?: string;
   buttonType?: string;
   buttonIcon?: string;
   onButtonClick?: () => void;
-
-  // CLOSE
   onClose?: () => void;
-
-  // AUTO UNMOUNT
   __floatingOnboardingUnmount?: () => void;
-
-  // STYLING
   position?: TooltipPosition;
   variant?: TooltipVariant;
   className?: string;
@@ -49,56 +30,31 @@ interface PromptTooltipProps {
 }
 
 const PromptTooltip: React.FC<PromptTooltipProps> = ({
+  onClick,
+  onMouseEnter,
+  onMouseLeave,
   show = false,
-
   title = "",
   text,
-
   image = false,
   imageSrc = "",
-
   button = false,
   buttonText = "Continue",
   buttonType = "",
   buttonIcon = "",
   onButtonClick = () => {},
-
   onClose = () => {},
-
   __floatingOnboardingUnmount = () => {},
-
   position = "pos-right",
   variant = "default",
   className = "",
   innerClassName = "",
 }) => {
-  /**
-   * =========================================
-   * INTERNAL VISIBILITY STATE
-   * =========================================
-   */
-
   const [isVisible, setIsVisible] = useState(show);
 
-useEffect(() => {
-  setIsVisible(show);
-}, [show]);
-
-  // The prompt stays in place, and moves itself into the window when it shows and at a resize (camera-requests.md 1.8)
-  const boxRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = boxRef.current;
-    if (!isVisible || !el) return;
-    const keepInside = () => {
-      el.style.translate = "";
-      const view = document.documentElement;
-      const { dx, dy } = shiftInside(el.getBoundingClientRect(), { width: view.clientWidth, height: view.clientHeight });
-      el.style.translate = dx || dy ? `${dx}px ${dy}px` : "";
-    };
-    keepInside();
-    window.addEventListener("resize", keepInside);
-    return () => window.removeEventListener("resize", keepInside);
-  }, [isVisible]);
+  useEffect(() => {
+    setIsVisible(show);
+  }, [show]);
 
   if (!isVisible) return null;
 
@@ -108,33 +64,27 @@ useEffect(() => {
     boarding: "border-blue",
   };
 
-  /**
-   * =========================================
-   * CLOSE HANDLER
-   * =========================================
-   */
-
-const handleClose = () => {
-  setIsVisible(false);
-
-  onClose();
-
-  __floatingOnboardingUnmount();
-};
+  const handleClose = () => {
+    setIsVisible(false);
+    onClose();
+    __floatingOnboardingUnmount();
+  };
 
   return (
-    <div
-      ref={boxRef}
+    <TooltipSurface open onDismiss={handleClose}
+      onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       className={clsx(
         "prompt-tooltip-container text-wrap border-1 border-solid border-mid-black tooltip-container elevated-sharp",
         position,
         "p-01 br-3 bg-dark",
-        className
+        className,
       )}
     >
       <div
         className={clsx(
-          "tooltip-inner",
+          "floating-tooltip-inner",
           "gap-2",
           "flex",
           "flex-col",
@@ -143,47 +93,35 @@ const handleClose = () => {
           "border-1 border-solid",
           "p-2",
           variantClasses[variant],
-          innerClassName
+          innerClassName,
         )}
       >
-        {/* CLOSE BUTTON */}
         <div className="icon-button-holder flex flex-row pos-abs top-4 right-4 z-2">
           <IconButton
             icon="close-icon"
-            onClick={handleClose}
+            onClick={(event) => {event.stopPropagation(); handleClose();}}
             className="tertiary icon-size-20"
           />
         </div>
 
-        {/* TITLE */}
         {title && (
           <div className="tooltip-title-holder flex flex-row pos-rel">
-            <h3 className="text-white text lg mb-2">
-              {title}
-            </h3>
+            <h3 className="text-white text lg mb-2">{title}</h3>
           </div>
         )}
 
-        {/* IMAGE */}
         {image && imageSrc && (
           <div className="tooltip-image-holder br-1 overflow-hidden flex flex-row pos-rel">
             <div className="image-container width-200 height-80 overflow-hidden flex flex-row pos-rel">
-              <img
-                src={imageSrc}
-                className="object-contain width-full height-full"
-              />
+              <img src={imageSrc} className="object-contain width-full height-full" />
             </div>
           </div>
         )}
 
-        {/* TEXT */}
         <div className="tooltip-description-holder flex flex-row pos-rel">
-          <p className="text-white text md">
-            {text}
-          </p>
+          <div className="tooltip-help-content text md" style={{ whiteSpace: "pre-line" }}>{text}</div>
         </div>
 
-        {/* BUTTON */}
         {button && (
           <div className="tooltip-button-holder flex flex-row flex-1 items-center gap-1 fit-content w-full min-w-full">
             <ButtonSm
@@ -191,12 +129,12 @@ const handleClose = () => {
               iconClass={buttonIcon}
               buttonType={buttonType}
               onClick={onButtonClick}
-              className="flex-1 externallink tertiary full-width flex-inline text-left items-center full-width justify-center"
+              className="flex-1 bg-primary externallink tertiary full-width flex-inline text-left items-center full-width justify-center"
             />
           </div>
         )}
       </div>
-    </div>
+    </TooltipSurface>
   );
 };
 

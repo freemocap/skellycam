@@ -129,7 +129,7 @@
   display: inline-block;
   line-height: normal;
   vertical-align: middle;
-  color: #000;
+  color: var(--color-on-primary);  /* a dark label on the light level fill */
 }
 
 .log-level-badge.trace    { background-color: var(--log-trace); }
@@ -162,11 +162,11 @@
   top: 100%;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: var(--z-float);
   background-color: var(--log-bg);
   border-left: 2px solid;
   border-bottom: 1px solid;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-elevated-sharp);
   overflow: auto;
   max-height: 400px;
 }

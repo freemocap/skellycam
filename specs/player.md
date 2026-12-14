@@ -1354,6 +1354,16 @@ overlay [SFF-737].
   `--font-sans` of `skellycam-ui` and `freemocap-ui`, at the weight of their UI text, and the generic face when the
   host app does not bundle it. One line is 20 CSS px: the text with 4 CSS px above and below. Each part has a box of
   `rgba(0, 0, 0, 0.75)`. The frame part is `#00ff88`, the mark is `#ffcc00` and each other part is white (`#fff`).
+  These are the colours on a host app that defines no colour tokens. The tile reads the tokens of the host from the
+  computed style of its canvas at each draw, and uses a literal only when the token is not defined (decision Q20):
+  - the box: `--tile-box-bg` (an optional colour of the host), else `--color-scrim-strong`, else `rgba(0, 0, 0, 0.75)`;
+  - the frame part: `--color-status-ok`, else `#00ff88`;
+  - the state `recording`: `--color-status-record` (coral); `failed` and `dead`: `--color-status-error-text` (red);
+    `too_slow`: `--color-status-warning-text` (orange); each other state, and the camera, time and rate parts:
+    `--color-text-primary`; each of them else `#fff`;
+  - the marks `camera_lost`, `read_error`, `not_readable` and `damaged`: `--color-status-error-text`; `no_frame`,
+    `flagged` and `unfinished`: `--color-status-warning-text`; each of them else `#ffcc00`.
+  The letterbox stays `#000`.
 - The digits are tabular: the tile sets `font-variant-numeric: tabular-nums` on its canvas, so that the frame, time
   and rate boxes keep their width while the digits change.
 - The tile asks `document.fonts.load` for its font when it starts, and draws again when the load ends, so that the

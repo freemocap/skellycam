@@ -14,6 +14,7 @@ import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFo
 import { useTranslation } from "react-i18next";
 import ButtonSm from "../ui-components/ButtonSm";
 import SubactionHeader from "../ui-components/SubactionHeader";
+import NameDropdownSelector from "../ui-components/NameDropdownSelector";
 import { fpsText } from "@/components/playback/fps-text";
 
 // ---------------------------------------------------------------------------
@@ -406,8 +407,10 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   // -----------------------------------------------------------------------
   // Sort controls
   // -----------------------------------------------------------------------
-  const handleSortFieldChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSortField(e.target.value as SortField);
+  // the drop-down gives the label of the choice; the field is the option with that label
+  const handleSortFieldChange = (label: string) => {
+    const option = SORT_OPTIONS.find((opt) => t(opt.labelKey) === label);
+    if (option) setSortField(option.value);
   };
 
   const toggleSortDir = () => {
@@ -460,9 +463,7 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
       {/* Error */}
       <p role="status" className="pl-2 flex flex-row text sm text-error">{error}</p>
       {needsPick && (
-        <button className="button sm ml-2 fit-content" onClick={handleBrowseDirectory}>
-          {t("openFolderDialog", "Open the folder dialog")}
-        </button>
+        <ButtonSm text={t("openFolderDialog", "Open the folder dialog")} onClick={handleBrowseDirectory} className="ml-2 fit-content" />
       )}
 
       {/* Header bar + List wrapper */}
@@ -489,17 +490,13 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
               onChange={(e) => setFilterText(e.target.value)}
             />
           </div>
-          <select
-            className="sort-select input-field"
-            value={sortField}
+          <NameDropdownSelector
+            className="sort-select-dropdown"
+            fitWidest
+            options={SORT_OPTIONS.map((opt) => t(opt.labelKey))}
+            initialValue={t(SORT_OPTIONS.find((opt) => opt.value === sortField)?.labelKey ?? sortField)}
             onChange={handleSortFieldChange}
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {t(opt.labelKey)}
-              </option>
-            ))}
-          </select>
+          />
           <ButtonSm
             text={sortDir === "desc" ? "↓" : "↑"}
             onClick={toggleSortDir}
@@ -615,8 +612,7 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
           )}
           {parsedDate && (
             <span
-              className="text md text-gray"
-              style={{ fontStyle: "italic" }}
+              className="recording-relative-date text md text-gray"
               title={parsedDate.toLocaleString()}
             >
               {formatRelativeTime(parsedDate)}

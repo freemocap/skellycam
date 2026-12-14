@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { useServer } from "@/services/server/ServerContextProvider"
 import { DISPLAYED_DASH, SERIES, SERIES_KEY, useViewerCameras } from "./viewer-cameras"
 import type { ViewerCamera } from "./viewer-cameras"
+import ButtonSm from "@/components/ui-components/ButtonSm"
 
 const COLLAPSED_POLL_MS = 500;
 const fpsText = (fps: number | null | undefined) => (fps != null ? fps.toFixed(1) : "--")
@@ -83,27 +84,30 @@ export const FramerateViewerPanel = ({ isCollapsed = false }: { isCollapsed?: bo
             <div className="framerate-viewer-header">
                 <p className="text bg text-gray">{t('cameraPerformanceMetrics')}</p>
                 <div className="flex gap-1">
-                    <button
-                        className={clsx("button sm br-1", showStats && "activated")}
+                    <ButtonSm
+                        text="Stats"
+                        textColor=""
+                        textClass="sm"
+                        className={clsx(showStats && "activated")}
                         onClick={() => setShowStats(v => !v)}
                         title={t("statisticsView")}
-                    >
-                        <p className="text sm">Stats</p>
-                    </button>
-                    <button
-                        className={clsx("button sm br-1", showTimeseries && "activated")}
+                    />
+                    <ButtonSm
+                        text="Timeline"
+                        textColor=""
+                        textClass="sm"
+                        className={clsx(showTimeseries && "activated")}
                         onClick={() => setShowTimeseries(v => !v)}
                         title={t("timelineView")}
-                    >
-                        <p className="text sm">Timeline</p>
-                    </button>
-                    <button
-                        className={clsx("button sm br-1", showHistogram && "activated")}
+                    />
+                    <ButtonSm
+                        text="Distribution"
+                        textColor=""
+                        textClass="sm"
+                        className={clsx(showHistogram && "activated")}
                         onClick={() => setShowHistogram(v => !v)}
                         title={t("distributionView")}
-                    >
-                        <p className="text sm">Distribution</p>
-                    </button>
+                    />
                 </div>
             </div>
 

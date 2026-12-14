@@ -371,7 +371,7 @@ export const ServerConnectionStatus: React.FC<{ compact?: boolean }> = ({ compac
                        
                                     <div className="row-1 gap-1 p-1 br-1 flex justify-content-space-between items-center h-25">
                                         <div className="text-container overflow-hidden flex items-center gap-1">
-                                            <span className={`${serverStatusColor} br-5`} style={{ width: 8, height: 8, flexShrink: 0 }} />
+                                            <span className={`${serverStatusColor} br-5 status-dot`} />
                                             <p className="text text-nowrap text-left bg">
                                                 {serverRunning ? t('running') : serverLoading ? t('connecting') : t('stopped')}
                                             </p>
@@ -431,10 +431,7 @@ export const ServerConnectionStatus: React.FC<{ compact?: boolean }> = ({ compac
 
                             {/* Status */}
                             <div className="flex items-center gap-1 p-1">
-                                <div
-                                    className={`${serverStatusColor} br-5`}
-                                    style={{ width: 8, height: 8, flexShrink: 0 }}
-                                />
+                                <div className={`${serverStatusColor} br-5 status-dot`} />
                                 <p className="text sm text-gray">
                                     {serverRunning ? t('running') : t('stopped')}
                                     {processInfo?.pid ? ` (PID: ${processInfo.pid})` : ''}

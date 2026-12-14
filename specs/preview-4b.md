@@ -1459,7 +1459,8 @@ The next two component tests are in the same file. Each one tests a later reques
 - Steps: read the X and the settings button of the tile of A; hover each one.
 - Pass: the two buttons have the same classes (apart from `camera-tile-close` and `camera-settings-toggle`), size,
   corner radius, padding and background, and their icons the same classes (apart from the icon name), size, fit and
-  filter; the X is 28 x 28 CSS px with a 20 x 20 CSS px icon and no mask; its icon has the class `close-icon`; the
+  filter, and both icons are drawn as a mask (`icons.css` of the shared style, ADR-M8NG); the X is 28 x 28 CSS px
+  with a 20 x 20 CSS px icon; its icon has the class `close-icon`; the
   hover gives the X the background of the hovered settings button.
 
 **T-PRV-64** (component). The text face of `freemocap-ui` and the spacing of the error box.
