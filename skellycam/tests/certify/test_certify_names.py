@@ -287,20 +287,24 @@ def test_t_cert_100_a_missing_list(tmp_path, monkeypatch, caplog, firmware):
 # T-CERT-100: the list of known cameras
 # ---------------------------------------------------------------------------
 
-KEY_FORM = r"^[0-9a-f]{4}:[0-9a-f]{4}$"
+KEY_FORM = r"[0-9a-f]{4}:[0-9a-f]{4}"
 
 
 def list_problems(data) -> list:
-    """The rules of 9.4 for `known_cameras.json`: format 1; each key a USB id in lower-case hex; a name of at most 60
-    characters that the filter keeps; `usb3_capable` absent or a bool; no entry for the generic id `4c4a:4a55`."""
+    """The rules of 9.4 for `known_cameras.json`: format 1; each key a USB id in lower-case hex, or the USB id, `|` and
+    a product text that a model can have (its own filtered form, with no personal-device word); a name of at most 60
+    characters that the filter keeps; `usb3_capable` absent or a bool; no entry for the generic id `4c4a:4a55` alone."""
     import re
-    camera_name = product(CATALOG).name_filter
+    catalog = product(CATALOG)
+    camera_name = catalog.name_filter
     out = [] if data.get("format") == 1 else ["format"]
     for key, entry in data.get("cameras", {}).items():
         name = entry.get("name")
-        if not re.match(KEY_FORM, key) or key == "4c4a:4a55":
+        ids, bar, text = key.partition("|")
+        if not re.fullmatch(KEY_FORM, ids) or key == "4c4a:4a55" or bar and (
+                camera_name(text, ids, ()) != text or catalog.apple_class(text)):
             out.append(f"{key}: key")
-        if not isinstance(name, str) or len(name) > 60 or camera_name(name, key, ()) != name:
+        if not isinstance(name, str) or len(name) > 60 or camera_name(name, ids, ()) != name:
             out.append(f"{key}: name")
         if "usb3_capable" in entry and not isinstance(entry["usb3_capable"], bool):
             out.append(f"{key}: usb3_capable")
@@ -308,8 +312,8 @@ def list_problems(data) -> list:
 
 
 def test_t_cert_100_the_list_of_known_cameras():
-    """T-CERT-100, 9.4: the shipped file has the three entries of 9.4 and no `4c4a:4a55`; the checker refuses each
-    bad entry."""
+    """T-CERT-100, 9.4: the shipped file has the three entries of 9.4 and no `4c4a:4a55`; the checker takes a key
+    with a product text and refuses each bad entry."""
     catalog = product(CATALOG)
     data = json.loads(catalog.KNOWN_CAMERAS.read_text(encoding="utf-8"))
     assert list_problems(data) == []
@@ -317,6 +321,11 @@ def test_t_cert_100_the_list_of_known_cameras():
                                "046d:0843": {"name": "Logitech C930e", "usb3_capable": False},
                                "1532:0e05": {"name": "Razer Kiyo Pro", "usb3_capable": True}}
     assert catalog.known_cameras() == data["cameras"]
+    for good in ("1234:5678|HD Webcam", "4c4a:4a55|USB Camera"):
+        assert list_problems({"format": 1, "cameras": {good: {"name": "Maker A Webcam"}}}) == [], good
+    for key in ("1234:5678|", "1234:5678|HD  Webcam", "1234:5678|HD Webcam SN12AB34CD56", "1234:5678|Cam <x>",
+                "1234:5678|HD|Webcam", "1234:5678|iPhone Camera", "1234:567|HD Webcam", "1234:5678\n"):
+        assert list_problems({"format": 1, "cameras": {key: {"name": "Maker A Webcam"}}}) == [f"{key}: key"], key
     for bad in ({"46d:85c": {"name": "Cam"}}, {"046d:085c": {"name": "x" * 61}}, {"046d:085c": {"name": "Cam <x>"}},
                 {"046d:085c": {"name": "Cam", "usb3_capable": "yes"}}, {"4c4a:4a55": {"name": "USB Camera"}}):
         assert list_problems({"format": 1, "cameras": bad}), bad

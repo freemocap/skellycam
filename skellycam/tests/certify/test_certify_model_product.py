@@ -1,6 +1,6 @@
 """The camera model is the USB id and the product text (specs/certify.md 3.9, skellyspecs ADR-ABF7): the product text
 of a model, the label of a model, the list of known cameras, the local record, the evidence file and a run
-(T-CERT-300 to T-CERT-304).
+(T-CERT-300 to T-CERT-304, T-CERT-320 to T-CERT-322).
 
 The conftest gives each certify test the product text `null`. These tests give the real `model_product` back, with a
 fake firmware text (the seam `catalog.firmware_text`) and made-up private terms. No test opens or lists a real camera.
@@ -9,6 +9,7 @@ fake firmware text (the seam `catalog.firmware_text`) and made-up private terms.
 import hashlib
 import importlib
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -151,9 +152,9 @@ def test_t_cert_303_the_record_and_the_evidence_by_product_text(catalog, tmp_pat
 
     evidence = [{"device": "1234:5678", "product": "HD Webcam", "backend": "v4l2", "os_key": OS_KEY, "abi": ABI,
                  "state": "verified"},
-                {"device": "1234:5678", "backend": "v4l2", "os_key": OS_KEY, "abi": ABI, "state": "known-bad"}]
+                {"device": "1234:5678", "backend": "v4l2", "os_key": OS_KEY, "abi": ABI, "state": "verified"}]
     assert checks.evidence_state(evidence, "1234:5678", "v4l2", OS_KEY, ABI, product="HD Webcam") == "verified"
-    assert checks.evidence_state(evidence, "1234:5678", "v4l2", OS_KEY, ABI) == "known-bad"
+    assert checks.evidence_state(evidence, "1234:5678", "v4l2", OS_KEY, ABI) == "verified"
     assert checks.evidence_state(evidence, "1234:5678", "v4l2", OS_KEY, ABI, product="Laptop Camera") == "unknown"
 
     evidence_path = tmp_path / "camera_evidence.json"
@@ -162,7 +163,7 @@ def test_t_cert_303_the_record_and_the_evidence_by_product_text(catalog, tmp_pat
              for text in ("HD Webcam", "Other Camera", None)]
     marked = checks.mark_devices(found, checks_path=path, evidence_path=evidence_path, os_key=OS_KEY, abi=ABI,
                                  product=lambda d: d.firmware)
-    assert [(d.evidence, d.checked) for d in marked] == [("verified", True), ("unknown", False), ("known-bad", True)]
+    assert [(d.evidence, d.checked) for d in marked] == [("verified", True), ("unknown", False), ("verified", True)]
 
 
 # ---------------------------------------------------------------------------
@@ -195,3 +196,90 @@ def test_t_cert_304_a_run_gives_one_item_for_each_usb_id_and_product_text(catalo
     assert [(c["product"], c["checked"]) for c in plan["details"]["cameras"]] == [
         ("HD Webcam", True), ("HD Webcam", True), ("Laptop Camera", True)]
     assert plan["details"]["unchecked"] == []
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-320: the detection of the server gives the product text to the record
+# ---------------------------------------------------------------------------
+
+def test_t_cert_320_the_detection_marks_a_model_by_its_product_text(catalog, monkeypatch, tmp_path):
+    """T-CERT-320, 3.9 items 1 and 4: `detect_available_cameras` on Windows (a stand-in for the Media Foundation
+    list, so the test runs on each OS) gives `mark_devices` the product text of each camera, filtered with the terms
+    of the machine: of two cameras of one USB id, only the one with the text of the record row is checked; a text
+    with a private term is `null`, so the row with no `product` marks it."""
+    import skellycam.core.device_detection.detect_cameras_devices as detection
+    import skellycam.system.default_paths as default_paths
+
+    checks = product(CHECKS_MODULE)
+    found = [device("HD Webcam", path="a"), device("Laptop Camera", path="b"),
+             device("Webcam of someone", product_id=0x5679, path="c")]
+    for camera in found:
+        camera.backend = "media-foundation"
+    monkeypatch.setitem(sys.modules, "skellycam.core.camera.capture.media_foundation.detect",
+                        SimpleNamespace(detect_media_foundation_cameras=lambda **_: found))
+    monkeypatch.setattr(detection, "platform", SimpleNamespace(system=lambda: "Windows"))
+    monkeypatch.setattr(default_paths, "get_default_skellycam_base_folder_path", lambda: str(tmp_path))
+    monkeypatch.setattr(catalog, "machine_terms", lambda: TERMS)
+    catalog.write_record(tmp_path / "camera_checks.json", [
+        catalog.record_row(usb_id, "media-foundation", checks.current_os_key(), checks.current_abi(), "quick", "pass",
+                           "2.0.0", "2026-12-14", None, {}, product=text)
+        for usb_id, text in (("1234:5678", "HD Webcam"), ("1234:5679", None))])
+    assert [d.checked for d in detection.detect_available_cameras(modes=False)] == [True, False, True]
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-321: the skip of the OpenCV block compares the USB id alone
+# ---------------------------------------------------------------------------
+
+def test_t_cert_321_a_wedged_camera_skips_its_usb_id_with_each_product_text(catalog):
+    """T-CERT-321, 2.3, 3.9 item 6: after a wedge, an OpenCV camera with no sure match is skipped when it has the USB
+    id of the wedged camera, also with another product text or with none. A healthy camera of the session and
+    another USB id are not skipped."""
+    wedged, healthy, other, unread, other_id = (
+        device("HD Webcam", path="a"), device("Laptop Camera", path="b"), device("Laptop Camera", path="c"),
+        device(None, path="d"), device("HD Webcam", product_id=0x5679, path="e"))
+    for d in (wedged, healthy, other, unread, other_id):
+        d.camera_id = d.path
+    native = [SimpleNamespace(label=lab, camera_id=d.camera_id, device=d)
+              for lab, d, _ in catalog.camera_units([wedged, healthy], "v4l2", TERMS)]
+    skip = product(RUN).opencv_skip(native, {native[0].label: "camera-wedged"})
+    assert [skip(d) for d in (wedged, healthy, other, unread, other_id)] == [True, False, True, True, False]
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-322: a known-bad evidence row of a USB id
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("rows", "expected"), [
+    # (product, state) of each row in file order; the state of "HD Webcam", of "Laptop Camera" and of no text
+    ([(None, "known-bad")], ("known-bad", "known-bad", "known-bad")),
+    ([("HD Webcam", "verified"), (None, "known-bad")], ("known-bad", "known-bad", "known-bad")),
+    ([(None, "known-bad"), ("HD Webcam", "verified")], ("known-bad", "known-bad", "known-bad")),
+    ([(None, "verified")], ("unknown", "unknown", "verified")),
+    ([("HD Webcam", "known-bad"), (None, "verified")], ("known-bad", "unknown", "verified")),
+    ([(None, "known-bad"), (None, "verified")], ("unknown", "unknown", "verified")),  # 2.5: the newer row of one key
+])
+def test_t_cert_322_a_known_bad_row_with_no_product_covers_the_usb_id(catalog, tmp_path, rows, expected):
+    """T-CERT-322, 11.2 [U Q1552]: a `known-bad` row with no `product` applies to each camera of the USB id, also when
+    an exact row says `verified`; a `verified` row applies only to the exact model; another USB id, backend, OS key
+    or ABI is `unknown`. A row of the local record with no `product` never marks a model with a text."""
+    checks = product(CHECKS_MODULE)
+    evidence = [dict(device="1234:5678", backend="v4l2", os_key=OS_KEY, abi=ABI, state=state,
+                     **({"product": text} if text else {})) for text, state in rows]
+    texts = ("HD Webcam", "Laptop Camera", None)
+    assert tuple(checks.evidence_state(evidence, "1234:5678", "v4l2", OS_KEY, ABI, product=t) for t in texts) == expected
+    for key in (("1234:5679", "v4l2", OS_KEY, ABI), ("1234:5678", "avfoundation", OS_KEY, ABI),
+                ("1234:5678", "v4l2", "other", ABI), ("1234:5678", "v4l2", OS_KEY, "ilp32")):
+        assert {checks.evidence_state(evidence, *key, product=t) for t in texts} == {"unknown"}
+    (tmp_path / "evidence.json").write_text(json.dumps({"schema": 1, "systems": [], "cameras": evidence}),
+                                            encoding="utf-8")
+    (tmp_path / "checks.json").write_text(json.dumps({"format": 1, "rows": [
+        dict(device="1234:5678", backend="v4l2", os_key=OS_KEY, abi=ABI, level="full", item="fail", state="known-bad",
+             gate={"opens": "pass"}, controls={"exposure": {"v4l2": "works"}})]}), encoding="utf-8")
+    found = [SimpleNamespace(backend="v4l2", vendor_id=0x1234, product_id=0x5678, firmware=t) for t in texts]
+    checks.mark_devices(found, checks_path=tmp_path / "checks.json", evidence_path=tmp_path / "evidence.json",
+                        os_key=OS_KEY, abi=ABI, product=lambda d: d.firmware)
+    assert [(d.evidence, d.checked) for d in found] == list(zip(expected, (False, False, True)))
+    local = checks.read_rows(tmp_path / "checks.json")
+    assert not checks.local_pass(local, "1234:5678", "v4l2", OS_KEY, ABI, product="HD Webcam")
+    assert checks.control_routes(local, "1234:5678", "v4l2", OS_KEY, ABI, product="HD Webcam") == {}
