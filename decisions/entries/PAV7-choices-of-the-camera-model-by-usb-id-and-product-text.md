@@ -16,7 +16,7 @@
    text comes first.
 4. A row of the local record and a `cameras` row of the evidence file can hold `product`. A row with no `product`
    has the product `null`. `camera_checks.mark_devices` takes a function `product(device)` from its caller.
-5. `SCHEMA` is `skellycertify.report/1.13.0-alpha.1`. A `camera` summary item has `product`. The plan gives
+5. `SCHEMA` is `skellycertify.report/1.13.0-alpha.2`. A `camera` summary item has `product`. The plan gives
    `product` in `details.cameras`, `details.unchecked` and `details.opencv.cameras`.
 6. The skip of the OpenCV block after a wedge still compares the USB id alone.
 7. The autouse fixture of the certify tests gives each test the product text `null`. T-CERT-300 to T-CERT-304 give

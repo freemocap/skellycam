@@ -98,7 +98,7 @@ the overlaps with freemocap as settled. Where section 20 and an older section di
   which change is built [U Q1413]. Where 3.7 and an older text of this spec differ, 3.7 is the rule.
   Section 3.8 moves the pin to commit `bb8f5f7` of `main`, format 1.12.0 (skellycertify ADR-MC3T). It is built
   [U Q1512]. Where 3.8 and an older text of this spec differ, 3.8 is the rule.
-  Section 3.9 moves the schema to `skellycertify.report/1.13.0-alpha.1` (skellyspecs ADR-ABF7, proposed): the camera
+  Section 3.9 moves the schema to `skellycertify.report/1.13.0-alpha.2` (skellyspecs ADR-ABF7, proposed): the camera
   model is the USB id and the product text. Where 3.9 and an older text of this spec differ, 3.9 is the rule.
 - **[cap x.y]** is a section of [`windows-capture.md`](windows-capture.md). **[rec x.y]** is a section
   of [`recorder.md`](recorder.md). **[P §n]** is section n of `research/NATIVE_JPEG_CAPTURE_PLAN.md`.
@@ -2773,7 +2773,7 @@ section are [ADR-PAV7](../decisions/entries/PAV7-choices-of-the-camera-model-by-
 4. **The local record and the evidence file.** The key of a row of 2.5 and of a `cameras` row of 11.2 adds
    `product`. A row with no `product` has the product `null`. `camera_checks.mark_devices` takes the function
    `product(device)` from its caller; the module still reads only files.
-5. **The report.** `SCHEMA` of `run.py` is `skellycertify.report/1.13.0-alpha.1` (the pre-release form of
+5. **The report.** `SCHEMA` of `run.py` is `skellycertify.report/1.13.0-alpha.2` (the pre-release form of
    skellyspecs ADR-YA05). A `camera` item of the summary has `product`: the text, or `null` [C 3.7]. There is one
    item for each USB id and product text. The plan gives `product` in each item of `details.cameras` and
    `details.unchecked`, and the OpenCV block in each item of `details.opencv.cameras`.

@@ -181,7 +181,7 @@ def test_t_cert_304_a_run_gives_one_item_for_each_usb_id_and_product_text(catalo
         monkeypatch.setattr(catalog, "firmware_text", lambda d: firmware.get(d.path))
         report = run_with(app, tmp_path, devices=devices, private_terms=TERMS)
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.13.0-alpha.1"
+    assert report["schema"] == "skellycertify.report/1.13.0-alpha.2"
     assert [(i["device"], i["product"], i["result"]) for i in report["summary"]] == [
         ("feed:0000", "HD Webcam", "pass"), ("feed:0000", "Laptop Camera", "pass")]
     names = {c["name"] for c in report["checks"]}
