@@ -482,7 +482,7 @@ def test_t_cert_10_a_camera_in_use(monkeypatch, tmp_path):
         assert check["result"] == "not-run" and check["reason"] == "camera-in-use", check
     assert checks[f"{busy}:not-reached"]["numbers"] == {"checks": planned_count(busy) - 5}
     assert report["summary"][0] == {"group": "camera", "name": "Fake camera 0", "device": "feed:0000",
-                                    "result": "skipped", "reason": "busy"}
+                                    "product": None, "result": "skipped", "reason": "busy"}
     assert report["summary"][1]["result"] == "pass"
     assert "cameras-busy" not in report["evidence"]["reasons"]
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
