@@ -15,6 +15,26 @@ fails because of it.
 `usb_product_text` gives the product string in the firmware of the USB camera (iProduct), read with no open of
 the camera, or None (specs/certify.md 9.4 rule 4): Windows `DEVPKEY_Device_BusReportedDeviceDesc` of the USB
 device, Linux the sysfs file `product` of the USB device, macOS `USB Product Name` of the `IOUSBHostDevice`.
+
+`usb_place` gives the place of the USB camera as a `UsbPlace`. It opens no camera, and it never raises.
+
+- `controller` is the ID of the USB host controller of the camera, or None. It is the PCI vendor ID and the PCI
+  device ID in lower-case hex, `vvvv:dddd`. A controller in an Apple silicon chip is not on PCI. For this
+  controller, the value is the IOKit class name, for example `AppleT8103USBXHCI`. The value is never a bus
+  number, a bus address, a location ID or a serial number.
+- `hub_depth` is the number of USB hubs between the USB device of the camera and the host controller, or None.
+  The value 0 tells that the camera is on a root port.
+- Each value can be None alone. A controller value that does not match `PCI_CONTROLLER` or `APPLE_CONTROLLER`
+  becomes None.
+- Linux: the name of the USB device folder in sysfs, for example `3-1.4`, gives the port path. Each `.` in the
+  port path is one hub. The first PCI device above that folder is the controller if its class is `0x0c03`.
+- Windows: the walk goes up the Configuration Manager parents of the camera to the first `PCI\\` node. Each
+  `USB\\` node between the USB device of the camera and the `USB\\ROOT_HUB` node is one hub. The `PCI\\` node
+  above the root hub is the controller. [NV] Not verified on Windows hardware.
+- macOS: the location ID in the AVFoundation unique ID gives one nibble for each port. The number of ports less
+  one is the hub depth. `ioreg -a -l -t -r -c IOUSBHostDevice -d 1` gives the ancestors of each USB device. The
+  first PCI device above the USB device is the controller. If no PCI device is above the Apple xHCI driver, the
+  class name of that driver is the controller. [NV] Not verified on Mac hardware.
 """
 import logging
 import platform
@@ -22,6 +42,7 @@ import plistlib
 import re
 import struct
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -238,3 +259,218 @@ def _linux_product_text(device_path: str, sys_root: Path = Path("/sys")) -> str 
 def _macos_product_text(device_path: str) -> str | None:
     device = _macos_usb_device(device_path)
     return None if device is None else device.get("USB Product Name") or None
+
+
+# ----- the place of the camera: its host controller and its hub depth -----
+
+PCI_CONTROLLER = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
+APPLE_CONTROLLER = re.compile(r"^Apple[A-Za-z0-9]{1,40}$")
+APPLE_XHCI_CLASS = re.compile(r"^Apple[A-Za-z0-9]*USBXHCI$")  # the xHCI driver class, for example AppleT8103USBXHCI
+USB_CONTROLLER_CLASS = 0x0C03  # PCI base class 0x0c (serial bus), subclass 0x03 (USB)
+LINUX_USB_DEVICE_NAME = re.compile(r"^\d+-(?P<ports>\d+(?:\.\d+)*)$")  # for example 3-1.4: bus 3, ports 1.4
+WINDOWS_USB_DEVICE_ID = re.compile(r"^USB\\VID_(?P<vid>[0-9A-F]{4})&PID_(?P<pid>[0-9A-F]{4})(?P<rest>[^\\]*)\\",
+                                   re.IGNORECASE)
+WINDOWS_PCI_ID = re.compile(r"^PCI\\VEN_(?P<vendor>[0-9A-F]{4})&DEV_(?P<device>[0-9A-F]{4})", re.IGNORECASE)
+WINDOWS_WALK_LIMIT = 16
+REGISTRY_CHILDREN = "IORegistryEntryChildren"
+
+
+@dataclass(frozen=True)
+class UsbPlace:
+    """The place of a USB camera. Each value is None when it is not known."""
+    controller: str | None = None
+    hub_depth: int | None = None
+
+
+def usb_place(device_path: str | None) -> UsbPlace:
+    """The host controller and the hub depth of the USB camera at the detection `device_path`.
+    It opens no camera. It never raises: an error gives `UsbPlace(None, None)`."""
+    if not device_path:
+        return UsbPlace()
+    try:
+        system = platform.system()
+        if system == "Windows":
+            return _windows_usb_place(device_path)
+        if system == "Linux":
+            return _linux_usb_place(device_path)
+        if system == "Darwin":
+            return _macos_usb_place(device_path)
+    except Exception as error:  # a missing fact must not break detection or certify
+        logger.debug(f"USB place unknown: {type(error).__name__}")
+    return UsbPlace()
+
+
+def checked_controller(value: str | None) -> str | None:
+    """The controller ID when it matches `PCI_CONTROLLER` or `APPLE_CONTROLLER`, else None."""
+    if not isinstance(value, str):
+        return None
+    return value if PCI_CONTROLLER.fullmatch(value) or APPLE_CONTROLLER.fullmatch(value) else None
+
+
+def _linux_usb_place(device_path: str, sys_root: Path = Path("/sys")) -> UsbPlace:
+    # /sys/class/video4linux/videoN/device is the USB interface, for example .../0000:00:14.0/usb3/3-1/3-1.4/3-1.4:1.0
+    device = sys_root / "class" / "video4linux" / Path(device_path).name / "device"
+    if not device.exists():
+        return UsbPlace()
+    stops = {sys_root, sys_root.resolve()}
+    resolved = device.resolve()
+    controller, hub_depth = None, None
+    for directory in (resolved, *resolved.parents):
+        if directory in stops:
+            break
+        name = LINUX_USB_DEVICE_NAME.fullmatch(directory.name)
+        if hub_depth is None and name:
+            hub_depth = name.group("ports").count(".")  # the first such folder is the USB device of the camera
+        if (directory / "vendor").is_file() and (directory / "device").is_file():  # the first PCI device above
+            class_file = directory / "class"
+            if class_file.is_file() and int(class_file.read_text().strip(), 16) >> 8 == USB_CONTROLLER_CLASS:
+                vendor = (directory / "vendor").read_text().strip().lower().removeprefix("0x")
+                product = (directory / "device").read_text().strip().lower().removeprefix("0x")
+                controller = checked_controller(f"{vendor}:{product}")
+            break
+    return UsbPlace(controller, hub_depth)
+
+
+def windows_place_from_ids(ids: list[str], vendor: int, product: int) -> UsbPlace:
+    """The place from the device instance IDs of the camera and its ancestors, from the camera up.
+
+    The USB device of the camera is the node `USB\\VID_vvvv&PID_pppp\\...` with no `&MI_`. Each `USB\\` node between
+    it and the `USB\\ROOT_HUB` node is a hub. The `PCI\\VEN_xxxx&DEV_yyyy` node above the root hub is the controller.
+    """
+    upper = [str(instance).upper() for instance in ids]
+
+    def is_camera_device(instance: str) -> bool:
+        match = WINDOWS_USB_DEVICE_ID.match(instance)
+        return bool(match) and "&MI_" not in match.group("rest") and (
+            int(match.group("vid"), 16), int(match.group("pid"), 16)) == (vendor, product)
+
+    device = next((index for index, instance in enumerate(upper) if is_camera_device(instance)), None)
+    root = next((index for index, instance in enumerate(upper)
+                 if index > (device if device is not None else -1) and instance.startswith("USB\\ROOT_HUB")), None)
+    hub_depth = None
+    if device is not None and root is not None:
+        hub_depth = sum(1 for instance in upper[device + 1:root] if instance.startswith("USB\\"))
+    controller = None
+    if root is not None and root + 1 < len(upper):
+        match = WINDOWS_PCI_ID.match(upper[root + 1])
+        if match:
+            controller = checked_controller(f"{match.group('vendor')}:{match.group('device')}".lower())
+    return UsbPlace(controller, hub_depth)
+
+
+def _windows_usb_place(device_path: str) -> UsbPlace:
+    match = WINDOWS_DEVICE_PATH.match(device_path)
+    if not match:
+        return UsbPlace()  # not a USB camera (built-in PCI, network or virtual)
+    import ctypes
+    from ctypes import wintypes
+
+    cfgmgr = ctypes.WinDLL("cfgmgr32")
+    node = wintypes.DWORD()
+    if cfgmgr.CM_Locate_DevNodeW(ctypes.byref(node), match.group("instance").replace("#", "\\"), 0) != 0:
+        return UsbPlace()
+    ids: list[str] = []
+    for _ in range(WINDOWS_WALK_LIMIT):
+        buffer = ctypes.create_unicode_buffer(512)
+        if cfgmgr.CM_Get_Device_IDW(node, buffer, len(buffer), 0) != 0:
+            break
+        ids.append(buffer.value)
+        if buffer.value.upper().startswith("PCI\\"):
+            break
+        parent = wintypes.DWORD()
+        if cfgmgr.CM_Get_Parent(ctypes.byref(parent), node, 0) != 0:
+            break
+        node = parent
+    return windows_place_from_ids(ids, int(match.group("vid"), 16), int(match.group("pid"), 16))
+
+
+def macos_hub_depth(location: int) -> int | None:
+    """The hub depth from a 32-bit USB location ID: the top byte is the bus, then one nibble for each port, high to
+    low. A zero nibble ends the port path. The depth is the number of ports less one."""
+    ports = 0
+    for shift in range(20, -1, -4):
+        if (location >> shift) & 0xF == 0:
+            break
+        ports += 1
+    return ports - 1 if ports else None
+
+
+def _iokit_number(value) -> int | None:
+    # ioreg -a gives a data property, for example vendor-id, as little-endian bytes
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, (bytes, bytearray)) and 1 <= len(value) <= 8:
+        return int.from_bytes(value[:4], "little")
+    return None
+
+
+def _is_pci_device(node: dict) -> bool:
+    return node.get("IOObjectClass") == "IOPCIDevice" or (
+        isinstance(node.get("vendor-id"), (bytes, bytearray)) and isinstance(node.get("device-id"), (bytes, bytearray)))
+
+
+def _macos_pci_id(node: dict) -> str | None:
+    vendor, device = _iokit_number(node.get("vendor-id")), _iokit_number(node.get("device-id"))
+    if vendor is None or device is None or vendor > 0xFFFF or device > 0xFFFF:
+        return None
+    class_code = _iokit_number(node.get("class-code"))
+    if class_code is not None and class_code >> 8 != USB_CONTROLLER_CLASS:
+        return None  # the nearest PCI device is not a USB controller
+    return checked_controller(f"{vendor:04x}:{device:04x}")
+
+
+def _registry_chain(registry, location: int) -> list[dict] | None:
+    """The nodes from the top of the parsed ioreg plist down to the USB device with `location`, or None."""
+    stack = [(node, []) for node in (registry if isinstance(registry, list) else [registry])]
+    while stack:
+        node, above = stack.pop()
+        if not isinstance(node, dict):
+            continue
+        chain = [*above, node]
+        if node.get("locationID") == location and (
+                "idVendor" in node or node.get("IOObjectClass") == "IOUSBHostDevice"):
+            return chain
+        children = node.get(REGISTRY_CHILDREN)
+        if isinstance(children, list):
+            stack.extend((child, chain) for child in reversed(children))
+    return None
+
+
+def macos_controller_from_registry(registry, location: int) -> str | None:
+    """The controller of the USB device with `location` in a parsed `ioreg -a -t` plist (IOService plane), or None.
+
+    The walk goes up from the USB device. The first PCI device is the controller. When the walk finds an Apple xHCI
+    driver class first, the provider of the driver is the controller if it is a PCI device. Else the class name of
+    the driver is the controller (Apple silicon).
+    """
+    chain = _registry_chain(registry, location)
+    if chain is None:
+        return None
+    ancestors = chain[-2::-1]  # nearest first, the USB device of the camera not included
+    for index, node in enumerate(ancestors):
+        if _is_pci_device(node):
+            return _macos_pci_id(node)
+        object_class = node.get("IOObjectClass")
+        if isinstance(object_class, str) and APPLE_XHCI_CLASS.fullmatch(object_class):
+            provider = ancestors[index + 1] if index + 1 < len(ancestors) else None
+            if provider is not None and _is_pci_device(provider):
+                return _macos_pci_id(provider)
+            return checked_controller(object_class)
+    return None
+
+
+def _macos_usb_place(device_path: str) -> UsbPlace:
+    match = MACOS_USB_UNIQUE_ID.fullmatch(device_path)
+    if not match:
+        return UsbPlace()  # not a USB camera (built-in, Continuity or virtual)
+    location = int(match.group("location"), 16)
+    controller = None
+    try:
+        listing = subprocess.run(["ioreg", "-a", "-l", "-t", "-r", "-c", "IOUSBHostDevice", "-d", "1"],
+                                 capture_output=True, check=True, timeout=5).stdout
+        controller = macos_controller_from_registry(plistlib.loads(listing), location)
+    except Exception as error:  # the hub depth stays known without the IORegistry
+        logger.debug(f"USB controller unknown: {type(error).__name__}")
+    return UsbPlace(controller, macos_hub_depth(location))
