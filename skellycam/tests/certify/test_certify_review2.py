@@ -328,11 +328,16 @@ class _Closed:
 
 
 class _D:
-    pid, sentinel = 1000, 5
+    pid, sentinel, exitcode = 1000, 5, -9
 
 
-def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited=True):
-    """A `_ChildSession` of a session child D (pid 1000, created at T = 500.0) with no spawn, over a fake table."""
+# 9.3: Windows makes the lookup at each stop; Linux and macOS only while the main process still lives (2.1.1 rule 7)
+LOOKUP_AFTER_THE_END = sys.platform == "win32"
+
+
+def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited=True, alive=False):
+    """A `_ChildSession` of a session child D (pid 1000, created at T = 500.0) with no spawn, over a fake table.
+    `alive`: D still lives after its kill."""
     run = product(RUN)
     table = {1000: (1, 500.0, []),
              1001: (1000, 499.0, []),  # an old orphan of a reused pid D
@@ -351,17 +356,20 @@ def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited
     session = object.__new__(run._ChildSession)
     session.process = process or _D()
     session.tree, session.born, session.waited, session.closed = {}, born, waited, False
-    monkeypatch.setattr(session, "alive", lambda: False)
+    monkeypatch.setattr(session, "alive", lambda: alive)
     return session, table, killed, calls
 
 
-def test_t_cert_219_the_lookup_adds_only_the_processes_of_the_session_child(monkeypatch):
-    """T-CERT-219, 9.3: only a process with parent D, created after D, and its child are added and killed."""
-    session, table, killed, calls = _lookup_session(monkeypatch)
+@pytest.mark.parametrize("alive", [False, True], ids=["ended", "lives"])
+def test_t_cert_219_the_lookup_adds_only_the_processes_of_the_session_child(monkeypatch, alive):
+    """T-CERT-219, 9.3: only a process with parent D, created after D, and its child are added and killed. Linux and
+    macOS, D ended: no lookup, so nothing is added or killed."""
+    session, table, killed, calls = _lookup_session(monkeypatch, alive=alive)
     session.stop("kill")
-    assert calls, "the stop made no lookup"
-    assert sorted(session.tree) == [1002, 1005]
-    assert sorted(killed) == [1002, 1005]
+    found = [1002, 1005] if alive or LOOKUP_AFTER_THE_END else []
+    assert bool(calls) == bool(found), "the stop made no lookup" if found else "a lookup after the end"
+    assert sorted(session.tree) == found
+    assert sorted(killed) == ([1000] if alive else []) + found
 
 
 @pytest.mark.parametrize("case", ["no-create-time", "closed"])
@@ -373,16 +381,18 @@ def test_t_cert_219_a_lookup_without_identity_adds_nothing(monkeypatch, case):
     assert session.tree == {}
 
 
-def test_t_cert_219_an_error_of_the_snapshot_does_not_stop_the_stop(monkeypatch):
-    """T-CERT-219, 9.3: an `OSError` of the snapshot: the stop completes and the seen process is still killed."""
+@pytest.mark.parametrize("alive", [False, True], ids=["ended", "lives"])
+def test_t_cert_219_an_error_of_the_snapshot_does_not_stop_the_stop(monkeypatch, alive):
+    """T-CERT-219, 9.3: an `OSError` of the snapshot: the stop completes and the seen process is still killed. Linux and
+    macOS, D ended: no snapshot, and the seen process is still killed."""
     def broken():
         raise OSError("snapshot")
-    session, table, killed, calls = _lookup_session(monkeypatch, ppid_map=broken)
+    session, table, killed, calls = _lookup_session(monkeypatch, ppid_map=broken, alive=alive)
     table[1010] = (1000, 500.3, [])
     session.tree[1010] = _FakeProcess(table, killed, 1010)
     session.stop("kill")
-    assert calls, "the stop made no lookup"
-    assert killed == [1010]
+    assert bool(calls) == (alive or LOOKUP_AFTER_THE_END), calls
+    assert killed == ([1000] if alive else []) + [1010]
 
 
 def test_t_cert_219_a_session_waits_one_time_for_the_main_process(monkeypatch):

@@ -194,8 +194,7 @@ folder. It opens no camera for this.
 
 #### 2.1.1 The collect of an ended child [U Q1500; P [ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)]
 
-Status: proposed, not built. A camera-safety lane: a design review reads this text before the build. The tests are
-T-CERT-300 to T-CERT-303 (section 17).
+Status: proposed, not built. The tests are T-CERT-305 to T-CERT-310 (section 17).
 
 On Linux and macOS a child that ended stays in the process table (a zombie) until its parent takes its exit code. A
 zombie runs no code and has no open file, so it holds no camera. The next start of a `multiprocessing` process in the
@@ -211,19 +210,23 @@ caller takes the exit codes of all ended children, and so does the exit of the c
    `multiprocessing` runs until the caller exits.
 3. **The limit.** The sentinel can show the end a moment before the exit code is there. Then the caller asks again each
    10 ms, at most `REAP_LIMIT_S` (1 s). After that limit it goes on, and the next process start or the exit of the
-   caller collects the child. The code never calls `join` with a timeout above 0 for a collect: on POSIX that is a
-   `waitpid` with no limit when the sentinel shows the end.
+   caller collects the child. This collect never calls `join` with a timeout above 0: on POSIX that is a `waitpid` with
+   no limit when the sentinel shows the end. The older calls of `join` stay (22.3).
 4. **A child that did not end.** The caller does not wait for it here and does not collect it. The kill, the waits and
    the results of 9.3 and 9.3.1 rule 7 do not change.
 5. **A child that `psutil` collected.** `kill_tree` waits with `psutil.wait_procs`, and on POSIX that takes the exit
    code. `exitcode` is then `None` for ever. The caller sees that the pid is gone and does not wait.
 6. **Ctrl-C.** At a `KeyboardInterrupt`, `stop("grace")` is the only call for the session child: no `finish()` follows
    (9.3.1 rule 9.1). Thus `stop()` collects the child, before its wait of `GRACE_S`. A second Ctrl-C in that wait
-   leaves no zombie. For a phase G child, `close()` runs in the `finally` of `_recheck_loop`. When a second Ctrl-C
-   ended the wait for the child, rule 4 applies.
-7. **The pid after the collect.** On POSIX the system can give the pid of a collected child to another process. Thus the
-   lookup of 9.3 runs before the collect. After the collect, `remember()` and the lookup do not use that pid: else a
-   stop could kill the children of another program. `remember()` does nothing when the session child ended.
+   leaves no zombie. Each stop asks the sentinel again, with no mark of an earlier stop. Thus, when a Ctrl-C ended the
+   first wait or the collect of a stop, the next stop collects the child. When no stop follows, the next process start
+   or the exit of the caller collects it. For a phase G child, `close()` runs in the `finally` of `_recheck_loop`. When
+   a second Ctrl-C ended the wait for the child, rule 4 applies.
+7. **The pid after the end.** On Linux and macOS the system can give the pid of a collected child to another process. Then
+   a stop could kill the children of another program. Thus a stop makes the lookup of 9.3 there only while the session
+   child still lives. Windows needs no such guard: the caller holds the handle of the child, so no other process gets
+   its pid, and each stop makes the lookup. On each system the lookup runs before the collect, and `remember()` does
+   nothing when the session child ended.
 
 ### 2.2 The product path [A]
 
@@ -3916,11 +3919,11 @@ Quick: section 4.7. Full: section 16.
   [ADR-8V1N](../decisions/entries/8V1N-decisions-of-the-user-certify-ends-unseen-camera-processes-q1218-q1219.md);
   P [ADR-5PZ6](../decisions/entries/5PZ6-choices-of-the-design-of-the-unseen-camera-processes.md)]. The caller
   reads the tree of the session child (`remember()`) at most one time each second. A camera process that starts
-  in that interval is not in the tree when the session child ends. Thus each stop (each mode, also after a crash)
-  does a lookup after the end of the main process of the session child. The first stop of a session waits for
+  in that interval is not in the tree when the session child ends. Thus on Windows each stop (each mode, also after
+  a crash) does a lookup after the end of the main process of the session child. The first stop of a session waits for
   that end on the sentinel of the child, at most 5 s (`EXIT_LIMIT_S`). The wait runs one time for each session,
   not in each of the up to three `stop()` calls. It adds time only when the main process does not end at its kill.
-  After the wait, the lookup runs also when the main process still lives: the caller still holds its handle, so
+  After the wait, the lookup runs on each system when the main process still lives: the caller did not collect it, so
   the identity rules below stay valid. The lookup adds each found process and its descendants to the tree. Then
   the wait and the kill of that stop apply to them, as to the processes that the caller saw. A camera process that
   ends at its heartbeat limit restores its controls; a killed one does not. The report does not change: each rule
@@ -3944,9 +3947,9 @@ Quick: section 4.7. Full: section 16.
     This fails safe: a miss, never a wrong kill.
   - Linux and macOS: an orphan goes to pid 1 or to a subreaper when its parent ends [NV]. A lookup by the parent pid
     after the death then finds nothing, so option (b) of Q1218 as worded does not end these processes there.
-    Certify does not change on Linux and macOS for such a process [U Q1220, [ADR-Y49B](../decisions/entries/Y49B-decisions-of-the-user-unseen-camera-processes-on-linux-and-macos-q1220.md)]. The lookup runs there too and
-    finds nothing. The camera process ends at its heartbeat limit, about 10 s after the crash, and holds the camera
-    until then. On Linux and macOS an open file does not stop the delete of the work folder [NV].
+    Certify does not change on Linux and macOS for such a process [U Q1220, [ADR-Y49B](../decisions/entries/Y49B-decisions-of-the-user-unseen-camera-processes-on-linux-and-macos-q1220.md)]. When the main
+    process ended, a stop makes no lookup there: the pid can belong to another process (2.1.1 rule 7). The camera
+    process ends at its heartbeat limit, about 10 s after the crash, and holds the camera until then. On Linux and macOS an open file does not stop the delete of the work folder [NV].
 - Ctrl+C in a console reaches each process of the console. 9.3.1 gives the rules (rule 9: a caller with no handler).
 - The session child ends when its caller dies: it sets the kill flag, closes its camera group (the close restores
   each camera) within 15 s, and ends. Each wait of the child for its caller has a time limit. The caller stops the
@@ -5694,7 +5697,7 @@ T-CERT-247 (built). They patch `certify()` and `certify_plan()` or use the fakes
 camera. The Ctrl-C rules of 9.3.1 add T-CERT-248 to T-CERT-261 (built); they use fakes only and open no real camera. In
 their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
 after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The collect of
-an ended child (2.1.1) adds T-CERT-300 to T-CERT-303 (the tests are written, the code is not built). Each
+an ended child (2.1.1) adds T-CERT-305 to T-CERT-310 (the tests are written, the code is not built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -5953,7 +5956,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-215 | tools test, no git [A, QW2Z; asked by the contract owner] (`tools/tests/test_product_reads_no_allowed_path.py`, in the style of `test_product_imports_no_other_app.py`). Each `.py` file of `skellycam/` outside `skellycam/tests/` (the tests are not the product at run time): its imports and its string constants that are not docstrings. A self-test with `import docs`, `open("specs/a.md")`, `root / ".github"` and `import_module("decisions.x")`. | No import and no string names a first path name (or first module name) that is the first name of a pattern of `allowed` of the rule file, unless a pattern of `code` matches the path. The self-test finds each of the four. The gaps, which the review covers: a path that the code builds at run time from data, and a pattern with a wildcard in its first name (`*.md`, `*.log`, `**/...`, `.venv*/**`, `*-docs/**`, `*.egg-info/**`, `certify-report-*.md`): a bare file name does not tell its folder. |
 | T-CERT-217 | 3 OS, real git [U Q1212; A, F1AB] (`skellycam/tests/certify/test_source_tree.py`; the tool part in T-CERT-203). Each case from the clean checkout, then a restore: an untracked `tools/.gitignore` with `*` and `tools/new.py`; the same with the line `new.py`; `tools/.GITIGNORE` with `*`; `skellycam-ui/src/.gitignore` with `*`; `skellycam/.gitignore` with `*`; `lib/sub/.gitignore` (in a folder that the committed `.gitignore` ignores); `docs/x/.gitignore` with `*`; `.venv/.gitignore` with `*`; `dist/.gitignore` with `*` and a wheel file; `dist/new.py`; `skellycam/dist/.gitignore` with `*`. Then the root `.gitignore` is removed from the index and committed (untracked, with its lines), then it holds `*`. The tool: `tools/.gitignore`, `docs/.gitignore` and `dist/.gitignore`, each with `*`. | `true` for each case outside `allowed`, `false` for `docs/`, `.venv/` and `dist/.gitignore`; `false` after each restore; `true` and `true` for the untracked root `.gitignore`. The argument lists of T-CERT-198 and T-CERT-208 hold the pathspec `:(top,glob,icase)**/.gitignore` of call 4. |
 | T-CERT-218 | 3 OS, fakes, no skip and no expected-failure mark [U Q1220, [ADR-Y49B](../decisions/entries/Y49B-decisions-of-the-user-unseen-camera-processes-on-linux-and-macos-q1220.md) rule 2] [U Q1218; U Q1220, [ADR-Y49B](../decisions/entries/Y49B-decisions-of-the-user-unseen-camera-processes-on-linux-and-macos-q1220.md); P 5PZ6] (`skellycam/tests/certify/test_certify_review2.py`). The crash of the N4 test (`AtOpen`, the kill of the main process of the session child during the open of one fake), with `_ChildSession.remember` replaced by a no-op: the caller sees no camera process, with no timing and no sleep. Before the kill, the action of `AtOpen` keeps each process below the session child (`children(recursive=True)`). A spawn child of the test process that the action of `AtOpen` starts after the session child and before the kill, so that rule 1 (the parent pid) protects it and not rule 2; it runs for the whole test. A `finally` of the test kills each kept process, so no fake camera process lives after the test, also on today's code. | Windows: when `run()` returns, no kept process runs. Linux and macOS (rule 1 of ADR-Y49B): a kept process can still run when `run()` returns; each kept process ends within 30 s of the crash (the open delay of 4 s, the heartbeat limit of 10 s and the close, with margin), by a poll; a zombie counts as ended [NV]. Each system: when `run()` returns, the cleanup is `["camera-not-restored"]`, with no `not-deleted`, and the work folder is gone [NV on Linux and macOS]; the spawn child of the test still runs. The code before the lookup failed on Windows: the camera process runs for about 10 s, and the cleanup has `not-deleted` (the diagnosis of ADR-8V1N). |
-| T-CERT-219 | 3 OS, no session child [P 5PZ6] (`skellycam/tests/certify/test_certify_review2.py`). The lookup of 9.3 with a fake process table (`psutil._ppid_map` and `psutil.Process` replaced): a session child of pid D created at time T; a process with parent D created before T (an old orphan of a reused pid); a process with parent D created at T + 0.1 s that has one child; a process with another parent created after T; a process with parent D that ends before the lookup reads its create time (in the table before the process created at T + 0.1 s); a lookup with no create time of D from the start; a lookup after the `multiprocessing.Process` of D is closed; a stop whose `_ppid_map` raises `OSError`, with one seen process in the tree; three stops of one session with `multiprocessing.connection.wait` replaced by a recorder. Then `psutil._ppid_map` of the pinned psutil. | Only the process created after T and its child are added; the old orphan and the process of the other parent are not added and get no `kill()`; the ended process, the lookup with no create time and the lookup with a closed handle give no error and add nothing; the stop with the `OSError` completes, and the seen process is still waited for or killed; the three stops make one wait on the sentinel, with the limit `EXIT_LIMIT_S`. `psutil._ppid_map()` is callable and gives a dict of pid to parent pid. |
+| T-CERT-219 | 3 OS, no session child [P 5PZ6] (`skellycam/tests/certify/test_certify_review2.py`). The lookup of 9.3 with a fake process table (`psutil._ppid_map` and `psutil.Process` replaced): a session child of pid D created at time T; a process with parent D created before T (an old orphan of a reused pid); a process with parent D created at T + 0.1 s that has one child; a process with another parent created after T; a process with parent D that ends before the lookup reads its create time (in the table before the process created at T + 0.1 s); a lookup with no create time of D from the start; a lookup after the `multiprocessing.Process` of D is closed; a stop whose `_ppid_map` raises `OSError`, with one seen process in the tree; three stops of one session with `multiprocessing.connection.wait` replaced by a recorder. The stops with the process table and with the `OSError` run two times: D ended, and D still lives after its kill. Then `psutil._ppid_map` of the pinned psutil. | Only the process created after T and its child are added; the old orphan and the process of the other parent are not added and get no `kill()`; the ended process, the lookup with no create time and the lookup with a closed handle give no error and add nothing; the stop with the `OSError` completes, and the seen process is still waited for or killed; the three stops make one wait on the sentinel, with the limit `EXIT_LIMIT_S`. Linux and macOS, D ended: no snapshot, and nothing is added (2.1.1 rule 7). `psutil._ppid_map()` is callable and gives a dict of pid to parent pid. |
 | T-CERT-220 | 3 OS, fakes, the backend patched [U Q1224, ADR-V87Y]. The plan and the run of `full` with no option `opencv_checks`, through the seam of the block (its devices and factory); on Windows with no `SKELLYCAM_WINDOWS_CAPTURE`, with `media_foundation` and with `opencv`. | No name of the block in `details.checks`, in `total` or in the rows of the run; no `details.opencv`; no reason `partial-run`; the block creates no source. |
 | T-CERT-221 | 3 OS, fakes, the backend patched [U Q1224, ADR-V87Y]; [A, [ADR-5PD7](../decisions/entries/5PD7-choices-of-the-opencv-checks-argument-lane.md)]. The plan and the run of `full` with `opencv_checks=True` and one camera; on Windows with no `SKELLYCAM_WINDOWS_CAPTURE`, with `media_foundation` and with `opencv`. | The run has `opencv:detect` and the four rows of the camera, each with a result, and `details.opencv`; no reason `partial-run`; the block creates the source of the camera; the names of the block in the plan are the names of the block in the run, in the same order. |
 | T-CERT-222 | 3 OS, fakes [A, [ADR-5PD7](../decisions/entries/5PD7-choices-of-the-opencv-checks-argument-lane.md)]. The plan and the run of `quick` with `opencv_checks=True`. | No error; no name of the block in the plan or in the run; no `details.opencv`; the block creates no source. |
@@ -6034,10 +6037,12 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-297 | 3 OS, no camera [P, 3.8 items 2 and 3]. A fresh interpreter that runs the read of a host: `importlib.util.find_spec("skellycam")`, the file `REASON_CODES.md` of the package folder, the first table with `Code` and `Text for the person`. `pyproject.toml` and `skellycam.spec`. | The read gives a text or the mark for each code of `REASON_CODES` that is not a common code, equal to the cells of the file; `skellycam` is not in `sys.modules` of that interpreter at its end; `[tool.setuptools.package-data]` names `REASON_CODES.md` for `skellycam`; `skellycam.spec` has a `datas` line for the file. |
 | T-CERT-298 | 3 OS, fakes [P, 3.8 item 4]. Units whose `capture_modes` hold: YUY2 1280x720 at 30; NV12 1280x720 at 29.97; YUY2 1280x720 at 15; MJPG only; `RAW` 1280x720 at 30; YUY2 1920x1080 at 30 only; and a unit with `modes_read` false. | `has_raw_720p30` on `<label>:detect` and on `<label>:detect:mjpg-mode` is true, true, false, false, false, false and `null`; the result and the reason of `<label>:detect:mjpg-mode` are as before; no camera opens for the read. |
 | T-CERT-299 | 3 OS, fakes [5.4.1; P, 3.8 item 5]. Fakes with `takes_focus_gain` false and: `auto_supported` false; a range with `min` equal to `max`; `auto_supported` true with the range 0 to 255; no range (`auto_supported` `null`). The same four with `takes_focus_gain` true. | With `takes_focus_gain` false: `not-run` `no-auto-focus`, `no-auto-focus`, `focus-not-settable`, `focus-not-settable`. With it true: `no-auto-focus`, `no-auto-focus`, the steps of T-CERT-266, `no-auto-focus`. In each case with `takes_focus_gain` false, and in each `no-auto-focus` case, no focus set and no `begin` of a focus check. |
-| T-CERT-300 | 3 OS, spawn children, fakes [2.1.1 rules 1 to 6]. `_recheck` with a real phase G child: an answer; `ready` and then an end with no answer; a `KeyboardInterrupt` at `ready` and the end of the child by itself; a factory that blocks, so the child is killed at the limit. | At the return no ended child is left. Linux and macOS: its pid is not in the process table as a child of the caller. Windows: the caller asked for its exit code. The test calls no `exitcode`, `is_alive()`, `join()` or `active_children()` and starts no process before its assert: each of these collects the child and hides the fault. |
-| T-CERT-301 | 3 OS, spawn child, fakes [2.1.1 rules 6 and 7]. A real session child and one `stop()` with no `finish()`: `grace`; `kill`; `grace` with a `KeyboardInterrupt` in the wait of `GRACE_S`. | At the return no ended session child is left, as in T-CERT-300. At the lookup of 9.3 the child is not collected yet. |
-| T-CERT-302 | 3 OS, unit, a fake process [2.1.1 rules 3 to 5]. `close()` of a phase G child: the exit code comes at the third question; it never comes; the pid is gone and `exitcode` stays `None`; the child did not end. | The caller asks until it has the exit code. It gives up at `REAP_LIMIT_S`. With the pid gone, or with a child that did not end, it does not wait. No `join` has a timeout other than 0. |
-| T-CERT-303 | 3 OS, unit, the fake process table of T-CERT-219 [2.1.1 rule 7]. A first stop that finds two camera processes and collects the child; then the table gives the pid of the child to another process with a child of its own; then `remember()` and a second stop. | The first stop kills the two camera processes. The child of the other process is not in the tree and is not killed. |
+| T-CERT-305 | 3 OS, spawn children, fakes [2.1.1 rules 1 to 6]. `_recheck` with a real phase G child: an answer; `ready` and then an end with no answer; a `KeyboardInterrupt` at `ready` and the end of the child by itself; a factory that blocks, so the child is killed at the limit. | At the return no ended child is left. Linux and macOS: its pid is not in the process table as a child of the caller. Windows: the caller asked for its exit code. The test calls no `exitcode`, `is_alive()`, `join()` or `active_children()` and starts no process before its assert: each of these collects the child and hides the fault. |
+| T-CERT-306 | 3 OS, spawn child, fakes [2.1.1 rules 6 and 7]. A real session child and one `stop()` with no `finish()`: `grace`; `kill`; `grace` with a `KeyboardInterrupt` in the wait of `GRACE_S`. | At the return no ended session child is left, as in T-CERT-305. Windows: one lookup of 9.3, and the child is not collected yet at that time. Linux and macOS: no lookup, because the child ended. |
+| T-CERT-307 | 3 OS, unit, a fake process [2.1.1 rules 3 to 5]. `close()` of a phase G child: the exit code comes at the third question; it never comes; the pid is gone and `exitcode` stays `None`; the child did not end. | The caller asks until it has the exit code. It gives up at `REAP_LIMIT_S`. With the pid gone, or with a child that did not end, it does not wait. No `join` has a timeout other than 0. |
+| T-CERT-308 | 3 OS, unit, the fake process table of T-CERT-219 [2.1.1 rule 7]. A first stop that collects the child. Windows: then a camera process with the pid of the child as its parent comes into the table; then a second stop. Linux and macOS: then the table gives the pid of the child to another process with a child of its own; then `remember()` and a second stop. | The first stop asks for the exit code. Windows: the first stop kills the two camera processes of the table, and the second stop kills the late one. Linux and macOS: no stop makes a lookup; the tree is empty and nothing is killed. |
+| T-CERT-309 | 3 OS, unit, the fake process table of T-CERT-219 [2.1.1 rule 7; 9.3]. The snapshot of the first stop raises `OSError`; then a second stop. | The first stop asks for the exit code and kills nothing. Windows: the second stop makes its lookup and kills the two camera processes. Linux and macOS: no stop makes a lookup, and nothing is killed. |
+| T-CERT-310 | 3 OS, spawn child, fakes [2.1.1 rule 6]. A real session child and a `stop("grace")` with a `KeyboardInterrupt` at the end of its wait for the child; in a second case at the question for the exit code. Then a second `stop("grace")` with no `finish()`. | The interrupt goes to the caller and the child is not collected yet. After the second stop no ended session child is left, as in T-CERT-305. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
@@ -6631,6 +6636,8 @@ Each item is word for word. An item that names another source came from that sou
 ### 22.2 Not verified
 
 - T-CERT-218 on macOS is not verified (the macOS jobs run only on a PR (`test.yml`) or by hand).
+- The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
+  the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
 
 ### 22.3 Weak points
 
@@ -6638,8 +6645,9 @@ Each item is word for word. An item that names another source came from that sou
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
 - Fixed waits, not checked under load (n4 lane): `test_certify.py` near lines 909 and 935,
   `test_certify_opencv_rate.py` near line 505 (`skellycam/tests/certify/`).
-- **The waits of `finish()`.** `_ChildSession.finish()` and `_ChildProbe.finish()` call `join(EXIT_LIMIT_S)`. On
-  POSIX this call has no limit when the sentinel shows the end and the exit of the child then hangs in a driver
+- **The older waits with `join`.** `_ChildSession.finish()` and `_ChildProbe.finish()` call `join(EXIT_LIMIT_S)`, and
+  `bounded.in_child` calls `join(DEFAULT_LIMIT_S)`. On POSIX such a call has no limit when the sentinel shows the end and
+  the exit of the child then hangs in a driver
   (2.1.1 rule 3, [ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)).
 - **Camera names of 9.4.** Low review findings: lines 213 and 220 of
   `skellycam/tests/certify/test_certify_names.py` still say "awaiting the owner" (ADR-4P4M decided it);
