@@ -96,8 +96,9 @@ build-backend = "setuptools.build_meta"
 where = ["."]
 exclude = ["skellycam-ui*"]
 
-# specs/certify.md 9.4: the list of known cameras
+# specs/certify.md 9.4: the list of known cameras; 3.8 item 2: the list of the reason codes and their texts
 [tool.setuptools.package-data]
+"skellycam" = ["REASON_CODES.md"]
 "skellycam.core.camera" = ["known_cameras.json"]
 
 # specs/certify.md 3.5.2 (P7): each build carries skellycam/build_info.json (tools/build_info.py)

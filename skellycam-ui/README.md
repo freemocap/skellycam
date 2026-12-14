@@ -72,11 +72,11 @@ src/
 │   ├── camera-views/            # CameraView, CameraViewsGrid
 │   ├── camera-config-panel/     # Focus and gain control and the tracking note
 │   ├── camera-config-tree-view/ # Sidebar camera tree
-│   ├── camera-view-settings-overlay/  # Image scale slider
+│   ├── camera-view-settings-overlay/  # Settings overlay of the camera grid
 │   ├── framerate-viewer/        # Real-time FPS D3 charts
 │   ├── recording-info-panel/    # Recording path, start/stop, settings
 │   ├── video-folder-panel/      # Legacy folder picker (Electron IPC)
-│   ├── ui-components/           # Header, Footer, LeftPanel, ThemeToggle
+│   ├── ui-components/           # Footer, LeftPanel
 │   └── common/                  # ErrorBoundary
 │
 ├── services/

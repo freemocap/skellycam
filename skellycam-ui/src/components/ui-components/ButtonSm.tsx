@@ -1,155 +1,7 @@
 import React from "react";
 import clsx from "clsx";
-import type { TooltipPosition } from "./types";
-import { installTooltipLayer } from "./tooltip-layer";
-
-installTooltipLayer();  // the tooltips show in one layer, inside the window (camera-requests.md 1.8)
-
-
-/**
- * =========================================
- * BUTTON SM COMPONENT
- * =========================================
- *
- * Small reusable button component with:
- *
- * - Left icon support
- * - Custom button styles
- * - Right side icon classes
- * - Disabled state
- * - Tooltip system
- * - Tooltip position support
- * - Custom className extension
- *
- * -----------------------------------------
- * BASIC USAGE
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Save"
- * />
- *
- * -----------------------------------------
- * WITH ICON
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Delete"
- *   iconClass="icon-trash"
- * />
- *
- * -----------------------------------------
- * WITH CUSTOM BUTTON STYLE
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Primary"
- *   buttonType="btn-primary"
- * />
- *
- * -----------------------------------------
- * WITH CLICK EVENT
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Submit"
- *   onClick={handleSubmit}
- * />
- *
- * -----------------------------------------
- * DISABLED BUTTON
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Disabled"
- *   disabled={true}
- * />
- *
- * -----------------------------------------
- * TOOLTIP USAGE
- * -----------------------------------------
- *
- * Enable tooltip:
- *
- * tooltip={true}
- *
- * Set tooltip text:
- *
- * tooltipText="Save changes"
- *
- * Set tooltip position:
- *
- * tooltipPosition="pos-top"
- *
- * Available positions:
- *
- * - pos-bottom (default)
- * - pos-top
- * - pos-left
- * - pos-right
- *
- * -----------------------------------------
- * FULL TOOLTIP EXAMPLE
- * -----------------------------------------
- *
- * <ButtonSm
- *   text="Delete"
- *   iconClass="icon-trash"
- *   tooltip={true}
- *   tooltipText="Delete this item permanently"
- *   tooltipPosition="pos-right"
- * />
- *
- * -----------------------------------------
- * TOOLTIP ANIMATIONS
- * -----------------------------------------
- *
- * pos-bottom -> slides down
- * pos-top    -> slides up
- * pos-left   -> slides left
- * pos-right  -> slides right
- *
- * -----------------------------------------
- * IMPORTANT
- * -----------------------------------------
- *
- * Required CSS:
- *
- * - .button-sm-group
- * - .tooltip-container
- * - .tooltip-inner
- * - .pos-top
- * - .pos-bottom
- * - .pos-left
- * - .pos-right
- *
- * The button root already contains:
- *
- * className="button-sm-group"
- *
- * so no wrapper div is needed.
- *
- * -----------------------------------------
- * CUSTOMIZATION
- * -----------------------------------------
- *
- * Developers can fully customize:
- *
- * - colors
- * - borders
- * - animations
- * - tooltip spacing
- * - typography
- * - icon sizes
- * - tooltip arrow sizes
- *
- * using external CSS utility classes.
- *
- * =========================================
- */
-
-
-
+import Tooltip from './Tooltip';
+import { TooltipPosition } from "./ui-component-types";
 
 interface ButtonSmProps {
   iconClass?: string;
@@ -159,13 +11,11 @@ interface ButtonSmProps {
   rightSideIcon?: string;
   textColor?: string;
   title?: string;
+  /** The accessible name, when the text alone does not say what the button does. */
+  ariaLabel?: string;
   disabled?: boolean;
   className?: string;
-  
-   // // add extra text className prop for more customization
   textClass?: string;
-  
-  // TOOLTIP
   tooltip?: boolean;
   tooltipText?: string;
   tooltipPosition?: TooltipPosition;
@@ -179,66 +29,41 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
   rightSideIcon = "",
   textColor = "text-gray",
   title,
+  ariaLabel,
   disabled = false,
   className = "",
-    // add extra text className prop for more customization
   textClass = "",
-  // TOOLTIP
   tooltip = false,
   tooltipText = "",
   tooltipPosition = "pos-bottom",
 }) => {
   const innerContent = (
     <>
-      {/* LEFT ICON */}
-      {iconClass && (
-        <span className={clsx("icon icon-size-20", iconClass)} />
-      )}
-
-      {/* TEXT */}
-      <p className={clsx(
-        textColor,
-        "text-nowrap text md text-align-left",
-        textClass
-      )}>
+      {iconClass && <span className={clsx("icon icon-size-20", iconClass)} />}
+      <p className={clsx(textColor, "text-nowrap text bg text-align-left", textClass)}>
         {text}
       </p>
+      {rightSideIcon === 'dropdown' && <svg aria-hidden="true" className="text-white button-sm-caret" width="14" height="14" viewBox="0 0 16 16">
+        <path d="M3 6L8 11L13 6" fill="none" stroke="currentColor" strokeWidth="2"/>
+      </svg>}
     </>
   );
 
   const tooltipEl = tooltip && tooltipText && (
-    <div
-      className={clsx(
-        "tooltip-container elevated-sharp",
-        tooltipPosition,
-        "p-01 br-2 bg-dark"
-      )}
-    >
-      <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-        <p className="text-white text md">{tooltipText}</p>
-      </div>
-    </div>
+    <Tooltip text={tooltipText} position={tooltipPosition} size="bg" />
   );
 
-  // When disabled with a tooltip, use a div wrapper so hover still fires.
-  // button:disabled may suppress pointer events in some environments,
-  // but the parent div reliably receives hover and shows the tooltip.
   if (disabled && tooltip && tooltipText) {
     return (
       <div
-        className={clsx("button-sm-group pos-rel fit-content flex-inline")}
-        style={{ opacity: 0.5, cursor: "not-allowed" }}
+        className={clsx("button-sm-group pos-rel fit-content flex-inline is-disabled")}
+        tabIndex={0}
       >
         <button
           disabled
           title={title}
-          className={clsx(
-            "gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black",
-            buttonType,
-            rightSideIcon,
-            className
-          )}
-          style={{ pointerEvents: "none" }}
+          aria-label={ariaLabel}
+          className={clsx("gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
         >
           {innerContent}
         </button>
@@ -251,14 +76,9 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
     <button
       onClick={onClick}
       title={title}
+      aria-label={ariaLabel}
       disabled={disabled}
-      className={clsx(
-        "button-sm-group",
-        "gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black",
-        buttonType,
-        rightSideIcon,
-        className
-      )}
+      className={clsx("button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
     >
       {innerContent}
       {tooltipEl}
@@ -266,4 +86,4 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
   );
 };
 
-export default ButtonSm;  
+export default ButtonSm;

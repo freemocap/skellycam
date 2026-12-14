@@ -22,16 +22,12 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems
+from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
 from skellycam.tests.certify.test_certify import (
     CATALOG, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
 from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, record
 
 SESSION_CHILD = "skellycam certify session"  # the process name of run._ChildSession
-
-
-def reason_codes_text() -> str:
-    return (Path(product("skellycam").__file__).parent / "REASON_CODES.md").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +46,7 @@ def test_t_cert_30_the_product_codes_and_each_reason_of_a_report_are_in_the_list
     product_codes = [c for c in failure_codes.CODES if c != "process-ended"]
     assert not [c for c in product_codes if c not in catalog.REASON_CODES], "a product code is not in REASON_CODES"
     assert not [c for c in (*catalog.REASON_CODES, *catalog.NOTICE_CODES, "crashed") if c not in codes]
-    base = {"schema": "skellycertify.report/1.11.0",
+    base = {"schema": "skellycertify.report/1.12.0",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-25T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "fail", "reason": "timed-out"},
@@ -105,11 +101,10 @@ def test_t_cert_67_two_wedged_cameras_and_one_not_restored_give_three_notices():
                        {"code": "camera-not-restored", "values": {"camera": "Webcam 1"}},
                        {"code": "camera-wedged", "values": {"camera": "Webcam 2"}}]
     assert [c["reason"] for c in cleanup] == ["camera-wedged", "camera-not-restored", "camera-wedged"]
-    text = reason_codes_text()
+    texts = reason_table("Notice codes")  # 3.8 item 2: the text of a notice is in the table "Notice codes"
     for notice in notices:
         assert len(notice["values"]) <= 8 and set(notice) == {"code", "values"}
-        line = next(line for line in text.splitlines() if line.startswith(f"| `{notice['code']}` |"))
-        assert line.rstrip(" |").split("|")[-1].strip().startswith("Camera <name>"), line
+        assert texts[notice["code"]][-1].startswith("Camera <name>"), texts[notice["code"]]
 
 
 def work_folders(tmp_path):

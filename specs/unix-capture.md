@@ -890,8 +890,9 @@ back [W D20, W 6.8].
   and gain (`close(keep=("focus", "gain"))` and `kept_before`); the restore at the last close in the order focus,
   gain, exposure; no rate check after a live change of focus, and the rate check after a live change of gain. The
   differences on V4L2 [FS8V 11]:
-  - The auto flag is its own control. The open sets `V4L2_CID_FOCUS_AUTO` = 0 and `V4L2_CID_AUTOGAIN` = 0 with no
-    value. Media Foundation must write a value with the manual flag [W 11.5.2 item 4]; V4L2 does not. When a value
+  - The auto flag is its own control. The open sets `V4L2_CID_AUTOGAIN` = 0 with no value. It sets
+    `V4L2_CID_FOCUS_AUTO` = 0 only for a focus value of the config, and that value follows ([ADR-GXE9](../decisions/entries/GXE9-decisions-of-the-user-auto-focus-stays-on-at-the-open-q1418-to-q1420.md)
+    rule 1). Media Foundation must write a value with the manual flag [W 11.5.2 item 4]; V4L2 does not. When a value
     is due, it goes in the same `S_EXT_CTRLS` after the auto control, as the exposure menu does (A-17).
   - `control_ranges()` gives `minimum`, `maximum`, `step` and `default_value` of `VIDIOC_QUERY_EXT_CTRL`, and auto
     supported when the auto control is listed.

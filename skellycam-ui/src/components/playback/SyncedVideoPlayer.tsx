@@ -614,8 +614,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
             {/* Video grid */}
             <div
                 ref={gridContainerRef}
-                className="flex-1 pos-rel overflow-hidden"
-                style={{ backgroundColor: '#0a0a0a', minHeight: 0 }}
+                className="take-grid flex-1 pos-rel overflow-hidden"
             >
                 <ReactGridLayout
                     width={gridWidth}
@@ -635,23 +634,14 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                     onResizeStop={handleGridResizeStop}
                 >
                     {videos.map((video) => (
-                        <div
-                            key={video.videoId}
-                            style={{
-                                position: 'relative',
-                                overflow: 'hidden',
-                                backgroundColor: '#000',
-                                borderRadius: '4px',
-                                border: '1px solid rgba(255,255,255,0.15)',
-                            }}
-                        >
+                        <div key={video.videoId} className="take-tile">
                             <video
                                 ref={(el) => setVideoRef(video.videoId, el)}
                                 src={video.streamUrl}
                                 preload="auto"
                                 muted
                                 playsInline
-                                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                className="take-tile-video"
                                 onLoadedMetadata={handleLoadedMetadata}
                             />
 
@@ -660,32 +650,13 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                                     {/* FRAME NUMBER — DOM ref, updated directly */}
                                     <div
                                         ref={(el) => setFrameOverlayRef(video.videoId, el)}
-                                        style={{
-                                            position: 'absolute', top: 6, right: 6,
-                                            backgroundColor: 'rgba(0, 0, 0, 0.88)',
-                                            color: '#00ff88',
-                                            padding: '3px 10px', borderRadius: '4px',
-                                            fontSize: '14px', fontWeight: 700,
-                                            fontFamily: '"JetBrains Mono", "Fira Code", "SF Mono", "Cascadia Code", monospace',
-                                            letterSpacing: '0.5px', lineHeight: 1,
-                                            border: '1px solid rgba(0, 255, 136, 0.3)',
-                                            textShadow: '0 0 6px rgba(0, 255, 136, 0.4)',
-                                            minWidth: 60, textAlign: 'center',
-                                            userSelect: 'none', pointerEvents: 'none', zIndex: 10,
-                                        }}
+                                        className="take-tile-text take-tile-frame"
                                     >
                                         {initialFrameText}
                                     </div>
 
                                     {/* CAMERA ID — static */}
-                                    <div style={{
-                                        position: 'absolute', bottom: 6, left: 6,
-                                        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                                        color: '#ccc', padding: '2px 8px', borderRadius: '3px',
-                                        fontSize: '11px',
-                                        fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-                                        userSelect: 'none', pointerEvents: 'none', zIndex: 10,
-                                    }}>
+                                    <div className="take-tile-text take-tile-camera">
                                         {video.videoId}
                                     </div>
 
@@ -693,14 +664,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                                     <div
                                         ref={(el) => setTimeOverlayRef(video.videoId, el)}
                                         title={timestampsAreReal ? t('timestampFromRecording') : t('estimatedFromFrameNumber')}
-                                        style={{
-                                            position: 'absolute', bottom: 6, right: 6,
-                                            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                                            color: '#aaa', padding: '2px 6px', borderRadius: '3px',
-                                            fontSize: '10px',
-                                            fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-                                            userSelect: 'none', zIndex: 10,
-                                        }}
+                                        className="take-tile-text take-tile-time"
                                     >
                                         {initialTimeText}
                                     </div>
@@ -712,7 +676,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
             </div>
 
             {!allReady && videos.length > 0 && (
-                <div className="text-center p-1" style={{ backgroundColor: 'var(--color-warning)', color: '#fff' }}>
+                <div className="text-center p-1 bg-warning text-white">
                     <p className="text sm">{t('loadingVideos', { ready: videosReady, total: videos.length })}</p>
                 </div>
             )}

@@ -48,7 +48,9 @@ the rules for a change to a log.
   stands beside the link of that test. An accepted entry is absorbed when the absorb
   documents together state all of its rules. Open work of the entry does not stop the absorb when
   `open-work.md` states that work in full. A link to the entry is not
-  enough.
+  enough. A complete one-off action, or a rule with an end date that has passed, needs no absorb
+  text. An entry that holds such an item and also lasting rules is absorbed when the absorb
+  documents state its lasting rules.
 - A normative document is binding text. Read each normative document that applies to your task.
   Absorb an accepted entry into a heading of a normative document only after you check, entry by
   entry, that the document states each rule of that entry.
@@ -96,6 +98,19 @@ the rules for a change to a log.
   propose to raise it. When an `open-work.md` reaches its limit again and again, add rules that
   absorb items or move items out. Do not reword an item only to make it shorter. The one exception is
   a major consolidation of entries.
+- When an `open-work.md` is at 90% of its limit or more, move items out by kind. Do not reword an
+  item to save characters.
+  1. Work of a later phase moves to the list of work not built in the normative document that owns
+     it. The item becomes a one-line pointer to that list.
+  2. A fact that is not verified on another system moves to the list of facts not verified in the
+     normative document that owns it.
+  3. Work that another repository owns becomes a request to that owner. Delete the item when the
+     owner has the request.
+  4. A low review finding moves to the list of weak points in the normative document that owns the
+     code.
+  5. A question for the user stays until the user answers it.
+
+  `AGENTS.md` names these lists. When a normative document has no such list, add it.
 - Do not shorten the index row of an entry that you did not write.
 - An ID changes only on a `re-ID:` line of `tools/check_decision_log.py`, to the ID of a new `--new`
   run.
@@ -123,3 +138,8 @@ index fills again, or until the kit session reviews the kit commits 5d041d8 and 
 An item of an `open-work.md` can shrink to a pointer when a section of a normative document states the same open
 work in full
 ([ADR-F6Y6](../../../decisions/entries/F6Y6-decisions-of-the-user-on-the-counts-and-the-check-of-windows-capture-and-the-log-clean-up-q1355-to-q1363.md)).
+
+The supervisor can write a consolidation entry for accepted entries that are long lists of API choices. It keeps
+each rule that is true. It drops only an item that a later decision changed or that names a thing that the code
+does not have. It is `proposed` until the user accepts it, and it replaces no entry before that (rule 6 of
+[ADR-16ZV](../../../decisions/entries/16ZV-decisions-of-the-user-on-the-clean-up-of-the-decision-log-q1225-to-q1231.md)).

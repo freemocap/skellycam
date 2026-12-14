@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { installTooltipLayer } from '@/components/ui-components/tooltip-layer';
+import Tooltip from '@/components/ui-components/Tooltip';
 
-installTooltipLayer();  // its tooltip shows in the one layer (camera-requests.md 1.8)
 
 interface StartStopButtonProps {
     isRecording: boolean;
@@ -53,7 +52,6 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
             )}
             onClick={onClick}
             disabled={isDisabled}
-            style={isDisabled && tooltipText ? { pointerEvents: "none" } : undefined}
         >
             {countdown !== null && countdown > 0 ? (
                 <div className="flex items-center gap-1">
@@ -84,13 +82,9 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
 
     if (isDisabled && tooltipText) {
         return (
-            <div className="tooltip-wrapper pos-rel flex flex-1 w-full" style={{ opacity: 0.5, cursor: "not-allowed" }}>
+            <div className="tooltip-wrapper pos-rel flex flex-1 w-full record-button-wrapper-disabled">
                 {buttonEl}
-                <div className={clsx("tooltip-container elevated-sharp pos-top p-01 br-2 bg-dark")}>
-                    <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                        <p className="text-white text md">{tooltipText}</p>
-                    </div>
-                </div>
+                <Tooltip position="pos-top" text={tooltipText} />
             </div>
         );
     }

@@ -22,7 +22,9 @@ It refuses when ``git diff HEAD`` shows a change of a tracked file, so that it c
 commit or stash the change first. A file that differs only by its line ends is not a change. git
 hides the change of a file marked assume-unchanged or skip-worktree, so the tool refuses such a
 file, and it compares the content of each file with the index before it deletes the first one. The
-tool does not touch an untracked file. Standard library and the git CLI only.
+tool does not touch an untracked file. The tool does not clear the ``GIT_*`` variables, because the
+pre-commit hook needs ``GIT_INDEX_FILE`` to read the index of the commit. Standard library and the
+git CLI only.
 """
 
 from __future__ import annotations

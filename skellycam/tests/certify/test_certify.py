@@ -20,7 +20,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import assert_valid, reason_table
 
 RUN = "skellycam.core.certify.run"
 CATALOG = "skellycam.core.certify.catalog"
@@ -267,14 +267,15 @@ def test_t_cert_41_the_record_rule_and_a_damaged_file(tmp_path):
 
 def test_t_cert_30_each_code_is_in_the_reason_codes_file():
     """T-CERT-30, C 5.4: each reason code and each notice code that the code can give is in
-    `skellycam/REASON_CODES.md` with one sentence; each notice code has its text for the person."""
+    `skellycam/REASON_CODES.md` with one sentence; each notice code has its text for the person in the table "Notice
+    codes" (3.8 item 2: `camera-wedged` and `camera-not-restored` are also reason codes, with a row before it)."""
     catalog = product(CATALOG)
     text = (Path(product("skellycam").__file__).parent / "REASON_CODES.md").read_text(encoding="utf-8")
     missing = [code for code in catalog.REASON_CODES if f"| `{code}` |" not in text]
     assert not missing, missing
+    notices = reason_table("Notice codes")
     for code in catalog.NOTICE_CODES:
-        line = next(line for line in text.splitlines() if line.startswith(f"| `{code}` |"))
-        assert "Camera <name>" in line, line
+        assert "Camera <name>" in notices[code][-1], notices[code]
 
 
 # ---------------------------------------------------------------------------
@@ -353,7 +354,7 @@ def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
 
 def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap):
     """T-CERT-03, T-CERT-07, T-CERT-17, T-CERT-26: three good fakes, two of one model. The report obeys the
-    rules of the contract (schema `skellycertify.report/1.11.0`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
+    rules of the contract (schema `skellycertify.report/1.12.0`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
     detection order, with `<model>:units`; no row would be in the table of the checks that did not pass, except
     the checks that are not built; the work folder is gone; no cleanup row and no notice; one record row for each
     model; the progress names each check before its result; at most 10 messages each second."""
@@ -364,7 +365,7 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
         report = run_with(app, tmp_path, devices=devices,
                           progress=lambda m: messages.append((time.monotonic(), json.loads(json.dumps(m)))))
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.11.0"
+    assert report["schema"] == "skellycertify.report/1.12.0"
     checks = by_name(report)
     a0, a1, b0 = labels(devices)
     assert a0.endswith(".0") and a1.endswith(".1") and b0.endswith(".0")

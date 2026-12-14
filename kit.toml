@@ -63,11 +63,11 @@ certify_contract = "report-format.md of the skellycertify repository"  # In the 
 
 # The table [kit] is written by tools/kit_sync.py pull and propose. Do not edit it.
 [kit]
-commit = "d2c1daf4f4360befc1c8eb0f9c8929a8a9554e1b"
+commit = "29cd542fca92b24e999928a78b130470b0dff902"
 values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 
 [kit.hashes]
-".claude/skills/change-decision-log/SKILL.md#log-change-rules" = "16c9a8ea4e6eb063759407bca75b3d681350877ff63f7c987efeba1b05812349"
+".claude/skills/change-decision-log/SKILL.md#log-change-rules" = "82ad96410ed3a9fa172f8f0384bf47ad01ba02b65ae27b9cde26c4fb621deb30"
 ".claude/skills/change-decision-log/SKILL.md#log-change-steps" = "434a452001eb0602ba754a6b4a1d2e34ba671938d6c9ba9bc8c590ae6644ea78"
 ".claude/skills/commit-files/SKILL.md" = "e30cd83155ed46be265dff34cd26c76ce5b2a53dcb8597c6f0d75bb09c52a920"
 ".claude/skills/kit-or-local/SKILL.md" = "67ffb004f5ca633ffcacce206b26858c362575e64982816793d7808f795636a8"
@@ -90,6 +90,7 @@ values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 "AGENTS.md#push-and-attribution" = "4b558027814228f23ca2e368faaf6f6adee0ca65830559477062c24effe2ecab"
 "AGENTS.md#skills" = "335384096aeb7c85b3ff96277e9f652787fae6db7953b631dc4429f0092adbe1"
 "AGENTS.md#sources" = "565e1c8f620098c2d15a503fdec5b7f47382211c7355bcedee8f724f4558426e"
+"AGENTS.md#tests" = "700c0ea5893ad8c4ec58c0db1f1affab051bcd8179de542357670f32652ea538"
 "AGENTS.md#tool-calls" = "9952d10d703cd9e1c93a8ac57809adb428db46e7afd85c3ef486f04ac79186a3"
 "AGENTS.md#writing-rules" = "abbd8c642d92191178e2305ba75a462de3b001a53365e5b5316aa004284cf879"
 "CITATIONS.md" = "4ef598059d4ac52fe52b411f8057ff546fd81d86973608174c334033ed0d202b"
@@ -102,7 +103,7 @@ values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 "tools/check_ai_attribution.py" = "84f333261878045d7060e6bed5d530ba95ec561b0063a1a55cf48d85523b6253"
 "tools/check_camera_media.py" = "56a00c42fcc6edd277bc5cdc67165e170b356eeb5d28d78b9abf0bf37dc4c170"
 "tools/check_decision_log.py" = "de5e316c5ce67a744add75db6494fffea9671cc9c2cecbcf0d2ef72af11dc737"
-"tools/check_line_ends.py" = "c8ddfb6cf72133c6f3d6691ff919a0ae4504b6891c308b17e32d6b16a1edddd2"
+"tools/check_line_ends.py" = "5154177ac022069d05b392eee4f92dde466c0b8c464cfc88b966f33bdd96c11a"
 "tools/check_links.py" = "cb32fa8513010058711ecee52ac5b0ddd1688878393cddda31eeb44223b53969"
 "tools/check_other_systems.py" = "30d4664d057840dc6af3b90ec555c8ca7e8396f05b74ffddb7a408faf8c10d8b"
 "tools/check_private_data.py" = "efb2f18b02f6cca2df80ab304e531c9d9dd6760536dbfe0962fbb21baa5a43a5"
@@ -121,3 +122,38 @@ values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 "tools/tests/test_private_data.py" = "554941bd3fdab2507cb03d1bb2089e2e43769950f0a783d753527067f28ffd82"
 "tools/tests/test_references_repo.py" = "093d8c6b33de4e24a57aa87713efa6569b96285e9345412c5b45ad53e413f754"
 "tools/tests/test_tools_import_no_product.py" = "3358386e689cc71f6e82796ede8bdc968aca342df289038d3afc4c9e1ea4434f"
+
+[check_ui_style]
+ui_roots = ["skellycam-ui/src"]
+# The test harness pages and the player benches stand in for a host app and draw test pictures.
+exclude = [
+    "skellycam-ui/src/player/tests",
+    "skellycam-ui/src/components/camera-config-tree-view/tests",
+    "skellycam-ui/src/components/camera-views/tests",
+    "skellycam-ui/src/components/playback/tests",
+    "skellycam-ui/src/components/ui-components/tests",
+]
+# Tests and benches hold colours, raw elements and inline styles as data.
+exclude_patterns = ["*.test.ts", "*.test.tsx", "*.spec.ts"]
+# The style files that tools/style_copy.py of FreeMoCap copies here. SkellyCam does not edit them.
+token_files = ["skellycam-ui/src/styles/color.css"]
+component_dir = "skellycam-ui/src/components/ui-components"
+# The canvas tile reads the tokens from CSS. Its fallback values must stay literal (decision Q20).
+literal_paths = [
+    "skellycam-ui/src/player/tile/tile.ts",
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+]
+# Flags and charts draw SVG.
+element_paths = [
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+    "skellycam-ui/src/components/framerate-viewer/BaseD3ChartView.tsx",
+]
+runtime_tokens = []
+ramp_prefixes = ["--gray-", "--red-", "--green-", "--blue-", "--warning-", "--overlay-"]
+raw_elements = ["button", "checkbox", "dialog", "select", "svg", "switch"]
+font_sizes_px = ["11", "12", "13", "14", "16", "20"]
+# Pooya's corner utilities, the pill, and the 1 and 2 of his checkbox mark, for marks of 12px or less.
+radii_px = ["1", "2", "4", "6", "8", "12", "999"]
+baseline = "skellycam-ui/ui-style-baseline.json"
+# The record that tools/style_copy.py of FreeMoCap writes: the check reports edits to the copied files.
+copy_record = "skellycam-ui/style-copy.toml"

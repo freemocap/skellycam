@@ -19,6 +19,7 @@ These entries are `accepted`.
 
 | # | Decision | Status |
 |---|----------|--------|
+| [M8NG](entries/M8NG-take-the-ui-style-system-from-freemocap.md) | Take the UI style system from FreeMoCap, and check it with a ratchet | accepted |
 | [9G2W](entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) | Python API of the frame ring, as the 2a tests assume it; clarifications, corrections and decisions on the 2a code (items 52 to 67) | accepted |
 | [5MYA](entries/5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md) | Python API of the BGR ring and the decode stage, as the 2b tests assume it | accepted |
 | [E817](entries/E817-choices-of-the-2b-code.md) | Choices of the 2b code: `bgr` on the JPEG creator, `set_skipped_count`, `None` payload for a flagged BGR frame, no libjpeg limit on Windows until phase 3 | accepted |
@@ -28,7 +29,6 @@ These entries are `accepted`.
 | [70WD](entries/70WD-failing-tests-of-step-4b-and-the-names-they-assume.md) | The failing tests of step 4b (T-PRV-25 to 53, T-PLAY-37, T-PLAY-44): the TypeScript names they assume, the split of T-PRV-26, the helpers | accepted |
 | [P98T](entries/P98T-step-5a-choices-of-the-recorder-and-its-connection.md) | Supersedes Q03C, QEQ8, T24F, YNM2, P5VE: step 5a recorder and connection choices; F-1 to F-10 as one request; 15 s writer limit | accepted |
 | [4D94](entries/4D94-step-6a-choices-of-the-canvas-player.md) | Supersedes 4K7V, 4MJ4, 1ACK, 5FBS: step 6a player choices; picked folders only for the app run, no list file; test names; review fixes | accepted |
-| [16ZV](entries/16ZV-decisions-of-the-user-on-the-clean-up-of-the-decision-log-q1225-to-q1231.md) | Q1225 to Q1231, the clean-up of the log: a skill `supervise-lanes`; a complete one-off action needs no absorb text; the Proposed table gets its own file | accepted |
 | [JHK0](entries/JHK0-decisions-of-the-user-of-2026-12-08-q1243-q1252-and-q1261.md) | Q1243, Q1252, Q1261: the test changes of J0T5 stand; the main folder gets the callback; a paused player shows row k of each camera | accepted |
 | [J0T5](entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md) | Test speed review: Q912 answers for the Phase 2 test lanes (three trade-offs in, three out; five ticked options); the Phase 3 test classifier | accepted |
 | [NXJ2](entries/NXJ2-decisions-of-the-user-of-2026-12-09-q1370-to-q1381.md) | Q1370 to Q1381: Kiyo Pro in each hardware run, last, replug at a wedge; `SEARCH_WAIT_LIMIT_S` 40 s; order of work; player, put-back and Ctrl-C choices | accepted |
@@ -44,7 +44,6 @@ These entries are `accepted`.
 | [TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md) | Format 1.11.0: kit 4e67134, the check list `specs/certify-checks.yaml`, calls 1a and 1b, `tree_check`, `tree_rule` as sha256, `tree-not-checked`, MiB, `setups` | accepted |
 | [XCX0](entries/XCX0-choices-of-the-format-sync-to-skellyspecs.md) | Format sync choices: checkout paths, NV12 row, `FORMAT_FIELD`; converter deleted; the old-name choices are void (H606) | accepted |
 | [Y1NP](entries/Y1NP-choices-of-the-test-selector-tool.md) | Test selector `tools/select_tests.py`: "When to run" rows as data, a drift test; docs and test files in a mix add their row; direct-import search | accepted |
-| [YJB5](entries/YJB5-decisions-of-the-user-of-2026-12-09-q1464-to-q1467-and-q1472-to-q1474.md) | Q1464 to Q1467, Q1472 to Q1474: 14 entries accepted; a full open-work file moves items out by kind (to the kit); FreeMoCap must set `spawn`; one-off permissions | accepted |
 | [SPZ0](entries/SPZ0-choices-of-the-camera-name-order-and-plan-total-lane.md) | Q1428, Q1429, Q1458 lane: pin c6a0518, no `session:exit`, rows of a failed detection, both forms of step 2, the word `Mac` | accepted |
 | [8HHG](entries/8HHG-no-request-outside-the-browser-test-harness.md) | A browser test sends no request outside its harness: the main process blocks, the close fails the test, the page fetch refuses; T-REQ-108 fixed | accepted |
 | [6KDS](entries/6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md) | Q1475 to Q1488: the focus step runs on real cameras with the user away; the push waits for that run; 23 s cancel limit; 8HHG, SPZ0, KK0S accepted; later lanes | accepted |
@@ -62,6 +61,8 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FS8V](entries/FS8V-choices-of-the-phase-7-spec-update.md) | Phase 7 spec: system turn-on, failures, quick list, full-run alternatives (phase P), build order | `skellycam.core.camera.capture` | proposed |
 | [C8GP](entries/C8GP-choices-of-the-certify-auto-focus-check-spec.md) | Certify auto focus check: two checks from one live write, the write conditions, the waits, the flag, the notice, the window that defers a stop | `certify` | proposed |
 | [6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md) | Certify auto focus build: the deadline grows at each write, the live-at-close of a camera that left in its step, `set_log`, process workers for close dicts | `certify` | proposed |
+| [EK6H](entries/EK6H-choices-of-the-second-ui-clean-up-lane.md) | Second UI clean-up: ten unreached files and six i18n keys deleted; `ResizableCameraView`, icons, types and configs stay | `skellycam_ui` | proposed |
+| [FMD7](entries/FMD7-choices-of-the-kit-pull-to-29cd542.md) | Kit pull to 29cd542: block `tests` in `AGENTS.md`, the lists of the open-work move-out named, rule 6 of 16ZV in the skill, 16ZV and YJB5 absorbed | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

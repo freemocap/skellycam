@@ -15,7 +15,7 @@ interface ResizableCameraViewProps {
 
 const MIN_WIDTH = 120;
 const MIN_HEIGHT = 90;
-const HANDLE_SIZE = 16;
+// the resize handle is 16 px: .resize-handle of camera.css
 type DragMode = 'none' | 'move' | 'resize';
 
 export const ResizableCameraView: React.FC<ResizableCameraViewProps> = ({
@@ -93,7 +93,6 @@ export const ResizableCameraView: React.FC<ResizableCameraViewProps> = ({
 
             <div
                 className={clsx("resize-handle", isActive && "active")}
-                style={{ width: HANDLE_SIZE, height: HANDLE_SIZE }}
                 onPointerDown={(e) => handlePointerDown(e, 'resize')}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}

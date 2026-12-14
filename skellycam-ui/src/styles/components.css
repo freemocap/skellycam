@@ -4,155 +4,27 @@
   text-align: center;
   border-radius: 4px;
 }
-/* BUTTON STYLES AND SHAPES */
-/* Activate button */
-.activated>p {
-  color: var(--color-success);
-}
 
-.selected>p {
-  color: var(--color-text-primary);
-}
-
-.button.activated {
+.collapsible-sidebar-header {
+  min-height: 40px;
+  padding-left: 12px;
   background-color: var(--color-bg-elevated);
-}
-.button.activated:hover {
-  background-color: var(--color-bg-tertiary);
-}
-
-/* Primary fullwidth button */
-.secondary {
-  background-color: var(--color-bg-elevated);
-}
-.secondary > p {
-  color: var(--color-text-primary);
+  cursor: pointer;
+  user-select: none;
 }
 
-.secondary:hover {
-  background-color: var(--color-bg-secondary);
-}
-.tertiary > p {
-  color: var(--color-text-primary);
+.collapsible-sidebar-chevron {
+  transform: rotate(-90deg);
 }
 
-
-.full-width {
-  min-width: 100%;
+.collapsible-sidebar-header[aria-expanded="true"] .collapsible-sidebar-chevron {
+  transform: rotate(0deg);
 }
 
-/* Primary fullwidth button */
-.primary {
-  background-color: var(--color-text-primary);
-}
-.primary:hover {
-  background-color: var(--log-trace);
-}
-.primary > p {
-  color: var(--color-bg-secondary);
+.collapsible-sidebar-summary {
+  margin-inline: 6px;
 }
 
-
-/* accent button */
-.accent {
-  background-color: var(--color-danger);
-}
-
-.btn-danger {
-  background-color: var(--color-danger-idle);
-  border: 1px solid var(--color-danger);
-}
-.btn-danger:hover {
-  background-color: var(--color-danger-muted);
-}
-.btn-danger > p {
-  color: var(--color-text-primary);
-}
-.accent > p {
-  color: var(--color-bg-secondary);
-}
-
-.accent:hover {
-   background-color: var(--color-danger-strong);
-}
-
-/* card button */
-.button.card {
-  width: 100px;
-  height: 116px;
-  transition: background-color var(--speed-1) ease-in-out;
-}
-
-.button.sm:after {
-  /* right side icon setup*/
-  width: 16px;
-  height: 16px;
-}
-
-.button.sm.externallink:after {
-  content: var(--externallink-icon);
-}
-
-.button.sm.dropdown:after {
-  content: var(--dropdown-icon);
-  margin-left: auto;
-}
-
-.button.sm.select-folder:after {
-  content: var(--importproject_icon);
-  margin-left: auto;
-}
-
-.button.sm,
-button.rotate-button {
-  padding: 4px 4px;
-  min-height: 25px;
-  width: auto;
-  /* to fit its content */
-  /* max-width: max-content; */
-  /* to fit its content */
-  position: relative;
-  transition: background-color var(--speed-1) ease-in-out, transform var(--speed-1) ease-in-out;
-}
-
-.fit-content {
-  max-width: max-content;
-  /* min-width: max-content; */
-}
-.min-w-fit-content {
-  /* max-width: max-content; */
-  min-width: max-content;
-}
-
-.button.sm:not(.primary, .secondary, .activated):hover {
-  background-color: var(--color-bg-elevated);
-  transition: background-color var(--speed-1) ease-in-out;
-
-}
-
-.button.rotate-button:not(.primary, .secondary, .activated):hover,
-.toggle-button:hover>.button.rotate-button:not(.primary, .secondary, .activated) {
-  transform: rotate(45deg);
-  transition: transform var(--speed-2) ease-in-out;
-}
-
-.button:not(p,
-  .button.checkbox,
-  button.text-sm,
-  input,
-  button.active,
-  .toggle-button, .rotate-button):active {
-  transform:  scale(99%);
-  transform: translateY(1px);
-
-}
-
-
-.button.rotate-button:not(.primary, .secondary, .activated):hover:active,
-.toggle-button:hover:active>.button.rotate-button:not(.primary, .secondary, .activated) {
-  transform: rotate(90deg);
-  transition: transform var(--speed-0) ease-in-out;
-}
 
 /* video tiles */
 .video-tile {
@@ -180,9 +52,10 @@ button.rotate-button {
 
 .video-tile.camera-source.empty:before,
 .video-tile.video-source.empty:before {
-
-  margin: 8px;
+  max-width: 20px;
+  margin: 4px;
   display: inline-block;
+  opacity: 0.5;
 }
 
 .video-tile.camera-source.empty:before {
@@ -208,9 +81,9 @@ button.rotate-button {
 
 .main-segmented-control {
   position: absolute;
-    left: 6px;
-    top: 6px;
-    z-index: 2;
+  left: 6px;
+  top: 6px;
+  z-index: calc(var(--z-raised) + 1);
 }
 
 .active-tools-header {
@@ -236,6 +109,24 @@ button.rotate-button {
   min-height: 25px;
   line-height: 25px;
   padding: 0;
+}
+
+.RTP-settings-flyout,
+.calibration-settings-flyout {
+  width: 280px;
+
+}
+
+.calibration-settings-flyout {
+  box-sizing: border-box;
+  width: 320px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-toast);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
 }
 
 .segmented-control-button>p.text.sm {
@@ -264,6 +155,13 @@ button.rotate-button {
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
+  /* icon classes draw their glyph as a mask (see icons.css); size it like the background */
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   /* filter animation in */
   transition: filter var(--speed-1) ease-in-out;
 }
@@ -290,9 +188,9 @@ button.rotate-button {
 }
 
 /* Resizable panel handles  --------------------- */
-.resizable-component { 
+.resizable-component {
 
-  background-color: transparent!important;
+  background-color: transparent !important;
 }
 
 .resizable-component {
@@ -302,6 +200,33 @@ button.rotate-button {
     background-color 0.2s ease,
     width 0.15s ease,
     height 0.15s ease;
+}
+
+.streaming-bar-setting-action-bar {
+  margin-top: -39px;
+  margin-right: 9px;
+}
+
+.realtime-processing-label {
+  white-space: nowrap;
+}
+
+/* Below about 1100 px the toolbar would cover the strip's Certification button: its gaps narrow and its two button
+   labels wrap onto two lines, each kept whole (stable controls). */
+@media (max-width: 1100px) {
+  /* element and class: App.css's gap utilities load after this file */
+  div.streaming-bar-setting-action-bar,
+  div.live-action-buttons-group-3 {
+    gap: 4px;
+  }
+
+  .live-action-buttons-group-3 > .button.sm {
+    max-width: 100px;
+  }
+
+  .live-action-buttons-group-3 .realtime-processing-label {
+    white-space: normal;
+  }
 }
 
 /*
@@ -368,7 +293,7 @@ button.rotate-button {
 
 /* react-resizable-panels adds this attribute */
 .resizable-component[data-resize-handle-state="drag"] {
-  background-color: rgba(255,255,255,0.08);
+  background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
 }
 
 /* Wider while dragging */
@@ -387,13 +312,47 @@ button.rotate-button {
   transform: translate(-50%, -50%) scale(1.2);
 }
 
+/* Sidebar section dividers — always-visible grab handles between the
+   vertically-resizable left-panel sections (Cameras / Calibration / Set folder / …). */
+/* .sidebar-section-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 10px;
+  flex-shrink: 0;
+  cursor: row-resize;
+}
+
+.sidebar-section-divider::before {
+  content: "";
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-border-primary);
+  transition:
+    background 0.15s ease,
+    width 0.15s ease;
+}
+
+.sidebar-section-divider[data-resize-handle-state="hover"]::before,
+.sidebar-section-divider:hover::before {
+  background: var(--log-trace);
+  width: 40px;
+}
+
+.sidebar-section-divider[data-resize-handle-state="drag"]::before {
+  background: white;
+  width: 48px;
+} */
+
 
 
 /* ---- Welcome Page ---- */
 .welcome-modal {
-width: 680px;
-min-height: 400px;
-animation: fadeIn, scaleIn;
+  width: 680px;
+  min-height: 400px;
+  animation: fadeIn, scaleIn;
 }
 
 .welcome-modal-image-col {
@@ -434,36 +393,66 @@ animation: fadeIn, scaleIn;
   background-color: var(--color-info-muted);
   transform: translateY(-1px);
 }
+
 .right-side-panel {
 
   height: 100%;
 }
-.main-container  {
+
+.main-container {
   height: inherit;
 }
+
 .all-actions-components {
   align-items: center;
-    justify-content: space-between;
-    align-content: center;
-    width: 100%;
+  justify-content: space-between;
+  align-content: center;
+  width: 100%;
 }
+
 .welcome-connect-button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.mode-header{
+
+.mode-header {
   min-height: 33px;
   width: inherit;
   margin-bottom: 1px;
 }
+
 /* ---- Toast Notification ---- */
+.operation-error-banner {
+  position: relative;
+  z-index: var(--z-dropdown);
+  min-width: 0;
+}
+
+.operation-error-banner .toast-notification {
+  position: relative;
+  inset: auto;
+  transform: none;
+  max-width: none;
+  text-align: left;
+}
+
+.operation-error-banner p {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.operation-error-banner .icon-button {
+  flex-shrink: 0;
+}
+
 .toast-notification {
   position: fixed;
-  bottom: 24px;
+  bottom: 36px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 200;
-  padding: 8px 16px;
+  z-index: var(--z-dropdown);
+  padding: 8px 8px;
   border-radius: 6px;
   border: 1px solid var(--color-bg-elevated);
   background-color: var(--color-bg-secondary);
@@ -491,10 +480,10 @@ animation: fadeIn, scaleIn;
   gap: 4px;
   padding: 2px 8px;
   border: none;
-  
+
   border-radius: 4px;
-  
-  font-family: monospace;
+
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--color-text-muted);
   transition: border-color var(--speed-1), color var(--speed-1);
@@ -526,7 +515,7 @@ animation: fadeIn, scaleIn;
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 100;
+  z-index: var(--z-sticky);
   min-width: 220px;
   max-height: 200px;
   overflow-y: auto;
@@ -597,35 +586,49 @@ animation: fadeIn, scaleIn;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: var(--z-overlay);
   /* animation: fadeIn 0.3s ease forwards; */
   animation: fadeIn;
 }
 
 .splash-modal {
-    width: 550px;
-    height: 366px;
+  width: 550px;
+  height: 366px;
   /* animation: scaleIn 0.3s ease forwards; */
   animation: fadeIn, scaleIn;
 }
+
 .camera-cell {
   border-radius: 8px;
 }
+
 .conection-container {
   width: 255px;
 }
 
-.disabled>* {
-  opacity: 0.6;
-
-  transition: opacity var(--speed-2) ease-in-out;
-}
-
+/* Disabled: dim by colour, not by opacity (decision Q11, ADR-TCW5). Icons are
+   background images with a baked grey, so only the icon itself is faded. */
 .disabled,
-.disabled>* {
+.is-disabled {
+  cursor: not-allowed;
+  color: var(--color-text-disabled);
+  --color-text-primary: var(--color-text-disabled);
+  transition: color var(--speed-2) ease-in-out;
+}
+.disabled,
+.disabled>*,
+.is-disabled > button {
   pointer-events: none;
-  opacity: 0.4;
-  /* prevents clicking */
+}
+.disabled :is(p, span, .text-white, .text-gray, .text-muted),
+.is-disabled :is(p, span, .text-white, .text-gray, .text-muted),
+.button:disabled :is(p, .text-white, .text-gray, .text-muted) {
+  color: var(--color-text-disabled);
+}
+.disabled .icon,
+.is-disabled .icon,
+.button:disabled .icon {
+  opacity: 0.5;
 }
 
 .splash-screen-logo {
@@ -633,14 +636,29 @@ animation: fadeIn, scaleIn;
 }
 
 .splash-image-container {
-  background-image: url(/images/splashmodal_art.webp);
+  background-image: url(../images/splashmodal_art.webp); 
   background-repeat: no-repeat;
   background-size: contain;
 }
-
+.inner-container-settings {
+ height: 569px;
+}
+.settings-modal {
+  min-width: 460px;
+  max-width: 560px;
+  max-height: 80vh;
+  overflow-y: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-overlay);
+}
+.bottom-area-action-container {
+ height: 66px;
+}
 /* .splashmodal-mini-menu-container {
   position: absolute; */
-  /* top: 5px;
+/* top: 5px;
   left: 5px;
 } */
 
@@ -680,7 +698,7 @@ animation: fadeIn, scaleIn;
    Based on ModernCSS.dev
    ========================================= */
 
-   /* Style the numeric input specifically */
+/* Style the numeric input specifically */
 .numeric-input {
   color: var(--color-text-muted);
   font-weight: bold;
@@ -695,46 +713,48 @@ animation: fadeIn, scaleIn;
 
 
 .unit-text {
-  color: #007acc;
+  color: var(--color-link);
   font-style: italic;
 }
 
-.value-selector-container {
-  top: 25px;
-  right: 0px;
+.string-selector {
+  top: 30px;
+  
 }
 
 .value-label,
 .input-field {
-  
+
   color: var(--color-text-muted);
-  
+
 }
-.input-field:active, .input-field:focus {
-  
+
+.input-field:active,
+.input-field:focus {
+
   border: none;
-  
+
 }
 
 .unit-label {
 
-  color: var(--color-border-primary);
+  color: var(--color-text-muted);
 }
 
 .segmented-control-icon {
   filter: brightness(2);
 }
 
-.input-with-unit, .input-with-string
- {
-    display: flex;
-    align-items: center;
-    border: 1px solid var(--color-bg-elevated);
-    border-radius: 4px;
-    padding: 4px 8px;
-    height: 28px;
-    width: 77px;
-    transition: border var(--speed-2);
+.input-with-unit,
+.input-with-string {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-bg-elevated);
+  border-radius: 4px;
+  padding: 4px 8px;
+  height: 28px;
+  width: 77px;
+  transition: border var(--speed-2);
 }
 
 .input-with-unit.tooltip:has(input.input-field:hover) {
@@ -773,14 +793,15 @@ animation: fadeIn, scaleIn;
 }
 
 .camera-settings-modal {
-  position: absolute;
-  right: 0;
-  top: 110px;
+  position: fixed;
+  left:300px;
+  top: 90px;
   min-width: 225px;
   /* max-width: 300px; */
 }
 
-.selected-camera-feed::before, .selected-camera-settings::before {
+.selected-camera-feed::before,
+.selected-camera-settings::before {
 
   outline: 1.5px solid var(--color-border-primary);
   content: "";
@@ -789,7 +810,7 @@ animation: fadeIn, scaleIn;
   position: absolute;
   top: -2px;
   left: -2px;
-  border-radius: 9px;
+  border-radius: 8px;
   padding: 2px;
 
 }
@@ -805,7 +826,7 @@ animation: fadeIn, scaleIn;
 
 }
 
-@media screen and (min-width : 1920px) {
+@media screen and (min-width: 1920px) {
 
   ds\:video-tile.size-25 {
     flex: 1 0 calc(25%);
@@ -880,13 +901,14 @@ animation: fadeIn, scaleIn;
 
 .file-directory-settings-container {
   min-width: 280px;
-  top: 56px;
-  left: 132px;
-  max-width: 520px;
+  top: 476px;
+  left: 300px;
+  min-width: 350px;
+  min-width: 350px;
   max-height: 80vh;
 
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-system);
 }
 
 .update-progress-fill {
@@ -898,9 +920,8 @@ animation: fadeIn, scaleIn;
 
 /* Main content tab bar */
 .main-tab-bar {
-  padding: 6px 8px 0;
-  background-color: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-bg-tertiary);
+  padding: 6px 8px;
+  /* background-color: var(--color-bg-secondary); */
   display: flex;
 }
 
@@ -917,19 +938,41 @@ animation: fadeIn, scaleIn;
 
 
 .connection-status-dropdown {
-  position: fixed;
-  top: 32px;
-  left: 8px;
-  z-index: 100;
-  max-width:  400px;
-  min-width:  400px;
-  z-index: 114;
+  position: fixed !important;
+  top: 32px !important;
+  ;
+  left: 8px !important;
+  ;
+  z-index: var(--z-sticky) !important;
+  ;
+  max-width: 400px !important;
+  ;
+  min-width: 400px !important;
+  ;
+
 }
 
-.playback-settings-popup { 
-    
-    min-width: 182px;
- 
+a.server-api-link {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--color-link);
+}
+
+.server-api-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.server-api-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.playback-settings-popup {
+
+  min-width: 182px;
+
 }
 
 .playback-timeline-scrubber {
@@ -946,6 +989,7 @@ animation: fadeIn, scaleIn;
   max-height: 16px;
   top: -6px;
 }
+
 .error-message-container::before,
 .error-message-container::after {
   content: "";
@@ -966,4 +1010,247 @@ animation: fadeIn, scaleIn;
 .error-message-container::after {
   right: -20px;
 }
+.camera-settings-container.contextual {
 
+  min-width: 300px;
+
+
+}
+
+.connection-idle-outline {
+  outline: 1px solid var(--color-info);
+  outline-offset: -1px;
+}
+
+/* =========================================
+   MODAL SHELL (Modal.tsx)
+   One backdrop, one panel, a header, a body that scrolls and a footer that
+   stays in sight. The layer centres the panel with flex, so the text never
+   sits on half pixels.
+========================================= */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--color-surface-overlay);
+  z-index: var(--z-overlay);
+}
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: var(--z-modal);
+}
+.modal-layer-top {
+  align-items: flex-start;
+  padding-top: 10vh;
+}
+.modal-layer-blocking {
+  pointer-events: auto;
+  background-color: var(--color-scrim);
+}
+.modal-backdrop.modal-stack-1 { z-index: calc(var(--z-modal) + 1); }
+.modal-layer.modal-stack-1 { z-index: calc(var(--z-modal) + 2); }
+.modal-panel {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: calc(100vw - 32px);
+  max-height: 80vh;
+  padding: 4px;
+  border: 1.5px solid var(--color-border-primary);
+  border-radius: 8px;
+  background-color: var(--color-bg-primary);
+  box-shadow: var(--shadow-elevated-sharp);
+  outline: none;
+  overflow: hidden;
+}
+.modal-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  border-radius: 4px;
+  background-color: var(--color-bg-secondary);
+}
+.modal-sm { width: 460px; }
+.modal-md { width: 560px; }
+.modal-lg { width: 800px; max-height: 90vh; }
+.modal-xl { width: 1100px; max-height: 90vh; }
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+.modal-footer.modal-footer-split { justify-content: space-between; }
+/* A grouped block inside a dialog body. */
+.modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  background-color: var(--color-bg-secondary);
+}
+
+/* =========================================
+   CALLOUT (Callout.tsx)
+   A message on a surface. Error red, warning orange, info light teal.
+========================================= */
+.callout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-hairline);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+.callout-error {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-surface);
+}
+.callout-warning {
+  border-color: var(--color-warning);
+  background-color: var(--color-warning-surface);
+}
+.callout-info {
+  border-color: var(--color-info);
+  background-color: var(--color-info-surface);
+}
+.callout-title {
+  font-weight: 600;
+}
+.callout-error .callout-title { color: var(--color-danger-text); }
+.callout-warning .callout-title { color: var(--color-warning-text); }
+.callout-info .callout-title { color: var(--color-info-text); }
+.callout-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.callout-text p { margin: 0; }
+.callout-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* =========================================
+   DATA TABLE (.data-table)
+   Tables of values. Numbers in --font-mono with tabular figures.
+========================================= */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.data-table th {
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  border-bottom: 1px solid var(--color-border-hairline-strong);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border-hairline);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table .num,
+.data-table .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.data-table .num { text-align: right; }
+.data-table.compact th,
+.data-table.compact td { padding: 2px 4px; }
+.data-table.wrap td { overflow-wrap: anywhere; }
+
+/* =========================================
+   CHIP (.chip)
+   A short label: a state, a kind, a count. One shape for each chip and badge.
+========================================= */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.chip.quiet { background-color: transparent; color: var(--color-text-muted); padding: 0; }
+.chip.outline { background-color: transparent; border: 1px solid var(--color-border-hairline-strong); }
+.chip.info { background-color: var(--color-info-surface); color: var(--color-info-text); }
+.chip.ok { background-color: var(--color-success-surface); color: var(--color-success); }
+.chip.warning { background-color: var(--color-warning-surface); color: var(--color-warning-text); }
+.chip.error { background-color: var(--color-danger-surface); color: var(--color-danger-text); }
+.chip.record { background-color: var(--color-status-record-surface); color: var(--color-status-record); }
+.chip.mono { font-family: var(--font-mono); font-weight: 500; }
+
+/* A working control shown dimmed (ADR-TCW5): the label keeps 4.5:1. */
+.dim-working {
+  --color-text-primary: var(--color-text-muted);
+}
+.pre-wrap-anywhere {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The answer line of the report pop-up keeps its space, so nothing jumps. */
+.certify-answer-line {
+  min-height: 3em;
+}
+.break-all { word-break: break-all; }
+
+/* =========================================
+   NAME DROPDOWN SELECTOR
+   ========================================= */
+/* fitWidest: one grid cell holds each option; only the first shows. */
+.name-dropdown-fit { display: inline-grid; }
+.name-dropdown-fit > p { grid-area: 1 / 1; }
+.name-dropdown-fit > p + p { visibility: hidden; }
+.dropdown-container.fit-widest { min-width: max-content; }
+/* dropUp: the list opens above the button. */
+.dropdown-container.drop-up { top: auto; bottom: 100%; }

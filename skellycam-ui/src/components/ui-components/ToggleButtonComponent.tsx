@@ -22,21 +22,15 @@ const ToggleButtonComponent: React.FC<ToggleButtonComponentProps> = ({
   onDisconnect = () => {},
 }) => {
   const handleClick = () => {
-    if (state === STATES.DISCONNECTED) {
-      onConnect();
-    } else if (state === STATES.CONNECTED) {
-      onDisconnect();
-    }
+    if (state === STATES.DISCONNECTED) onConnect();
+    else if (state === STATES.CONNECTED) onDisconnect();
   };
 
   const getButtonConfig = () => {
     switch (state) {
-      case STATES.CONNECTING:
-        return connectingConfig;
-      case STATES.CONNECTED:
-        return connectedConfig;
-      default:
-        return connectConfig;
+      case STATES.CONNECTING: return connectingConfig;
+      case STATES.CONNECTED: return connectedConfig;
+      default: return connectConfig;
     }
   };
 
@@ -46,10 +40,7 @@ const ToggleButtonComponent: React.FC<ToggleButtonComponentProps> = ({
     <button
       onClick={handleClick}
       disabled={state === STATES.CONNECTING}
-      className={clsx(
-        "gap-1 br-1 button sm fit-content flex-inline text-left items-center",
-        extraClasses
-      )}
+      className={clsx("gap-1 br-1 button sm fit-content flex-inline text-left items-center", extraClasses)}
     >
       {iconClass && <span className={`icon icon-size-20 ${iconClass}`} />}
       <p className={`${textColor} text md text-align-left`}>{text}</p>

@@ -71,8 +71,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   order (item 1) waits for a camera check; the UI does not show the `start_failure` warning item. Not verified: real
   cameras, Linux, macOS, the installer build.
 - **The certify run of skellycam** (`specs/certify.md`). Open: the `not-run` `not-built` checks (status line); [NV]
-  of 10.8. Not decided: FC1C item 13
-  ([ADR-6YGH](entries/6YGH-acceptance-of-the-as-built-choices-of-fix-lanes-4-and-5-and-of-certify.md)).
+  of 10.8.
   - Format 1.11.0 (spec 3.7, [ADR-TGD0](entries/TGD0-choices-of-the-format-1-11-0-lane.md)): not built:
     `package.dependencies`. Not checked: C 5.6 and C 5.8
     for each check. The owner decides.
@@ -167,8 +166,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Answers of 2026-12-09** ([ADR-6KDS](entries/6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md)).
   - Before the push (Q1475, Q1476): one run of the certify focus step on real cameras, one at a time, each Kiyo Pro
     last; the user can be away. At a wedge: log it, stop the hardware runs, tell the user.
-  - After the push: a second UI clean-up lane, about 12 unreached files, one review round (Q1484); one docs lane for
-    eight stale spec sentences (Q1488).
+  - After the push: one docs lane for eight stale spec sentences (Q1488).
   - After the end-to-end test of the user, minor (Q1485): a host setting for the folder of the camera restore store.
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).

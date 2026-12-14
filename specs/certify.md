@@ -83,7 +83,7 @@ the overlaps with freemocap as settled. Where section 20 and an older section di
   gives one check for each test, the roll-up check, `notices`, the plan fields `risks` and `total`,
   the table of the checks that did not pass, and `over-budget`. Each module report of skellycam had
   the schema `skellycertify.report/1.6.0` until step 2 of 3.6.7, then `skellycertify.report/1.7.0` (3.6.1);
-  it now has `skellycertify.report/1.11.0` (3.7). Commit `9e6d575` of `main` (skellycertify ADR-T191 and
+  it now has `skellycertify.report/1.12.0` (3.8). Commit `9e6d575` of `main` (skellycertify ADR-T191 and
   ADR-MM1F, still format 1.4.0) adds the optional `gate` of a summary item [C 3.7], the reviewed row of
   a `partial` item whose `gate` check is `pass` [C 7.2], the forms of `host` [C 3.3] and the privacy
   rules 17 to 20 [C 6]. "[C x.y]" cites that commit.
@@ -96,6 +96,8 @@ the overlaps with freemocap as settled. Where section 20 and an older section di
   product text that cannot be read or that the filter empties ([skellycertify ADR-W2TK](https://github.com/domisjustanumber/skellycertify/blob/c6a0518305bf5b6478a62fdac69b697edcb24fe2/decisions/entries/W2TK-camera-name-when-the-product-text-is-empty.md)), and section 9 gives the
   new state of the skellycam row and the place of its list. Section 3.7 lists each change from 1.7.0 to 1.11.0 that touches what skellycam writes, and tells
   which change is built [U Q1413]. Where 3.7 and an older text of this spec differ, 3.7 is the rule.
+  Section 3.8 moves the pin to commit `bb8f5f7` of `main`, format 1.12.0 (skellycertify ADR-MC3T). It is built
+  [U Q1512]. Where 3.8 and an older text of this spec differ, 3.8 is the rule.
 - **[cap x.y]** is a section of [`windows-capture.md`](windows-capture.md). **[rec x.y]** is a section
   of [`recorder.md`](recorder.md). **[P §n]** is section n of `research/NATIVE_JPEG_CAPTURE_PLAN.md`.
 - **[ux x.y]** is section x.y of [`unix-capture.md`](unix-capture.md). It owns the diagnostics keys
@@ -2632,6 +2634,116 @@ tests first (Q1413). The contract is `report-format.md` at commit `c6a0518` of `
 | 1.11.0 | `package.dependencies` and `dependency-modified` [C 3.2, C 5.3]. | Not built. The run loads the siblings `skellylogs` and `skellypings`. The field is optional, and a value with no `git`, `record` or `manifest` check of a sibling gives `dependency-modified`. Later [U Q1430]. |
 | 1.11.0 | The pair check `<label>:pair` [C 3.6]. | Not used: it is a check of skellytracker. |
 
+### 3.8 Format 1.12.0 and the reason texts [U Q1512]
+
+Status: built. The user accepted the choices of the lane and the build in Q1512 on 2026-12-10
+([ADR-22X5](../decisions/entries/22X5-choices-of-the-reason-texts-lane.md)). [P] in this section marks such a choice. The contract is
+`report-format.md` at commit `bb8f5f7` of `main` of skellycertify (format 1.12.0, skellycertify ADR-MC3T). A session
+of FreeMoCap relayed on 2026-12-10 that the user decided there (its Q8) that the camera texts of FreeMoCap move into
+the list of skellycam, and that FreeMoCap then reads them from skellycam. This is a relay. It is not a decision of
+the user to skellycam.
+
+**1. The pin and the schema.**
+
+- The pin of section 0 moves to commit `bb8f5f7` of `main`, format 1.12.0.
+- `SCHEMA` of `run.py` becomes `skellycertify.report/1.12.0` [C 3.1]. The fields of a module report do not change.
+- The schema moves only when each reason code of skellycam has a text or the mark (T-CERT-296) and each text obeys
+  C 5.4 (T-CERT-295) [C 5.4].
+- The module reports and the report file of one run have the same schema id [C 8]. So FreeMoCap writes 1.12.0 in
+  the release that takes this build [owner question].
+
+**Each change from 1.11.0 to 1.12.0 that touches skellycam.**
+
+| Format | Change | skellycam |
+|---|---|---|
+| 1.12.0 | The schema id [C 3.1]. | Built (item 1). |
+| 1.12.0 | The list gives each reason code its text for the person, or marks it as a note for the team. A text has at most 200 characters, uses only the characters of rule 18 and obeys rule 17 [C 5.4]. | Built. The data is in `skellycam/REASON_CODES.md` (item 2). The text of `below-floor` has an ASCII `x` in `640 x 360`, because rule 18 does not allow `×` (U+00D7) [U Q1512]. T-CERT-295 checks each text. |
+| 1.12.0 | The texts of the common codes. A code of `evidence.reasons` has no text [C 5.3]. | The list gives no text for a common code: C 5.3 gives them. |
+| 1.12.0 | Part 8 of C 4.2 is the table `\| Package \| Module \| Reason \|` with the texts. | Not used: skellycam writes no report file of C 4 (21.3 item 6). FreeMoCap writes the file, and it reads the list file (item 3). The Markdown writer of 21.8 [U Q1352] reads it by the same rules when it is built. |
+| no format change | Section 9 of the contract still gives `section 15 of specs/certify.md` as the place of the list of skellycam, and schema 1.11.0. | A request to the contract owner after the build [C 5.5]: the place is `skellycam/REASON_CODES.md`. |
+
+**2. The list file.**
+
+- `skellycam/REASON_CODES.md` is the one source of the texts. No code and no other file holds a copy of a text.
+- The table "Codes of skellycam" has the columns `Code`, `Meaning` and `Text for the person`. It is the first table
+  of the file whose header has the cells `Code` and `Text for the person`, and it must stay the first one: a reader
+  takes the first such table (item 3). The table "Common codes" has no such column. The table "Notice codes" comes
+  after it. There `Text for the person` is the text of a notice.
+- A cell of `Text for the person` in the table "Codes of skellycam" holds a text, or exactly
+  `A note for the team: no row.`, the spelling of C 5.3. A reader takes a cell that starts with `A note for the team`
+  as a note for the team.
+- The row `<ExceptionClass>` has the text `did not pass a check` [C 4.2 part 8]. It is not a code.
+- The texts are the texts of item 15 of the FreeMoCap plan at commit `e18cc832` (freemocap ADR-3BJ7), word for word.
+  The 7 codes of the table that the relay names as notes have the mark. `not-built`, the eighth note, is a common
+  code: C 5.3 already marks it.
+- The list gives no text for a common code: C 5.3 owns those texts [C 4.2 part 8]. So the texts of item 15 for the
+  11 common codes that it has are not used [owner question].
+- `camera-wedged` and `camera-not-restored` are notice codes and the reasons of the cleanup rows `release:<label>`.
+  Part 8 shows no cleanup row. C 5.4 still asks for a text for each reason code. So the build adds their two rows to
+  the table "Codes of skellycam", with the texts of item 15: `stopped responding; unplug it and plug it in again` and
+  `a setting was not put back after the check`. In the same commit it changes T-CERT-30 and T-CERT-67 to read the text
+  of a notice from the table "Notice codes" (built). `camera-focus-off` is only a notice code. It gets no text.
+- `known_codes()` of `report_rules.py` reads the first cell of each row. The new column does not change it.
+- The package ships the file. `"skellycam" = ["REASON_CODES.md"]` is in `[tool.setuptools.package-data]` of
+  `pyproject.toml`, and a `datas` line of `skellycam.spec` puts the file in `skellycam` (built). Before the build,
+  `uv build` of commit `8f5818ce8` gave only `known_cameras.json` and `build_info.json` as data files. After it, the
+  sdist and the wheel also hold `skellycam/REASON_CODES.md` (2026-12-10).
+
+**3. The read path for a host [P].**
+
+- The read path is the file `REASON_CODES.md` in the folder of the package `skellycam`. There is no Python function
+  for it. A host finds the folder with `importlib.util.find_spec("skellycam")` (`submodule_search_locations`), with
+  no import: `import skellycam` attaches the warning pipe and starts beartype (`skellycam/__init__.py`).
+- The host reads the first table whose header has the cells `Code` and `Text for the person`. A code cell is in
+  backticks.
+- The host uses the text `did not pass a check` [C 4.2 part 8] for a code with no row, for a missing file, for a file
+  with no such table, and for a text that has more than 200 characters, a character that rule 18 does not allow, or
+  `://` or `www.`.
+- A frozen host must put the file at `skellycam/REASON_CODES.md` in its frozen tree. With PyInstaller, the spec of the
+  host adds `collect_data_files("skellycam", includes=["REASON_CODES.md"])` to its `datas`. This is the recommended
+  way, because it finds the file of the installed package. That `find_spec` gives the folder of the frozen tree in a
+  PyInstaller build is [NV].
+
+**4. The raw mode at 1280x720 (`has_raw_720p30`).** The relay says that the user wants `no-mjpg-mode` to be a
+problem only when the camera also has no raw mode at 1280x720 and 30 fps or more. The reader of the report applies
+the rule. Certify gives the fact:
+
+- The rows `<label>:detect` and `<label>:detect:mjpg-mode` get the number `has_raw_720p30`.
+- When `unit.device.modes_read` is true, it is
+  `any(m.format in RAW_FORMATS and (m.width, m.height) == (1280, 720) and at_floor(m.framerate) for m in unit.device.capture_modes)`.
+  Else it is `null`. `RAW_FORMATS` is `YUY2` and `NV12`, the raw formats that skellycam opens (cap 13.1). `RAW` and
+  `H264` are never opened (cap 7.4), so they do not count. `at_floor` counts 29.97 as 30 (U11).
+- Media Foundation fills `capture_modes` (cap 7.4, 22.2). The OpenCV detection gives `[]` and `modes_read` false,
+  so the value is `null` on Linux and macOS today. When the native detection of [ux] fills `capture_modes`, the same
+  rule applies [NV].
+- The number is on both rows: 3.6.2 removes `<label>:detect` later, and `<label>:detect:mjpg-mode` gives the code.
+- The result and the reason of `<label>:detect:mjpg-mode` do not change, and the camera gets no base from a raw
+  mode. Part 8 of C 4.2 finds the text by the code only. So it still shows the text of `no-mjpg-mode` for such a
+  camera [owner question].
+
+**5. Focus that the source cannot set.** The relay says that the user wants `focus-not-settable` to be a note when
+the camera has no auto focus, and a problem when it has auto focus. Facts of the code: `settable` is false only for
+a source with `takes_focus_gain` false, today the OpenCV source (cap 11.5.1). `auto_supported`, `min` and `max`
+come from `control_ranges()` of the source, also when `settable` is false.
+
+- The table "Which camera gets a write" of 5.4.1 gets a new row directly before the row of `focus-not-settable`:
+  "`auto_supported` is false, or the range has `min` equal to `max`": no write, both checks `not-run`
+  `no-auto-focus`. The other rows and their order do not change.
+- Then `focus-not-settable` means a camera with auto focus, or a camera whose auto focus is not known.
+  `no-auto-focus` means a camera with no auto focus. It is a note for the team.
+- A source that sets focus gets the same result as before: the old row of `no-auto-focus` already took these cases.
+- Each row of the table applies before the write, and the reads make no camera call. The step writes nothing in
+  either case. The rules of 5.4.1 do not change.
+- Limit: the OpenCV source has no `control_ranges()`. There `auto_supported`, `min` and `max` are `null`, so the
+  report still cannot tell the two cases apart, and the row stays `focus-not-settable`. The `auto` read of that
+  source is true only when auto focus is on. It cannot show a camera with no auto focus, so the step does not use
+  it [owner question].
+
+**6. The tests.** T-CERT-295 to T-CERT-299 (section 17). The build also changes T-CERT-03 (the schema id
+`skellycertify.report/1.12.0`) and the schema id `1.11.0` in `report_rules.py`, `test_certify.py`,
+`test_certify_cases.py`, `test_certify_command.py`, `test_certify_review.py` and `test_source_tree.py`. T-CERT-269
+does not change: its fake with `takes_focus_gain` false has `auto_supported` true and the range 0 to 255.
+
 ## 4. Level `quick`
 
 ### 4.1 The rules [U]
@@ -3041,6 +3153,7 @@ that applies gives the result of both checks:
 | Left the run (B1), or its state is not `ready` or `too_slow` | none | `not-run` `prior-check-failed` |
 | The step stopped at an earlier camera (the stop rule below) | none | `not-run` `focus-step-stopped` |
 | `controls.focus.present` is false | none | `not-run` `control-absent` |
+| `auto_supported` is false, or the range has `min` equal to `max`, also on a source that does not set focus. A range with `min` and `max` `null` is not known, so it does not match this row (3.8 item 5 [P]) | none | `not-run` `no-auto-focus` |
 | `controls.focus.settable` is false: a source with `takes_focus_gain` false that the plan did not know (a source factory) | none | `not-run` `focus-not-settable` |
 | `auto_supported` is not true (false, or `null` with no range), or the range has `min` equal to `max`. The request `focus: "auto"` of the product makes no call then (cap 11.5.4), so step 5 could not restore | none | `not-run` `no-auto-focus` |
 | Focus reads `auto: false` now, or `focus_before_auto` of the run is false | none | `not-run` `auto-off-as-found` [U Q1423] |
@@ -5534,7 +5647,7 @@ did not see (9.3) add T-CERT-218 and T-CERT-219 (Q1218, Q1220, built). The comma
 T-CERT-247 (built). They patch `certify()` and `certify_plan()` or use the fakes and seams of `run.py`, and open no real
 camera. The Ctrl-C rules of 9.3.1 add T-CERT-248 to T-CERT-261 (built); they use fakes only and open no real camera. In
 their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
-after the table (not built). Each
+after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -5869,6 +5982,11 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-292 | 3 OS, fakes [5.4.1 step 5; C8GP 7, 25]. A fake patched so that the `"auto"` set of step 5 takes `auto=True` and then raises a `CaptureFailure` that is not a hang (the camera took the value, and the product publishes nothing). | Step 5 waits 1.1 s after the call before its status read; the status read gives `auto: true` from the periodic read; `"on"`; no `camera-focus-off`. Without the wait the read would give `auto: false` from before. |
 | T-CERT-293 | 3 OS, fakes, the child seam [5.4.1 the caller, item 9; 10.8; 6NQA 2]. `opencv_checks=True`; step 5 that gets no answer (`live_set_delays` `((3, 60),)`: the product gives up at 30 s, and no `"on"` comes), with no cancel: a stopped run never starts the OpenCV block; a second camera of the step that is not in `windows`. | The OpenCV block skips the camera still in `windows` (no probe child opens it) and probes the second camera; the first camera gets `camera-not-restored`, its notice and `camera-focus-off`. |
 | T-CERT-294 | 3 OS, fakes, the child seam [5.4.1 the end table]. The session child is killed from outside between the answer `True` to `begin("<label>:auto-off:af")` and the write (a wrapper on `ack` that kills the child tree after it sends `True`). | The fake log has no focus set; the label is in `windows`; the stop is `crashed`; phase G makes no `_recheck` call for the camera; `release:<label>` `camera-not-restored`, its notice and `camera-focus-off` (a false notice, on the safe side). |
+| T-CERT-295 | 3 OS, no camera [C 5.4, C 6 rules 17, 18 and 20; P, 3.8 item 2]. Each cell `Text for the person` of the table "Codes of skellycam" of `skellycam/REASON_CODES.md` that is not the mark. | Each text has 1 to 200 characters; it holds only letters, marks and digits (Unicode L, M and N), the space and the characters of rule 18 (`.` `,` `:` `;` `_` `+` `=` `(` `)` `'` `%` `/` `?` `·` `-`); `markdown_problems` of `report_rules.py` gives no problem (rules 17 and 20); no `://` and no `www.` in any case. |
+| T-CERT-296 | 3 OS, no camera [C 5.3, C 5.4; P, 3.8 item 2]. `catalog.REASON_CODES`, `catalog.NOTICE_CODES` and the tables of the list. | The first table whose header has the cells `Code` and `Text for the person` is "Codes of skellycam"; the table "Common codes" has no such column; each row of a table has the cell count of its header; each code of `REASON_CODES` that is not a common code of C 5.3 has a row in "Codes of skellycam" with a text or exactly `A note for the team: no row.`, also `camera-wedged` and `camera-not-restored`; the row `<ExceptionClass>` has `did not pass a check`; each notice code has a row in "Notice codes" whose last cell starts with `Camera <name>`. |
+| T-CERT-297 | 3 OS, no camera [P, 3.8 items 2 and 3]. A fresh interpreter that runs the read of a host: `importlib.util.find_spec("skellycam")`, the file `REASON_CODES.md` of the package folder, the first table with `Code` and `Text for the person`. `pyproject.toml` and `skellycam.spec`. | The read gives a text or the mark for each code of `REASON_CODES` that is not a common code, equal to the cells of the file; `skellycam` is not in `sys.modules` of that interpreter at its end; `[tool.setuptools.package-data]` names `REASON_CODES.md` for `skellycam`; `skellycam.spec` has a `datas` line for the file. |
+| T-CERT-298 | 3 OS, fakes [P, 3.8 item 4]. Units whose `capture_modes` hold: YUY2 1280x720 at 30; NV12 1280x720 at 29.97; YUY2 1280x720 at 15; MJPG only; `RAW` 1280x720 at 30; YUY2 1920x1080 at 30 only; and a unit with `modes_read` false. | `has_raw_720p30` on `<label>:detect` and on `<label>:detect:mjpg-mode` is true, true, false, false, false, false and `null`; the result and the reason of `<label>:detect:mjpg-mode` are as before; no camera opens for the read. |
+| T-CERT-299 | 3 OS, fakes [5.4.1; P, 3.8 item 5]. Fakes with `takes_focus_gain` false and: `auto_supported` false; a range with `min` equal to `max`; `auto_supported` true with the range 0 to 255; no range (`auto_supported` `null`). The same four with `takes_focus_gain` true. | With `takes_focus_gain` false: `not-run` `no-auto-focus`, `no-auto-focus`, `focus-not-settable`, `focus-not-settable`. With it true: `no-auto-focus`, `no-auto-focus`, the steps of T-CERT-266, `no-auto-focus`. In each case with `takes_focus_gain` false, and in each `no-auto-focus` case, no focus set and no `begin` of a focus check. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
@@ -6181,6 +6299,8 @@ section 14.
    camera process and no device. The busy check of 9.7 ignores such a group: a group counts as open only when it
    has a `CameraManager`. [NV] which attributes freemocap's check reads; freemocap names them before the code
    (open work). The close path of `CameraGroup` belongs to another lane today; the code waits for it.
+4. **The reason texts** (built). A host reads the text for the person of each reason code from the file
+   `REASON_CODES.md` of the package folder, with no import of skellycam (3.8 item 3) [P].
 
 ### 20.7 The light data for `DARK_LUMA` [Q773, Q774]
 
@@ -6360,17 +6480,13 @@ example `modified-tree` in a source checkout, does not change the code.
 4. The Ctrl-C of a console also goes to each process of that console (9.3) [NV on Linux and macOS: the terminal sends
    `SIGINT` to each process of the foreground process group]. These are the facts of the code today:
    - Each camera process ignores `SIGINT` and `SIGBREAK` (`skellycam/core/ipc/process_management/managed_worker.py`).
-   - The session child (`_session_child`) does not ignore them. It catches the `KeyboardInterrupt` as a fault of the
-     session, calls `registry.shutdown_all()` and sends `end` with `KeyboardInterrupt`. When `_drive` reads that `end`
-     before it reads the cancel, the stop is `crashed`, not `cancelled`. The report can then blame the running check
-     with `fail` `crashed`, and phase G uses the limit of 20 s for each camera.
-   - The phase G child (`_recheck_child`) does not ignore them. A Ctrl-C during phase G stops its open or its set of
-     the controls. The child then answers `replug`, so the camera gets `camera-wedged` and its notice, also when it is
-     not wedged. Its controls can stay changed.
+   - The session child (`_session_child`), the phase G child (`_recheck_child`) and the OpenCV probe child
+     (`_opencv_child`) ignore them as the first statement of the target (`skellycam/core/certify/children.py`). The
+     bounded children of the run ignore them too. Thus a Ctrl-C stops the run only through the `cancel` of the
+     command (9.3.1 rules 1 and 2, [ADR-BRH4](../decisions/entries/BRH4-ctrl-c-and-the-child-processes-of-a-certify-run.md)).
 
-   The command does not change this. The fix is its own camera-safety lane (`dom/certify-ctrlc`), with a design
-   review and mutation runs. The fix comes first: the command merges only after the fix is merged. Both lanes can be
-   built at the same time [U Q1351].
+   The fix was its own camera-safety lane (`dom/certify-ctrlc`), with a design review and mutation runs. It merged
+   before the command [U Q1351].
 5. Another signal, for example `SIGTERM`, keeps its default action. The session child then sees that its caller
    ended. It closes its camera group within 15 s, and the close restores each camera (2.1, `_watch_caller`).
 
@@ -6458,7 +6574,7 @@ Each item is word for word.
   [ADR-BW5M](../decisions/entries/BW5M-decisions-of-the-user-on-the-two-verdicts-and-the-certify-test-set.md)). Steps
   5 and 8 are built in part (3.6.7). Open points: 3.6.14 (Q1177).
 - `long_take` (spec 2.4, 3.6.11; U Q618, Q627): `certify()` and `certify_plan()` do not take it, and no code makes
-  `group:take-300:*`. The code is behind the spec; the spec does not mark it not built (2026-12-08).
+  `group:take-300:*`. The code is behind the spec; 2.4 does not mark it not built (2026-12-08). This list marks it.
 - After 2.0.0 pre: the native control tests of `full` (5.4).
 
 ### 22.2 Not verified
@@ -6471,7 +6587,7 @@ Each item is word for word.
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
 - Fixed waits, not checked under load (n4 lane): `test_certify.py` near lines 909 and 935,
   `test_certify_opencv_rate.py` near line 505 (`skellycam/tests/certify/`).
-- **Camera names of 9.4.** Low review findings: lines 181 and 188 of
+- **Camera names of 9.4.** Low review findings: lines 213 and 220 of
   `skellycam/tests/certify/test_certify_names.py` still say "awaiting the owner" (ADR-4P4M decided it);
   `known_cameras()` caches `{}` after a read error until the process ends.
 - **Git in a source checkout and the tree rule** (spec 3.5.16). Code: `git` as a resolved path on Windows (L1); `_call`

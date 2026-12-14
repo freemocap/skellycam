@@ -1,9 +1,9 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ControlRowView } from '@/store/slices/cameras/control-row';
-import { installTooltipLayer } from '@/components/ui-components/tooltip-layer';
+import Tooltip from '@/components/ui-components/Tooltip';
+import ButtonSm from '@/components/ui-components/ButtonSm';
 
-installTooltipLayer();  // the disabled reason shows in the one tooltip layer (camera-requests.md 1.8)
 
 interface CameraConfigControlProps {
     label: string;          // the name of the control: the accessible name of the slider
@@ -35,7 +35,7 @@ export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label,
                     {t(row.key, { value: row.value })}{row.value != null && row.key !== 'gainAutoValue' ? `: ${row.value}` : ''}
                 </p>
             ) : (
-                <div className="camera-control tooltip-wrapper pos-rel flex flex-col gap-1" style={{ minWidth: 160 }}>
+                <div className="camera-control tooltip-wrapper pos-rel flex flex-col gap-1">
                     <input
                         type="range"
                         className="range-input"
@@ -58,17 +58,11 @@ export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label,
                     </div>
                     {row.note && <p className="camera-control-note text sm text-gray">{t(row.note)}</p>}
                     {row.backToAuto && onBackToAuto && (
-                        <button type="button" className="camera-control-auto text sm" title={t('focusBackToAutoTooltip')}
-                                disabled={row.disabledReason !== null} onClick={onBackToAuto}>
-                            {t('focusBackToAuto')}
-                        </button>
+                        <ButtonSm text={t('focusBackToAuto')} className="camera-control-auto" title={t('focusBackToAutoTooltip')}
+                                  disabled={row.disabledReason !== null} onClick={onBackToAuto} />
                     )}
                     {row.disabledReason && (
-                        <div id={reasonId} className="tooltip-container elevated-sharp pos-top p-01 br-2 bg-dark">
-                            <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                                <p className="text-white text md">{t(row.disabledReason)}</p>
-                            </div>
-                        </div>
+                        <Tooltip id={reasonId} position="pos-top" text={t(row.disabledReason)} />
                     )}
                 </div>
             )}

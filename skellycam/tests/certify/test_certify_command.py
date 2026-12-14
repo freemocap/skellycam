@@ -33,7 +33,7 @@ def plan_of(level="quick", total=3, labels=("cam-a",), risks=()):
 
 
 def report_of(*, results=("pass",), cleanup=(), reasons=(), created=CREATED, summary=True, notices=True):
-    report = {"schema": "skellycertify.report/1.11.0", "package": {"name": "skellycam"}, "kind": "quick",
+    report = {"schema": "skellycertify.report/1.12.0", "package": {"name": "skellycam"}, "kind": "quick",
               "created_utc": created,
               "checks": [dict(section=None, name=f"cam-a:check-{i}", result=result,
                               reason="cameras-busy" if result == "not-run" else None)

@@ -1931,7 +1931,8 @@ gain of the exposure search is in [`camera-requests.md`](camera-requests.md) 1.3
 - The capture info stores `controls.focus` (value and auto flag) from the read-back ([`recorder.md`](recorder.md) 6.7). No change.
 - The UI keeps the manual value of each camera in its stored settings and sends it at the next open
   ([`camera-requests.md`](camera-requests.md) 1.8) [AP5N 7]. It keeps only a value that the user set: a camera that
-  the user did not change keeps `focus: null`, and its row shows "Auto" (ADR-GXE9 rule 2).
+  the user did not change keeps `focus: null` (ADR-GXE9 rule 2). Its row shows "Auto" only while the camera reads
+  auto on. A camera found with auto off shows its read value and no "Auto" [T34V 16].
 
 #### 11.5.5 Gain (item 2)
 
@@ -3345,6 +3346,7 @@ Other open points:
 14. The parity table of 16.7 is the to-do list of phase 7 for Linux and macOS [U22].
 15. Questions for the owner from the test speed work (rule Q912; [ADR-HS5Q](../decisions/entries/HS5Q-speed-settings-of-the-fake-hang-s-and-warm-up-frames.md) item 10, [ADR-F4TX](../decisions/entries/F4TX-lane-l7-shorter-fake-waits-of-the-capture-tests.md)): (a) the 5 s hang of
     T-CERT-151 stays (16.1); the option text that the owner answered named T-CERT-151 as a test with a shorter hang.
+    Answered: T-CERT-151 keeps its real hang of 5 s (Q1290, [ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md) part 5).
     (b) `test_t_unx_75_the_opencv_fake_streams_10_s` keeps its watch in real time: a move to the virtual clock would
     find a loop that stops in clock time, not in real time. (c) No test checks that the MKV is cut after each block
     (`cluster_size_limit=1` and `flush_packets=1` in `mkv.py`): T-CAP-110 does not fail without either option.

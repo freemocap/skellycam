@@ -33,7 +33,7 @@ import numpy as np
 from skellycam.core.camera.camera_manager import CamerasNotClosed
 from skellycam.core.camera.capture.camera_loop import grid_value
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
-from skellycam.core.camera.capture.modes import rates_equal
+from skellycam.core.camera.capture.modes import RAW_FORMATS, at_floor, rates_equal
 from skellycam.core.camera.capture.source import CONTROL_NAMES, HASH_COUNT
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera.config.image_resolution import ImageResolution
@@ -405,17 +405,20 @@ class Session:
             modes = unit.device.supported_modes
             sizes = [(m.width, m.height) for m in modes]
             rates = [r for m in modes for r in m.framerates]
+            # 3.8 item 4: a raw mode at 1280x720 and the floor rate; null when the modes were not read
+            raw_720p30 = any(m.format in RAW_FORMATS and (m.width, m.height) == (1280, 720) and at_floor(m.framerate)
+                             for m in unit.device.capture_modes) if unit.device.modes_read else None
             numbers = dict(mjpg_sizes=len(sizes), has_720p30=any(m.width == 1280 and m.height == 720 for m in modes),
                            has_1080p30=any(m.width == 1920 and m.height == 1080 for m in modes),
                            has_60=any(r >= 59.9 for r in rates), max_fps=max(rates, default=None),
                            largest_w=max(sizes, key=lambda s: s[0] * s[1], default=(None, None))[0],
                            largest_h=max(sizes, key=lambda s: s[0] * s[1], default=(None, None))[1],
-                           modes_read=unit.device.modes_read)
+                           modes_read=unit.device.modes_read, has_raw_720p30=raw_720p30)
             self.begin(f"{unit.label}:detect")
             self.done(row(f"{unit.label}:detect", "record-only", None, unit.module, **numbers))
             self.begin(f"{unit.label}:detect:mjpg-mode")
             self.done(row(f"{unit.label}:detect:mjpg-mode", "pass" if sizes else "fail", None if sizes else
-                          "no-mjpg-mode", unit.module, mjpg_sizes=len(sizes)))
+                          "no-mjpg-mode", unit.module, mjpg_sizes=len(sizes), has_raw_720p30=raw_720p30))
 
     async def open_step(self):
         usable = []
@@ -932,6 +935,10 @@ class Session:
         before_auto = (self.before.get(label, {}).get("focus") or {}).get("auto")
         if not focus.get("present"):
             return both("control-absent")
+        # 3.8 item 5: a camera known to have no auto focus, also on a source that does not set focus; no range is not
+        # known (min and max null), so it falls to the rows below
+        if focus.get("auto_supported") is False or (focus.get("min") is not None and focus.get("min") == focus.get("max")):
+            return both("no-auto-focus")
         if focus.get("settable") is not True:
             return both("focus-not-settable")
         if focus.get("auto_supported") is not True or focus.get("min") == focus.get("max"):

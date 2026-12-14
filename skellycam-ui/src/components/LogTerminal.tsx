@@ -207,7 +207,7 @@ const LogCollapsedView = ({ getLogStore, selectedLevels }: { getLogStore: Return
             <p className="text sm text-gray">|</p>
             <span className={clsx("log-level-badge", level)}>{lastEntry.levelname}</span>
             <span className="log-timestamp">{lastEntry.asctime}</span>
-            <span className="log-message-text text-nowrap overflow-hidden" style={{ textOverflow: "ellipsis" }}>
+            <span className="log-message-text text-nowrap overflow-hidden">
                 {firstLine}
             </span>
         </div>

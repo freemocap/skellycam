@@ -1,5 +1,6 @@
 """The plan, the steps, the choice of the cameras and the caller rules of the auto focus step of certify
-(specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283 and T-CERT-288.
+(specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283, T-CERT-288 and
+T-CERT-299.
 
 Each test uses fake sources (`skellycam/tests/capture/fake_source.py`) and the certify test seams only. No test opens
 a camera. A run gives the detection result and runs the session in a thread of the test process (`capture_app`:
@@ -287,6 +288,30 @@ def test_t_cert_269_a_camera_with_no_focus_to_write(monkeypatch, tmp_path):
     assert not [b for b in out.watch.begins if AF in b or AUTOFOCUS in b]
     for log in out.logs:
         assert focus_settings(log, before_close=False) == []
+
+
+def test_t_cert_299_a_camera_with_no_auto_focus_before_the_settable_row(monkeypatch, tmp_path):
+    """T-CERT-299 (3.8 item 5): with `takes_focus_gain` false, `auto_supported` false and `min` equal to `max` give
+    `no-auto-focus`, and a range with auto focus, or no range, gives `focus-not-settable`. With it true: `no-auto-focus`,
+    `no-auto-focus`, the steps of T-CERT-266, `no-auto-focus`. No focus set and no `begin` of a focus check, except
+    for the camera that gets the steps."""
+    ranges = [(("focus", 0, 255, 1, 30, False),), (("focus", 30, 30, 1, 30, True),), (("focus", 0, 255, 1, 30, True),),
+              ()]
+    scripts = [focus(takes_focus_gain=takes, control_ranges=r) for takes in (False, True) for r in ranges]
+    out = full_run(monkeypatch, tmp_path, scripts)
+    reasons = ["no-auto-focus", "no-auto-focus", "focus-not-settable", "focus-not-settable",
+               "no-auto-focus", "no-auto-focus", None, "no-auto-focus"]
+    steps = out.labels[6]
+    for label, reason, log in zip(out.labels, reasons, out.logs):
+        if reason is None:
+            af = out.checks[f"{label}:{AF}"]
+            assert (af["result"], af["numbers"]) == ("pass", {"focus_value": 30})
+            assert out.checks[f"{label}:{AUTOFOCUS}"]["result"] == "pass"
+            continue
+        assert rows_of(out.report, label) == [("not-run", reason)] * 2, label
+        assert focus_settings(log, before_close=False) == [], label
+    assert [(s["focus"].auto, s["focus"].value) for s in focus_settings(out.logs[6])] == [(False, 30), (True, None)]
+    assert {b.rsplit(":", 2)[0] for b in out.watch.begins if AF in b or AUTOFOCUS in b} == {steps}
 
 
 @pytest.mark.parametrize("case, script, reason", [

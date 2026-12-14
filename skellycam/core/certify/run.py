@@ -1,5 +1,5 @@
 """The caller part of a certify run of skellycam (specs/certify.md 2.1, 2.5, 4.1, 8.3, 9; contract `report-format.md`
-of `skellycertify`, format 1.11.0): the plan, the progress, the cancel, the time limits, phase G, the local record and
+of `skellycertify`, format 1.12.0): the plan, the progress, the cancel, the time limits, phase G, the local record and
 the module report.
 
 The caller imports no `comtypes` and opens no camera. The camera steps (`session.py`) run in a spawn session child
@@ -38,7 +38,7 @@ from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = "skellycertify.report/1.11.0"  # 3.6.1, 3.7
+SCHEMA = "skellycertify.report/1.12.0"  # 3.6.1, 3.7
 MIB = 1048576  # 3.7: `memory_bytes` in whole MiB (format 1.10.0)
 LEVELS = ("quick", "full")
 QUICK_BUDGET_S = 30.0  # 4.1

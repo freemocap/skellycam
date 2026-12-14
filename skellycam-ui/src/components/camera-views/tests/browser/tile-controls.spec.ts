@@ -158,11 +158,11 @@ test('T-PRV-62 the X is built as the settings button of the tile: the same compo
         return {classes: [...e.classList].filter(c => !['camera-tile-close', 'camera-settings-toggle'].includes(c)).sort(),
             size: [r.width, r.height], radius: s.borderRadius, background: s.backgroundColor, padding: s.padding,
             icon: [ir.width, ir.height], iconClasses: [...icon.classList].filter(c => !c.endsWith('-icon')).sort(),
-            iconFit: i.backgroundSize, filter: i.filter, mask: i.maskImage};
+            iconFit: i.backgroundSize, filter: i.filter, mask: i.maskImage === 'none' ? 'none' : 'mask'};
     });
     const xLook = await look(x);
     expect(xLook, 'the X has the classes and the look of the settings button').toEqual(await look(settings));
-    expect([xLook.size, xLook.icon, xLook.mask], 'a 28 px button with a 20 px icon, no mask').toEqual([[28, 28], [20, 20], 'none']);
+    expect([xLook.size, xLook.icon, xLook.mask], 'a 28 px button with a 20 px icon drawn as a mask (icons.css)').toEqual([[28, 28], [20, 20], 'mask']);
     await expect(x.locator('.icon'), 'the close icon').toHaveClass(/\bclose-icon\b/);
     const hoverBackground = async (b: Locator) => (await b.hover(), b.evaluate(e => getComputedStyle(e).backgroundColor));
     expect(await hoverBackground(x), 'the hover shade of the settings button').toBe(await hoverBackground(settings));

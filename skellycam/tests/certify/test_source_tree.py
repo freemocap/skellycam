@@ -742,7 +742,7 @@ def test_t_cert_263_format_1_11_0(monkeypatch, tmp_path):
             report = quick_no_camera(tmp_path / name.replace(" ", "-"))
         assert_valid(report)
         package, reasons = report["package"], report["evidence"]["reasons"]
-        assert report["schema"] == "skellycertify.report/1.11.0", name
+        assert report["schema"] == "skellycertify.report/1.12.0", name
         assert (package["tree_modified"], package["tree_check"], package["tree_rule"]) == (value, check, sha), name
         assert "tree-not-checked" not in reasons, name
         assert ("modified-tree" in reasons) is (value is not False), name

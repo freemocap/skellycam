@@ -1,6 +1,11 @@
 # 16ZV — Decisions of the user on the clean-up of the decision log, Q1225 to Q1231
 
-**Status:** accepted, 2026-12-08 (user, Q1225 to Q1231 of 2026-12-08; commit to dom/housekeeping-6).
+**Status:** absorbed into
+[`.claude/skills/supervise-lanes/SKILL.md#supervise-lanes`](../../.claude/skills/supervise-lanes/SKILL.md#supervise-lanes),
+[`.claude/skills/supervise-lanes/SKILL.md#test-runs`](../../.claude/skills/supervise-lanes/SKILL.md#test-runs),
+[`.claude/skills/change-decision-log/SKILL.md#rules`](../../.claude/skills/change-decision-log/SKILL.md#rules),
+2026-12-10 (commit to dom/kit-pull-29cd542; rule 3 gives no rule, and rule 4 is complete; was accepted, 2026-12-08
+(user, Q1225 to Q1231 of 2026-12-08; commit to dom/housekeeping-6)).
 
 ## Decision
 

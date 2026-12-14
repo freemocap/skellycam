@@ -782,8 +782,9 @@ marks each one [agent n].
 
 1. The module layout and names of 2.1, the API of section 7 and the helpers of 9.1.
 2. Byte 0 is `version` = 1, and it is also the message type; the rule to increase it; a parser
-   refuses an unknown value.
-3. The field order and offsets of 3.2: a 48-byte header, each field aligned to its size.
+   refuses an unknown value. Since 2026-12-08 `version` is 2 (3.2, [ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
+3. The field order and offsets of 3.2: a 48-byte header, each field aligned to its size. Since
+   2026-12-08 the header has 56 bytes, with `group_frame` at offset 48 (3.2, [ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
 4. `camera_id` in 16 ASCII bytes, NUL-padded, as the old format and the ring `camera_key`; no
    message and one ERROR record for an id that does not fit.
 5. "The camera's frame number" of P3 is the ring `frame_number` [ring 1.4], not

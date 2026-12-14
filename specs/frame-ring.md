@@ -623,8 +623,9 @@ rotation per frame, and the oversize count in the header.
 - The new ring gets a new name (generation + 1) [A33, from the proposed layout N:163]. The creator
   closes the old ring (7.4). Then it unlinks the old ring at once. It does not wait for its writer
   to detach. A process that is attached keeps its mapping [A62].
-- The camera loop gets the new ring name through the optional argument `shm_subscription` of
-  `run_opencv_camera_loop` [A62].
+- The camera loop gets the new ring name through the argument `shm_subscription` of `camera_loop`
+  (`skellycam/core/camera/capture/camera_loop.py`) [A62]. The phase 2 loop `run_opencv_camera_loop` is deleted
+  ([ADR-2GS1](../decisions/entries/2GS1-step-3a-choices-of-the-capture-code-and-its-fixes.md), 037V 1 to 6).
 - `FrameRingWriter.name` is public, and `NO_SAMPLE_NS` is exported by the ring package [A62].
 - Frame numbers start again at 0 in the new ring [A17]. The ring publishes the group frame of its
   first frame (7.9) [U Q1130] ([ADR-7YBD](../decisions/entries/7YBD-decisions-of-the-user-on-the-first-public-api-lane.md)).

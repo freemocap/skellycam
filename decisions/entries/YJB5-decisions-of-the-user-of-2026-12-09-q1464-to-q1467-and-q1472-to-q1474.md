@@ -1,8 +1,10 @@
 # YJB5 — Decisions of the user of 2026-12-09: Q1464 to Q1467 and Q1472 to Q1474
 
-**Status:** accepted, 2026-12-09 (user; commit to dom/answers-q1462). It stays accepted: rule 3 (Q1466) has no
-absorb document in this repository. The supervisor sent it to the kit session as a request. Rules 1, 2 and 4 are
-complete actions of this commit. Rules 5, 6 and 7 are one-off or time-bound permissions, with no rule that stays.
+**Status:** absorbed into
+[`.claude/skills/change-decision-log/SKILL.md#rules`](../../.claude/skills/change-decision-log/SKILL.md#rules),
+[`AGENTS.md#lists-of-the-open-work-move-out`](../../AGENTS.md#lists-of-the-open-work-move-out),
+2026-12-10 (commit to dom/kit-pull-29cd542; rules 1, 2 and 4 are complete actions, and rules 5, 6 and 7 are
+one-off or time-bound permissions; was accepted, 2026-12-09 (user; commit to dom/answers-q1462)).
 
 ## Decision
 

@@ -214,6 +214,10 @@ from.
 - skellycam's own lifespan end and the background close of `/shutdown` log the failures and go on to the kill flag.
   A host decides what it does with the result. A second Ctrl-C does not call the close (recorder.md 9.1 item 9).
 
+The reason texts of certify are not a Python name. A host reads them from the file `REASON_CODES.md` of the
+package folder ([`certify.md`](certify.md) 3.8 item 3,
+[ADR-22X5](../decisions/entries/22X5-choices-of-the-reason-texts-lane.md)).
+
 ## 7. Later lanes
 
 These lanes come after this one [U Q1133]. Each writes its own section here:

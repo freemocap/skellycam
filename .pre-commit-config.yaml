@@ -63,3 +63,10 @@ repos:
         language: system
         pass_filenames: false
       # /kit
+      # A UI file of the commit with more style findings than the baseline (tools/check_ui_style.py).
+      # Staged as the kit block "ui-style-hook".
+      - id: ui-style
+        name: UI style system
+        entry: uv run python tools/check_ui_style.py
+        language: system
+        files: \.(css|ts|tsx)$

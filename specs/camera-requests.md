@@ -500,7 +500,7 @@ that searches (1.7) [cap 10.6].
 
 Added on 2026-12-08. The user said: "Gain controls in the UI implemented and included in the auto-exposure method"
 ([ADR-4RBJ](../decisions/entries/4RBJ-decisions-of-the-user-on-step-3c-focus-gain-and-the-opencv-stage.md) rule 4).
-The details are proposed choices of the agent: a mark [8KWZ n] is item n of
+The details are choices of the agent that the user accepted (Q1465, [ADR-YJB5](../decisions/entries/YJB5-decisions-of-the-user-of-2026-12-09-q1464-to-q1467-and-q1472-to-q1474.md)): a mark [8KWZ n] is item n of
 [ADR-8KWZ](../decisions/entries/8KWZ-choices-of-the-step-3c-focus-and-gain-spec.md), and [AP5N n] is rule n of
 [ADR-AP5N](../decisions/entries/AP5N-decisions-of-the-user-on-focus-and-gain-of-step-3c-q1244-to-q1260.md), an answer of the user. The gain field, the camera's own auto gain and the live gain change are in
 [cap 11.5.5].

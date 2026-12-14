@@ -523,14 +523,14 @@ def test_format_1_6_0_abandon(monkeypatch, tmp_path):
     with capture_app(monkeypatch, [good()]) as app:
         report = run_with(app, tmp_path, progress=progress, cancel=cancel, abandon=abandon)
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.11.0"
+    assert report["schema"] == "skellycertify.report/1.12.0"
     assert by_name(report)["group:take:finished"]["reason"] == "cancelled"
     assert "cancelled" in report["evidence"]["reasons"]
     assert record(tmp_path) == []
 
 
 def base_report():
-    return {"schema": "skellycertify.report/1.11.0",
+    return {"schema": "skellycertify.report/1.12.0",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-21T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "pass", "reason": None}],
