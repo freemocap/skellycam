@@ -77,6 +77,9 @@ task. Delete an item when its work is done. The PR that closes an item records t
     for each check. The owner decides.
   - FreeMoCap and the skellycertify contract must learn `opencv_checks`
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).
+- **Linux CI** ([ADR-X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). The code of `specs/certify.md`
+  2.1.1, after its design review. Not verified until a CI run: that code, one browser worker, the test fixes of
+  58a1ecea7.
 - **Camera names of 9.4** ([ADR-4P4M](entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
   [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)). Open: the record-only check
   `<label>:firmware-text` (the [NV] firmware read on each system); `name_usb` and `details.cameras` (T-CERT-95);

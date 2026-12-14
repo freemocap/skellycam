@@ -63,6 +63,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md) | Certify auto focus build: the deadline grows at each write, the live-at-close of a camera that left in its step, `set_log`, process workers for close dicts | `certify` | proposed |
 | [EK6H](entries/EK6H-choices-of-the-second-ui-clean-up-lane.md) | Second UI clean-up: ten unreached files and six i18n keys deleted; `ResizableCameraView`, icons, types and configs stay | `skellycam_ui` | proposed |
 | [FMD7](entries/FMD7-choices-of-the-kit-pull-to-29cd542.md) | Kit pull to 29cd542: block `tests` in `AGENTS.md`, the lists of the open-work move-out named, rule 6 of 16ZV in the skill, 16ZV and YJB5 absorbed | none | proposed |
+| [X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md) | Certify collects each ended child: limit, no blocking `join`, place in `stop()`, the pid after it; Linux CI: one browser worker, signal 0 on POSIX only | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

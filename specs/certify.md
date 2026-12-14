@@ -192,6 +192,39 @@ folder. It opens no camera for this.
   child when the child unpickles it (`ChildFault` of `test_certify_cases.py`). The product has no test hook for it
   [A, ZRA6 item 12].
 
+#### 2.1.1 The collect of an ended child [U Q1500; P [ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)]
+
+Status: proposed, not built. A camera-safety lane: a design review reads this text before the build. The tests are
+T-CERT-300 to T-CERT-303 (section 17).
+
+On Linux and macOS a child that ended stays in the process table (a zombie) until its parent takes its exit code. A
+zombie runs no code and has no open file, so it holds no camera. The next start of a `multiprocessing` process in the
+caller takes the exit codes of all ended children, and so does the exit of the caller. Windows has no zombie.
+
+1. **The rule.** The caller collects each child of a run that it started, when the sentinel of the child shows its
+   end. To collect is to read `exitcode` of the `multiprocessing.Process`. That read asks the system one time, with no
+   wait.
+2. **The children.** The session child and the phase G child need the new code: `_ChildSession.stop()` and
+   `_RecheckChild.close()`. Each other child has its collect already: the OpenCV probe child in
+   `_ChildProbe.finish()`, the children of `bounded.in_child` in its `finally`, and `git` in `source_tree.py`. The
+   camera processes are children of the session child, so the caller cannot collect them. The `resource_tracker` of
+   `multiprocessing` runs until the caller exits.
+3. **The limit.** The sentinel can show the end a moment before the exit code is there. Then the caller asks again each
+   10 ms, at most `REAP_LIMIT_S` (1 s). After that limit it goes on, and the next process start or the exit of the
+   caller collects the child. The code never calls `join` with a timeout above 0 for a collect: on POSIX that is a
+   `waitpid` with no limit when the sentinel shows the end.
+4. **A child that did not end.** The caller does not wait for it here and does not collect it. The kill, the waits and
+   the results of 9.3 and 9.3.1 rule 7 do not change.
+5. **A child that `psutil` collected.** `kill_tree` waits with `psutil.wait_procs`, and on POSIX that takes the exit
+   code. `exitcode` is then `None` for ever. The caller sees that the pid is gone and does not wait.
+6. **Ctrl-C.** At a `KeyboardInterrupt`, `stop("grace")` is the only call for the session child: no `finish()` follows
+   (9.3.1 rule 9.1). Thus `stop()` collects the child, before its wait of `GRACE_S`. A second Ctrl-C in that wait
+   leaves no zombie. For a phase G child, `close()` runs in the `finally` of `_recheck_loop`. When a second Ctrl-C
+   ended the wait for the child, rule 4 applies.
+7. **The pid after the collect.** On POSIX the system can give the pid of a collected child to another process. Thus the
+   lookup of 9.3 runs before the collect. After the collect, `remember()` and the lookup do not use that pid: else a
+   stop could kill the children of another program. `remember()` does nothing when the session child ended.
+
 ### 2.2 The product path [A]
 
 A certificate must test the product, not a copy. Each check on Windows uses only these product calls:
@@ -5647,7 +5680,8 @@ did not see (9.3) add T-CERT-218 and T-CERT-219 (Q1218, Q1220, built). The comma
 T-CERT-247 (built). They patch `certify()` and `certify_plan()` or use the fakes and seams of `run.py`, and open no real
 camera. The Ctrl-C rules of 9.3.1 add T-CERT-248 to T-CERT-261 (built); they use fakes only and open no real camera. In
 their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 to T-CERT-111 and changes the tests in the list
-after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). Each
+after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The collect of
+an ended child (2.1.1) adds T-CERT-300 to T-CERT-303 (the tests are written, the code is not built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -5987,6 +6021,10 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-297 | 3 OS, no camera [P, 3.8 items 2 and 3]. A fresh interpreter that runs the read of a host: `importlib.util.find_spec("skellycam")`, the file `REASON_CODES.md` of the package folder, the first table with `Code` and `Text for the person`. `pyproject.toml` and `skellycam.spec`. | The read gives a text or the mark for each code of `REASON_CODES` that is not a common code, equal to the cells of the file; `skellycam` is not in `sys.modules` of that interpreter at its end; `[tool.setuptools.package-data]` names `REASON_CODES.md` for `skellycam`; `skellycam.spec` has a `datas` line for the file. |
 | T-CERT-298 | 3 OS, fakes [P, 3.8 item 4]. Units whose `capture_modes` hold: YUY2 1280x720 at 30; NV12 1280x720 at 29.97; YUY2 1280x720 at 15; MJPG only; `RAW` 1280x720 at 30; YUY2 1920x1080 at 30 only; and a unit with `modes_read` false. | `has_raw_720p30` on `<label>:detect` and on `<label>:detect:mjpg-mode` is true, true, false, false, false, false and `null`; the result and the reason of `<label>:detect:mjpg-mode` are as before; no camera opens for the read. |
 | T-CERT-299 | 3 OS, fakes [5.4.1; P, 3.8 item 5]. Fakes with `takes_focus_gain` false and: `auto_supported` false; a range with `min` equal to `max`; `auto_supported` true with the range 0 to 255; no range (`auto_supported` `null`). The same four with `takes_focus_gain` true. | With `takes_focus_gain` false: `not-run` `no-auto-focus`, `no-auto-focus`, `focus-not-settable`, `focus-not-settable`. With it true: `no-auto-focus`, `no-auto-focus`, the steps of T-CERT-266, `no-auto-focus`. In each case with `takes_focus_gain` false, and in each `no-auto-focus` case, no focus set and no `begin` of a focus check. |
+| T-CERT-300 | 3 OS, spawn children, fakes [2.1.1 rules 1 to 6]. `_recheck` with a real phase G child: an answer; `ready` and then an end with no answer; a `KeyboardInterrupt` at `ready` and the end of the child by itself; a factory that blocks, so the child is killed at the limit. | At the return no ended child is left. Linux and macOS: its pid is not in the process table as a child of the caller. Windows: the caller asked for its exit code. The test calls no `exitcode`, `is_alive()`, `join()` or `active_children()` and starts no process before its assert: each of these collects the child and hides the fault. |
+| T-CERT-301 | 3 OS, spawn child, fakes [2.1.1 rules 6 and 7]. A real session child and one `stop()` with no `finish()`: `grace`; `kill`; `grace` with a `KeyboardInterrupt` in the wait of `GRACE_S`. | At the return no ended session child is left, as in T-CERT-300. At the lookup of 9.3 the child is not collected yet. |
+| T-CERT-302 | 3 OS, unit, a fake process [2.1.1 rules 3 to 5]. `close()` of a phase G child: the exit code comes at the third question; it never comes; the pid is gone and `exitcode` stays `None`; the child did not end. | The caller asks until it has the exit code. It gives up at `REAP_LIMIT_S`. With the pid gone, or with a child that did not end, it does not wait. No `join` has a timeout other than 0. |
+| T-CERT-303 | 3 OS, unit, the fake process table of T-CERT-219 [2.1.1 rule 7]. A first stop that finds two camera processes and collects the child; then the table gives the pid of the child to another process with a child of its own; then `remember()` and a second stop. | The first stop kills the two camera processes. The child of the other process is not in the tree and is not killed. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
@@ -6587,6 +6625,9 @@ Each item is word for word.
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
 - Fixed waits, not checked under load (n4 lane): `test_certify.py` near lines 909 and 935,
   `test_certify_opencv_rate.py` near line 505 (`skellycam/tests/certify/`).
+- **The waits of `finish()`.** `_ChildSession.finish()` and `_ChildProbe.finish()` call `join(EXIT_LIMIT_S)`. On
+  POSIX this call has no limit when the sentinel shows the end and the exit of the child then hangs in a driver
+  (2.1.1 rule 3, [ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)).
 - **Camera names of 9.4.** Low review findings: lines 213 and 220 of
   `skellycam/tests/certify/test_certify_names.py` still say "awaiting the owner" (ADR-4P4M decided it);
   `known_cameras()` caches `{}` after a read error until the process ends.
