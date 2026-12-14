@@ -20,6 +20,7 @@ These entries are `accepted`.
 | # | Decision | Status |
 |---|----------|--------|
 | [M8NG](entries/M8NG-take-the-ui-style-system-from-freemocap.md) | Take the UI style system from FreeMoCap, and check it with a ratchet | accepted |
+| [P0TX](entries/P0TX-bundle-jetbrains-mono-and-finish-the-ui-style-move.md) | Bundle JetBrains Mono, the last two dialogs on `Modal`, the UI style baseline from 23 to 14 | accepted |
 | [9G2W](entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) | Python API of the frame ring, as the 2a tests assume it; clarifications, corrections and decisions on the 2a code (items 52 to 67) | accepted |
 | [5MYA](entries/5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md) | Python API of the BGR ring and the decode stage, as the 2b tests assume it | accepted |
 | [E817](entries/E817-choices-of-the-2b-code.md) | Choices of the 2b code: `bgr` on the JPEG creator, `set_skipped_count`, `None` payload for a flagged BGR frame, no libjpeg limit on Windows until phase 3 | accepted |
