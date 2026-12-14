@@ -174,7 +174,7 @@ def main():
                               diagnostics=dict(SOURCE_FACTS)) for _ in range(2)]  # `good()` of test_certify.py
         factory = Fakes(scripts, source_class=RecordingSource, folder=str(folder))
     devices = factory.device_infos()
-    label_of = {device.camera_id: label for label, device in catalog.camera_labels(devices, catalog.system_backend())}
+    label_of = {device.camera_id: label for label, device, _ in catalog.camera_units(devices, catalog.system_backend(), ())}
     first = label_of.get(devices[0].camera_id)
     if case == "phase-g":
         factory.block = devices[0].camera_id

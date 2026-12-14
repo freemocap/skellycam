@@ -78,7 +78,6 @@ def test_t_cert_301_the_label_of_a_model(catalog):
         (f"cam.v4l2.1234-5678{mark('HD Webcam')}.1", "HD Webcam"),
         ("cam.v4l2.1234-5678.0", None),
         ("cam.v4l2.nousb-nousb.0", None)]
-    assert [lab for lab, _ in catalog.camera_labels(devices, "v4l2", TERMS)] == [lab for lab, _, _ in units]
     assert catalog.model_of(units[2][0]) == catalog.model_of(units[0][0])
     longest = catalog.label("media-foundation", 0xFFFF, 0xFFFF, 9, "x")
     name = f"{longest}:auto-exposure:holds-rate:{catalog.mode_name(1920, 1080, 29.97)}"

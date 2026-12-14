@@ -553,7 +553,7 @@ def test_t_cert_163_the_plan_and_the_run_take_only_the_named_cameras(tmp_path, b
     factory = fakes(c922_like(LINUX_UNITS), c922_like(LINUX_UNITS), c922_like(LINUX_UNITS))
     devices = devices_of(factory, (0xFEED, 1, "A"), (0xFEED, 2, "B"), (0xFEED, 3, "C"))
     catalog = product(CATALOG)
-    native = [label for label, _ in catalog.camera_labels(devices, "v4l2")]
+    native = [label for label, _, _ in catalog.camera_units(devices, "v4l2", ())]
     block_labels = [opencv_label(d) for d in devices]
     options = dict(checks_path=tmp_path / "camera_checks.json", opencv=dict(devices=devices, factory=factory),
                    opencv_checks=True)

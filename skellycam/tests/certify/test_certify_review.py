@@ -188,8 +188,8 @@ def _caller_that_dies(factory, folder, pids_path):
     """A caller process that dies (os._exit) in the middle of a run."""
     import os
     from skellycam.core.certify import run
-    (label,) = [lab for lab, _ in product(CATALOG).camera_labels(factory.device_infos(),
-                                                                  product(CATALOG).system_backend())]
+    (label,) = [lab for lab, _, _ in product(CATALOG).camera_units(factory.device_infos(),
+                                                                    product(CATALOG).system_backend(), ())]
 
     def progress(message):
         if (message.get("step") or {}).get("name") == f"{label}:native-jpeg:format":

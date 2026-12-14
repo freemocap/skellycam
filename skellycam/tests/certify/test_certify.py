@@ -75,7 +75,7 @@ def by_name(report):
 
 
 def labels(devices):
-    return [label for label, _ in product(CATALOG).camera_labels(devices, product(CATALOG).system_backend())]
+    return [label for label, _, _ in product(CATALOG).camera_units(devices, product(CATALOG).system_backend(), ())]
 
 
 # 3.6.1 (Q593, Q902): the six camera checks of full only; a quick run leaves them out

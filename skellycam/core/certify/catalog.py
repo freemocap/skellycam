@@ -170,12 +170,7 @@ def model_of(label_: str) -> str:
     return label_.rsplit(".", 1)[0]
 
 
-def camera_labels(devices, backend: str, private_terms=()) -> list:
-    """(label, device) of each real camera, `<n>` for each model in the detection order (3.1)."""
-    return [(lab, device) for lab, device, _ in camera_units(devices, backend, private_terms)]
-
-
-def camera_units(devices, backend: str, private_terms=()) -> list:
+def camera_units(devices, backend: str, private_terms) -> list:
     """(label, device, product) of each real camera, `<n>` for each model in the detection order (3.1). The model is
     the USB id and the product text (`model_product`) [ADR-ABF7]."""
     out, counts = [], {}
