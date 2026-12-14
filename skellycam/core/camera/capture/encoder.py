@@ -4,7 +4,8 @@ ADR-3WCA items 6 and 7, which section 22.6 states).
 Live capture uses `cv2.imencode` only (`cv2_jpeg`, `FrameEncoder`), at quality 90 with the chroma of the source and a
 full-range JPEG [V6] (Q1140, Q1143, ADR-QT8V). Quick Sync (`mjpeg_qsv` through PyAV) stays here for certify only: the
 check of 22.7 (`system:quick-sync`) and the rate check of 22.7 item 10 (`system:quick-sync-rate:...`, Q1146). Its
-re-introduction in live capture belongs to phase 8, the removal of the lockstep gate.
+re-introduction in live capture belongs to phase 8, the removal of the lockstep gate. The CPU rate check of certify
+(`system:jpeg-encode-rate:...`, `check_jpeg_encode_rate`) measures `cv2_jpeg` with the same rows as the Quick Sync rate.
 """
 
 import logging
@@ -239,6 +240,76 @@ def check_quick_sync_rate(format: str, width: int, height: int, *, limit_s: floa
         out["failure"] = type(error).__name__
     if out["failure"]:
         logger.warning(f"Quick Sync rate check {format} {width}x{height}: {out['failure']}")
+    return out
+
+
+# The CPU JPEG encode rate (certify.md 3.6.2, the rows `system:jpeg-encode-rate:<format>:<w>x<h>@30`, `@60` and
+# `:max`): the encode of live capture (`cv2_jpeg`) with the same pace, frames and limit as the Quick Sync rate.
+JPEG_ENCODE_IMPLEMENTATION = "libjpeg-turbo"  # the JPEG library of the OpenCV wheel ("JPEG: build-libjpeg-turbo")
+
+
+class CpuJpegEncoder:
+    """`cv2_jpeg` with the encoder interface of `measure_rate`: `encode(raw)` gives the JPEG of `raw` in that call.
+    The encoder holds no frame, so `flush` gives no JPEG. The input range is limited (`full_range` False)."""
+
+    def __init__(self, fmt: str, width: int, height: int, quality: int = QUALITY):
+        if fmt not in _SAMPLING:
+            raise ValueError(f"no CPU JPEG encode for the format {fmt!r}")
+        self.format, self.width, self.height, self.quality = fmt, width, height, quality
+
+    def encode(self, raw: np.ndarray) -> list[bytes]:
+        if raw.shape != raw_shape(self.format, self.width, self.height):
+            raise ValueError(f"a raw frame of shape {raw.shape}")
+        return [cv2_jpeg(raw, self.format, full_range=False, quality=self.quality)[0]]
+
+    def flush(self) -> list[bytes]:
+        return []
+
+    def close(self) -> None:
+        """Nothing to release: `cv2.imencode` holds no frame and no device."""
+
+
+def _cpu_rate_in_child(fmt, width, height, sender) -> None:
+    """The CPU rate child: each row of `RATE_ROWS` with a new `CpuJpegEncoder`. One message ("ok", {rows,
+    open_error}) or ("error", class name). `open_error` is always None: the CPU encoder has no device to open."""
+    try:
+        frames, rows = _rate_frames(fmt, width, height), {}
+        for key, rate, count in RATE_ROWS:
+            t0 = time.perf_counter()
+            encoder = CpuJpegEncoder(fmt, width, height, quality=QUALITY)
+            open_ms = round((time.perf_counter() - t0) * 1e3, 1)
+            try:
+                rows[key] = dict(measure_rate(encoder, frames, count, rate), open_ms=open_ms)
+            finally:
+                encoder.close()
+    except Exception as error:
+        sender.send(("error", type(error).__name__))
+    else:
+        sender.send(("ok", dict(rows=rows, open_error=None)))
+
+
+def check_jpeg_encode_rate(format: str, width: int, height: int, *, limit_s: float = RATE_LIMIT_S,  # noqa: A002
+                           ignore_ctrl_c: bool = False) -> dict:
+    """The CPU JPEG encode rate of one format and size, in a child with a hard limit (certify.md 3.6.2). The answer
+    has the shape of the answer of `check_quick_sync_rate`. Never raises an `Exception`; opens no camera and writes
+    no file."""
+    out = dict(failure=None, exit_code=None, open_error=None, rows={})
+    try:
+        kind, value = capture_bounded.in_child("jpeg encode rate", "the JPEG encode rate process", _cpu_rate_in_child,
+                                               (format, width, height), limit_s=limit_s,
+                                               name="skellycam jpeg encode rate",
+                                               ignore_ctrl_c=ignore_ctrl_c)  # certify.md 9.3.1 rule 2
+        if kind == "ok":
+            out.update(value)
+        else:
+            out["failure"] = value
+    except CaptureFailure as error:
+        out["failure"] = "timed-out" if error.code == "hung" else "crashed"
+        out["exit_code"] = getattr(error, "exit_code", None)
+    except Exception as error:  # the child did not start, or its answer is not a result
+        out["failure"] = type(error).__name__
+    if out["failure"]:
+        logger.warning(f"JPEG encode rate check {format} {width}x{height}: {out['failure']}")
     return out
 
 
