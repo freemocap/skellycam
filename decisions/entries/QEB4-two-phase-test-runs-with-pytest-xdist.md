@@ -52,25 +52,22 @@ The timed tests keep their run with no other test, so their bounds see the same 
 
 ## Evidence
 
-Trial runs on 2026-12-15 on the Windows development machine (28 logical CPUs), head f9779b338, pytest 9.2.0,
-pytest-xdist 3.9.0. The commands are the four commands of "When to run" with `-q -rfE --durations=30`; no script.
-Each phase held the exclusive test lock, and a process scan every 30 s during the full run found no other test
-process. The CPU load is the mean of `\Processor(_Total)\% Processor Time` each 5 s (`typeperf`).
+Trials on 2026-12-15, Windows development machine (28 logical CPUs), pytest 9.2.0, pytest-xdist 3.9.0. The commands
+are those of "When to run" with `-q -rfE --durations=30`; no script. Each phase held the exclusive test lock, and no
+other test process ran. CPU: the mean of `\Processor(_Total)\% Processor Time` each 5 s (`typeperf`).
 
-| Run | Phase 1 | Phase 2 | Total | Before (one process) |
+| Run (head) | Phase 1 | Phase 2 | Total | One process |
 |---|---|---|---|---|
-| Quick set, trial 1 | 3 min 14 s, 3203 passed, CPU 19 % (max 35 %) | 55 s, 32 passed, CPU 10 % | 4 min 9 s | 12 min 51 s |
-| Quick set, trial 2 | 3 min 8 s, 3203 passed, CPU 18 % (max 36 %) | 54 s, 32 passed, CPU 8 % | 4 min 2 s | 12 min 51 s |
-| Full run, 1 trial | 7 min 33 s, 3310 passed, CPU 16 % (max 46 %) | 19 min 14 s, 197 passed, CPU 11 % | 26 min 47 s | 47 min 43 s |
+| Quick set 1 (f9779b338) | 3:14, 3203 passed, CPU 19 % (max 35 %) | 0:55, 32 passed, CPU 10 % | 4:09 | 12:51 |
+| Quick set 2 (f9779b338) | 3:08, 3203 passed, CPU 18 % (max 36 %) | 0:54, 32 passed, CPU 8 % | 4:02 | 12:51 |
+| Full run (f9779b338) | 7:33, 3310 passed, CPU 16 % (max 46 %) | 19:14, 197 passed, CPU 11 % | 26:47 | 47:43 |
+| Quick set 3 (55f65512b) | 3:05, 3182 passed, CPU 16 % (max 32 %) | 1:19, 53 passed, 65 skipped, CPU 7 % | 4:24 | 12:51 |
 
-- No test failed or flaked in phase 1 or phase 2. Two quick-set trials give a spread of 7 s; the full run is one
-  run, with no spread.
-- The counts of `--collect-only -q`: before this change, the quick set 3301 and all tests 3574. After it, 3305
-  and 3578: four new tests of this change (the phase checks of `test_pace_marker.py` and `test_select_tests.py`,
-  and the link test of this entry). Quick set: phase 1 3273, phase 2 32. Full run: phase 1 3381, phase 2 197. The
-  sorted node IDs of the two phases are the node IDs of the set, with no overlap.
-- In phase 2 of the full run, the tests with `alone` of `test_certify_focus_stops.py` and
-  `test_certify_focus_faults.py` take about 7 min of the 19 min.
+- No test failed or flaked. The quick-set totals spread over 22 s. The full run is one run, before the fix round.
+- `--collect-only -q` on 55f65512b: quick set 3305 (phase 1 3187, phase 2 118), all tests 3578 (phase 1 3295,
+  phase 2 283). Before this change: 3301 and 3574; the four new tests are the phase checks and the link test of
+  this entry. The node IDs of the two phases are the set, with no overlap.
+- In phase 2 of the full run, the `alone` tests of the certify focus files take about 7 of the 19 min.
 
 ## Alternatives rejected
 
