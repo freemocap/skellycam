@@ -12,7 +12,7 @@ Each row of the table whose files match adds its commands, with no duplicate. A 
 add the commands of their row, also in a change with other files (``MIXED``). "Each other file" matches
 the files that no other row matches. ``uv run pytest tools/tests`` runs for each change; the tool prints it
 only when no other command runs it. ``tools/tests/test_select_tests.py`` checks that ``ROWS`` agrees with
-the table. Standard library and the git CLI only.
+the table. The quick set prints as its two phases. Standard library and the git CLI only.
 """
 
 from __future__ import annotations
@@ -28,8 +28,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASES = ("dom/native-jpeg-next", "dom/native-jpeg", "origin/development")
 TOOLS = "uv run pytest tools/tests"
-QUICK = ('uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow'
-         ' and not recorder_slow and not certify_slow and not sample_data and not real_data"')
+QUICK_SET = ("not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow"
+             " and not certify_slow and not sample_data and not real_data")
+QUICK_DEFINITION = f'uv run pytest -m "{QUICK_SET}"'
+# The two phases of the quick set (ADR-QEB4): phase 1 on 4 workers, then phase 2 alone. Their union is the quick set.
+QUICK = [f'uv run pytest -n 4 --dist loadgroup -m "{QUICK_SET} and not alone"',
+         f'uv run pytest -m "{QUICK_SET} and alone"']
+QUICK_NOTES = {QUICK[0]: "phase 1; can share the test lock", QUICK[1]: "phase 2; needs the exclusive test lock"}
 DOCS = (f"{TOOLS} skellycam/tests/preview/test_interface_note.py skellycam/tests/certify/test_source_tree.py"
         " skellycam/tests/certify/test_certify_check_list.py skellycam/tests/preview/test_old_format_deleted.py"
         " skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone")
@@ -73,10 +78,10 @@ ROWS = [
                                 "skellycam/tests/capture_timings/summary_fixture.json"], "each", None, UI_SUITES),
     ("Only test files", [], "each", is_test, [TEST_FILES]),  # MIXED
     ("conftest.py, mocks, shared test helper, pyproject.toml or uv.lock",
-     ["conftest.py", "skellycam/tests/mocks/**", "pyproject.toml", "uv.lock"], "each", is_helper, [QUICK]),
-    ("Python product code", [], "each", is_product, [QUICK, CODE_TESTS]),
+     ["conftest.py", "skellycam/tests/mocks/**", "pyproject.toml", "uv.lock"], "each", is_helper, QUICK),
+    ("Python product code", [], "each", is_product, [*QUICK, CODE_TESTS]),
     # The patterns of this row are only the examples of the table: the row takes each file left over.
-    ("Each other file", [".github/workflows/**", "certify-tree-rule*.toml", "kit.toml"], "rest", None, [QUICK]),
+    ("Each other file", [".github/workflows/**", "certify-tree-rule*.toml", "kit.toml"], "rest", None, QUICK),
 ]
 
 
@@ -87,13 +92,14 @@ def matches(path: str, pattern: str) -> bool:
 
 
 def slow_markers(root: Path) -> set[str]:
-    """The markers of pyproject.toml that the quick set leaves out."""
+    """The markers of pyproject.toml that need the exclusive test lock: the markers that phase 1 of the quick set
+    leaves out."""
     try:
         data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         names = {m.split(":")[0].strip() for m in data["tool"]["pytest"]["ini_options"]["markers"]}
     except (OSError, KeyError):
         names = set()
-    return names & set(re.findall(r"not (\w+)", QUICK))
+    return names & set(re.findall(r"not (\w+)", QUICK[0]))
 
 
 def importers(paths: list[str], root: Path) -> list[str]:
@@ -128,7 +134,9 @@ def select(paths: list[str], root: Path = ROOT) -> list[dict[str, str]]:
                 files = [p for p in hit if (root / p).is_file()]
             elif command == CODE_TESTS:
                 files = importers(hit, root)
-            note = "in skellycam-ui/" if command.startswith("npm") or command.startswith("npx") else ""
+            note = QUICK_NOTES.get(command, "")
+            if command.startswith(("npm", "npx")):
+                note = "in skellycam-ui/"
             if "<" in command:
                 if not files:
                     continue
@@ -138,7 +146,7 @@ def select(paths: list[str], root: Path = ROOT) -> list[dict[str, str]]:
                 note = "no marker filter" + (f"; needs the exclusive test lock (markers {', '.join(slow)})"
                                              if slow else "")
             out.setdefault(command, {"command": command, "row": name, "note": note})
-    if not any(c.startswith((QUICK, TOOLS)) for c in out):
+    if not any(c in QUICK or c.startswith(TOOLS) for c in out):
         out[TOOLS] = {"command": TOOLS, "row": "each change", "note": ""}
     return list(out.values())
 

@@ -89,12 +89,13 @@ Fix the failures of one root cause in one PR.
 A change must run the tests of each row that its files match
 ([ADR-SE6K](decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
 Each change also runs `uv run pytest tools/tests`. The quick set includes it.
-Before a push, run these one time: the full `uv run pytest` with no marker filter, the four UI
+Before a push, run these one time: the full run of pytest with no marker filter, the four UI
 suites and the two type checks.
 The tests of each row and the tests before a push must pass.
 The full run takes the test lock of the machine alone. A run of a test with a marker that the quick set
-leaves out also takes it alone. A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
-A quick-set run, or a run of tests with no such marker, can share the lock
+leaves out, or with the marker `alone`, also takes it alone. Phase 2 of the quick set takes it alone.
+A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
+Phase 1 of the quick set, or a run of tests with none of these markers, can share the lock
 with two other such runs (skill [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md#test-runs)).
 
 | Changed files | Tests to run |
@@ -114,6 +115,19 @@ It does not match the row "Each other file"
 
 The quick set is
 `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data"`.
+
+Run the quick set and the full run in two phases, one after the other
+([ADR-QEB4](decisions/entries/QEB4-two-phase-test-runs-with-pytest-xdist.md)).
+Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local` or `alone` in one process.
+Phase 1 runs each other test on 4 workers of `pytest-xdist`.
+Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
+(`one_run`) with a `pace` test.
+Run phase 2 also when phase 1 fails.
+
+- Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not alone"`
+- Phase 2 of the quick set: `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and alone"`
+- Phase 1 of the full run: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not alone"`
+- Phase 2 of the full run: `uv run pytest -m "pace or capture_timing or capture_local or alone"`
 
 `uv run python tools/select_tests.py` prints the rows that a change matches and their commands.
 
