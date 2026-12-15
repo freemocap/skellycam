@@ -15,6 +15,7 @@ import pytest
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
 from skellycam.core.camera.camera_worker import CameraWorker
+from skellycam.core.camera.capture.failure_codes import blocks
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
@@ -25,6 +26,9 @@ from skellycam.core.ipc.process_management.managed_worker import ManagedThread, 
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.ipc.pubsub.pubsub_manager import PubSubTopicManager
 from skellycam.core.types.type_overloads import TopicSubscriptionQueue
+from skellycam.tests.capture.capture_session import capture_app
+from skellycam.tests.capture.fake_source import FakeScript
+from skellycam.tests.capture.test_spare_places import CLOSE, dead_group
 
 ZOMBIE = "the camera process still runs after a kill"
 
@@ -308,3 +312,17 @@ def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(qui
     old.alive = False
     cameras.restart_camera("a", CameraConfig(camera_id="a"))
     cameras._create_worker.assert_called_once()
+
+
+def test_t_cap_328_a_wedge_after_a_first_failure_reaches_the_memory(monkeypatch):
+    """T-CAP-328, 11.3: the camera fails with `stream-error` (no wedge), then the close of its source hangs. The camera
+    process keeps its first failure and adds the later `hung`; the memory keeps `hung`, which blocks."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove", removed_code="stream-error",
+                                                            hang_at="close", hang_armed=True, hang_s=1.5)]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.status(second)["failure"]["code"] == "stream-error"
+        assert app.client.delete(CLOSE).status_code == 200
+        state, failure = app.manager.closed_failures[second]
+        assert failure["code"] == "hung" and blocks(failure), failure
+
