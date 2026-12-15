@@ -1,8 +1,9 @@
-"""Frame ring lifecycle: T-RING-25 to T-RING-30 (specs/frame-ring.md, sections 7, 9 and 12).
+"""Frame ring lifecycle: T-RING-25 to T-RING-30 and T-RING-58 (specs/frame-ring.md, sections 7, 9 and 12).
 
 T-RING-25 to 27 start a `CameraGroup` with fake cameras (ring_session.fake_session).
 """
 
+import importlib
 import logging
 import os
 import re
@@ -10,6 +11,7 @@ import signal
 import subprocess
 import sys
 import time
+import types
 import warnings
 import zlib
 
@@ -182,6 +184,47 @@ def test_t_ring_28_crash_cleanup(cleanup, kill, record_property):
         removed = fr.sweep_stale_rings()
         assert name in removed
         assert not os.path.exists(f"/dev/shm/{name}")
+
+
+def test_t_ring_58_sweep_skips_an_empty_ring_file():
+    """T-RING-58, section 7.7 [ADR-2RTC]: an empty `/dev/shm/skc*` file, as between the
+    `shm_open` and the `ftruncate` of a creator. The sweep raises nothing and unlinks nothing."""
+    fr = ring()
+    if not LINUX:
+        pytest.skip("spec 7.7 and T-RING-58: the sweep is Linux only; the next test covers each OS")
+    path = f"/dev/shm/skc{os.getpid():x}_t58_empty"
+    os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
+    try:  # not the `cleanup` fixture: its attach of an empty file raises
+        removed = fr.sweep_stale_rings()
+        assert os.path.basename(path) not in removed
+        assert os.path.exists(path), "the sweep unlinked a ring that is being created"
+    finally:
+        if os.path.exists(path):
+            os.unlink(path)
+
+
+def test_t_ring_58_sweep_skips_a_ring_that_is_being_created(monkeypatch, tmp_path):
+    """T-RING-58, section 7.7 [ADR-2RTC], on each OS: the attach of one name raises `ValueError`
+    ("cannot mmap an empty file"), in a stand-in folder with a second name. The sweep raises
+    nothing, unlinks nothing, returns no name and tries the second name too."""
+    lifecycle = importlib.import_module("skellycam.core.ipc.frame_ring.lifecycle")
+    creating, gone = "skc1_0_J0", "skc2_0_J0"
+    for name in (creating, gone):
+        (tmp_path / name).touch()
+    attached = []
+
+    def fake_attach(name, create, track):
+        attached.append(name)
+        if name == creating:
+            raise ValueError("cannot mmap an empty file")
+        raise FileNotFoundError(name)
+
+    monkeypatch.setattr(lifecycle, "sys", types.SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(lifecycle, "LINUX_SHM_DIR", str(tmp_path))
+    monkeypatch.setattr(lifecycle, "shared_memory", types.SimpleNamespace(SharedMemory=fake_attach))
+    assert lifecycle.sweep_stale_rings() == []
+    assert sorted(attached) == [creating, gone]
+    assert (tmp_path / creating).exists()
 
 
 def test_t_ring_29_too_large_request():
