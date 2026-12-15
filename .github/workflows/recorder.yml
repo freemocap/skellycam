@@ -1,20 +1,11 @@
 name: Recorder
 
 # specs/recorder.md section 12.1 [C4, agent 34]: the unit and process tests of step 5a, the short pass
-# parts of T-REC-STALL and T-REC-KILL, and T-REC-37 on Windows, Linux and macOS (macOS only by hand,
-# ADR-N14T). The benchmarks
-# (marker recorder_bench) run only on the machines of the user. A skipped connection test fails the run
-# (SKELLYCAM_NO_SKIP, unix-capture.md 4.11). The tests with the marker `pace` run in their own step (Q619).
+# parts of T-REC-STALL and T-REC-KILL, and T-REC-37 on macOS, by hand (ADR-N14T). test.yml runs the same tests on
+# Windows and Linux (ADR-JV30). The benchmarks (marker recorder_bench) run only on the machines of the user. A
+# skipped connection test fails the run (SKELLYCAM_NO_SKIP, unix-capture.md 4.11). The tests with the marker `pace`
+# run in their own step (Q619).
 on:
-  push:
-    branches: [dom/native-jpeg]
-    paths:
-      - "skellycam/core/take_recorder/**"
-      - "skellycam/tests/take_recorder/**"
-      - "specs/recorder.md"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/recorder.yml"
   workflow_dispatch:
 
 concurrency:
@@ -32,135 +23,6 @@ env:
   SKELLYSPECS_COMMIT: cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd
 
 jobs:
-  recorder-windows:
-    name: Recorder tests (Python 3.13.18, windows-2025)
-    runs-on: windows-2025
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
-      - name: Check out skellyspecs for T-REC-37
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: domisjustanumber/skellyspecs
-          ref: ${{ env.SKELLYSPECS_COMMIT }}
-          path: .skellyspecs
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.13.7"
-          enable-cache: true
-
-      - name: Set up Python 3.13.18
-        run: uv python install 3.13.18
-
-      - name: Install dependencies
-        run: uv sync --group dev --python 3.13.18
-
-      # Q922 [ADR-D2YZ, ADR-C47T]: T-REC-36 waited on the C: disk of the runner. The temp folder goes to the D:
-      # drive when the runner has one; else it stays the default. Not run on a runner yet.
-      - name: Put the temp folder on the D drive
-        shell: pwsh
-        run: |
-          try {
-            if (-not (Test-Path 'D:\')) { throw 'the runner has no D: drive' }
-            $temp = (New-Item -ItemType Directory -Force -Path 'D:\tmp').FullName
-            "TEMP=$temp" >> $env:GITHUB_ENV
-            "TMP=$temp" >> $env:GITHUB_ENV
-            "The temp folder is $temp"
-          } catch {
-            "The temp folder stays $env:TEMP ($_)"
-          }
-
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
-      - name: Run the recorder tests (phase 1)
-        run: uv run pytest skellycam/tests/take_recorder -n 4 --dist loadgroup -m "not recorder_bench and not pace and not capture_timing and not capture_local and not camera_hardware and not alone"
-
-      - name: Run the recorder tests (phase 2)
-        if: ${{ !cancelled() }}
-        run: uv run pytest skellycam/tests/take_recorder -m "not recorder_bench and not pace and (capture_timing or capture_local or camera_hardware or alone)"
-
-      # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
-      # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
-      - name: Run the pace tests
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        shell: bash
-        env:
-          SKELLYCAM_PACE_MARGIN: "3"
-        run: |
-          status=0
-          uv run pytest skellycam/tests/take_recorder -m "pace and not recorder_bench" -rfE > pace.log 2>&1 || status=$?
-          cat pace.log
-          if [ "$status" -eq 5 ]; then status=0; fi
-          { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
-          exit "$status"
-
-  recorder-linux:
-    name: Recorder tests (Python 3.13.18, ubuntu-24.04)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
-      - name: Check out skellyspecs for T-REC-37
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: domisjustanumber/skellyspecs
-          ref: ${{ env.SKELLYSPECS_COMMIT }}
-          path: .skellyspecs
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.13.7"
-          enable-cache: true
-
-      - name: Set up Python 3.13.18
-        run: uv python install 3.13.18
-
-      # The tests' conftest imports sounddevice. Its Linux wheel does not hold PortAudio.
-      - name: Install PortAudio
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libportaudio2=19.6.0-1.2build3
-
-      - name: Install dependencies
-        run: uv sync --group dev --python 3.13.18
-
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
-      - name: Run the recorder tests (phase 1)
-        run: uv run pytest skellycam/tests/take_recorder -n 4 --dist loadgroup -m "not recorder_bench and not pace and not capture_timing and not capture_local and not camera_hardware and not alone"
-
-      - name: Run the recorder tests (phase 2)
-        if: ${{ !cancelled() }}
-        run: uv run pytest skellycam/tests/take_recorder -m "not recorder_bench and not pace and (capture_timing or capture_local or camera_hardware or alone)"
-
-      # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
-      # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
-      - name: Run the pace tests
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        shell: bash
-        env:
-          SKELLYCAM_PACE_MARGIN: "3"
-        run: |
-          status=0
-          uv run pytest skellycam/tests/take_recorder -m "pace and not recorder_bench" -rfE > pace.log 2>&1 || status=$?
-          cat pace.log
-          if [ "$status" -eq 5 ]; then status=0; fi
-          { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
-          exit "$status"
-
   # Apple Silicon. opencv-contrib-python 5.1.0.95 has macOS wheels for macOS 15 and later only. The
   # sounddevice wheel for macOS holds PortAudio, so no install step is necessary.
   # It runs only by hand (ADR-N14T): on a push, often no hosted macos-15 runner took the job.

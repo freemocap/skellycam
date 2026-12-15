@@ -4,7 +4,7 @@ The test exports `pyproject.toml` and `recording-files/tests/conformance/` of th
 a checkout of the skellyspecs repository with `git archive` into `tmp_path`. It does not change that
 checkout. It runs the test functions that use the fixture `writer` and not `reader` (`sff_select.py`),
 with the adapter `sff_adapter.py`, and compares each result with the hand-written table
-`sff_expected.py`. A second function checks that `recorder.yml` checks out the same commit.
+`sff_expected.py`. A second function checks that `test.yml` and `recorder.yml` check out the same commit.
 
 The checkout is `../skellyspecs` next to this repository, or the folder in `SKELLYSPECS_DIR` (the CI
 job sets it). When neither holds the pinned commit, the test is skipped with the reason.
@@ -25,7 +25,7 @@ from skellycam.tests.take_recorder.children import REPO_ROOT
 from skellycam.tests.take_recorder.sff_expected import EXPECTED, SFF_COMMIT
 
 CONFORMANCE = "recording-files/tests/conformance"  # the folder of the runnable tests at the pinned commit
-WORKFLOW = REPO_ROOT / ".github" / "workflows" / "recorder.yml"
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 
 HOW = ("clone the skellyspecs repository next to this repository (`../skellyspecs`), or set "
        f"SKELLYSPECS_DIR to a checkout of it, with commit {SFF_COMMIT} in its history")
@@ -103,10 +103,11 @@ def test_t_rec_37_conformance_subset(tmp_path):
     assert faults == [], "\n".join(faults) + f"\n\n{run.stdout[-3000:]}"
 
 
-def test_t_rec_37_workflow_pin():
-    """T-REC-37 (12.3): each checkout of the format in `recorder.yml` is `domisjustanumber/skellyspecs` at the
+@pytest.mark.parametrize("workflow", ["test.yml", "recorder.yml"])
+def test_t_rec_37_workflow_pin(workflow):
+    """T-REC-37 (12.3): each checkout of the format in the workflow is `domisjustanumber/skellyspecs` at the
     pinned commit of `sff_expected.py`, and `SKELLYSPECS_DIR` names the folder of that checkout."""
-    text = WORKFLOW.read_text(encoding="utf-8")
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
     assert re.search(rf"^\s*SKELLYSPECS_COMMIT: {SFF_COMMIT}\s*$", text, re.M), "the workflow pins the commit of 12.3"
     assert re.search(r"^\s*SKELLYSPECS_DIR: \$\{\{ github.workspace \}\}/\.skellyspecs\s*$", text, re.M)
     repositories = re.findall(r"^\s*repository: (\S+)\s*$", text, re.M)
