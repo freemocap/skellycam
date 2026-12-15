@@ -537,3 +537,33 @@ def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monk
         asyncio.run(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
     assert cgm.camera_groups == {"g": group} and group.close_failed
     assert "a" in cgm.held_camera_ids()
+
+
+def test_t_cap_324_the_close_ended_each_process_of_the_manager(monkeypatch):
+    """T-CAP-324, host-api.md 6a (the close contract): when no group is listed after `close_all_camera_groups()`, no
+    worker of the group is alive: the camera workers, the worker of an unselected camera and an old worker that a retry
+    left. Nothing was cut."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript()]) as app:
+        first, second, third = app.factory.camera_ids
+        ready_app_steps(app)
+        response = app.apply([app.config(first), app.config(second), app.config(third, use_this_camera=False)])
+        assert response.status_code == 200, response.text
+        cameras = app.group.cameras
+        ipc = cameras.ipc
+
+        def old_loop():  # an old camera loop: it ends 0.5 s after the stop of the group, so only a join waits for it
+            while ipc.should_continue:
+                time.sleep(0.01)
+            time.sleep(0.5)
+
+        old = ManagedThread(target=old_loop, name="old worker of a retry", shutdown_flag=multiprocessing.Value("b", False),
+                            log_queue=None)
+        old.start()
+        cameras.lost_workers.append(CameraWorker(camera_id=first, worker=old, ipc=ipc, orchestrator=cameras.orchestrator))
+        workers = [worker.worker for worker in [*cameras.camera_workers.values(), *cameras.removed_workers.values(),
+                                                *cameras.lost_workers]]
+        assert len(workers) == 4 and all(worker.is_alive() for worker in workers if worker is not workers[2])
+        assert app.client.delete(CLOSE).status_code == 200
+        assert not app.manager.camera_groups
+        assert not [worker for worker in workers if worker.is_alive()]
+        assert app.manager.cut_camera_ids() == {}
