@@ -16,6 +16,7 @@ class TestMockVideoCapture:
         cap.release()
         assert not cap.isOpened()
 
+    @pytest.mark.alone  # Q1620: a bound of 0.25 s of real time
     def test_blocking_behavior(self):
         """Verify the read() method blocks to maintain FPS."""
         # Using a higher FPS for faster test, but low enough to notice blocking

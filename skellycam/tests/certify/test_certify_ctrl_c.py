@@ -1222,6 +1222,7 @@ def test_t_cert_255_in_child_ignores_a_ctrl_break_with_no_handler(tmp_path):
         assert script.left_after(15.0) == []
 
 
+@pytest.mark.alone  # Q1620: the rate check of the fake OpenCV feed has a limit of 3 % of real time
 @pytest.mark.certify_slow
 @pytest.mark.parametrize("kind", KINDS)
 def test_t_cert_256_an_interrupt_in_the_opencv_probe(tmp_path, kind):
