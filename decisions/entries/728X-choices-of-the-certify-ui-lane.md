@@ -1,8 +1,8 @@
 # 728X — Choices of the certify UI lane
 
 **Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor). Items 1, 2, 3,
-8 and 14 hold decisions of the user (Q1597, Q1598, Q1599, Q1600, Q1602, Q1607). The other items, and the lock
-condition of item 1, are choices of the agent.
+8, 14 and 17 hold decisions of the user (Q1597, Q1598, Q1599, Q1600, Q1602, Q1607, Q1615). The other items, and the
+lock condition of item 1, are choices of the agent.
 
 ## Decision
 
@@ -44,6 +44,8 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
     of the copy in a temporary folder and sets `SKELLYCAM_CERTIFY_RELAY_URL` to empty. It comes with the product code,
     because it patches `skellycam.certify_values`.
 16. **The test IDs** start at T-CERT-330. T-CERT-323 to T-CERT-327 are planned on another branch.
+17. **`INTERFACE_VERSION` 3, the gate off** [U Q1615]. `unchecked_cameras` and `cameras_checked` keep their
+    defaults, and the UI does not mount the pop-up. The quick job takes `cameras` and `only_cameras` (proposed).
 
 ## Reason
 
@@ -61,6 +63,7 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
   review of the build found that an error of `shutdown()` skipped the ordered camera close (item 6).
 - Items 11 to 14: the same values as freemocap, where SkellyCam has no reason to differ. The user decided item 14
   (Q1600).
+- Item 17: Q1615. A job that drops `cameras` and `only_cameras` runs each camera and writes a record for "Check now".
 
 ## Evidence
 
