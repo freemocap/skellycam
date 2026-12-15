@@ -73,6 +73,7 @@ def test_t_rec_06_the_queue_holds_the_frames_given_with_no_copy(tmp_path, runs, 
     assert len(sidecar_check.read(run.csv("0a1b")).rows) == 1000
 
 
+@pytest.mark.alone  # Q1620: the wake 0.5 s after the release and the CPU share over 1 s of real time
 def test_t_rec_19_full_queue_give_waits_with_no_spin(tmp_path, runs, disk):
     """T-REC-19 [P §6, ring 8.10]: the writer thread is held; frames fill the queue; one more `give`
     from a second thread waits; while it waits, the process uses under 2 % of one core; it returns
