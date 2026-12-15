@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 
 REFRESH_SECONDS = 0.5  # as FreeMoCap: the dialog follows the progress of a check at this rate
 END_POLL_SECONDS = 0.2
-HOLD_TEXTS = {"cameras": "the live view", "recording": "a recording"}
+HOLD_TEXTS = {"cameras": "the live view (press Close all cameras to turn it off)",  # the labels of the SkellyCam UI
+              "recording": "a recording (press Stop Recording first)"}
 
 
 @dataclass
