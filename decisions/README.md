@@ -68,6 +68,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [G42F](entries/G42F-the-server-transcode-stays-for-freemocap.md) | `browser_stream.py` stays, because FreeMoCap's route uses it (Q1574); T-LEG-82 (B-frame start) and T-LEG-83 (MSE play in Electron) | `skellycam.core.recorders` | proposed |
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
 | [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10, `live_set_*`; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
+| [GN2W](entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md) | The memory of failed cameras for the check cycle of FreeMoCap: the close copies at its end, cut and left-out entries, `blocks`, the clear after the carry | `skellycam.core.camera_group` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

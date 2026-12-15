@@ -1181,6 +1181,13 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
 - "Unselect" is `use_this_camera: false` for the camera in a request to `/camera/group/apply`. The
   group closes the camera and removes it from the gate and from the record check [agent 24]. A later
   request that selects it again starts it again [agent 87].
+  The unselect counts the camera as `failed` or `dead` at its unselect (the exception above) also when, after the
+  join of its process, its failure blocks (11.3) or its process still runs. It stores `dead` then. "Apply again"
+  never starts a second camera process while the old process of that camera still runs after its kill: the camera
+  becomes `failed` with the code `not-killed` and stage `close`, and the close of the group reports the old process
+  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed).
+- An apply to a group whose close raised (`close_failed`, [`host-api.md`](host-api.md) 6a) is refused with 409 and
+  the text "The close of the cameras failed: close the cameras again". A close that then succeeds removes the group.
 - The main process first checks a request as a whole: the config values, the one-rate rule (7.5) and
   the states of this table. A camera of the group that the request does not name counts with its
   current config [agent 87]. A refused request gets 422 or 409 by the rule above. It changes
@@ -1600,6 +1607,35 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   takes no part in the fall back to 30 fps of [req 2.4] and gets no `start_failure` text (the fifth review). A later apply treats the camera as each
   `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place. The live state lists it with
   its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)].
+- The memory and a host check
+  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed;
+  [`host-api.md`](host-api.md) 6a). Each entry is `camera_id -> (state, failure)`. Each failure that skellycam writes
+  has `camera_id`, `stage`, `reason` and `code`.
+  - A failure blocks when its `stage` is `check` or its `code` is in `CUT_CODES` (`camera-close-cut`, `not-killed`) or
+    in `LEFT_OUT_REASONS` (`failure_codes.py`). The four codes of `WEDGE_CODES` are in `LEFT_OUT_REASONS`.
+  - The close of the cameras writes the memory at its end, after the joins, also when a step of the close raises.
+    Thus a failure that a camera gets in its own close (a removed device, a hang in the restore) is in the memory.
+    The close copies each `failed` or `dead` camera of the group and each unselected camera that `removed_failed`
+    holds. It does not replace an entry that blocks.
+  - The failure of a status for the memory is its first failure when it blocks; else a later failure that blocks
+    (`later_failure`: the camera process writes it when a wedge code comes after its first failure); else `hung`
+    when the status has the hang flag; else the first failure.
+  - A camera process that ended with an exit code that is not 0, that the close did not cut and whose status has no
+    failure gets `("failed", <code process-ended, stage close>)`.
+  - A camera process that the close ended by force gets `("failed", <code camera-close-cut, stage close>)`. A process
+    that still runs at the end of the close gets `not-killed`. This entry replaces the copied status. A thread
+    worker cannot be ended by force: one that ends after its stop flag counts as ended by force. After a close that
+    raised before its joins, each live process is `not-killed`, also the process of a healthy camera. Its entry
+    blocks until a Connect.
+  - `remember_left_out` writes `("failed", <stage check>)` and always replaces the entry (host-api.md 6a).
+  - A blocking entry keeps its camera closed on the automatic paths: the carry of a reopen, a tick and the
+    auto-apply. A request that selects a remembered camera with a blocking entry and does not name it in
+    `retry_camera_ids` puts it into the running group failed, with no camera process: an unselected camera gets its
+    status back with the remembered failure (as 8.3), another camera takes a spare place. The answer names it
+    (`camera_not_retried`).
+  - What clears an entry: a create with no carry (Connect) clears the memory; a create with the carry clears the
+    entries that existed when it began, after it carried them, so that a raise in the carry keeps them; an apply
+    clears the entry of each camera that it restarted. A Detect and a replug clear no entry.
 - The status (8.4) shows the same items in `warnings`, and `auto: true` for the control [agent 33].
 - The camera process also logs the text as a warning.
 - The capture info records it in `controls.<name>.auto` [D37].
@@ -2665,6 +2701,26 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-310 | 3a | fake | Two fakes are `ready`, with the full warm-up of 90 frames. A close takes 0.34 s and an open takes 0.35 s. The main-process stall watch runs on the virtual clock. A live exposure change of the first, then a change of its resolution 1.8 s after the set, while the window of the check is open (8.2, 10.2). | The states of the first are `starting`, then `waiting`, then `ready`, with no state between. `measured_fps` is empty, then the rate of the start-up check. The apply returns after `waiting`. The watch does not trip. The second camera keeps its frames during the reopen. |
 | T-CAP-311 | 3a | fake | One fake. A change of resolution comes (1) 0.2 s after the set of an exposure change, when the check has no window yet; (2) before the loop read the result of the exposure change; (3) as (1), and a result comes while the reopen stops the control thread (10.2). | As T-CAP-310 for the states and `measured_fps`, also in the 4 s after `ready`: no check of the old open decides. The config of the loop holds the new resolution. |
 | T-CAP-312 | 3a | fake | As T-CAP-310 with one fake and (1) a change of the rate from 30 to 60 fps; (2) a change of the format from MJPG to YUY2; (3) a change of the resolution in the check of a live change of the gain only (11.5.5). | As T-CAP-310 for the states, `measured_fps`, the apply and the watch. |
+| T-CAP-313 | 3a | fake | `CameraManager` with stand-in workers: one ends in the first join, one after the terminate, one after the kill, one never; an unselected worker and an old worker that a retry left; a camera `dead` with `stalled`. | `cut` holds `terminated`, `killed` and `not-killed` (the strongest for a camera with two workers); the memory holds `camera-close-cut` or `not-killed` for each, in place of the copied `stalled`, also when the close raises (11.3). |
+| T-CAP-314 | 3a | fake | `close_all_camera_groups()` with no group, with a group that closes, with a group whose close raises, a second close of that group, and a cancel of the call while the close thread runs. | `cut_camera_ids()` is `{}` after the call with no group; it names the cut cameras after the raise, after the cancel (the later writes of the thread), and keeps the cuts of the first attempt; it returns a copy (host-api.md 6a). |
+| T-CAP-315 | 3a | fake | A camera whose status becomes `dead` with `device-removed` (stage `close`) while the close joins its process. | The memory holds `device-removed` for it (11.3). |
+| T-CAP-316 | 3a | fake | The memory holds a blocking entry of a camera; its status is `failed` with `camera-in-use` at the close. A second camera has a non-blocking entry and a `dead` status. | The blocking entry stays; the non-blocking entry is replaced (11.3). |
+| T-CAP-317 | 3a | fake | `wedged_camera_ids()` with a memory entry of each blocking kind, a non-blocking entry, a `dead` camera of an open group, a carried camera, an unselected camera with a blocking failure, and names from the config, the detection and neither. | Each blocking camera is listed with its code and name; `camera-in-use` and `rate-low` are not; a `check` entry with an unknown code is; the default config name is never given (host-api.md 6a). |
+| T-CAP-318 | 3a | fake | A camera that stalls; a close of all groups; a Detect; a device notification; a Connect; a carry and a retry of the camera. | It is listed after the close, after the Detect and after the notification; not after the Connect; not after the retry opened it (host-api.md 6a). |
+| T-CAP-319 | 3a | fake | `remember_left_out` with no group, over an entry with `camera-in-use`; then a reopen with `carry_failures`; a create that raises. | The entry form has `stage` `check` and a `reason` text; it replaces the old entry; no fake opens; the reopen carries each camera, also one with no config; a create that raises keeps the entries (host-api.md 6a). |
+| T-CAP-320 | 3a | fake | A group runs; a camera that is not in it, and an unselected camera, are remembered; a tick of each with no `retry_camera_ids`; then a retry of each. | The tick puts each into the group `failed` with no camera process and no open; the answer names them (`camera_not_retried`); no spare is used for the unselected one; the entries stay. The retry opens each once and clears its entry (11.3). |
+| T-CAP-321 | 3a | fake | A reopen with `carry_failures` whose carry raises. | The memory keeps each entry; `request_runs` and `creating` are false; a close and a Connect then work (11.3). |
+| T-CAP-322 | 3a | fake | A group whose close raises with a process that does not end, with an error that names no camera, in `await_take_end`, and by a cancel; then an apply; then a close that succeeds. | `close_failed` is true in `to_state_dict()`; the apply gets 409; the good close removes the group and a Connect works (8.3, host-api.md 6a). |
+| T-CAP-323 | 3a | fake | `reopen_configs()` with a group that holds a selected camera, a failed camera, a camera with a held exposure search result and an unselected camera; with two groups; with no group. | Copies of the configs of the selected and the failed camera with the search result; no unselected camera; one dict for two groups; `{}` with no group (host-api.md 6a). |
+| T-CAP-324 | 3a | fake | A group with a camera process, an unselected camera process and an old process that a retry left; `close_all_camera_groups()`. | When `camera_groups` is empty after the call, no worker of the group is alive (host-api.md 6a). |
+| T-CAP-325 | 3a | fake | A close in which the join, `orchestrator.close()` or `wait_for_recording_save` raises, with a camera `dead` with `stalled` and a live worker. | The close raises the first error; the memory holds `stalled` and `not-killed` (11.3). |
+| T-CAP-326 | 3a | fake | Workers that end in the first join with the exit code 3 and no failure, with 0, and with 3 and a `camera-in-use` failure. | Only the first gets `process-ended`; the third keeps `camera-in-use` (11.3). |
+| T-CAP-327 | 3a | fake | An unselect of a camera that becomes `dead` with `hung` during the join of its process, and of a camera whose process still runs after the join; then a tick of each. | Both are in `removed_failed` with `dead`; the close puts both into the memory; the tick keeps each failed with no new process (8.3). |
+| T-CAP-328 | 3a | fake | A fake that fails with `stream-error` and then hangs in its close. | The status keeps `stream-error` as its failure and has `later_failure` `hung`; the memory holds `hung` (11.3). |
+| T-CAP-329 | 3a | fake | An entry that `remember_left_out` replaces while a create with `carry_failures` waits for its start; another entry that existed at its start. | The replaced entry stays after the create; the other is cleared (11.3). |
+| T-CAP-330 | 3a | fake | THREAD workers: a thread that ends only after its stop flag at a close. | It is `terminated`, with `camera-close-cut` (11.3). |
+| T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `not-killed`; the close names the old process (8.3). |
+| T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups` with `close_failed`; `held_camera_ids()` holds its cameras; the start error goes to the caller (host-api.md 6a). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2675,6 +2731,8 @@ so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
+T-CAP-313 to T-CAP-332 come with the memory of failed cameras for a host check on 2026-12-15
+([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md)); their step is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
@@ -2818,10 +2876,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 170 (170 / 143 / 143) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 185 (185 / 144 / 144) |
+| 3a | 190 (190 / 163 / 163) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 205 (205 / 164 / 164) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 230 (229 / 202 / 202) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 265 (264 / 215 / 215) |
+| All | 250 (249 / 222 / 222) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 285 (284 / 235 / 235) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3155,8 +3213,28 @@ Reasons:
 | T-CAP-310 | runs | runs | runs |
 | T-CAP-311 | runs | runs | runs |
 | T-CAP-312 | runs | runs | runs |
+| T-CAP-313 | runs | runs | runs |
+| T-CAP-314 | runs | runs | runs |
+| T-CAP-315 | runs | runs | runs |
+| T-CAP-316 | runs | runs | runs |
+| T-CAP-317 | runs | runs | runs |
+| T-CAP-318 | runs | runs | runs |
+| T-CAP-319 | runs | runs | runs |
+| T-CAP-320 | runs | runs | runs |
+| T-CAP-321 | runs | runs | runs |
+| T-CAP-322 | runs | runs | runs |
+| T-CAP-323 | runs | runs | runs |
+| T-CAP-324 | runs | runs | runs |
+| T-CAP-325 | runs | runs | runs |
+| T-CAP-326 | runs | runs | runs |
+| T-CAP-327 | runs | runs | runs |
+| T-CAP-328 | runs | runs | runs |
+| T-CAP-329 | runs | runs | runs |
+| T-CAP-330 | runs | runs | runs |
+| T-CAP-331 | runs | runs | runs |
+| T-CAP-332 | runs | runs | runs |
 
-Short form: Windows runs 264 tests, Linux 215 and macOS 215 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 284 tests, Linux 235 and macOS 235 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 

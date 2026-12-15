@@ -37,6 +37,9 @@ lists the later lanes (Q1133).
 | `FrameRingWriter.set_first_group_frame(value)` | 5 |
 | `close_camera_groups` (`skellycam.core.camera_group.camera_group_manager`) | 6 |
 | `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
+| `CameraGroupManager.cut_camera_ids()`, `wedged_camera_ids()`, `remember_left_out(left_out)`, `reopen_configs()` | 6a |
+| `CameraGroup.close_failed` and `CameraGroupState.close_failed` | 6a |
+| `blocks(failure)`, `CUT_CODES`, `LEFT_OUT_REASONS`, `WEDGE_CODES` (`skellycam.core.camera.capture.failure_codes`) | 6a |
 
 `CameraGroup.ring_readers` is not for hosts: skellycam closes those readers on its event loop [P12].
 
@@ -218,6 +221,43 @@ The reason texts of certify are not a Python name. A host reads them from the fi
 package folder ([`certify.md`](certify.md) 3.8 item 3,
 [ADR-22X5](../decisions/entries/22X5-choices-of-the-reason-texts-lane.md)).
 
+## 6a. Close and reopen around a host check
+
+A host can close the cameras of its server, run a check (for example a certify run in a child process), and open the
+same cameras again. This section gives the calls of skellycam for it
+([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed). Call each
+one on the event loop of the server. None of them opens a camera.
+
+- **The close ended.** The close ended when `close_all_camera_groups()` returned or raised and `camera_groups` is
+  empty. Then each camera process and camera thread of this manager ended: the processes of the group, of each
+  unselected camera and each old process that a retry left. "Ended" is not "closed cleanly": `cut_camera_ids()` names
+  each process that the close ended by force. This contract does not cover a detection thread of the main process
+  that hung in a mode read (windows-capture.md 7.6 item 16): `hung_camera_ids` names its camera.
+- **`cut_camera_ids() -> dict[str, str]`.** `{camera_id: "terminated" | "killed" | "not-killed"}` of the last call of
+  `close_all_camera_groups()`. Each call clears it first, also a call with no group. A process that ended after the
+  terminate is `terminated`; after the kill, `killed`; a process that still runs at the end of the close is
+  `not-killed`, also after a close that raised before its joins. A thread worker that ends after its stop flag is
+  `terminated`. The result holds also the writes that the close thread makes after a cancel of the call, and each
+  cut of earlier close attempts of the same group. Each cut camera is also in the memory (windows-capture.md 11.3).
+- **`wedged_camera_ids() -> dict[str, dict]`.** `{camera_id: {"code": str, "name": str}}` of each camera with a failure
+  that blocks (`blocks(failure)`): in the memory, as a `failed` or `dead` camera of an open group (a carried camera
+  too), or as an unselected camera. It lists an entry also after a close. A Detect and a replug do not clear it; a
+  Connect does, and a retry that opens the camera does. `name` is the `camera_name` of the config when it is not the
+  default `Camera-<camera_id>`, else the name of the detection, else `""`. It never gives the id as the name.
+- **`remember_left_out(left_out: dict[str, str]) -> None`.** For each `camera_id: reason`, it writes the memory entry
+  `("failed", {"camera_id", "stage": "check", "reason": "the last check left it off (<reason>)", "code": reason})`.
+  It always replaces an entry that is there. It needs no group, opens no camera and does not raise. Call it before
+  the create of the reopen: a create carries the entries that existed when it began. An entry that is written while
+  a create runs stays in the memory, and that create does not carry it.
+- **`reopen_configs() -> dict[str, CameraConfig]`.** A copy of the config of each selected camera of each open group,
+  after the group takes the results of its exposure searches. A failed or carried camera is in it; an unselected
+  camera is not. `{}` with no group. Call it before the close, while no request and no close runs.
+- **`close_failed`.** `CameraGroup.close_failed` and `CameraGroupState.close_failed` (thus `to_state_dict()`) are true
+  when a close of that group raised, for any error and also a cancel, while the group stays listed. An apply to it is
+  refused with 409 (windows-capture.md 8.3). A failed start whose close raised keeps the group listed with the flag.
+- **What the memory blocks.** A blocking entry keeps the camera closed on the automatic paths: the carry of a reopen
+  (`carry_failures`), a tick and the auto-apply. A server exit forgets the memory.
+
 ## 7. Later lanes
 
 These lanes come after this one [U Q1133]. Each writes its own section here:
@@ -242,6 +282,7 @@ The test rows are in the tables of the specs that own the code:
 
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
+- [cap 16.2]: T-CAP-313 to T-CAP-332 (section 6a: the memory, the cut, the reopen).
 - [cap 16.2]: T-CAP-210 to T-CAP-234, with no T-CAP-226 [U Q1153] (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
