@@ -69,6 +69,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
 | [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10, `live_set_*`; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | none | proposed |
+| [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, then the phase-2 markers in one process, also after a failure); empty ring phase 2 passes | `ci` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
