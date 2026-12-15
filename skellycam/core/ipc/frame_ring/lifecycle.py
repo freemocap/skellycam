@@ -187,7 +187,7 @@ def create_session_rings(camera_configs: dict[str, CameraConfig],
 
 
 def sweep_stale_rings() -> list[str]:
-    """Linux: unlink each /dev/shm/skc* ring whose creator process is not alive (7.7, A37).
+    """Linux: unlink each /dev/shm/skc* ring whose creator process is not alive (7.7, A37, ADR-2RTC).
 
     Return the names that it unlinked. Other OSes have nothing to sweep.
     """
@@ -200,6 +200,8 @@ def sweep_stale_rings() -> list[str]:
         try:
             shm = shared_memory.SharedMemory(name=name, create=False, track=False)
         except FileNotFoundError:
+            continue
+        except ValueError:  # empty file: a live creator is between shm_open and ftruncate, so not stale
             continue
         try:
             is_ring = shm.size >= RING_HEADER_SIZE and struct.unpack_from("<4s", shm.buf)[0] == MAGIC
