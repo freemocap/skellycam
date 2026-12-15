@@ -1480,7 +1480,10 @@ plan test T-REC-MF-DEFER needs a camera. It is not in R11 and waits for the conn
   `uv run pytest skellycam/tests/take_recorder -m "not recorder_bench"`. The job `recorder-macos` runs
   only by hand (`if: github.event_name == 'workflow_dispatch'`), not on a push
   [ADR-N14T](../decisions/entries/N14T-decisions-of-the-user-on-the-ci-review-of-2026-11-25.md).
-  Before its test steps, `recorder-windows` puts its temp folder (`TEMP` and `TMP`) on the D: drive of
+  Since 2026-12-15 the workflow has only the job `recorder-macos` and runs only by hand. The shard `rest` of
+  `test.yml` runs the same tests on Windows and Linux, with the checkout of T-REC-37 and the skip guard
+  [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md).
+  Before its test steps, the Windows job of that shard puts its temp folder (`TEMP` and `TMP`) on the D: drive of
   the runner, when the runner has one; else the temp folder stays the default
   [U Q922] [ADR-D2YZ](../decisions/entries/D2YZ-decisions-of-the-user-on-t-rec-36-t-prv-17-and-the-slow-holder-reading.md),
   [ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md) [NV: not run on a runner].
@@ -1488,8 +1491,8 @@ plan test T-REC-MF-DEFER needs a camera. It is not in R11 and waits for the conn
 
   | Tests | Windows | Linux | macOS |
   |---|---|---|---|
-  | unit and process tests, the short pass parts of T-REC-STALL and T-REC-KILL, T-REC-37 | `recorder.yml` | `recorder.yml` | `recorder.yml` (by hand) |
-  | connection tests (after 3a) | `recorder.yml` | `recorder.yml` | `recorder.yml` (by hand) |
+  | unit and process tests, the short pass parts of T-REC-STALL and T-REC-KILL, T-REC-37 | `test.yml` | `test.yml` | `recorder.yml` (by hand) |
+  | connection tests (after 3a) | `test.yml` | `test.yml` | `recorder.yml` (by hand) |
   | benchmarks | the user's machine | the user's machine, when available | the user's machine, when available |
 
   The capture spec runs its fake-source tests on Windows and Linux only [D47, cap 15]. The connection
@@ -1604,7 +1607,7 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 - T-REC-37 checks out skellyspecs at commit `cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd` next to
   the repository (`../skellyspecs`, or the folder in `SKELLYSPECS_DIR`) or in CI, exports
   `pyproject.toml` and `recording-files/tests/conformance/`, and runs only the test functions that
-  use the fixture `writer` and not `reader`. It also checks that each checkout of `recorder.yml` is
+  use the fixture `writer` and not `reader`. It also checks that each checkout of `test.yml` and `recorder.yml` is
   `domisjustanumber/skellyspecs` at the same commit. Before 2026-11-21, the commit was
   `d67679ada704caf55c64c2e279081d317205f354`; from 2026-11-21 to 2026-11-23, it was `c1028ef`; from
   2026-11-23 to 2026-12-02, it was `24949df6c22093336c30b279c396ef593648de1e` of the repository under

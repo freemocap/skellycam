@@ -1730,21 +1730,22 @@ The signal and the watch [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-thi
 
 ### 4.11 CI
 
-- The capture workflow runs the new fake-layer tests in its three jobs, with no new job [A].
+- The shard `capture` of `test.yml` (Windows and Linux) and the job `capture-macos` run the new fake-layer tests
+  [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md).
 - The timing tests (T-UNX-18, T-UNX-45, T-UNX-75, T-UNX-79) have the marker `capture_timing`, which the macOS
   job runs in its own step (capture.yml) [A].
-- `capture-linux` also runs `capture_linux_runner` tests (6.3). One step runs `sudo modprobe vivid ||
+- The Linux job of that shard also runs `capture_linux_runner` tests (6.3). One step runs `sudo modprobe vivid ||
   true`; the `v4l2_vivid` tests skip without a vivid node. Whether a hosted runner can load vivid is
   not known [K23] [NV]; no done item depends on it.
 - `capture-macos` also runs `capture_macos_runner` tests; `uv sync` installs PyObjC through its markers.
 - The build workflow runs T-UNX-88 on its macOS jobs.
-- The recorder workflow sets `SKELLYCAM_NO_SKIP` to `skellycam/tests/take_recorder/test_connection.py`:
+- `test.yml` and the recorder workflow set `SKELLYCAM_NO_SKIP` to `skellycam/tests/take_recorder/test_connection.py`:
   a skipped test of that file fails the run (`skellycam/tests/conftest.py`). The guard reads the run
   reports and the collect reports, so it also catches a skip of the whole module (`pytestmark`,
   `pytest.skip(..., allow_module_level=True)`, `pytest.importorskip`). Before, a module skip of
   that file (the connection tests before the connection commit) made the run green on each system,
   and the first run of these tests on Linux came three days after the code [ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md).
-  The capture and recorder workflows also run on each push to the product branch `dom/native-jpeg`
+  Since [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md), `test.yml` runs the capture and recorder tests on each push to the product branch `dom/native-jpeg`
   [ADR-V7TV](../decisions/entries/V7TV-decisions-of-the-user-on-the-name-of-the-product-branch.md).
 
 ### 4.12 The start method of a camera process [A]

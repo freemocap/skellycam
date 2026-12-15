@@ -89,10 +89,23 @@ Fix the failures of one root cause in one PR.
 A change must run the tests of each row that its files match
 ([ADR-SE6K](decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
 Each change also runs `uv run pytest tools/tests`. The quick set includes it.
-Before a push, run these one time: the full run of pytest with no marker filter, the four UI
-suites and the two type checks.
-The tests of each row and the tests before a push must pass.
-The full run takes the test lock of the machine alone. A run of a test with a marker that the quick set
+The tests of each row must pass.
+The development machine runs the tests of a change. CI runs the full set: it has many machines, and each shard of
+`test.yml` has its own ([ADR-JV30](decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
+
+- **Before a push**, run the commands that `uv run python tools/select_tests.py --base origin/dom/native-jpeg`
+  prints, one time on the merged head. Do not make the full run. This is "the full test set" of the skill
+  `lanes-and-worktrees` in this repository.
+- **After a push**, go on with the work while CI runs. When a CI run of the push fails, fix it before the next push.
+  A new push cancels a test run of CI that has not ended. This is allowed: the new run tests the newer head.
+- **Before a pull request into upstream or a release**, the CI runs of the head must pass. Also run the local set,
+  and start `test.yml` by hand: that run adds macOS and the `pace` tests on Linux and macOS.
+
+The local set holds the tests that no push runs in CI. It runs in one process:
+`uv run pytest -m "pace or capture_local or sample_data"`. For the camera tests, run
+`uv run pytest -m camera_hardware` with `SKELLYCAM_HARDWARE=1`.
+
+The full run and the local set take the test lock of the machine alone. A run of a test with a marker that the quick set
 leaves out, or with the marker `alone`, also takes it alone. Each phase of the quick set takes it alone.
 A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
 A run of tests with none of these markers can share the lock

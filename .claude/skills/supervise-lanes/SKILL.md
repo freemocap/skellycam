@@ -58,7 +58,8 @@ and worktrees. This skill adds the rules of this repository.
 ## Merge and push
 
 - The supervisor merges each lane that a review calls "safe to merge", with its findings fixed. Each stage of the
-  work ends with one full run on the merged product branch: all of pytest, all UI suites and both type checks. Then
+  work ends with the tests "Before a push" of [`AGENTS.md`](../../../AGENTS.md#when-to-run) on the merged product
+  branch, not with a full run ([ADR-JV30](../../../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)). Then
   the supervisor pushes that branch to the fork, on the word of the user each time (Q1263,
   [ADR-J83M](../../../decisions/entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md)
   rule 2). There is no PR. There is never a force-push. There is no full run after each merge.
@@ -74,13 +75,12 @@ and worktrees. This skill adds the rules of this repository.
   [ADR-88HQ](../../../decisions/entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) (Q1232,
   [ADR-4E1M](../../../decisions/entries/4E1M-decisions-of-the-user-on-the-push-rule-and-on-kit-changes-q1232-q1233.md) rule 1). It also replaced
   item 1 (Q929) of ADR-6PJ2.
-- The full run before a push runs pytest with no marker filter. It includes the tests with the marker `pace` and
-  the tests with the marker `capture_local`. On the development machine of the user, the `pace` tests are strict
-  (Q1217,
-  [ADR-5Q8B](../../../decisions/entries/5Q8B-decision-of-the-user-the-full-run-before-a-push-covers-q841-q1217.md)
-  rule 1).
-- The full run before a push runs the tests that no CI job runs on a push. A merge does not run those tests by
-  itself. This is the rule of Q841 (ADR-GZS7 item 5) as ADR-5Q8B rule 2 changes it.
+- The supervisor does not wait for CI after a push. The next stage starts at once. When a CI run of the push fails,
+  its fix comes before the next push ([ADR-JV30](../../../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
+- The local set of `AGENTS.md` runs before a pull request into upstream or a release, not before each push. It has
+  the tests with the marker `pace`, `capture_local` or `sample_data`. On the development machine of the user, the
+  `pace` tests are strict (ADR-JV30; it replaces rules 1 and 2 of
+  [ADR-5Q8B](../../../decisions/entries/5Q8B-decision-of-the-user-the-full-run-before-a-push-covers-q841-q1217.md)).
 - The user opens the skellylogs PR himself. The supervisor pushes nothing to skellylogs (Q936, ADR-S1RR).
 
 ## Branches

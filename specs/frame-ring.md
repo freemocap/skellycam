@@ -1272,8 +1272,8 @@ The user decided items 63 to 67 on 2026-11-19, after items 60 to 62
     hand. It has no `pull_request` trigger. It installs uv `0.13.7`, the uv of the workflows
     (ADR-S1DJ, Q854), Python 3.13.18 and the `dev` group as `test.yml` does. It runs
     `uv run pytest skellycam/tests/frame_ring -m "ring_portable and not pace" -q` with
-    `SKELLYCAM_RING_FULL=1`, and the tests with the marker `pace` in a step that does not block
-    (Q619). The time limit is 20 minutes, and the permission is `contents: read`. The job has not
+    `SKELLYCAM_RING_FULL=1`, and, by hand only, the tests with the marker `pace` in a step that does not block
+    (Q619, [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)). The time limit is 20 minutes, and the permission is `contents: read`. The job has not
     run yet. This item applies items 51 and 67 to T-RING-35 and T-RING-48.
 69. A store into the block is one copy of the value
     ([ADR-804D](../decisions/entries/804D-decision-of-the-user-on-q1008-one-copy-stores-in-the-frame-ring.md),
