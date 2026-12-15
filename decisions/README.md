@@ -47,6 +47,7 @@ These entries are `accepted`.
 | [8HHG](entries/8HHG-no-request-outside-the-browser-test-harness.md) | A browser test sends no request outside its harness: the main process blocks, the close fails the test, the page fetch refuses; T-REQ-108 fixed | accepted |
 | [KK0S](entries/KK0S-choices-of-the-ui-clean-up-lane.md) | UI clean-up: nine dead panel and tree view files deleted, `loading` counter becomes a list of request ids, refused resolution pick test | accepted |
 | [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
+| [VE43](entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md) | The two certify folders are a pulled copy of FreeMoCap: `tools/certify_copy.py`, the pin `certify-copy.toml`, no edit here; Q1569 | accepted |
 
 ### Proposed
 
@@ -64,6 +65,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md) | Certify collects each ended child: limit, no blocking `join`, place in `stop()`, the pid after it; Linux CI: one browser worker, signal 0 on POSIX only | `certify` | proposed |
 | [9K4F](entries/9K4F-a-reopen-ends-the-rate-check.md) | A reopen ends the rate check after a live change: each open clears the old check and drops an unread live change result | `skellycam.core.camera.capture` | proposed |
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
+| [728X](entries/728X-choices-of-the-certify-ui-lane.md) | Certify UI lane: no lock on a new platform (Q1597), refuse Run during the live view (Q1598), no pop-up yet (Q1599), refresh loop, `end_check` | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

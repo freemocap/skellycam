@@ -23,8 +23,9 @@ copy ([ADR-2S1P](decisions/entries/2S1P-bootstrap-answers-with-binding-specs.md)
 | `CLAUDE.md` | A local file. Git does not track it, because `.gitignore` ignores it. If you want one, put only `@AGENTS.md` in it ([ADR-XT31](decisions/entries/XT31-kit-adoption-choices-camera-media-check-and-fills.md)). |
 | `decisions/` | Decision log ([`README.md`](decisions/README.md)) and its open work ([`open-work.md`](decisions/open-work.md)) |
 | `specs/` | The specifications. An accepted decision entry links each one. |
-| `tools/` | The doc checks: `check_decision_log.py`, `check_links.py`, `check_private_data.py`, `check_camera_media.py`, `check_line_ends.py`, `check_other_systems.py`, `check_spec_counts.py` and `check_references.py`, and the kit sync `kit_sync.py`. The build tool `build_info.py` writes the build file of the certify report at each build. The test selector `select_tests.py` prints the tests of a change. Their tests are in `tools/tests/`. |
+| `tools/` | The doc checks: `check_decision_log.py`, `check_links.py`, `check_private_data.py`, `check_camera_media.py`, `check_line_ends.py`, `check_other_systems.py`, `check_spec_counts.py` and `check_references.py`, and the kit sync `kit_sync.py`. The copy tool `certify_copy.py` copies the certify folders of FreeMoCap ([section 4](#certify-screens)). The build tool `build_info.py` writes the build file of the certify report at each build. The test selector `select_tests.py` prints the tests of a change. Their tests are in `tools/tests/`. |
 | `kit.toml` | The values of this repository for the tools, and the kit commit that it took ([section 4](#4-project-rules)) |
+| `certify-copy.toml` | The FreeMoCap commit of the certify folders and the hash of each copied file. `tools/certify_copy.py pull` writes it ([section 4](#certify-screens)). |
 | `certify-tree-rule.toml` | The tree rule of certify: the paths whose change does not make the source tree modified. The `[shared]` block comes from the kit. `[repo]` holds the values of this repository ([specs/certify.md](specs/certify.md) 3.5.16). |
 | `certify-tree-rule-cases.toml` | The shared cases of the tree rule. T-CERT-186 runs each case ([specs/certify.md](specs/certify.md) 3.5.16). |
 | `plans/` | A local working folder. Git ignores it. |
@@ -189,6 +190,16 @@ the agreement of the user and a decision entry.
 The UI rules of [`skellycam-ui/AGENTS.md`](skellycam-ui/AGENTS.md) name the parts.
 This text is staged as the kit unit "UI style" and moves into a kit block when the kit takes it.
 
+### Certify screens
+
+FreeMoCap holds the source of `skellycam/certify_app/` and `skellycam-ui/src/certify-app/`.
+`uv run python tools/certify_copy.py pull --source <FreeMoCap checkout>` copies them.
+It writes the FreeMoCap commit and the hash of each file in `certify-copy.toml`.
+Do not edit a copied file or `certify-copy.toml` here. Change the file in FreeMoCap first, then pull.
+`uv run pytest tools/tests` runs `tools/certify_copy.py check`. It fails when a copied file is not the pinned file.
+SkellyCam gives its own values in `skellycam/certify_values.py` ([specs/certify.md](specs/certify.md) 22,
+[ADR-VE43](decisions/entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md)).
+
 <!-- kit:kit-text -->
 Some text of this repository comes from the agents and ADR kit of freemocap/project. This is each
 file and each block that `kit.toml` lists in `[kit.hashes]`. A block is the text between the lines
@@ -330,9 +341,9 @@ When the repository has a `research/` module, these rules also apply:
 
 The move-out rule of the skill [`change-decision-log`](.claude/skills/change-decision-log/SKILL.md#rules) moves
 an item to a list of the spec that owns it. A list is a section of that spec whose heading names its kind: not
-built, not verified (or unverified) or weak points, for example `specs/certify.md` 22.1 to 22.3,
+built, not verified (or unverified) or weak points, for example `specs/certify.md` 23.1 to 23.3,
 `specs/frame-ring.md` 13 and `specs/preview.md` 12.2 and 12.3. A spec with no such list gets it as a subsection of
-a last section "Not built, not verified, weak points", as in `specs/certify.md` 22.
+a last section "Not built, not verified, weak points", as in `specs/certify.md` 23.
 
 ## 6. Git Rules
 
