@@ -110,7 +110,7 @@ def code_of(cameras, camera_id):
     return cameras.closed_failures[camera_id][1]["code"]
 
 
-def test_t_cap_313_a_cut_close_names_each_class_and_writes_the_memory(quiet):
+def test_t_cap_313_a_cut_close_writes_the_memory(quiet):
     """T-CAP-313: a worker that ends after the terminate or after the kill is cut (`camera-close-cut`); one that never
     ends is `not-killed`. An unselected worker and an old worker of a retry are cut too. Each cut camera has a memory
     entry that replaces its copied `stalled`, written before the raise."""
@@ -265,7 +265,7 @@ def test_t_cap_326_an_ended_process_with_no_failure_is_process_ended(quiet):
     assert code_of(cameras, "busy") == "camera-in-use"
 
 
-def test_t_cap_330_a_thread_that_ends_after_its_flag_is_terminated(quiet):
+def test_t_cap_330_a_thread_that_ends_after_its_flag_is_cut(quiet):
     """T-CAP-330, 11.3 (L3): a THREAD worker cannot be ended by force; one that ends only after its stop flag counts
     as ended by force."""
     flag = multiprocessing.Value("b", False)
