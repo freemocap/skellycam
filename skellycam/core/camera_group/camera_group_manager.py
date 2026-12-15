@@ -158,10 +158,16 @@ class CameraGroupManager:
             logger.error(f"Camera group {camera_group.id} failed to start, tearing it down")
             try:
                 await camera_group.close()
-            except Exception as close_err:
+            except BaseException as close_err:
+                # host-api.md 6a [ADR-GN2W]: a camera process can still run; the group stays listed and held, and a
+                # later close tries again
+                camera_group.close_failed = True
                 logger.error(f"Error closing failed camera group {camera_group.id}: {close_err}")
-            self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
-            self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
+                if not isinstance(close_err, Exception):
+                    raise
+            else:
+                self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
+                self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
             raise
 
         logger.info(

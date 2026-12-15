@@ -523,3 +523,17 @@ def test_t_cap_322_a_close_that_raised_or_was_cancelled_sets_close_failed(monkey
         assert app.group_or_none() is None
         assert app.apply([app.config(camera_id)]).status_code == 200
         app.wait_state(camera_id, "ready")
+
+
+def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):
+    """T-CAP-332, host-api.md 6a: the start of a new group raises and its close raises too. The group stays listed
+    with `close_failed`, so its cameras stay held and a later close tries again; the start error goes to the caller."""
+    cgm = group_manager()
+    group = Mock(spec=CameraGroup, id="g", camera_ids=["a"], start=AsyncMock(side_effect=RuntimeError("start failed")),
+                 close=AsyncMock(side_effect=CamerasNotClosed({"a": ZOMBIE})))
+    group.cameras, group.ipc, group.close_failed = manager({"a": status()}, {}), Mock(), False
+    monkeypatch.setattr(CameraGroup, "create", Mock(return_value=group))
+    with pytest.raises(RuntimeError, match="start failed"):
+        asyncio.run(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+    assert cgm.camera_groups == {"g": group} and group.close_failed
+    assert "a" in cgm.held_camera_ids()
