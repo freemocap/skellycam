@@ -53,7 +53,7 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
         setInFlight(true);
         const key = serverKey;
         setLocal(previous => ({...(previous.key === key ? previous : {key}), refusal: undefined}));
-        const answer = await requestStartCheck(endpoint, fetch, JSON.parse(optionsKey)).catch(error => ({code: undefined, text: String(error)}));
+        const answer = await requestStartCheck(endpoint, fetch, JSON.parse(optionsKey)).catch(error => ({code: undefined, text: QUICK_CHECK_TEXT.couldNotStart + String(error)}));
         starting.current = false;
         setInFlight(false);
         // A refusal because a quick-level check already runs (a click before its run showed) is not shown: the run shows.
@@ -101,7 +101,7 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
             </tbody>
         </table>
         <p className="text sm text-gray">{START_CHECK_TEXT.cameras}</p>
-        <div className="flex flex-row gap-2">
+        <div className="flex flex-row gap-2 items-start">
             {/* Grey (the secondary style of "Cancel checks") and disabled while a quick run is reported or this window's start
                 request is in flight; grey and clickable once a quick check ended in this server session; teal before. */}
             {running || inFlight ? <ButtonSm text={CERTIFICATION_TEXT.runningQuickChecks} buttonType="secondary" disabled/>
@@ -113,7 +113,7 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
             </span>
             {/* Beside the buttons, so nothing sits between them and the next section; it wraps, so the person reads the whole refusal. */}
             <p className="text sm certify-message-line">
-                {mine.refusal ? <span className="text-error" role="alert">{QUICK_CHECK_TEXT.couldNotStart}{mine.refusal}</span>
+                {mine.refusal ? <span className="text-error" role="alert">{mine.refusal}</span>
                     // An EP pair's check is not in the table; the start check's progress is in its status cells.
                     : running?.items.length ? <span className="text-gray">{quickCheckProgressText(running, pairLabel)}</span> : null}
             </p>

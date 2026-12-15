@@ -195,5 +195,5 @@ export async function requestStartCheck(baseUrl: string, request: typeof fetch =
     if (response.ok) return null;
     const body: unknown = await response.json().catch(() => null);
     const code = (body as {detail?: {code?: unknown}} | null)?.detail?.code;
-    return {code: typeof code === 'string' ? code : undefined, text: describeError(body) || `HTTP ${response.status}`};
+    return {code: typeof code === 'string' ? code : undefined, text: describeError(body) || `${QUICK_CHECK_TEXT.couldNotStart}HTTP ${response.status}`};
 }

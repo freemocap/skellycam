@@ -93,9 +93,9 @@ export const REASON_TEXT: Readonly<Record<string, string | null>> = {
     'realtime-session': 'a real-time processing session did not start and run on this system',
     'bad-hash': 'the sample recording is not the expected file, so it was not used',
     'recording-missing': 'the sample recording was not ready, so it did not run',
-    'ep-not-passed': 'its execution provider did not pass its checks on this system in this run',
+    'ep-not-passed': 'its GPU provider did not pass its own check in this run',
     'not-installed': 'it is not installed on this system',
-    'reason-lost': 'it ended before the run was interrupted, and its reason was not kept',
+    'reason-lost': 'its result was kept, but its reason was lost when the run stopped',
 };
 export const reasonText = (reason: string): string | null => REASON_TEXT[reason] === undefined ? reason : REASON_TEXT[reason];
 

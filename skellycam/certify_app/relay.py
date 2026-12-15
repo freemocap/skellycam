@@ -7,7 +7,11 @@ sent. A relay error with `retry: true` keeps the file for the next backend start
 retries failed, or on `retry: false` (413, 422 and the app-bug codes), the issue form is offered instead. A network
 failure (no connection, TLS, proxy) offers the issue form at once, and the file still waits for the next start. A 200
 marks the reports covered with the issue address and deletes the outbox copy. A report that the builder leaves out of
-the file (ADR-4ZPY) is not in the outbox entry, so no answer marks it: it stays pending. A relay that is
+the file (ADR-4ZPY) is not in the outbox entry, so no answer marks it: it stays pending. When the person accepts a
+file (send or issue form), each report left out of it goes in `<base data folder>/certify/left-out.json`, and the
+hand-in list without the handed-in reports (`pending_reports` of the state) no longer holds it: the button suffix and
+the count do not show it, and it is not left out again at each hand-in. Its file stays in the store (owner,
+2026-12-15). A relay that is
 switched off (`GET /health` gives `enabled: false`, or the POST answers `relay-off`) is `HandInError("relay-off")`:
 the issue form at once, no new outbox copy, and no retry counted.
 
@@ -83,11 +87,23 @@ def _stores() -> dict:
     return {app.name: report_store, **app.stores()}
 
 
+def _left_out_path() -> Path:
+    return certify_folder() / "left-out.json"
+
+
+def left_out_ids() -> set[str]:
+    """The ids of the reports that an accepted hand-in left out (ADR-4ZPY)."""
+    ids = report_store.read_json(_left_out_path())
+    return {str(report_id) for report_id in ids} if isinstance(ids, list) else set()
+
+
 def hand_in_reports(include_handed_in: bool = False) -> list[dict]:
     """Every package's `pending_reports()` rows in one list, each with its `package` (the report's own when the row
-    gives it, else its store's), the oldest first."""
+    gives it, else its store's), the oldest first. Without `include_handed_in`, a report that an accepted hand-in left
+    out is not in the list."""
+    left_out = set() if include_handed_in else left_out_ids()
     rows = [{"package": package, **row} for package, store in _stores().items()
-            for row in store.pending_reports(include_handed_in=include_handed_in)]
+            for row in store.pending_reports(include_handed_in=include_handed_in) if row["report_id"] not in left_out]
     return sorted(rows, key=lambda row: (row.get("created_utc") or "", row["report_id"]))
 
 
@@ -151,6 +167,8 @@ def _accept(report_ids: list[str], note: str | None, sha256: str) -> tuple[str, 
     name, body, left_out = report_file_for(report_ids, note)
     if hashlib.sha256(body).hexdigest() != sha256:
         raise HandInError("file-changed", "the report file is not the file that was viewed; view it again")
+    if left_out:
+        report_store.write_json(_left_out_path(), sorted(left_out_ids() | {row["report_id"] for row in left_out}))
     _write(certify_folder() / name, body)
     return name, body, _in_file(report_ids, left_out)
 

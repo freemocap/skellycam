@@ -43,7 +43,7 @@ export function FullBenchmarkConsent({plans, removeData, onRemoveData, onStart, 
         <div className="flex flex-row gap-2 items-center">
             <ButtonSm text={FULL_BENCHMARK_TEXT.start} textColor="text-white" className="primary accent" onClick={onStart}/>
             <ButtonSm text={FULL_BENCHMARK_TEXT.cancel} buttonType="secondary" onClick={onCancel}/>
-            {refusal && <p className="text sm text-error" role="alert">{FULL_BENCHMARK_TEXT.couldNotStart}{refusal}</p>}
+            {refusal && <p className="text sm text-error" role="alert">{refusal}</p>}
         </div>
     </div>;
 }
@@ -89,7 +89,7 @@ export function FullBenchmarkSection({frozen = false}: {frozen?: boolean}) {
     const start = useCallback(async () => {
         const key = serverKey;
         update(key, {refusal: undefined});
-        const refusal = await requestFullBenchmark(endpoint, removeData, fetch, JSON.parse(optionsKey), shown.plans).catch(error => String(error));
+        const refusal = await requestFullBenchmark(endpoint, removeData, fetch, JSON.parse(optionsKey), shown.plans).catch(error => FULL_BENCHMARK_TEXT.couldNotStart + String(error));
         // A refusal reads the plan again: the step then shows what a Start would download now, with the sentence beside it.
         if (current.current === key) update(key, refusal ? previous => ({refusal, opened: (previous.opened ?? 0) + 1})
             : {refusal: undefined, consent: false});

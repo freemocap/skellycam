@@ -175,5 +175,5 @@ export async function requestFullBenchmark(baseUrl: string, removeData: boolean,
         {method: 'POST', body: {remove_data: removeData, ...options, downloads}});
     if (response.ok) return null;
     const body: unknown = await response.json().catch(() => null);
-    return describeError(body) || `HTTP ${response.status}`;
+    return describeError(body) || `${FULL_BENCHMARK_TEXT.couldNotStart}HTTP ${response.status}`;
 }
