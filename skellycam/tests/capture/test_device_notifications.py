@@ -876,6 +876,7 @@ class StandInGroup:
     def __init__(self, manager, opened):
         self.id, self.manager, self.opened = "g", manager, opened
         self.configs, self.request_runs, self.take, self.take_busy = {}, False, None, False
+        self._closing = False  # as `CameraGroup`: the busy check reads it (camera-requests.md 2.4a item 7)
         self.fall_back_armed, self.request_count = None, 0
         self.cameras = types.SimpleNamespace(orchestrator=types.SimpleNamespace(camera_statuses={}),
                                              removed_statuses={}, removed_failed={}, restore_identities={})
