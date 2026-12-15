@@ -15,8 +15,9 @@
   `main`, `development` or `dom/native-jpeg`, with no path filter. A pull request into `dom/native-jpeg` runs no
   macOS job. `test.yml` and `player.yml` each end with a gate job that runs always, needs each other job of the
   workflow and fails when one of them failed or was cancelled. Its one step is `exit 1` under that condition, and no
-  part of it has `continue-on-error`. The quick step of `test.yml` uses the quick set of `AGENTS.md` section 3,
-  and the full step has the opposite `github.base_ref` condition. A broken copy of `test.yml` fails each check.
+  part of it has `continue-on-error`. The quick steps of `test.yml` are the two phases of the quick set of
+  `AGENTS.md` section 3 (ADR-766Q), and the two full steps have the opposite `github.base_ref` condition. Phase 2
+  adds `!cancelled()` to the condition of its phase 1. A broken copy of `test.yml` fails each check.
 - The type check of the UI test code (Q897): the job `frontend-typecheck` of `frontend-typecheck.yml` also runs
   `npx tsc -p tsconfig.tests.json --noEmit`. `skellycam-ui/tsconfig.tests.json` extends the root
   `tsconfig.json`, includes `src` and excludes nothing, so it checks the test folders that the root
@@ -142,20 +143,27 @@ def check_gate(text: str) -> None:
     assert "continue-on-error" not in gate
 
 
-def quick_set() -> str:
+def quick_phases() -> list[str]:
     agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-    return re.search(r'The quick set is\n`uv run pytest -m "([^"]+)"`', agents).group(1)
+    return re.findall(r'^- Phase [12] of the quick set: `uv run pytest[^`]*-m "([^"]+)"`$', agents, re.MULTILINE)
 
 
 def check_quick_tier(text: str) -> None:
-    """The two blocking pytest steps of `test.yml`: the full one and the quick one, with opposite conditions."""
-    steps = [step for step in text.split("\n      - ")[1:] if "pytest skellycam/tests/ -m \"not pace" in step]
-    found = {re.search(r"^        if: (.*)$", step, re.MULTILINE).group(1): re.search(r'-m "([^"]+)"', step).group(1)
-             for step in steps}
-    assert len(steps) == 2
+    """The blocking pytest steps of `test.yml`: the full run and the quick set, each in two phases, with opposite
+    conditions. Phase 2 adds `!cancelled()` to the condition of its phase 1."""
+    steps = [step for step in text.split("\n      - ")[1:]
+             if re.search(r'pytest skellycam/tests/ (-n 4 --dist loadgroup )?-m "not pace', step)]
+    found: dict[str, list[tuple[str, str]]] = {}
+    for step in steps:
+        condition = re.search(r"^        if: (.*)$", step, re.MULTILINE).group(1)
+        found.setdefault(condition.removeprefix("${{ !cancelled() && ").removesuffix(" }}"), []).append(
+            (condition, re.search(r'-m "([^"]+)"', step).group(1)))
     assert set(found) == {QUICK_IF, FULL_IF}
-    assert found[QUICK_IF] == quick_set()
-    assert found[FULL_IF] == "not pace and not capture_local and not sample_data"
+    for tier, phases in found.items():
+        assert [condition for condition, _ in phases] == [tier, f"${{{{ !cancelled() && {tier} }}}}"], tier
+    assert [expression for _, expression in found[QUICK_IF]] == quick_phases()
+    full = "not pace and not capture_local and not sample_data"
+    assert [expression.startswith(f"{full} and {kind}") for (_, expression), kind in zip(found[FULL_IF], ("not ", "("))] == [True, True]
 
 
 @pytest.mark.parametrize("workflow", ["test.yml", "player.yml"])
@@ -175,7 +183,8 @@ BROKEN = [
     (check_gate, "    timeout-minutes: 5\n", "    timeout-minutes: 5\n    continue-on-error: true\n"),
     (check_gate, "        run: exit 1", "        continue-on-error: true\n        run: exit 1"),
     (check_gate, "needs: [backend-tests]", "needs: []"),
-    (check_quick_tier, " and not real_data\" -v", "\" -v"),
+    (check_quick_tier, "not real_data and (camera_hardware", "(camera_hardware"),
+    (check_quick_tier, f"if: ${{{{ !cancelled() && {QUICK_IF} }}}}", f"if: {QUICK_IF}"),
     (check_quick_tier, f"if: {FULL_IF}", f"if: {QUICK_IF}"),
     (check_quick_tier, f"if: {QUICK_IF}", "if: always()"),
 ]
