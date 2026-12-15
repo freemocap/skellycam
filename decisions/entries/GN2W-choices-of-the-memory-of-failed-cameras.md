@@ -1,6 +1,6 @@
 # GN2W — Choices of the memory of failed cameras
 
-**Status:** proposed, 2026-12-15 (agent; item 10 is a decision of the user, Q1601). FreeMoCap planned to close the
+**Status:** proposed, 2026-12-15 (agent; items 10 and 11 are decisions of the user, Q1601 and Q1610). FreeMoCap planned to close the
 cameras, run a check, and open the same cameras again. FreeMoCap and the supervisor agreed eight dependencies and the
 memory rule, and two design reviews read the design. Then FreeMoCap dropped that check cycle. Items 1 to 9 are choices
 of the agent for the parts that stay.
@@ -45,6 +45,9 @@ of the agent for the parts that stay.
     used: `reopen_configs()`, `close_failed` and its 409, `remember_left_out()` with the stage `check` and the list
     `LEFT_OUT_REASONS`, the two check codes of FreeMoCap, the `after_run` result of certify and the check
     `<label>:release-gap`.
+11. **Q1610 (decision of the user, 2026-12-15).** An update request to a camera group whose close runs or whose close
+    failed gets HTTP 409 with the text `The close of the cameras runs now or failed. Close the cameras, then send the
+    request again.` (`CLOSING` in `camera_group.py`, camera-requests.md 2.4a item 7).
 
 ## Reason
 
