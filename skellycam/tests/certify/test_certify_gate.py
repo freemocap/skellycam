@@ -477,13 +477,16 @@ LINK = "\\\\?\\usb#vid_feed&pid_0001&mi_00#7&1a2b3c4d&0&0000#{e5323777-f976-4f5b
 
 
 def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0, reading=True, kills=None,
-             unkillable=False, listed=(), events=None, busy=False, **options):
+             unkillable=False, listed=(), events=None, busy=False, start_s=0.0, at_kill="end", log=None, **options):
     """`run()` with a stand-in for its own detection. With `hang_s` 0 the detection ends at once with a hang that names
     camera 3e2f (or no camera). Else its stand-in child reads the modes of `LINK` (or reads no camera) until
     `kill_tree` ends it (not with `unkillable`) or for `hang_s`; a child that a kill ends names `LINK`, as
     `_hung_camera` does. The device list with no modes of the plan gives `listed`. `kills` gets each pid of
-    `kill_tree`, and `events` gets "kill" in the order of the progress messages. Returns the report, or the error that
-    the run raised."""
+    `kill_tree`, and `events` gets "kill" in the order of the progress messages. `start_s`: the child is still in its
+    start for this long, and a `progress["kill"]` set before its end kills it there, as `in_child` does; `log` gets
+    "killed at its start" or "read". `at_kill`: "late-alive", the `alive` link of the read comes 0.3 s after the kill
+    (a message that the reader had not read yet); "devices", the answer with the devices comes at the kill. Returns the
+    report, or the error that the run raised."""
     import itertools
     import threading
 
@@ -501,13 +504,24 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
             if named:
                 failure.hung_camera_id = "3e2f"
             raise failure
+        log_ = [] if log is None else log
+        time.sleep(start_s)
         child = SimpleNamespace(pid=next(pids), ended=threading.Event())
         children[child.pid] = child
         progress["child"] = child
         if progress.get("kill"):
-            child.ended.set()
-        progress["alive"] = LINK if reading and modes else None
+            log_.append("killed at its start")
+            raise CaptureFailure("detection", "the detection process did not answer in 7 s", code="hung")
+        progress["alive"] = LINK if reading and modes and at_kill != "late-alive" else None
+        log_.append("read")
         if not child.ended.wait(hang_s):
+            return []
+        if at_kill == "devices":
+            return [_camera("answered", vendor_id=0xFEED, product_id=1)]
+        if at_kill == "late-alive":
+            time.sleep(0.3)
+            progress["alive"] = LINK
+            time.sleep(3.0)
             return []
         failure = CaptureFailure("detection", "the detection process ended with code 1", code="process-ended")
         if progress["alive"]:
@@ -608,6 +622,39 @@ def test_t_cert_370_a_stop_during_a_mode_read_kills_the_detection_and_holds_only
     assert held == ({detect.camera_id_of(LINK)} if reading else set())
     assert events.index("cleaning-up") < events.index("kill") and events.count("cleaning-up") == 1, events
     assert_no_id({detect.camera_id_of(LINK)}, [json.dumps(report)])
+
+
+def test_t_cert_370_a_child_still_in_its_start_at_the_end_of_the_run_is_killed_there(monkeypatch, tmp_path):
+    """T-CERT-370, 2.4 [U Q1621] (review L-b 1): a cancel while the child of the detection is still in its start (no
+    `progress["child"]` yet) sets `progress["kill"]`, so the child dies at its start and reads no camera."""
+    held, kills, log = set(), [], []
+    report = hang_run(monkeypatch, tmp_path, held, hang_s=30.0, kills=kills, start_s=2.0, log=log, cancel=stop_soon())
+    assert isinstance(report, dict), report
+    deadline = time.monotonic() + 10
+    while not log and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert log == ["killed at its start"]
+    assert (kills, held) == ([], set())
+
+
+def test_t_cert_370_an_alive_link_that_comes_after_the_kill_is_held(monkeypatch, tmp_path):
+    """T-CERT-370, 2.4 [U Q1621] (review L-b 2): the reader gets the `alive` link of the read only after the kill (it
+    was still in the pipe); the wait of `DRAIN_S` takes it, so that camera is held."""
+    from skellycam.core.camera.capture.media_foundation import detect
+
+    held = set()
+    report = hang_run(monkeypatch, tmp_path, held, hang_s=30.0, at_kill="late-alive", cancel=stop_soon())
+    assert isinstance(report, dict), report
+    assert held == {detect.camera_id_of(LINK)}
+
+
+def test_t_cert_370_a_detection_that_answers_at_the_kill_holds_nothing(monkeypatch, tmp_path):
+    """T-CERT-370, 2.4 [U Q1621] (review L-b 3): the answer with the devices comes at the kill; the detection ended, so
+    the camera of its last `alive` link is not held."""
+    held, kills = set(), []
+    report = hang_run(monkeypatch, tmp_path, held, hang_s=30.0, at_kill="devices", kills=kills, cancel=stop_soon())
+    assert isinstance(report, dict), report
+    assert (kills, held) == ([4000], set())
 
 
 def test_t_cert_370_a_run_with_no_wedged_out_has_no_kill_step(monkeypatch, tmp_path):
