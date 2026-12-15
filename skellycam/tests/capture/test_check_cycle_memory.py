@@ -9,6 +9,7 @@ import logging
 import multiprocessing
 import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -325,4 +326,51 @@ def test_t_cap_328_a_wedge_after_a_first_failure_reaches_the_memory(monkeypatch)
         assert app.client.delete(CLOSE).status_code == 200
         state, failure = app.manager.closed_failures[second]
         assert failure["code"] == "hung" and blocks(failure), failure
+        assert app.manager.wedged_camera_ids()[second]["code"] == "hung"
+
+
+def group_of(cameras, configs=None):
+    group = Mock(spec=CameraGroup, id="g", camera_ids=list(cameras.orchestrator.camera_statuses))
+    group.cameras, group.configs = cameras, configs or {}
+    return group
+
+
+def test_t_cap_317_wedged_camera_ids_reads_each_source(quiet):
+    """T-CAP-317, host-api.md 6a: the memory, the failed and dead cameras of an open group (a later failure and the
+    hang flag too) and an unselected camera; only a failure that blocks; the memory first; the name rule."""
+    cgm = group_manager()
+    cgm.closed_failures.update({
+        "m1": ("failed", dict(camera_id="m1", stage="check", reason="left off", code="stalled")),
+        "m2": ("failed", dict(camera_id="m2", stage="open", reason="busy", code="camera-in-use")),
+        "g1": ("failed", dict(camera_id="g1", stage="check", reason="left off", code="state-unknown"))})
+    later = status("dead", "stream-error")
+    later.update_info(later_failure=dict(camera_id="g3", stage="close", reason="gone", code="device-removed"))
+    hung = status("dead", "stream-error")
+    hung.update_info(hung=True)
+    cameras = manager({"g1": status("dead", "stalled"), "g2": status("failed", "camera-in-use", "open"), "g3": later,
+                       "g4": status(), "g5": hung}, {})
+    cameras.removed_statuses["r1"] = status("failed", "not-killed", "close")
+    cgm.camera_groups["g"] = group_of(cameras, {"g3": CameraConfig(camera_id="g3"),
+                                                "g5": CameraConfig(camera_id="g5", camera_name="Left camera")})
+    cgm.detected_cameras = {"g3": SimpleNamespace(name="Fake camera 3")}
+    assert cgm.wedged_camera_ids() == {
+        "m1": {"code": "stalled", "name": ""}, "g1": {"code": "state-unknown", "name": ""},
+        "g3": {"code": "device-removed", "name": "Fake camera 3"}, "g5": {"code": "hung", "name": "Left camera"},
+        "r1": {"code": "not-killed", "name": ""}}
+
+
+def test_t_cap_318_a_wedged_camera_stays_listed_until_a_connect(monkeypatch):
+    """T-CAP-318, 11.3: listed while the group is open, after the close and after a Detect; a Connect (a new group with
+    no carry) clears it."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        expected = {second: {"code": "device-removed", "name": "Fake camera 1"}}
+        assert app.manager.wedged_camera_ids() == expected
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.manager.wedged_camera_ids() == expected
+        app.detect()
+        assert app.manager.wedged_camera_ids() == expected
+        assert app.apply([app.config(first)]).status_code == 200
+        assert app.manager.wedged_camera_ids() == {}
 

@@ -24,7 +24,7 @@ from skellycam.core.camera.capture.modes import (
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
-from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
+from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
 from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
@@ -607,6 +607,30 @@ class CameraGroupManager:
         for cameras in list(self._cut_sources):
             result.update(cameras.cut)
         return result
+
+    def wedged_camera_ids(self) -> dict:
+        """host-api.md 6a [ADR-GN2W]: {camera_id: {"code", "name"}} of each camera whose failure blocks (windows-capture.md
+        11.3): the memory, also after a close, and each failed, dead or unselected camera of an open group. The memory
+        comes first. "name": the name of its config when it is not the default, else the detected name, else ""."""
+        found = {}
+
+        def add(camera_id, failure, config=None):
+            if camera_id in found or not blocks(failure):
+                return
+            name = config.camera_name if config is not None and config.camera_name != f"Camera-{camera_id}" else ""
+            detected = self.detected_cameras.get(camera_id)
+            found[camera_id] = {"code": failure.get("code"), "name": name or (detected.name if detected else "")}
+
+        for camera_id, (_, failure) in list(self.closed_failures.items()):
+            add(camera_id, failure)
+        for group in list(self.camera_groups.values()):
+            cameras = group.cameras
+            for camera_id, status in list(cameras.orchestrator.camera_statuses.items()):
+                if status.state in ("failed", "dead"):
+                    add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
+            for camera_id, status in list(cameras.removed_statuses.items()):
+                add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
+        return found
 
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
