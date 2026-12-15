@@ -69,7 +69,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
 | [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10, `live_set_*`; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | none | proposed |
-| [2RTC](entries/2RTC-the-ring-sweep-skips-a-ring-that-is-being-created.md) | Q1612: the Linux ring sweep skips a name whose attach raises `ValueError` (a ring that is being created); T-RING-58 | `skellycam.core.ipc.frame_ring` | proposed |
+| [2RTC](entries/2RTC-the-ring-sweep-skips-a-ring-that-is-being-created.md) | Q1612: the ring sweep skips a ring being created, a torn header, a ring of another user or one unlinked first; T-RING-58 to 60; T-RING-28 `alone` | `skellycam.core.ipc.frame_ring` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
