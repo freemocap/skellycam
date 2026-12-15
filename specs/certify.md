@@ -5805,7 +5805,7 @@ their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 
 after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The camera
 model of 3.9 adds T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322 (built). The collect of an ended child (2.1.1)
 adds T-CERT-305 to T-CERT-310 (built). The certify screens of the SkellyCam app (section 22) add T-CERT-330
-to T-CERT-351 (built). Each
+to T-CERT-354 (built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -6167,19 +6167,22 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-335 | 3 OS, tool [P, 22.1 item 2]. A second `pull` of a source commit that removed a file. | The file is not in the SkellyCam folder and not in `certify-copy.toml`; the commit is the new one. |
 | T-CERT-336 | 3 OS, tool [P, 22.1 item 5]. No command; an unknown command; `pull` with a source that is not a git checkout. | Exit 2 for each. |
 | T-CERT-337 | 3 OS, tool [P, 22.1 item 7]. `check` on this repository. | Exit 0. |
-| T-CERT-338 | 3 OS, no camera [P, 22.1 item 9, 22.2]. `certify_app()`, and `current()` of the copy. | `current()` returns the app of `skellycam.certify_values`. `name` `skellycam`, the data folder of the test, `platform_key` equal to `skellycam.platform_key()`, `lock_on_new_platform` `False`, `gated_kinds` `{}`; `INTERFACE_VERSION` is 2. |
+| T-CERT-338 | 3 OS, no camera [P, 22.1 item 9, 22.2]. `certify_app()`, and `current()` of the copy. | `current()` returns the app of `skellycam.certify_values`. `name` `skellycam`, the data folder of the test, `platform_key` equal to `skellycam.platform_key()`, `lock_on_new_platform` `True`, the default `gated_kinds`, `lock_condition` the camera condition of 22.2; `INTERFACE_VERSION` is 2. |
 | T-CERT-339 | 3 OS, no camera [P, 22.2]. A stand-in camera group manager: a hung camera, a `closed_failures` entry with the code `stalled`, a camera of an open group `failed` with `device-removed`, a camera `failed` with a code that is not in `WEDGE_CODES`. | `hung_cameras` gives the hung camera. `wedged_cameras` gives the first two with their name and code, and not the third. |
 | T-CERT-340 | 3 OS, no camera [P, 22.3 item 4]. `holds()` with an open group, a group that records, a Detect that holds the lock, and claims. | `cameras` for the open group, `recording` for the other, `detect`, and each claim one time. |
 | T-CERT-341 | 3 OS, no camera [P, 22.2 `jobs`]. The quick job with a stand-in of `skellycam.certify` that returns a report. | The stand-in gets `recording_folder` `<data folder>/certify`. The report is in the hand-in list. The start check record has the platform of this system. |
 | T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager: plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message holds "the live view". |
-| T-CERT-343 | 3 OS, no camera [P, 22.3 item 2]. The SkellyCam app while a check runs: an apply, a record start and a Detect. | Each gets 409 `quick-check-running`. `camera_router.dependencies` is empty. |
+| T-CERT-343 | 3 OS, no camera [P, 22.3 item 2]. The SkellyCam app while a check runs, after a good status read: an apply, a record start and a Detect. | Each gets 409 `quick-check-running`. `camera_router.dependencies` is empty. |
 | T-CERT-344 | 3 OS, no camera [P, 22.3 item 6]. `app_state` before the first refresh, after a start, and with no check manager. | `certification` is `null`, then the state with the run, then `null`. |
 | T-CERT-345 | 3 OS, no camera [P, 22.3 item 7]. `/shutdown` and the lifespan end with a check that runs; an apply while `end_check()` waits. | `end_check()` comes before the camera close and before the kill flag. The apply gets 409 `quick-check-running`. |
 | T-CERT-346 | 3 OS, no camera [P, 22.3 item 5]. The lifespan with the kill flag type of `skellycam/__main__.py` and a real worker registry, under beartype. | The check manager is made, the refresh loop runs one pass, and the lifespan ends. No check starts. |
-| T-CERT-347 | 3 OS, no camera [P, 22.5 item 3]. An apply before the first status read, and after a status read that raised. | Each apply is admitted. |
+| T-CERT-347 | 3 OS, no camera [P, 22.5 item 3]. An apply before the first status read, after a status read that raised, and after a good status read. | The first two get 409 `start-check-required` with "still starting". The third is admitted. |
 | T-CERT-348 | 3 OS, no camera [P, 22.2 `own_identity`]. `own_identity` and `run._report(...)["package"]` with the same stand-in build values. | The package blocks are equal. |
 | T-CERT-349 | 3 OS, no camera [P, 22.3 item 5]. The refresh loop with a `refresh()` that raises one time. | The loop logs the error and runs the next pass. The kill flag stays false. |
 | T-CERT-350 | 3 OS, no camera [P, 22.2 `log_queue`]. No websocket log queue. | `log_queue()` is `None`. |
+| T-CERT-352 | 3 OS, no camera [U Q1597, P, 22.5 item 2]. An apply with the real `start_check_needed` and no record: before a Detect; with a detected camera; after a Detect that found no camera; after a start check that ended with a pass; with a record of this platform. | The first two get 409 `start-check-required` ("must finish its system checks before cameras can start"), a Detect is admitted, and `start_required` is true. The other three are admitted, and `start_required` is false. |
+| T-CERT-353 | 3 OS, no camera [P, 22.3 item 7]. `end_check()` and `/shutdown` while `shutdown()` of the check manager raises. | `end_check()` does not raise. `/shutdown` closes the cameras and sets the kill flag. |
+| T-CERT-354 | 3 OS, no camera [P, 22.3 item 6]. `certification_state()` while `shared_state()` raises. | It gives `null`. |
 | T-CERT-351 | UI unit, Node [P, 22.4 item 2]. `certificationAfter` of `skellycam-ui/src/store/slices/connection/certification.ts`, which the connection slice uses: a snapshot with `certification`, a second snapshot, a snapshot with no field, a disconnect. | The state holds the field, then the new value, then `null`, then `null`. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
@@ -6760,7 +6763,7 @@ and of the phase G child. It is a separate camera-safety lane, and this lane mer
 Status: proposed. Build 1 (22.1 to 22.5) is built; 22.6 is not built. The copy is a decision of the user
 ([ADR-VE43](../decisions/entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md)). The other rules of
 this section are choices of the agent
-([ADR-728X](../decisions/entries/728X-choices-of-the-certify-ui-lane.md)). The tests are T-CERT-330 to T-CERT-351
+([ADR-728X](../decisions/entries/728X-choices-of-the-certify-ui-lane.md)). The tests are T-CERT-330 to T-CERT-354
 (section 17).
 
 The user decided: "We need a UI flow for Certifying SkellyCam when running standalone via the UI. Do not import
@@ -6831,8 +6834,9 @@ inside its functions, because each process imports it, also the spawn child of a
 | `wedged_cameras` | `{camera_id: (name, code)}`: each entry of `closed_failures`, and each camera of an open group in the state `failed` or `dead`, with a code of `WEDGE_CODES`. The name is `camera_name` of the group config, else the name of the detected camera. This read is a stop-gap: a later function `wedged_camera_ids()` replaces it. |
 | `log_queue` | The websocket log queue, or `None` when it does not exist |
 | `reviewed_rows` | None |
-| `lock_on_new_platform` | `False` [P; waits for Q1597] |
-| `gated_kinds` | `{}` while `lock_on_new_platform` is `False` (22.5 item 3) |
+| `lock_on_new_platform` | `True`, the default [U Q1597] (22.5 item 2) |
+| `lock_condition` | False only when a Detect of this server found no camera: true before the first Detect, while a Detect runs, and while `detected_cameras` is not empty [P] (22.5 item 2) |
+| `gated_kinds` | The default: `cameras`, `realtime` and `posthoc` (22.5 item 3) |
 | `platform_key` | `skellycam.platform_key()`, read one time for the process |
 | `on_crash` | `None` |
 
@@ -6850,11 +6854,14 @@ inside its functions, because each process imports it, also the spawn child of a
    relay and a refresh loop. The loop calls `refresh()` each 0.5 s. When `refresh()` raises, the loop logs the error
    and goes on. It does not set the kill flag: a fault of the certify status must not stop the camera app.
 6. The `app_state` message of the websocket holds `certification`: the shared state of the check manager, or `null`
-   before the first status read and when the server has no check manager. Each change sends a new snapshot.
+   before the first status read and when the server has no check manager. Each change sends a new snapshot. When the
+   read of the state raises, `certification` is `null` and the error is logged one time. The camera state of the same
+   message still goes out.
 7. `end_check()` cancels a check that runs. Then it calls `refresh()` until the job ends or until
    `CAMERA_CANCEL_GRACE_SECONDS` has passed. Then it calls `shutdown()`. So the admission refuses a camera start until
    certify has put back the camera controls. The lifespan end and `/shutdown` call `end_check()` before they close
-   the camera groups and before they set the kill flag.
+   the camera groups and before they set the kill flag. `end_check()` never raises: it logs an error of each step, so
+   the camera close always runs.
 8. The PyInstaller spec gets the hidden import `skellycam.certify_values`, because `current()` imports it by name.
 
 ### 22.4 The UI [P]
@@ -6877,10 +6884,16 @@ inside its functions, because each process imports it, also the spawn child of a
    "a recording". This refusal also protects the cameras: certify sees only a camera group of its own process, and the
    check runs in a spawn child. A later lane adds the close, the check and the reopen [U Q1558]. Then the refusal stays
    only for a recording.
-2. **The lock** [P; waits for Q1597]. `lock_on_new_platform` is `False`. The app does not lock at a start. The dialog
-   is required only while a full benchmark runs.
-3. **No gate before the first status read.** With the lock off, `gated_kinds` is `{}`. With the default kinds, a
-   Connect would get 409 until the first good status read, and for good while the read raises.
+2. **The lock** [U Q1597]. The user decided: "no, lock on an unseen platform as well". `lock_on_new_platform` is
+   `True`. On a platform with no record and no reviewed row, the dialog is required and the rest of the app is
+   `inert`. A Connect gets 409 `start-check-required`. A Detect is admitted. A start check that ends other than by a
+   cancel opens the app; its record keeps it open at the next start. The lock condition [P]: the app does not lock
+   when a Detect of this server found no camera. The copy reads the condition only at a status read (each 5 s), so
+   the condition is true before the first Detect and while a Detect runs. A condition that waited for a found camera
+   would admit a Connect in the seconds after the first Detect.
+3. **The gate before the first status read** [P]. `gated_kinds` is the default. Until the first good status read, a
+   Connect gets 409 `start-check-required` with "SkellyCam is still starting; try again in a moment." The refresh
+   loop makes the first read about 0.5 s after the start. While the read raises, the refusal stays (23.3).
 4. **The records** [U Q1575 to Q1583]. One record at the end of each run, only when no row is `cancelled`. A crash of the check
    child counts as finished and is recorded, and its report goes into the hand-in list. The copy does this.
 5. **An unknown platform key** [U Q1575 to Q1583]. The copy stores the key `null` and compares `null` with `null`. So the app
@@ -6888,7 +6901,9 @@ inside its functions, because each process imports it, also the spawn child of a
 
 ### 22.6 Build 2: the pop-up, the gate and "Not now" [U Q1579, Q1580; not built]
 
-Build 2 waits for Q1599 and for the shared pop-up in the folder of FreeMoCap. These rules of the user apply to it:
+SkellyCam builds no pop-up of its own. The user decided (Q1599): "no, wait for freemocap to build the pop-up". Build 2
+waits for the shared pop-up in the folder of FreeMoCap; SkellyCam has asked FreeMoCap for it. These rules of the user
+apply to it:
 
 1. The screen asks the server for the unchecked models before it turns on cameras. It then shows the pop-up.
 2. The server refuses to turn on an unchecked camera, unless the request says "checked" or "not now".
@@ -6954,7 +6969,10 @@ Each item is word for word. An item that names another source came from that sou
   open groups until a function `wedged_camera_ids()` exists. The holds see only the groups of this server: a camera
   that another app or another server has open is not a hold, and the check opens it too. A cancelled Detect whose
   thread still runs after the lock is free is not a hold. On Linux and macOS the quick check of the server has no
-  camera row that passes, so the full benchmark stays refused there (the shared rule of the copy).
+  camera row that passes, so the full benchmark stays refused there (the shared rule of the copy). While the status
+  read of the copy raises, a Connect gets 409 "still starting" with no lock dialog, because `certification` is `null`
+  (the shared rule of the copy). On a platform with no record, the app locks at each start until the first Detect,
+  also on a system with no camera; there the lock ends at the first status read after that Detect (at most 5 s).
 
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.

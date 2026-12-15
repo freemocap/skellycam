@@ -1,6 +1,8 @@
 # 728X — Choices of the certify UI lane
 
-**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor).
+**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor). Items 1 and 3
+hold decisions of the user (Q1597, Q1599). The other items, and the lock condition of item 1, are choices of the
+agent.
 
 ## Decision
 
@@ -8,20 +10,22 @@ The choices of the agent for the certify screens of the SkellyCam app
 ([`specs/certify.md` 22](../../specs/certify.md#22-the-certify-screens-of-the-skellycam-app-u-q1569-p)). The copy itself
 is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
 
-1. **No lock on a new platform** (waits for Q1597). `lock_on_new_platform` is `False` in the SkellyCam app. New
-   camera models get the pop-up of Build 2. The dialog is required only while a full benchmark runs. If the user says
-   yes: `True`, the default `gated_kinds`, and a `lock_condition` "a camera is detected".
+1. **The lock on an unseen platform** [U Q1597]. The user decided: "no, lock on an unseen platform as well".
+   `lock_on_new_platform` is `True`, with the default `gated_kinds`. The lock condition (proposed): the app does not
+   lock when a Detect of this server found no camera. Before the first Detect and while a Detect runs, the condition
+   is true.
 2. **Refuse Run while the live view is on** (waits for Q1598). Build 1 has no close, check and reopen. The shared
    start refuses with 409 `pipelines-running` and the words "the live view. Stop it first." Run keeps its label and
    stays enabled.
-3. **No pop-up in Build 1** (Q1599). The pop-up and the gate come in Build 2, after the shared pop-up is in the
-   folder of FreeMoCap.
-4. **`gated_kinds` is `{}`** while the lock is off. With the default kinds, a Connect gets 409 until the first good
-   status read of the copy, and for good while that read raises.
+3. **No pop-up of SkellyCam** [U Q1599]. The user decided: "no, wait for freemocap to build the pop-up". The pop-up
+   and the gate come in Build 2, after the shared pop-up is in the folder of FreeMoCap.
+4. **The default `gated_kinds`.** A Connect gets 409 "still starting" until the first good status read of the copy,
+   and for good while that read raises. The refresh loop makes the first read about 0.5 s after the start.
 5. **The refresh loop.** The lifespan calls `refresh()` each 0.5 s. A failure is logged, and the loop goes on. It
    does not set the kill flag, because a fault of the certify status must not stop the camera app.
 6. **`end_check()`** cancels, waits for the job to end through `refresh()` (at most `CAMERA_CANCEL_GRACE_SECONDS`),
-   then calls `shutdown()`. It runs before the camera close and before the kill flag.
+   then calls `shutdown()`. It runs before the camera close and before the kill flag. It never raises: it logs an
+   error of each step. A read of the `certification` field that raises gives `null` and one log line.
 7. **The hold `detect`** while a Detect holds the lock of the camera group manager.
 8. **The hold texts** "the live view" and "a recording".
 9. **The certify parts start only when the app has a worker registry**, so a lifespan test with no registry does not
@@ -41,14 +45,16 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
 
 ## Reason
 
-- Item 1: the words of the user for Q1555 name freemocap: "freemocap should only be locking the whole app if it has
-  never run on that platform before." They do not answer this for SkellyCam.
+- Item 1: the user decided the lock (Q1597). The condition: the copy reads it only at a status read, each 5 s. A
+  condition that waited for a found camera would admit a Connect in the seconds after the first Detect. A system with
+  no camera has nothing to check, so it does not lock after its first Detect.
 - Item 2: certify sees only a camera group of its own process, and the check runs in a spawn child. Without the
   refusal the child opens cameras that the server has open.
-- Item 3: a pop-up of SkellyCam now would be a second original of a shared screen.
+- Item 3: the user decided it (Q1599). A pop-up of SkellyCam now would be a second original of a shared screen.
 - Item 4: the admission of the copy refuses a gated kind while `start_required` is true, and `start_required` is true
   until the first good status read.
-- Items 5 to 10: camera safety at a stop, and no stop of the camera app for a fault of the certify status.
+- Items 5 to 10: camera safety at a stop, and no stop of the camera app for a fault of the certify status. The
+  review of the build found that an error of `shutdown()` skipped the ordered camera close (item 6).
 - Items 11 to 14: the same values as freemocap, where SkellyCam has no reason to differ.
 
 ## Evidence
@@ -60,6 +66,7 @@ The design of the lane and its review (supervisor, 2026-12-15). Code facts: the 
 ## Alternatives rejected
 
 - A SkellyCam pop-up outside the copy now: two originals for a time.
+- The lock condition "a camera is detected": a Connect in the seconds after the first Detect passes the admission.
 - The refresh loop of freemocap, which sets the kill flag at a failure: it stops the camera app.
 - `shutdown()` alone at a stop: it clears the run before the job ends, so a camera start passes the admission while
   the check child still holds the cameras.
