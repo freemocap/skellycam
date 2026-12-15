@@ -144,6 +144,7 @@ def virtual_source(script=None, **kwargs):
 # Clocks
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a bound of 1 s of real time
 def test_virtual_clock_moves_at_once_for_one_waiting_thread():
     clock = VirtualClock()
     start = time.monotonic()
@@ -181,6 +182,7 @@ def test_virtual_clock_waits_for_each_participant_and_counts_the_gate_as_waiting
     assert ("b", VirtualClock.START_NS + 120 * 10**6) in order
 
 
+@pytest.mark.alone  # Q1584: a bound of 2 s of real time
 def test_virtual_clock_fallback_moves_when_a_participant_does_other_work():
     clock = VirtualClock(fallback_s=0.05)
     busy = threading.Event()
@@ -202,6 +204,7 @@ def test_virtual_clock_fallback_moves_when_a_participant_does_other_work():
     thread.join(5)
 
 
+@pytest.mark.alone  # Q1584: the forced steps in 0.5 s of real time
 def test_virtual_clock_fallback_does_not_jump_to_a_far_wake_time():
     """A participant that is busy (a slow loop) moves the time by one forced step for each `fallback_s`,
     not to the far wake time of another thread (CI run of 6d496aa24, macOS, T-CAP-108)."""
@@ -464,6 +467,7 @@ def test_virtual_clock_moves_by_forced_steps_past_a_loop_that_does_not_come_back
     assert now_ns >= VirtualClock.START_NS + 5 * 10**7
 
 
+@pytest.mark.alone  # Q1584: a bound of 0.5 s of real time
 def test_real_clock_waits_real_time():
     clock = RealClock()
     t0 = time.perf_counter()
@@ -700,6 +704,7 @@ def test_fake_slow_period_at_the_next_set_starts_at_the_next_live_set():
 # The fake source with real time, the factory and a camera process
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a bound of 0.5 s of real time
 def test_fake_real_time_delivery_thread():
     source = FakeSource(FakeScript(rate=50.0), clock=RealClock(), types=STAND_INS)
     source.open(request())

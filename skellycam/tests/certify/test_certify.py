@@ -453,6 +453,7 @@ def test_t_cert_01_the_plan(tmp_path):
 # Runs with fake cameras
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a bound of 0.05 s of real time
 def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
     """T-CERT-17, 9.6: with the real `PROGRESS_GAP_S`, the progress sends at most 10 messages each second; a progress
     with no callable does not wait."""

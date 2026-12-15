@@ -403,6 +403,7 @@ def hang_after_apply(monkeypatch, value):
 SHORT_APPLY_LIMIT_S = 3.0
 
 
+@pytest.mark.alone  # Q1584: a window of 1 s of real time
 @pytest.mark.certify_slow
 def test_t_cert_275_b_the_write_does_not_end(monkeypatch, tmp_path):
     """T-CERT-275 (b): the apply of the write awaits the real apply and then waits for ever: `auto-off:af` `fail`
@@ -445,6 +446,7 @@ def test_t_cert_275_c_the_auto_change_does_not_end(monkeypatch, tmp_path):
     assert_stopped(out)
 
 
+@pytest.mark.alone  # Q1584: a window of 1 s of real time
 @pytest.mark.certify_slow
 def test_t_cert_275_d_no_new_frame_in_step_3(monkeypatch, tmp_path):
     """T-CERT-275 (d): the ring gives no new frame in steps 3 and 4 (the watch is swapped for one with no frame) while
@@ -484,6 +486,7 @@ def test_t_cert_275_e_a_slow_set(monkeypatch, tmp_path):
     assert "timed-out" not in {row["reason"] for row in out.report["checks"]}
 
 
+@pytest.mark.alone  # Q1584: a window of 29 s to 35 s of real time
 @pytest.mark.certify_slow
 @pytest.mark.parametrize("case", ["a", "f"])
 def test_t_cert_275_a_and_f_the_product_gives_up_on_the_write(monkeypatch, tmp_path, case):

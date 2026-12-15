@@ -99,6 +99,7 @@ class CountingDecoder:
 # T-RING-38: the waiting place and a slow decode
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a wake within 1 s of real time
 def test_t_ring_38_waiting_place_newest_wins():
     """T-RING-38, section 8.3 [A40]: the waiting place holds one frame. A new frame replaces a
     frame that waits, and the replaced frame counts as skipped. A decode thread that waits wakes
@@ -174,6 +175,7 @@ def _t_ring_38_run(cleanup, stages):
     return facts
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.ring_slow
 def test_t_ring_38_slow_decode_skips(cleanup, stages):
     """T-RING-38, sections 5.3, 8.2 and 8.3 [D N:88]: a decoder stub that sleeps 100 ms;
@@ -342,6 +344,7 @@ def _t_ring_44_run(cleanup, stages):
     return facts
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.ring_slow
 def test_t_ring_44_decode_speed_with_the_capture_stub(cleanup, stages):
     """T-RING-44, sections 8.4 and 8.10 [D N:88, A45]: time a reference decode (a 1920x1080

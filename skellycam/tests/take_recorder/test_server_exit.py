@@ -64,6 +64,7 @@ def _run(tmp_path: Path) -> dict:
             server.wait()
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_the_server_ends_after_shutdown_with_a_lost_connection(tmp_path):
     result = one_run("server_exit", lambda: _run(tmp_path))
     assert result["ended"], f"the server process did not end within {HANG_S:g} s of /shutdown"

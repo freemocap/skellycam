@@ -574,6 +574,7 @@ def test_t_cap_197_the_live_state_holds_the_changes_and_the_last_detected_count(
     assert state() == (3, 2), "a failed detection puts the recorded count back"
 
 
+@pytest.mark.alone  # Q1584: a no-trip window of 0.5 s of real time
 def test_t_cap_200_two_rescans_at_once_run_one_detection(real_router, monkeypatch):
     """T-CAP-200, 7.6 item 12 (review D1): two UIs send a rescan for one change at the same moment. One detection
     runs; the second request waits for it and answers its result."""

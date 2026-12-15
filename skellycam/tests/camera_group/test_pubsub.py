@@ -94,6 +94,7 @@ class TestPubSubPublishSubscribe:
         with pytest.raises(TypeError, match="Expected"):
             manager.topics[TopicTypes.FRAMERATE].publish(wrong_msg)
 
+    @pytest.mark.alone  # Q1584: a no-trip window of 0.1 s of real time
     def test_publish_preserves_pending_messages_in_order(self, manager) -> None:
         subscribers = [manager.get_subscription(TopicTypes.RECORDING_INFO) for _ in range(2)]
         camera_ids = [format(index, "04x") for index in range(100)]

@@ -96,6 +96,7 @@ def _t_prv_26_run(app, manager, cleanup, writers):
     return SimpleNamespace(rings=rings, ws=ws, t0=t0, t1=t1, payload_problems=payload_problems)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_26_the_product_endpoint_sends_camera_messages(app, mock_camera_group_manager, cleanup, writers):
     """T-PRV-26 (4.1): connect to the product route; answer each camera message at once; `ping` after 1 s; run 3 s.
     Each JPEG equals the ring payload; one `app_state` message arrives; each `framerate_update` has `cameras` with

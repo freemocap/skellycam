@@ -144,6 +144,7 @@ def stall_pass_parts(out, stall_s, queue_s, limit_s, give_waits=True):
         assert details == [f"disk stall on camera {ids[out['stalled']]}"]
 
 
+@pytest.mark.alone  # Q1584: a stall against a queue of 0.3 s and a limit of 1.0 s; a slow runner missed it
 @pytest.mark.recorder_slow
 @pytest.mark.parametrize("stall_s", [0.05, 2.0], ids=["0.5_s_scaled", "15_s_scaled"])
 def test_t_rec_stall_short_pass_parts(tmp_path, runs, children, stall_s):
@@ -255,6 +256,7 @@ def kill_once(tmp_path, children, index, *, full_queue, missing_every, width, he
             "queue_size": queue, "full_queue": full_queue}
 
 
+@pytest.mark.alone  # Q1584: with SKELLYCAM_BENCH=1 it is a benchmark, and a benchmark measures with no other test
 @pytest.mark.recorder_slow
 def test_t_rec_kill(tmp_path, children):
     """T-REC-KILL (section 11): one camera process at 720p30, and a 640x480 case where every second

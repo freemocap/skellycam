@@ -100,6 +100,7 @@ print(json.dumps({"elapsed_s": elapsed, "window": framerate.calculation_window_s
 """
 
 
+@pytest.mark.alone  # Q1584: a bound of 1 s of real time
 @pytest.mark.parametrize("case", ["clear", "jump", "reader counts"])
 def test_t_prv_24_calculator_and_reader_counts(cleanup, case):
     """T-PRV-24, sections 5.2 and 6.3 [A5, A8, agent 19]: `ServerFramerateCalculator`: update, `clear()`,

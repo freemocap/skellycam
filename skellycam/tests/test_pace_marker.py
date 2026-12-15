@@ -7,6 +7,7 @@ machine it runs strict. Each workflow runs it in a step of its own with `continu
 registration, the marked tests and each workflow of `.github/workflows/`.
 """
 
+import ast
 import importlib
 import re
 import shlex
@@ -190,3 +191,34 @@ def test_the_margin_is_1_on_a_real_machine(monkeypatch):
     assert pace.margin() == 3.0
     monkeypatch.setenv("SKELLYCAM_PACE_MARGIN", "0.5")  # never stricter than the machine of the user
     assert pace.margin() == 1.0
+
+
+PHASE_2 = {"pace", "capture_timing", "capture_local", "camera_hardware", "recorder_bench", "alone"}  # the markers of phase 2 of AGENTS.md (ADR-QEB4)
+
+
+def mark_names(node):
+    """The names `X` of each `pytest.mark.X` in `node`."""
+    return {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)
+            and isinstance(n.value, ast.Attribute) and n.value.attr == "mark"}
+
+
+def test_the_tests_of_one_shared_run_are_in_one_phase():
+    """ADR-QEB4: the tests that share one run (`one_run`) are in one process. Phase 2 of a two-phase run holds each
+    test with a marker of `PHASE_2`, so the tests of one key have such a marker all or none. Limits: the check reads
+    only top-level `def test_*` functions, takes a `pytest.param(..., marks=...)` mark as a mark of the whole function,
+    finds only a bare `one_run(...)` call, and compares the source text of the key. No test uses another form today."""
+    split = []
+    for path in sorted((REPO / "skellycam" / "tests").rglob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        module = set().union(*(mark_names(node) for node in tree.body if isinstance(node, ast.Assign)
+                               and any(getattr(t, "id", "") == "pytestmark" for t in node.targets)))
+        phases = {}
+        for function in tree.body:
+            if not isinstance(function, ast.FunctionDef) or not function.name.startswith("test_"):
+                continue
+            marks = module | set().union(*(mark_names(d) for d in function.decorator_list))
+            for call in ast.walk(function):
+                if isinstance(call, ast.Call) and getattr(call.func, "id", "") == "one_run":
+                    phases.setdefault(ast.unparse(call.args[0]), {})[function.name] = bool(marks & PHASE_2)
+        split += [(path.name, key, tests) for key, tests in phases.items() if len(set(tests.values())) > 1]
+    assert not split, split
