@@ -58,6 +58,9 @@ PACE_TESTS = [
     ("skellycam.tests.frame_ring.test_bgr_ring", "test_t_ring_36_the_writer_timing_is_unchanged_after_a_reader_kill"),
     # T-CERT-209: the bounds of the read and the kill of the git process tree (certify.md 3.5.16)
     ("skellycam.tests.certify.test_source_tree", "test_t_cert_209_the_read_and_the_kill_end_within_their_bounds"),
+    # Q1588 [ADR-EZA2]: the capture interval p99 of T-RING-38 and the decode median ratio of T-RING-44
+    ("skellycam.tests.frame_ring.test_decode_stage", "test_t_ring_38_the_capture_interval_is_unchanged"),
+    ("skellycam.tests.frame_ring.test_decode_stage", "test_t_ring_44_the_decode_is_at_most_1_3_times_slower"),
 ]
 # A test whose failure does not depend on the pace blocks (16.1): the functional halves of the split tests, the
 # long-interval test (no bound of time), the slow stop (its row counts are the lock rule), and the tests of item 1
@@ -106,6 +109,9 @@ NOT_PACE = [
     ("skellycam.tests.frame_ring.test_bgr_ring", "test_t_ring_36_reader_killed"),
     # T-CERT-209: each process of the git tree ends
     ("skellycam.tests.certify.test_source_tree", "test_t_cert_209_the_killed_tree_is_gone"),
+    # Q1588 [ADR-EZA2]: the frames, skips and threads of T-RING-38 and T-RING-44
+    ("skellycam.tests.frame_ring.test_decode_stage", "test_t_ring_38_slow_decode_skips"),
+    ("skellycam.tests.frame_ring.test_decode_stage", "test_t_ring_44_decode_speed_with_the_capture_stub"),
 ]
 
 
