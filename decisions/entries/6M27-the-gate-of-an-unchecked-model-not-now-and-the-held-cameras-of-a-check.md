@@ -34,10 +34,14 @@ read the design before the build.
      device (`exclude=True`), so `name`, `label` and the model key need no firmware read.
    - `unchecked_refusal` honours the switch and calls `refresh_checked`. `hold_hung` does not close an open camera.
    - `wedged_out` also holds the `stalled` cameras and the cameras whose close did not end (this follows Q1616).
-     A camera whose restore failed is not held. After a raise, or a stop `crashed`, `timed-out`, `bad-output` or
+     A camera whose mode read hung in the detection of the run is held by its `hung_camera_id`; a hang that names
+     no camera holds nothing, because it came in the device list, which activates no camera. A camera whose
+     restore failed is not held. After a raise, or a stop `crashed`, `timed-out`, `bad-output` or
      `abandoned`, it also holds each camera of each selected model.
    - Rule (a) is `camera_ids_for_labels(labels)`: each camera of the model in the stored detection and in a new
-     device list with no activation, each time. The host feeds `device_changed`.
+     device list with no activation, each time. A label of no known form holds each camera of both lists. The host
+     must feed `device_changed` (host-api.md 6b); without it, a hold ends only at a Detect while the camera is
+     unplugged, or at a restart.
    - `CameraGroup.update_camera_settings` refuses a camera that is not in the group: its apply opens a new camera
      with no gate.
    - The SkellyCam hook after a run and the screen for the 409 come in a later lane.
@@ -47,8 +51,10 @@ read the design before the build.
 - A camera of an unchecked model must not open before the person chose "Check now" or "Not now".
 - The labels of certify follow the device order of the system, which is not stable, so a label can name the twin of
   a hung camera. The IDs of the run name the camera itself.
-- FreeMoCap does not call `device_changed`, so a check of the count of device changes adds no hold there; a new
-  device list finds a twin that came after the stored detection.
+- A check of the count of device changes needs a host that feeds `device_changed`, and FreeMoCap fed none at the
+  time of the review; a new device list finds a twin that came after the stored detection with no such feed. The
+  host must still feed `device_changed` (host-api.md 6b), or a hold ends only at a Detect while the camera is
+  unplugged, or at a restart.
 - A raise during the session loses the facts of the session, so the run cannot name the camera; it holds the model.
 - A live camera process can still hold the device; a mode read of that device can disturb or hang it.
 

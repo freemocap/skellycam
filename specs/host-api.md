@@ -267,7 +267,8 @@ each function on the event loop of the server, except `camera_ids_for_labels`. N
   a crash of the process that ran certify [U Q1604]. For each certify label: each camera of the model of the label
   in the stored detection and in a new device list with no activation (`detect_available_cameras(modes=False)`).
   For a model that neither list holds: each camera of the USB id of the label in both lists (each camera with no
-  USB id for a label of a camera with no USB id). `labels=None`: each camera of both lists that is not virtual. The
+  USB id for a label of a camera with no USB id). `labels=None`, or a label of no known form: each camera of both
+  lists that is not virtual. The
   device list runs a child with a time limit of 20 s on Windows: call the function off the event loop.
 - **`hold_hung(camera_ids)`.** Each ID goes into `hung_camera_ids` and out of `released_camera_ids`, in place
   ([`windows-capture.md`](windows-capture.md) 7.6 items 16, 18, 19). A held camera stays closed in each apply, with
