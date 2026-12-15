@@ -263,6 +263,9 @@ async def test_t_cert_367_camera_ids_for_labels_takes_each_camera_of_the_model(g
     assert ids([label(nousb)]) == {nousb.camera_id}
     assert ids(None) == {m1.camera_id, m2.camera_id, n1.camera_id, n2.camera_id, nousb.camera_id}
     assert ids([]) == set()
+    every = {m1.camera_id, m2.camera_id, n1.camera_id, n2.camera_id, nousb.camera_id}
+    for bad in ("garbage", "cam.x.0", "cam.v4l2.feed.0"):  # a label of no known form fails closed (review L5)
+        assert ids([label(m1, "Cam M"), bad]) == every, bad
     gate.use(Detection(gate.manager, no_detection))
     assert ids([label(m1, "Cam M")]) == {m1.camera_id}
 
@@ -466,3 +469,73 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
     assert error == "CamerasNotClosed" and facts[0]["unclosed"] == [first]
     assert seen[0] in held and len(held) == 2
     assert_no_id(held, [json.dumps(report)])
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["named", "no-camera"])
+def test_t_cert_368_a_mode_read_hang_in_the_detection_of_the_run_is_held(monkeypatch, tmp_path, named):
+    """T-CERT-368, 2.4 [U Q1604] (review K1): a mode read that hangs in the detection of the run names its camera
+    (`hung_camera_id`); that camera is held, and its ID is not in the report. A hang that names no camera came in the
+    device list, which activates no camera: it holds nothing."""
+    from skellycam.core.camera.capture.media_foundation import detect
+    from skellycam.core.camera.capture.source import CaptureFailure
+
+    def hang(**kwargs):
+        failure = CaptureFailure("detection", "the mode list did not answer in 5 s", hung=True, code="hung")
+        if named:
+            failure.hung_camera_id = "3e2f"
+        raise failure
+
+    monkeypatch.setattr(detect, "detect_media_foundation_cameras", hang)
+    monkeypatch.setattr(run.catalog, "system_backend", lambda: "media-foundation")
+    monkeypatch.setattr(run, "_group_open", lambda: False)
+    held = set()
+    report = run.run("quick", checks_path=tmp_path / "camera_checks.json", evidence_path=tmp_path / "evidence.json",
+                     recording_folder=tmp_path / "recordings", wedged_out=held)
+    detect_row = next(check for check in report["checks"] if check["name"] == "detect")
+    assert (detect_row["result"], detect_row["reason"]) == ("fail", "timed-out")
+    assert held == ({"3e2f"} if named else set())
+    assert_no_id({"3e2f"}, [json.dumps(report)])
+
+
+def opencv_run(monkeypatch, tmp_path, outcomes):
+    """A full `run()` with no native camera and an OpenCV block of one camera for each item of `outcomes` (the
+    outcome of its probe, its codes, or an error that the probe raises). Returns (report or error, held, devices)."""
+    devices = [_camera(f"o{n}", vendor_id=0xFEED, product_id=n + 1) for n in range(len(outcomes))]
+    by_id = {device.camera_id: outcome for device, outcome in zip(devices, outcomes)}
+
+    def probe(unit, *args):
+        outcome = by_id[unit["device"].camera_id]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome[0], None, list(outcome[1])
+
+    monkeypatch.setattr(run, "_opencv_camera", probe)
+    held = set()
+    try:
+        result = run.run("full", devices=[], opencv=dict(devices=devices), opencv_checks=True,
+                         checks_path=tmp_path / "camera_checks.json", evidence_path=tmp_path / "evidence.json",
+                         recording_folder=tmp_path / "recordings", wedged_out=held)
+    except Exception as error:  # noqa: BLE001 — the test checks the error
+        result = error
+    return result, held, devices
+
+
+def test_t_cert_368_the_opencv_block_reaches_wedged_out(monkeypatch, tmp_path):
+    """T-CERT-368, 2.4, 10.8 (review M1): in a whole run, the OpenCV camera whose probe a cancel stopped and the one
+    with a `release:<label>` row `camera-wedged` are held; a healthy one is not; no ID is in the report."""
+    result, held, (cancelled, wedged, healthy) = opencv_run(
+        monkeypatch, tmp_path, [("cancelled", []), ("ended", ["camera-wedged"]), ("ended", [])])
+    assert isinstance(result, dict), result
+    assert [(row["name"], row["reason"]) for row in result["cleanup"]] == [
+        ("release:cam.opencv.feed-0001.0", "camera-not-restored"),
+        ("release:cam.opencv.feed-0002.0", "camera-wedged")]
+    assert held == {cancelled.camera_id, wedged.camera_id}
+    assert_no_id({c.camera_id for c in (cancelled, wedged, healthy)}, [json.dumps(result)])
+
+
+def test_t_cert_368_a_raise_in_the_opencv_block_holds_each_camera_of_the_block(monkeypatch, tmp_path):
+    """T-CERT-368, 2.4 (review M1): a raise in the OpenCV block holds each camera of the block, also with no native
+    camera, and goes on to the caller."""
+    result, held, devices = opencv_run(monkeypatch, tmp_path, [("ended", []), RuntimeError("the probe failed")])
+    assert isinstance(result, RuntimeError), result
+    assert held == {device.camera_id for device in devices}
