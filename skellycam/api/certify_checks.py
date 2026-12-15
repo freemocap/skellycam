@@ -30,6 +30,7 @@ class SkellyCamCheckManager(CheckManager):
 
 
 _manager: SkellyCamCheckManager | None = None
+_state_error: str | None = None
 
 
 def set_check_manager(manager: SkellyCamCheckManager | None) -> None:
@@ -75,8 +76,17 @@ def certification_state() -> dict | None:
     manager = _manager
     if manager is None:
         return None
-    state = manager.shared_state(holds())
-    return None if state is None else to_plain(state)
+    global _state_error
+    try:
+        state = manager.shared_state(holds())
+        plain = None if state is None else to_plain(state)
+    except Exception as error:  # 22.3 item 6: a certify fault must not stop the camera state of the same message
+        if repr(error) != _state_error:  # one log line for an error that repeats at each tick
+            logger.exception("The certification state could not be read; app_state sends null")
+        _state_error = repr(error)
+        return None
+    _state_error = None
+    return plain
 
 
 async def refresh_loop(global_kill_flag) -> None:
@@ -110,7 +120,10 @@ async def end_check() -> None:
                     await asyncio.sleep(END_POLL_SECONDS)
     except Exception:  # the exit goes on: the shutdown below still ends the job
         logger.exception("The certify check could not be ended in order")
-    await asyncio.to_thread(manager.shutdown)
+    try:  # it never raises: the ordered camera close comes after it
+        await asyncio.to_thread(manager.shutdown)
+    except Exception:
+        logger.exception("The certify check manager could not be shut down")
 
 
 async def stop(task: asyncio.Task | None) -> None:

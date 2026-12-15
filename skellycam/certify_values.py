@@ -10,10 +10,6 @@ from pathlib import Path
 import skellycam
 from skellycam.certify_app.app import CertifyApp
 
-# 22.5 items 2 and 3 [P; waits for Q1597]: no lock on a new platform. With the lock on, the default `gated_kinds`
-# refuse a Connect until the first good status read of the copy, and for good while that read raises.
-LOCK_ON_NEW_PLATFORM = False
-
 
 def _data_folder() -> str:
     from skellycam.system.default_paths import get_default_skellycam_base_folder_path
@@ -66,6 +62,14 @@ def _holds() -> tuple:
 
 def _cameras():
     return _check_manager().camera_group_manager
+
+
+def _camera_detected() -> bool:
+    """The lock condition (22.5 item 2): false only after a Detect of this server found no camera."""
+    # Before the first Detect, and while one runs, it locks: the copy reads it only each 5 s, so a condition that
+    # waited for a found camera would admit a Connect in the seconds after the first Detect.
+    manager = _cameras()
+    return manager.detected_changes is None or manager.detect_lock.locked() or bool(manager.detected_cameras)
 
 
 def _hung_cameras() -> list:
@@ -136,5 +140,4 @@ def certify_app() -> CertifyApp:
         jobs={"quick": start_check_job, "full": full_check_job}, plans=_plans,
         manager=_check_manager, holds=_holds, hung_cameras=_hung_cameras,
         wedged_cameras=_wedged_cameras, log_queue=_log_queue, reviewed_rows=(),
-        lock_on_new_platform=LOCK_ON_NEW_PLATFORM, platform_key=_platform_key,
-        **({} if LOCK_ON_NEW_PLATFORM else {"gated_kinds": {}}))
+        lock_condition=_camera_detected, platform_key=_platform_key)  # 22.5 item 2 [U Q1597]: the default lock
