@@ -477,6 +477,29 @@ def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
         assert app.manager.closed_failures[second][1]["code"] == "stalled"
 
 
+@pytest.mark.parametrize("named", ["unselected", "not-in-request"])
+def test_t_cap_333_a_retry_that_does_not_open_a_camera_keeps_its_entry(monkeypatch, named):
+    """T-CAP-333, 11.3: a create with the carry names a remembered camera in `retry_camera_ids` but does not select it
+    (unselected, or not in the request). The create does not open it, so its entry stays; a later tick of it with no
+    retry keeps it closed."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        entry = app.manager.closed_failures[second]
+        assert entry[1]["code"] == "stalled"
+        opens = app.factory.logs[second].opens.value
+        configs = [app.config(first)] + ([app.config(second, use_this_camera=False)] if named == "unselected" else [])
+        response = app.apply(configs, carry=True, retry=[second])
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        assert app.manager.closed_failures.get(second) is entry
+        assert second in app.manager.wedged_camera_ids()
+        response = app.apply([app.config(first), app.config(second)])
+        assert response.status_code == 200, response.text
+        assert app.state(second) == entry[0] and app.factory.logs[second].opens.value == opens
+
+
 def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):
     """T-CAP-332, 11.3: the start of a new group raises and its close raises too. The group stays listed, so its
     cameras stay held and a later close tries again; the start error goes to the caller."""
