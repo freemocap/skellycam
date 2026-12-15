@@ -57,8 +57,9 @@ class CameraGroupManager:
     searching: bool = False  # an exposure search of the endpoint runs (camera-requests.md 1.5)
     creating: bool = False  # an apply request makes a group: no second one may (camera-requests.md 2.4a item 7) [Z7F3]
     closes: int = 0  # the count of close requests: a close ends a request that makes a group (2.4a item 7) [Z7F3]
-    # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera of the groups
-    # that the last close ended, until the next group is made
+    # windows-capture.md 11.3 [U Q1078]: the memory, camera_id -> (state, failure), that each close writes. A create
+    # clears the entries that it saw, after the carry, except a retry camera that it does not open; a retry that opens a
+    # camera of a running group clears its entry
     closed_failures: dict = field(default_factory=dict)
     restore_records: dict = field(default_factory=dict)  # unix-capture.md 4.7 [NYT6]: from a group to the next
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files. None (certify, the tests): no file is read or written.

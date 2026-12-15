@@ -60,7 +60,8 @@ class CameraManager:
     # unix-capture.md 4.7 [NYT6]: camera_id -> the restore record that a closed group left; the group manager keeps it
     restore_records: dict = field(default_factory=dict)
     # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera, also an unselected
-    # one, that this manager had at its close; the group manager keeps the dict until its next group is made
+    # one, and each camera whose process the close cut or that ended with no failure. The group manager owns the dict;
+    # a Connect, a create with the carry and a retry that opens a camera clear entries (11.3)
     closed_failures: dict = field(default_factory=dict)
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files (None: no file) and the key and USB IDs of each camera
     restore_store: object = None
