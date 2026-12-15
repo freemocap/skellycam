@@ -20,7 +20,7 @@ of the agent for the parts that stay.
    The entry replaces the copied status. The close thread writes it also after a cancel of the call. A later close
    attempt does not replace a `not-killed` entry, because the entry blocks.
 4. **An ended process with no failure.** A worker that ended with an exit code that is not 0, that was not cut and
-   whose status has no failure gets the entry `process-ended`.
+   whose status has no failure gets the entry `process-ended`, or `hung` when its status has the hang flag.
 5. **The unselect.** `remove_camera` records the camera as failed also when its failure blocks after the join or its
    worker is still alive. It stores `failed` or `dead` only. `restart_camera` starts no new worker while the old one
    is alive: the camera becomes `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13).

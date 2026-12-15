@@ -375,10 +375,14 @@ class CameraManager:
                 camera_id = camera_worker.camera_id
                 exitcode = camera_worker.worker.exitcode
                 status = self.orchestrator.camera_statuses.get(camera_id) or self.removed_statuses.get(camera_id)
-                if (isinstance(exitcode, int) and exitcode != 0 and camera_id not in cut and status is not None
-                        and not status.info_dict().get("failure")):
-                    remember(camera_id, "failed", dict(camera_id=camera_id, stage="close", code="process-ended",
-                                                       reason=f"the camera process ended with exit code {exitcode}"))
+                info = status.info_dict() if status is not None else None
+                if (isinstance(exitcode, int) and exitcode != 0 and camera_id not in cut and info is not None
+                        and not info.get("failure")):
+                    # a healthy camera that hung in its close: the hard end sets the flag, then exits with 1
+                    remember(camera_id, "failed", dict(camera_id=camera_id, stage="close", code="hung",
+                                                       reason="the camera process hung") if info.get("hung") else
+                             dict(camera_id=camera_id, stage="close", code="process-ended",
+                                  reason=f"the camera process ended with exit code {exitcode}"))
         for camera_id, kind in cut.items():
             not_killed = kind == "not-killed"
             remember(camera_id, "failed", dict(

@@ -247,10 +247,17 @@ def test_t_cap_325_a_close_step_that_raises_still_writes_the_memory(quiet, monke
 
 def test_t_cap_326_an_ended_process_with_no_failure_is_process_ended(quiet):
     """T-CAP-326, 11.3 (M2): exit code 3 and no failure gives `process-ended`; 0 gives nothing; 3 with a
-    `camera-in-use` failure keeps that failure."""
-    cameras = manager({"crash": status(), "fine": status(), "busy": status("failed", "camera-in-use", "open")},
-                      {"crash": Worker(exitcode=3), "fine": Worker(exitcode=0), "busy": Worker(exitcode=3)})
+    `camera-in-use` failure keeps that failure; a healthy camera that hung in its close (the hard end: the hang flag,
+    then exit code 1) gives `hung`."""
+    hung = status()
+    hung.update_info(hung=True)
+    cameras = manager({"crash": status(), "fine": status(), "busy": status("failed", "camera-in-use", "open"),
+                       "hang": hung},
+                      {"crash": Worker(exitcode=3), "fine": Worker(exitcode=0), "busy": Worker(exitcode=3),
+                       "hang": Worker(exitcode=1)})
     cameras.close()
+    assert cameras.closed_failures["hang"] == ("failed", dict(camera_id="hang", stage="close", code="hung",
+                                                              reason="the camera process hung"))
     assert code_of(cameras, "crash") == "process-ended"
     assert cameras.closed_failures["crash"][1]["stage"] == "close"
     assert "fine" not in cameras.closed_failures

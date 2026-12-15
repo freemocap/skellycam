@@ -1627,7 +1627,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
     (`later_failure`: the camera process writes it when a wedge code comes after its first failure); else `hung`
     when the status has the hang flag; else the first failure.
   - A camera process that ended with an exit code that is not 0, that the close did not cut and whose status has no
-    failure gets `("failed", <code process-ended, stage close>)`.
+    failure gets `("failed", <code process-ended, stage close>)`. When its status has the hang flag (the hard end of a
+    camera that hung in its close), it gets `hung` in place of `process-ended`.
   - A camera process that the close ended by force gets `("failed", <code camera-close-cut, stage close>)`. A process
     that still runs at the end of the close gets `not-killed`. This entry replaces the copied status. A thread
     worker cannot be ended by force: one that ends after its stop flag counts as ended by force. After a close that
@@ -2717,7 +2718,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-321 | 3a | fake | A reopen with `carry_failures` whose carry raises. | The memory keeps each entry; `request_runs` and `creating` are false; a close and a Connect then work (11.3). |
 | T-CAP-324 | 3a | fake | A group with a camera process, an unselected camera process and an old process that a retry left; `close_all_camera_groups()`. | When `camera_groups` is empty after the call, no worker of the group is alive (host-api.md 6a). |
 | T-CAP-325 | 3a | fake | A close in which the join, `orchestrator.close()` or `wait_for_recording_save` raises, with a camera `dead` with `stalled` and a live worker. | The close raises the first error; the memory holds `stalled` and `not-killed` (11.3). |
-| T-CAP-326 | 3a | fake | Workers that end in the first join with the exit code 3 and no failure, with 0, and with 3 and a `camera-in-use` failure. | Only the first gets `process-ended`; the third keeps `camera-in-use` (11.3). |
+| T-CAP-326 | 3a | fake | Workers that end in the first join with the exit code 3 and no failure, with 0, with 3 and a `camera-in-use` failure, and with 1 and the hang flag. | Only the first gets `process-ended`; the third keeps `camera-in-use`; the fourth gets `hung` (11.3). |
 | T-CAP-327 | 3a | fake | An unselect of a camera that becomes `dead` with `hung` during the join of its process, and of a camera whose process still runs after the join; then a tick of each. | Both are in `removed_failed` with `dead`; the close puts both into the memory; the tick keeps each failed with no new process (8.3). |
 | T-CAP-328 | 3a | fake | A fake that fails with `stream-error` and then hangs in its close. | The status keeps `stream-error` as its failure and has `later_failure` `hung`; the memory holds `hung` (11.3). |
 | T-CAP-329 | 3a | fake | An entry that a write replaces while a create with `carry_failures` waits for its start; another entry that existed at its start. | The replaced entry stays after the create; the other is cleared (11.3). |
