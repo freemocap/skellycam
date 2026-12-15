@@ -926,7 +926,9 @@ Rules of this spec:
     passed its limit, the child gave no answer and was ended, or it crashed), the camera that the child was
     reading goes into `hung_camera_ids` of the manager. It stays there until a replug (item 18) or the end of the
     server process. The child names the link in its `alive` message before each mode read. An ordinary read
-    error is not a hang [13D4 19].
+    error is not a hang [13D4 19]. Only a certify run gives `progress` to the detection: it gets that link and the
+    child, so that the run can kill the child at its end (certify.md 2.4 [U Q1621]). A `kill` flag that the run sets
+    before the start of the child kills the child at its start.
     The same request then runs one more pass, with that camera in the hold, and answers HTTP 200, so the other
     cameras that came at the same moment are in the list at once [U Q1155]. The same rule applies to a first hang
     in a Detect (item 17) [U Q1163] and in the detection of an apply request (item 19) [K9S3 4]. The order in one
@@ -2740,6 +2742,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-337 | 3a | fake | A `dead` camera A whose own process still runs; B `dead` and carried, with no process. | `open_camera_ids()` holds A and not B; after the process of A ends it holds neither [U Q1614]. |
 | T-CAP-338 | 3a | fake | `hold_hung({A})` with A in `released_camera_ids`; an apply of A and B; a detection whose list does not hold A; an apply of A. | `hung_camera_ids` stays the same set object (each group holds it), and A is in it and not in `released_camera_ids`; the first apply does not open A and gives one `camera_hung` item with the text of 7.6 item 19; B opens; the detection moves A to `released_camera_ids` (7.6 item 18); the last apply opens A. |
 | T-CAP-339 | 3a | fake | `CameraGroup.update_camera_settings` with a camera that is not in the configs of the group. | HTTP 409 `RequestRefused`; no camera process starts and no spare place is taken. |
+| T-CAP-340 | 3a | fake | Windows only: the detection of 7.1 in its child with the `FakeDetectionBackend` of T-CAP-206 and a `progress` dict. (1) The caller kills `progress["child"]` while the mode read of B hangs. (2) `progress["kill"]` is set before the call. | (1) The call ends within 3 s with `process-ended` and `hung_camera_id` B, not at the bounded limit. (2) The child ends within 3 s of its start and reads no camera; the call names no camera (7.6 item 16, certify.md 2.4 [U Q1621]). |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2752,7 +2755,7 @@ check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
 T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
 2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md)); their step
-is 3a. T-CAP-336 to T-CAP-339 come with the Detect hold of Q1614, `hold_hung` and the gate of certify.md 2.5.1 on
+is 3a. T-CAP-336 to T-CAP-340 come with the Detect hold of Q1614, `hold_hung` and the gate of certify.md 2.5.1 on
 2026-12-15 ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)); their step is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
@@ -2897,10 +2900,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 194 (194 / 167 / 167) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 209 (209 / 168 / 168) |
+| 3a | 195 (195 / 167 / 167) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 210 (210 / 168 / 168) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 254 (253 / 226 / 226) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 289 (288 / 239 / 239) |
+| All | 255 (254 / 226 / 226) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 290 (289 / 239 / 239) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3258,9 +3261,10 @@ Reasons:
 | T-CAP-337 | runs | runs | runs |
 | T-CAP-338 | runs | runs | runs |
 | T-CAP-339 | runs | runs | runs |
+| T-CAP-340 | runs | not applicable (h) | not applicable (h) |
 
-Short form: Windows runs 288 tests, Linux 239 and macOS 239 (16.6). 7 Windows hardware tests have a counterpart
-on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
+Short form: Windows runs 289 tests, Linux 239 and macOS 239 (16.6). 7 Windows hardware tests have a counterpart
+on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 11 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 
 ### 16.8 Tests of step 3c items 1 and 2 (focus and gain)

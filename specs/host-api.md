@@ -305,7 +305,7 @@ The test rows are in the tables of the specs that own the code:
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
 - [cap 16.2]: T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323 (section 6a: the memory, the cut).
-- [cap 16.2]: T-CAP-336 to T-CAP-339; [`certify.md`](certify.md) 17: T-CERT-360 to T-CERT-369 (section 6b).
+- [cap 16.2]: T-CAP-336 to T-CAP-340; [`certify.md`](certify.md) 17: T-CERT-360 to T-CERT-370 (section 6b).
 - [cap 16.2]: T-CAP-210 to T-CAP-234, with no T-CAP-226 [U Q1153] (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
