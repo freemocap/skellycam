@@ -57,6 +57,14 @@ def camera_key_and_label(camera_id: str) -> tuple[str, str]:
     return rule(camera_id)
 
 
+def platform_key() -> str | None:
+    """The OS key of report-format 3.10 of the certify contract (`host.os.key`) for this system, for example
+    `windows-11-x86_64`, or None when a part cannot be read (specs/certify.md 2.5, 20.6 item 5). It never raises.
+    Imported on call; it opens no camera."""
+    from skellycam.core.camera.capture.camera_checks import current_platform
+    return current_platform()
+
+
 __all__ = [
     "__author__",
     "__email__",
@@ -69,4 +77,5 @@ __all__ = [
     "certify",
     "certify_plan",
     "camera_key_and_label",
+    "platform_key",
 ]

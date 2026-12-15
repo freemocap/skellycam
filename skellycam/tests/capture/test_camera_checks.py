@@ -51,7 +51,8 @@ def test_t_unx_62_the_reader_of_the_record(tmp_path):
     assert checks.control_routes(read, **KEY) == {"exposure": {"v4l2": "works"}, "gain": {"v4l2": "unproven"},
                                                   "focus": {"v4l2": "no"}}
     assert checks.control_routes(read, **{**KEY, "device": "1532:0e05"}) == {}
-    assert checks.checked(read, **{**KEY, "device": "1532:0e05"}) and not checks.checked(read, **{**KEY, "os_key": "7.1"})
+    assert checks.checked(read, **{**KEY, "device": "1532:0e05"}, platform_key=None)
+    assert checks.checked(read, **{**KEY, "os_key": "7.1"}, platform_key=None)  # cert 2.5 [U Q1566]: a new kernel
     assert path.read_bytes() == before
 
 
@@ -133,8 +134,7 @@ def test_t_unx_74_the_os_key_and_the_abi():
 def test_t_unx_74_the_windows_os_key_of_a_client_and_a_server(monkeypatch):
     """cert 11.2: the Windows OS key is the release and the feature version. Windows Server keeps the release of
     `platform.release()`: with the same feature version 24H2, the server key differs from the client key
-    ([ADR-DC43] item 4): a new OS version is a new OS key (unix-capture.md 4.9), so no model of the client
-    counts as checked on the server."""
+    ([ADR-DC43] item 4), so a shipped row of the client does not apply on the server (11.2)."""
     import sys
     from types import SimpleNamespace
 

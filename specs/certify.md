@@ -317,8 +317,14 @@ The user decided [U]:
 - skellycam keeps the record of checked models with its other local certify records.
   `certify_plan("quick")` returns, for the detected cameras, the models that are still unchecked.
   freemocap keeps no record.
-- A new OS version makes each model unchecked again [U]
-  ([ADR-BVK7](../decisions/entries/BVK7-certify-rulings-of-the-user-one-test-one-row.md)).
+- A new platform makes each model unchecked again [U Q1566]
+  ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)). The platform is the
+  OS, its main version and the processor type, as for the start lock of freemocap [U Q1560]: for example Windows 11,
+  macOS 15 or Ubuntu 24.04, on `x86_64` or `arm64`. A regular system update, for example Windows 11 25H2 to 26H2, and
+  a new Linux kernel keep each model checked [U Q1566]. If such an update breaks a camera, the app does not ask by
+  itself; the person can run the check at any time. This changes the first answer of item 4 of
+  [ADR-BVK7](../decisions/entries/BVK7-certify-rulings-of-the-user-one-test-one-row.md) ("A new OS version makes
+  each model unchecked again").
 - Changed on 2026-12-08 [J83M 6]: on Linux and macOS, native capture turns on for a system, not for a camera
   model (11.3). The record of checked models stays: it stops the next pop-up, and it holds the turn-on result of
   each model and of the system (the `pipeline` row) on this machine.
@@ -339,13 +345,35 @@ This spec owns the local record. The details [A]:
   A newer row for the same key replaces the older one. A `quick` row marks the model as checked. On Linux and macOS
   each row also gives the turn-on result of 11.3 (`turn_on`); the local pass of 11.3 is for the system. A row with
   `turn_on` `not-run` keeps the judged `turn_on` and `turn_on_utc` of the row that it replaces (11.3).
+- **The platform of a row** [P] ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
+  - Each new row also has `platform`. This is the OS key of the certify contract (`host.os.key`, report-format 3.10).
+    Examples: `windows-11-x86_64`, `macos-15-arm64`, `ubuntu-24.04-x86_64`.
+  - The processor type is `platform.machine()`, as in the writer of skellytracker. On Windows, CPython 3.13 reads the
+    processor of the system (WMI). So an x64 Python on Windows on Arm gives `arm64` [NV]. On macOS, a Python under
+    Rosetta 2 gives `x86_64` [NV].
+  - When the contract gives `null` for this system, the row has no `platform`. An example is a 32-bit Arm Linux. The
+    rule of a row with no `platform` (below) then applies [P].
+  - A model counts as checked when a row of its model, backend and ABI has the `platform` of this system. The
+    `os_key` of that row can be different.
+  - A row with no `platform` (for example, each row from before this rule) counts in these conditions. On Windows,
+    the release of its `os_key` (`11` of `11 26H2`) must be the release of this system. On macOS, its major version
+    must be the major version of this system. On Linux (backend `v4l2`), the row always counts, because a new kernel
+    does not make a model unchecked [U Q1566].
+  - An old row has no processor type. It counts for the processor type of this system.
+  - Thus no model becomes unchecked because of this change. The risk: an old Linux row also counts after an upgrade
+    of the distribution, so the person does not get the pop-up for that model one time.
+  - `platform` is only for "checked". The local pass of 11.3 keeps the OS key of 11.2 [J83M 6]. The choice of a
+    route from `controls` also keeps it [P].
+  - The report gives the same key in `host.os.key`. So each certify report shows the platform of its system. The key
+    on Linux and macOS is [NV] (22.2).
 - **The container** [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). The file is one JSON object `{"format": 1, "rows": [ ... ]}`, with
   one object of the form below for each row. A missing file or a file that cannot be read means "no
   rows". The reader logs that one time; it never raises for the file.
 - **A row.**
 
   ```json
-  {"device": "046d:085c", "backend": "v4l2", "os_key": "7.0", "abi": "lp64", "level": "full",
+  {"device": "046d:085c", "backend": "v4l2", "os_key": "7.0", "platform": "ubuntu-26.04-x86_64", "abi": "lp64",
+   "level": "full",
    "item": "partial", "skellycam": "2.0.0a6", "date": "2026-11-20",
    "written_utc": "2026-11-20T14:03:11Z", "turn_on": "pass", "turn_on_utc": "2026-11-20T14:03:11Z",
    "gate": {"opens": "pass", "mode": "pass", "rate": "pass", "native-jpeg": "pass",
@@ -395,7 +423,8 @@ This spec owns the local record. The details [A]:
     whatever the record says [ux 4.4.6] [ADR-FC1C](../decisions/entries/FC1C-choices-of-the-spec-integration.md).
   - A row holds no serial number, no path and no `camera_id`.
 - **A skellycam upgrade.** It does not make a row stale [A, question 2]. Only a new OS key, a new ABI
-  or another backend makes a new key. The field `skellycam` records the version for a later rule.
+  or another backend makes a new key. Only a new platform, a new ABI or another backend makes a model unchecked
+  again ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)). The field `skellycam` records the version for a later rule.
 - **When a model counts as checked.** At the end of a run (also after a cancel), certify writes one
   row for each model whose summary item ended `pass` or `fail`, and for each model whose item ended
   `partial` with at least one unit whose `<label>:opens` is `pass` or `fail`. An item `skipped`
@@ -5374,16 +5403,17 @@ no YAML library and must not add one for this [A]. The app never downloads it.
   certify test [U].
 - The limits never replace the checks of the product: the real 60 fps check still runs [U].
 
-### 11.4 The prompt for a new OS version or camera [A]
+### 11.4 The prompt for a new platform or camera [A]
 
 - The contract has no prompt. The nearest mechanism: skellytracker's plan skips at level `quick` an
   item that has a reviewed row, and a package can say in the plan `details` which items have no row.
 - skellycam: `certify_plan` gives `details.cameras[].evidence` and `details.system_evidence` (9.1).
   The product status gives the same fields (11.3).
-- The app owns the prompt [U]: when a camera or the OS key is `unknown`, the app offers "SkellyCam has
-  not seen this camera (or this OS version) yet. Run the camera check and send the report?" The
-  prompt comes after the pop-up check of a new model (2.5), or at the first detection of a new OS
-  key, and one more time at most after 7 days [A]. Plugging in a camera alone shows no prompt [U].
+- The app owns the prompt [U]: for a camera whose evidence is `unknown`, or at the first detection of a new
+  platform (2.5) ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)), the
+  app offers "SkellyCam has not seen this camera (or this OS version) yet. Run the camera check and send the
+  report?" The prompt comes after the pop-up check of a new model (2.5), or at the first detection of a new
+  platform, and one more time at most after 7 days [A]. Plugging in a camera alone shows no prompt [U].
 - Linux and macOS [J83M 5, 8] [YR30 1, 3] [FS8V 9]. The product status gives `native_capture` (the state of the
   system and the source of the cameras, [ux 4.9]). The app
   asks for a full run when the state is `off` with the reason `unchecked`, for a quick run when the reason is
@@ -5863,7 +5893,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-38 | Hardware, Windows: quick on the four test cameras (C922, C930e, Kiyo Pro, generic). | Three summary items `pass` (or `partial` with the reason), the generic `fail` with `<label>:rate` `fail` `rate-low`, each `group:take` check `pass`; the quick part within 30 s; each camera `healthy` or `restored`. |
 | T-CERT-39 | Hardware, Windows: full on the four test cameras. | The facts agree with the measurements of sections 5 and 8 (the Kiyo Pro 60 mode `fail` `rate-low`, the C922 60 mode `pass` with `ok_at_m7`); the risky checks run last; each camera ends `healthy`, `restored` or with `camera-wedged`. |
 | T-CERT-40 | Hardware, Linux and macOS: full on the test cameras through the native sources. | Each check of 10.2 has a result and its numbers; the report agrees with the `--plan` runs of the research suites on the same system. |
-| T-CERT-41 | 3 OS. `camera_checks.json`: quick runs with fakes whose items end `pass`, `partial` (too dark), `fail`, `skipped` (busy) and `partial` with no unit that judged `opens` (cancelled; no access); two fakes of one model; a fake with no USB ids; then a change of the OS key; then a new skellycam version; a file that does not parse; a row with a missing field. | One row for each model by the rule of 2.5 (`pass`, `fail`, and `partial` with a judged `opens`), with the fields of 2.5 and `controls` keyed by `control_path`; `device` `nousb:<raw name>` (2.5, T-CERT-127); after the OS key change, each model in `details.unchecked`; after the new version, no model in it; the bad file and the bad row count as no row, certify writes a new file and does not raise; no row holds a serial, a path or a `camera_id`; the file is not in the work folder and stays after the cleanup. |
+| T-CERT-41 | 3 OS. `camera_checks.json`: quick runs with fakes whose items end `pass`, `partial` (too dark), `fail`, `skipped` (busy) and `partial` with no unit that judged `opens` (cancelled; no access); two fakes of one model; a fake with no USB ids; then a change of the OS key in one platform (Windows 11 26H2 to 27H2); then a change of the platform (2.5, [ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)); then a new skellycam version; an old row with no `platform`; a file that does not parse; a row with a missing field. | One row for each model by the rule of 2.5 (`pass`, `fail`, and `partial` with a judged `opens`), with the fields of 2.5 and `controls` keyed by `control_path`; `device` `nousb:<raw name>` (2.5, T-CERT-127); after the OS key change, no model in `details.unchecked`; after the platform change, each model in it; after the new version, no model in it; an old Windows or macOS row counts by the text of its `os_key` before the first space, and an old Linux row counts on each kernel; the bad file and the bad row count as no row, certify writes a new file and does not raise; no row holds a serial, a path or a `camera_id`; the file is not in the work folder and stays after the cleanup. |
 | T-CERT-42 | 3 OS. The pop-up flow: a fake enumeration with three cameras, two of one model; the record holds the third model; `certify_plan("quick")`, then `certify("quick", cameras=details.unchecked labels)`. | `details.unchecked` has one item (the first camera of the unchecked model); the run checks only that camera; no `partial-run` in `evidence.reasons`; after the run, `certify_plan("quick")` gives an empty `details.unchecked`. |
 | T-CERT-43 | 3 OS. Cameras busy: an open camera group in the app state of skellycam in the calling process; then a fake camera that a second process holds. | First case: each check `not-run` `cameras-busy`, `cameras-busy` in `evidence.reasons`, no source created. Second case: only that camera is busy (its checks `not-run` `camera-in-use`); the run continues and is not refused. |
 | T-CERT-44 | 3 OS. The summary item rule of 3.4, as a table test over the results and reasons of the checks of the five groups for one and two units of a model; a model with no sequence number; a failed check of the full camera block; a failed probe; a `full` and a `quick` report. | Each case gives the item of the first of the four rules that applies (`skipped`, `fail`, `pass`, `partial`); no item is `record-only`; `time-gaps` takes the place of `sequence` for the model with no sequence number; a failed full block check or probe never changes the item; no check holds the item; the `full` items have `gate` `<model>:gate`, and the `quick` items have no `gate` field. |
@@ -5963,7 +5993,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-138 | 3 OS; the Linux and macOS cases land with phase 7, and the attached case is Windows only (the activity monitor). The run start (20.1): one fake camera with a streaming other process, one with an attached other process named `LogiTuneAgent.exe`, one free. | The first: `opens` `not-run` `camera-in-use` and each later check `not-run` `camera-in-use`; the second runs, with `others_attached` 1; no row, `details` or log line of the report holds `LogiTuneAgent`; `details.before_run` of the plan holds the line of 20.1. |
 | T-CERT-139 | 3 OS. `probe:<model>:hog-mode` (20.4) with the fake AVFoundation layer: hog mode settable and the second session refused; not settable; settable and not exclusive; the set back to -1 fails. | `pass`; `fail` `hog-not-settable`; `fail` `hog-not-exclusive`; the camera state `replug`. On Windows and Linux no such row. |
 | T-CERT-140 | 3 OS; the Linux and macOS cases of the held camera land with phase 7. Own processes (20.5): a camera that a skellycam group of another process holds; an open group in the calling process; a group of `CameraGroup.create_without_cameras` in the calling process. | The first: `not-run` `camera-in-use` for that camera, the run is not refused; the second: `cameras-busy`; the third: the run is not refused. |
-| T-CERT-141 | 3 OS. `is_model_checked` (20.6 item 1): a record with a row of the model; a row of another OS key; a reviewed pass in the known-systems file; a damaged record; no file. A spy on the capture libraries and on process starts. | True, false, true, false, false; no exception; no camera, child or capture library is touched. |
+| T-CERT-141 | 3 OS. `is_model_checked` (20.6 item 1): a record with a row of the model; a row of another platform; a reviewed pass in the known-systems file; a damaged record; no file. A spy on the capture libraries and on process starts. | True, false, true, false, false; no exception; no camera, child or capture library is touched. |
 | T-CERT-142 | 3 OS. The complete state (20.6 item 2): a quick run of 2 fakes whose process ends during `group:take:finished`; a rebuild of the report from the last progress message by the rule of 9.8. | Each message holds each ended check with its full row; its `step` is the running check; the rebuilt report equals the report of a run that ends at that step, with `group:take:finished` `fail` `crashed` and the other planned checks `not-run` `interrupted`. |
 | T-CERT-143 | 3 OS. `CameraGroup.create_without_cameras` (20.6 item 3) with two configs. | A group with no `CameraManager`; no process starts; no device is enumerated or activated; the attributes that freemocap names exist. |
 | T-CERT-144 | 3 OS. The light data (20.7): a rate check that fails in the dark; a row `not-run` `too-dark`; a camera with no frame; quick and full plans. | `luma_mean` on each `rate` row from the ring or from `rate_luma_mean`; `null` with no frame; each plan has `lit-as-usual`; `details.limits.dark_luma` is 24 and `details.limits_uncalibrated` holds `dark_luma`. |
@@ -6430,7 +6460,7 @@ section 14.
 ### 20.6 Public calls for freemocap [Q790, Q792]
 
 1. **`is_model_checked(device, *, os_key=None) -> bool`** [X 22] (Q790). `device` is `vvvv:pppp`. True when the
-   record of checked models (2.5) holds a row of this model for this system (OS key, backend, ABI), or when the
+   record of checked models (2.5) holds a row of this model for this system (platform, backend, ABI; 2.5), or when the
    known-systems file has a reviewed pass for it (2.5 "reviewed"). It reads the two files only. It opens no camera,
    activates no device, starts no child and loads no capture library. A damaged file counts as no row. It never
    raises for a file.
@@ -6447,6 +6477,12 @@ section 14.
    (open work). The close path of `CameraGroup` belongs to another lane today; the code waits for it.
 4. **The reason texts** (built). A host reads the text for the person of each reason code from the file
    `REASON_CODES.md` of the package folder, with no import of skellycam (3.8 item 3) [P].
+5. **`platform_key() -> str | None`** (built,
+   [ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)). The platform key of
+   2.5 (`host.os.key`, report-format 3.10) of this system, or `None`. The record of checked models and `host.os.key`
+   of the report use it, so freemocap can key its start check with the same value. On Linux it reads
+   `/etc/os-release`, or `/usr/lib/os-release` when that file is missing (`platform.freedesktop_os_release()`). It
+   reads no other file, and it opens no camera. It never raises: a part that cannot be read gives `None`.
 
 ### 20.7 The light data for `DARK_LUMA` [Q773, Q774]
 
@@ -6728,6 +6764,10 @@ Each item is word for word. An item that names another source came from that sou
 - T-CERT-218 on macOS is not verified (the macOS jobs run only on a PR (`test.yml`) or by hand).
 - The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
   the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
+- The platform key of 2.5 (`camera_checks.current_platform`) on Linux and macOS: the `ID` and `VERSION_ID` of
+  `/etc/os-release`, the major version of `platform.mac_ver()`, and `platform.machine()` of a Python under Rosetta 2
+  or under the x64 emulation of Windows on Arm, until `host.os.key` of a certify report of that system gives it
+  ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
 
 ### 22.3 Weak points
 
