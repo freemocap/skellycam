@@ -2,6 +2,7 @@
 ADR-6M27). Stand-in groups and stand-in detections only: no test opens a camera or reads a device."""
 import json
 import multiprocessing
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -264,7 +265,8 @@ async def test_t_cert_367_camera_ids_for_labels_takes_each_camera_of_the_model(g
     assert ids(None) == {m1.camera_id, m2.camera_id, n1.camera_id, n2.camera_id, nousb.camera_id}
     assert ids([]) == set()
     every = {m1.camera_id, m2.camera_id, n1.camera_id, n2.camera_id, nousb.camera_id}
-    for bad in ("garbage", "cam.x.0", "cam.v4l2.feed.0"):  # a label of no known form fails closed (review L5)
+    for bad in ("garbage", "cam.x.0", "cam.v4l2.feed.0", "cam.v4l2.zzzz-0001.0", "cam.v4l2.feed-0001-ab.0",
+                "cam.v4l2.feed-0001.x", "cam..feed-0001.0", None, 7):  # no known form: fail closed (review L5)
         assert ids([label(m1, "Cam M"), bad]) == every, bad
     gate.use(Detection(gate.manager, no_detection))
     assert ids([label(m1, "Cam M")]) == {m1.camera_id}
@@ -471,15 +473,19 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
     assert_no_id(held, [json.dumps(report)])
 
 
-@pytest.mark.parametrize("named", [True, False], ids=["named", "no-camera"])
-def test_t_cert_368_a_mode_read_hang_in_the_detection_of_the_run_is_held(monkeypatch, tmp_path, named):
-    """T-CERT-368, 2.4 [U Q1604] (review K1): a mode read that hangs in the detection of the run names its camera
-    (`hung_camera_id`); that camera is held, and its ID is not in the report. A hang that names no camera came in the
-    device list, which activates no camera: it holds nothing."""
+def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, delay_s=0.0, listed=None, **options):
+    """`run()` whose own detection hangs in the mode read of camera 3e2f (or of no camera) after `delay_s`. A device
+    list with no modes gives `listed`, or fails when it is None. Returns the report or the error that the run
+    raised."""
     from skellycam.core.camera.capture.media_foundation import detect
     from skellycam.core.camera.capture.source import CaptureFailure
 
     def hang(**kwargs):
+        if kwargs.get("modes") is False:
+            if listed is None:
+                raise CaptureFailure("detection", "the device list failed")
+            return list(listed)
+        time.sleep(delay_s)
         failure = CaptureFailure("detection", "the mode list did not answer in 5 s", hung=True, code="hung")
         if named:
             failure.hung_camera_id = "3e2f"
@@ -488,13 +494,85 @@ def test_t_cert_368_a_mode_read_hang_in_the_detection_of_the_run_is_held(monkeyp
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", hang)
     monkeypatch.setattr(run.catalog, "system_backend", lambda: "media-foundation")
     monkeypatch.setattr(run, "_group_open", lambda: False)
+    try:
+        return run.run(level, checks_path=tmp_path / "camera_checks.json", evidence_path=tmp_path / "evidence.json",
+                       recording_folder=tmp_path / "recordings", wedged_out=held, **options)
+    except Exception as error:  # noqa: BLE001 — the test checks the error
+        return error
+
+
+@pytest.mark.parametrize("level", ["quick", "full"])
+@pytest.mark.parametrize("named", [True, False], ids=["named", "no-camera"])
+def test_t_cert_368_a_mode_read_hang_in_the_detection_of_the_run_is_held(monkeypatch, tmp_path, named, level):
+    """T-CERT-368, 2.4 [U Q1604] (review K1): a mode read that hangs in the detection of the run names its camera
+    (`hung_camera_id`); that camera is held, also in `full`, where the hang stops the run as `timed-out`, and its ID is
+    not in the report. A hang that names no camera came in the device list, which activates no camera: it holds
+    nothing."""
     held = set()
-    report = run.run("quick", checks_path=tmp_path / "camera_checks.json", evidence_path=tmp_path / "evidence.json",
-                     recording_folder=tmp_path / "recordings", wedged_out=held)
+    report = hang_run(monkeypatch, tmp_path, held, level, named)
+    assert isinstance(report, dict), report
     detect_row = next(check for check in report["checks"] if check["name"] == "detect")
     assert (detect_row["result"], detect_row["reason"]) == ("fail", "timed-out")
     assert held == ({"3e2f"} if named else set())
     assert_no_id({"3e2f"}, [json.dumps(report)])
+
+
+@pytest.mark.parametrize("case", ["abandoned", "raise"])
+def test_t_cert_368_a_detection_hang_stays_held_after_an_abandon_or_a_raise(monkeypatch, tmp_path, case):
+    """T-CERT-368, 2.4 [U Q1604] (review K1, round 3): an abandon that comes after the hung detection, or a raise of
+    the run after it, still holds the hung camera."""
+    import threading
+
+    held, options = set(), {}
+    if case == "abandoned":  # the abandon comes after the detection ended, when the run builds its context
+        options["abandon"] = abandon = threading.Event()
+        context = run._Context
+        monkeypatch.setattr(run, "_Context", lambda *args: (abandon.set(), context(*args))[1])
+    else:
+        monkeypatch.setattr(run, "_Context", Mock(side_effect=RuntimeError("the run failed")))
+    result = hang_run(monkeypatch, tmp_path, held, **options)
+    assert isinstance(result, RuntimeError if case == "raise" else dict), result
+    assert held == {"3e2f"}
+
+
+def cancel_soon():
+    import threading
+
+    cancel = threading.Event()
+    timer = threading.Timer(0.2, cancel.set)
+    timer.daemon = True
+    timer.start()
+    return cancel
+
+
+def test_t_cert_368_a_cancel_while_a_mode_read_hangs_holds_its_camera(monkeypatch, tmp_path):
+    """T-CERT-368, 2.4 [U Q1604, Q1619] (review K1, round 3): a cancel while a mode read of the detection hangs ends
+    the wait for the detection; at its end the run waits up to `STEP_LIMIT_S`, after "cleaning-up", so the camera of
+    that read is in `wedged_out` when the run returns, and only that camera."""
+    held, messages = set(), []
+    devices = [_camera("other", vendor_id=0xFEED, product_id=1)]
+    report = hang_run(monkeypatch, tmp_path, held, delay_s=1.0, listed=devices, cancel=cancel_soon(),
+                      progress=messages.append)
+    assert isinstance(report, dict), report
+    assert held == {"3e2f"}
+    assert [m["state"] for m in messages].count("cleaning-up") == 1
+
+
+@pytest.mark.parametrize("listed", [True, False], ids=["device-list", "list-failed"])
+def test_t_cert_368_a_mode_read_that_names_no_camera_in_time_holds_each_camera(monkeypatch, tmp_path, listed):
+    """T-CERT-368, 2.4 [U Q1619]: when the detection still runs `STEP_LIMIT_S` after the end of the run, each camera
+    that is not virtual of a device list with no modes is held. When that list fails too, the run holds the cameras
+    that it could name (here none) and still returns."""
+    from skellycam.core.camera.capture.media_foundation import detect
+
+    monkeypatch.setattr(detect, "STEP_LIMIT_S", 0.2)
+    devices = [_camera("a", vendor_id=0xFEED, product_id=1), _camera("b", vendor_id=0xFEED, product_id=2),
+               _camera("v", vendor_id=0xFEED, product_id=3, virtual=True)]
+    held = set()
+    report = hang_run(monkeypatch, tmp_path, held, delay_s=3.0, listed=devices if listed else None,
+                      cancel=cancel_soon())
+    assert isinstance(report, dict), report
+    assert held == ({devices[0].camera_id, devices[1].camera_id} if listed else set())
 
 
 def opencv_run(monkeypatch, tmp_path, outcomes):
