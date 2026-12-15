@@ -5798,6 +5798,10 @@ same strength or makes it stronger, or is an answer of the owner in
 - `GRACE_S` is 0.5 in review2 N4 and in T-CERT-218; `test_review_9` keeps the real 12 s. T-CERT-15 keeps the real
   heartbeat limit of 10 s in its camera processes (the owner refused a shorter limit, Q1282).
 - T-CERT-12 and T-CERT-92 use `hang_s=1.0`. T-CERT-164 uses a stand-in session, as T-CERT-172 does.
+- T-CERT-272 `[hang]` and T-CERT-274 `[hang]` use `hang_s=1.5`. The certify tests that start real camera processes
+  use the 20-frame warm-up (`warm_up_frames=20`). T-CERT-151, T-CERT-12, T-CERT-92, T-CERT-293, review2 N1 and each
+  script with a field of the live changes keep 90 frames
+  [[ADR-29WR](../decisions/entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md), proposed].
 - Events start the stops in place of fixed timers: review2 N2 cancels when the fake hang starts
   (`hang_started_ns`); review2 N3 cancels 0.2 s after the fake close starts (`closes`); in `test_review_9` the
   clock of `run.py` (`JumpingClock`) jumps past the session limit at the first step after the result of

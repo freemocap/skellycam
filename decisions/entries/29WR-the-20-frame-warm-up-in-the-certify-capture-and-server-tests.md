@@ -40,12 +40,13 @@ The exclusions of HS5Q item 8 apply.
      and the close past its limit `[held-write]`), T-CERT-277 `[held-write]`, T-CERT-290 and T-CERT-294. The fake
      counts a set as a live change only 90 frames after the read-back (`FakeSource.set_controls`,
      `self.log.taken[-1] >= start + 90`). With 20 frames the write is not live change 2, so the fake does not hold
-     it. A first run with 20 frames failed 8 of these cases (Evidence). The same rule applies to
-     `live_set_delay_s`, `live_set_faults`, `rate_after_change`, `hold_after_change` and `hold_first_change`. HS5Q
-     item 8 does not name these fields.
+     it: a first run with 20 frames failed 8 of these cases. The same rule applies to
+     `live_set_delay_s`, `live_set_faults`, `rate_after_change`, `hold_after_change`, `hold_first_change` and
+     `slow_period(at_next_set=True)`. HS5Q item 8 does not name them. `fakes()` and `focus_run()` refuse a warm-up
+     under 90 with such a field. The case `[step-6]` of the close past its limit gets 20 frames and no held write:
+     its rule (phase G re-checks the camera) needs no held write.
    - T-CERT-293: it runs the OpenCV block, and `opencv_rate` copies `WARM_UP_FRAMES` at import (HS5Q item 8).
-   - The OpenCV case of `ctrl_c_child.py` (T-CERT-256) and the tests of `test_certify_opencv_rate.py`: the rate
-     check of the block (10.8), stand-in sessions and fakes on the virtual clock.
+   - T-CERT-256 (OpenCV case of `ctrl_c_child.py`) and `test_certify_opencv_rate.py`: the rate check of 10.8.
    - review2 N1: `exit_at="frame:110"`. With 20 frames the crash comes about 3 s after `ready`, not 20 frames after
      it. The assert names the checks of the ready and settings steps where the crash can fall.
    - F10 (`exit_at="frame:300"`) and F6 (`stop_after_frame` 200 to 230): the fault frame sets the time. A short
@@ -66,10 +67,9 @@ The exclusions of HS5Q item 8 apply.
   14 intervals (HS5Q). The faults of the changed tests come from `arm()`, `arm_hang()`, `on_arm`, `hang_on_control`,
   `exit_on_control`, `set_faults`, progress steps or the open delay. None is a frame number or a
   clock time from the open.
-- The time asserts of the changed tests start at an event of the test (`cause_at`, the take start, the first
-  interrupt) or are upper bounds that a shorter warm-up only helps (`returned - t0 < 120`).
-- The session child does not call the factory. Each camera process calls it and sets its own warm-up (HS5Q item 7).
-  The server child of `server_take_child.py` gives its factory to PROCESS workers in the same way.
+- The time asserts of the changed tests start at an event, or are upper bounds that a shorter warm-up only helps.
+- Each camera process calls the factory and sets its own warm-up (HS5Q item 7), also below the session child and
+  the server child.
 
 ## Evidence
 

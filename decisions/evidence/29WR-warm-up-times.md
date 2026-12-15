@@ -29,7 +29,7 @@ the three focus files. One run each: the spread is not known. Seconds of the `ca
 | T-CERT-274 `[stall]` | 21.76 | 19.08 |
 | T-CERT-275 b, c | 19.68, 22.00 | 17.10, 19.11 |
 | T-CERT-285 `[hang]`, `[stall]`, `[exit]`, `[removal]` | 25.14, 24.58, 24.48, 24.54 | 22.27, 22.50, 22.20, 22.17 |
-| T-CERT-276 step 4, step 6, close past its limit `[step-6]` | 22.16, 22.72, 25.38 | 19.70, 20.31, 22.45 |
+| T-CERT-276 step 4, step 6, close past its limit `[step-6]` | 22.16, 22.72, 25.38 | 19.70, 20.31, not measured on the final code (22.45 with the held write and 20 frames) |
 | T-CERT-277 time-out `[step-1]`, `[step-6]`, caller dies `[step-4]` | 26.58, 31.55, 19.41 | 23.34, 28.37, 16.76 |
 | T-CERT-284 a, T-CERT-286, T-CERT-287 | 18.51, 28.18, 18.03 | 16.22, 26.15, 15.70 |
 | T-CERT-291 `[cancel]`, `[timed-out]` | 18.73, 17.79 | 15.48, 15.56 |

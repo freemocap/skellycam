@@ -2412,8 +2412,11 @@ Limits produced by the fake source:
   a script that shapes the start (`intervals_ms`, `rate_windows`, `rate=`, `burst`, `drop_before_frames`,
   `slow_period`), a script with a fault at a frame number or a clock time that can fall in frames 21 to 90 or the
   first 3 s (`stop_after_frame`, `removed_after_frame`, `cut_off_frames`, `discontinuity_frames`,
-  `exit_at="frame:N"`, `stop_at_s`, `align_ms`), a YUY2 or NV12 mode, or the tests of rule 9.2 and of the rate
-  check. The owner confirms the 5 s hang of T-CERT-151 (17.2 item 15).
+  `exit_at="frame:N"`, `stop_at_s`, `align_ms`), a YUY2 or NV12 mode, the tests of rule 9.2 and of the rate
+  check, or a field of the live changes (`live_set_delay_s`, `live_set_delays`, `live_set_faults`,
+  `rate_after_change`, `hold_after_change`, `hold_first_change`, `slow_period(at_next_set=True)`): the fake counts
+  a set as a live change only 90 frames after the read-back
+  [[ADR-29WR](../decisions/entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md), proposed]. The owner confirms the 5 s hang of T-CERT-151 (17.2 item 15).
 - The capture tests with the 20-frame warm-up [[ADR-F4TX](../decisions/entries/F4TX-lane-l7-shorter-fake-waits-of-the-capture-tests.md)]: T-CAP-40, T-CAP-82, T-CAP-110, T-CAP-109 `[starting]`,
   `test_record_stop_after_a_hang_then_close`, `test_apply_and_a_new_take_after_a_hard_end_during_a_take[hang]`,
   `test_t_unx_75_a_suspended_camera_process_ends_as_stalled`, `test_t_unx_75_waiting_pause_and_a_slow_reopen_trip_nothing`,
