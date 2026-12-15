@@ -71,6 +71,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | none | proposed |
 | [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, macOS `-n auto`; then phase-2 markers alone, also after a failure); empty ring phase 2 passes | `ci` | proposed |
 | [GN2W](entries/GN2W-choices-of-the-memory-of-failed-cameras.md) | The memory of failed cameras: the close copies at its end, cut entries, `blocks`, the clear after the carry, `wedged_camera_ids` (Q1601) | `skellycam.core.camera_group` | proposed |
+| [2RTC](entries/2RTC-the-ring-sweep-skips-a-ring-that-is-being-created.md) | Q1612: the ring sweep skips a ring being created, a torn header, a ring of another user or one unlinked first; T-RING-58 to 60; T-RING-28 `alone` | `skellycam.core.ipc.frame_ring` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
