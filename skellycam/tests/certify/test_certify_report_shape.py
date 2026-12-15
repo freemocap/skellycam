@@ -41,6 +41,7 @@ def test_t_cert_93_the_gate_no_hang_reads_each_fail_row():
         assert (no_hang["result"], no_hang["reason"]) == expected, reason
 
 
+@pytest.mark.certify_slow
 def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
     """T-CERT-93, 3.6.1 B1, session child: a camera that stalls after `ready` and before the settings change, one
     whose camera process ends there with `os._exit(3)`, one with a stream error in the take, one removed in the take
@@ -236,7 +237,8 @@ def test_t_cert_91_a_check_with_no_code_has_no_row(monkeypatch, tmp_path, level)
         assert f"{last}:time-gaps" in plan["details"]["checks"]
 
 
-@pytest.mark.parametrize("session, hang", [("thread", False), ("thread", True), ("child", False)])
+@pytest.mark.parametrize("session, hang", [("thread", False), ("thread", True),
+                                           pytest.param("child", False, marks=pytest.mark.certify_slow)])
 def test_t_cert_103_the_plan_total_counts_no_session_exit(monkeypatch, tmp_path, session, hang):
     """T-CERT-103, 3.6.1 [U Q1429, C 2.6]: the plan does not count `session:exit`; with a clean exit there is no
     `session:exit` row and the last `done` equals `total`; with a hang at the exit the row is `record-only`
@@ -567,6 +569,7 @@ def test_the_default_build_file_path(installed_with_no_build_file):
 # Q646 (ADR-056Z): a camera that leaves after its take checks and at the close
 # ---------------------------------------------------------------------------
 
+@pytest.mark.certify_slow
 def test_t_cert_133_a_camera_that_leaves_after_its_take_checks_or_at_the_close(tmp_path):
     """T-CERT-133, 3.6.1, 3.6.2 [U Q646], ADR-0Z6Q item 15, session child, full: a camera process that ends after the
     take checks, a camera that stalls there, a camera that hangs at the close and a camera process that ends at the

@@ -342,6 +342,7 @@ def test_t_cert_270_the_scene(monkeypatch, tmp_path, case, script, reason):
 # T-CERT-278 to T-CERT-282: the order, the cameras of the step, the value of the write
 # ---------------------------------------------------------------------------
 
+@pytest.mark.certify_slow
 def test_t_cert_278_one_camera_at_a_time_the_kiyo_pro_last(monkeypatch, tmp_path):
     """T-CERT-278: three models with focus auto on, the Kiyo Pro listed first: its focus sets come after the sets of
     each other camera; one camera at a time has focus off; no set while the step of another camera runs; no focus
@@ -558,6 +559,7 @@ def test_t_cert_282_c_no_step_5_when_the_scan_after_the_write_raises(monkeypatch
     assert bool(focus_off) == (not out.watch.on(label))
 
 
+@pytest.mark.certify_slow
 def test_t_cert_283_each_wait_just_under_its_limit(monkeypatch, tmp_path):
     """T-CERT-283: each frame wait and each apply just under its limit: the step ends within the sum of the limits
     plus 2 s, with no `timed-out`, and step 5 runs. The limits are scaled by 1/10 (0.5 s and 3.5 s) to keep the test

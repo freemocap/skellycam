@@ -905,6 +905,7 @@ def test_t_cert_12_a_camera_that_hangs_at_the_open(monkeypatch, tmp_path):
     assert checks[f"{fine}:records:rows-complete"]["result"] == "pass"
 
 
+@pytest.mark.certify_slow
 @pytest.mark.parametrize("level", ["full"])  # ADR-J0T5 part 1 item 3: no `quick` case; full names a superset
 def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
     """T-CERT-32 in part, 2.1, 2.2: the session runs in a spawn child with real camera processes; the setting
@@ -924,6 +925,7 @@ def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
     assert not left, left
 
 
+@pytest.mark.certify_slow
 def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
     """T-CERT-16 in part, 9.3: a cancel when the take starts kills the session child with its camera processes;
     the checks that did not end are `not-run` `cancelled`; phase G opens the touched camera again in a recheck

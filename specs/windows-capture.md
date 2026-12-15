@@ -2301,7 +2301,9 @@ and each set forces auto exposure.
   answer, or wrong ring data) blocks [ADR-HQE5](../decisions/entries/HQE5-choices-of-fix-lane-4.md).
   The `pace` tests: the times of T-UNX-26, the sample-minus-arrival value of T-UNX-76, the close time of
   the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, the writer p99 after the reader
-  kill of T-RING-36 (Q960 [ADR-TG83](../decisions/entries/TG83-decision-of-the-user-on-the-t-ring-36-writer-p99.md)), and the rows of the gaps of
+  kill of T-RING-36 (Q960 [ADR-TG83](../decisions/entries/TG83-decision-of-the-user-on-the-t-ring-36-writer-p99.md)), the capture interval p99 of T-RING-38
+  (`test_t_ring_38_the_capture_interval_is_unchanged`) and the ratio of the decode medians of T-RING-44
+  (`test_t_ring_44_the_decode_is_at_most_1_3_times_slower`, Q1588 [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)), and the rows of the gaps of
   the slow stop (`test_a_slow_stop_has_a_gap_only_on_the_last_row`), and the `give` waits of the short stall of
   T-REC-STALL (`test_t_rec_stall_short_has_no_give_wait`, Q905 [ADR-P3EZ](../decisions/entries/P3EZ-decision-of-the-user-on-the-give-wait-check-of-the-short-stall-test.md)), and the waits, the read count and the log lines of the slow holder of the status locks
   (`test_a_live_but_slow_holder_waits_once_and_logs_one_line`, Q917 [ADR-N7ZR](../decisions/entries/N7ZR-decisions-of-the-user-on-the-test-workflow-and-the-slow-holder-test.md)). The `give` waits of T-REC-36
@@ -2384,9 +2386,9 @@ Systems [U18, U20, U21]:
   test with no source factory that does not test a source (`TestExposureClamp` of
   `test_camera_group_manager.py`, `test_the_manager_adds_one_start_failure_warning`) does not set it: its
   detection stubs give `capture_modes=None`, so it starts no Quick Sync check [ADR-EK5S item 4].
-- The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 are their
-  counterparts with the OpenCV source on Linux and macOS [U21]. They are skipped on Windows, and they
-  run in phase 0 on the word of the user. 16.7 gives the state of each test on each system [U22].
+- The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 were their
+  counterparts with the OpenCV source on Linux and macOS [U21]. They are retired on 2026-11-20 (16.2), and their
+  test file is deleted [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md). 16.7 gives the state of each test on each system [U22].
 
 Limits produced by the fake source:
 
@@ -2423,13 +2425,18 @@ Limits produced by the fake source:
   tests with `OpenCVFakeFactory` (virtual clock). `test_hangs.py` has one `HANG_S = 1.5`. F9 runs the camera loop
   and the watch of the group on the virtual clock (`watch_on_the_clock`). `test_capture_reads.py` compares with
   `np.array_equal` first, and calls `np.testing.assert_array_equal` only on a fault.
+- These real-time tests (camera processes or a real clock) have the marker `capture_timing`, so that the quick set
+  leaves them out (Q1587, [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)): T-CAP-109 `[recording]`, T-CAP-181, T-CAP-184,
+  `test_apply_and_a_new_take_after_a_hard_end_during_a_take` (both cases), `test_record_stop_after_a_hang_then_close`,
+  `test_f10_a_failure_of_the_main_process_sets_fail_code` and `test_no_control_call_after_the_stop_of_the_control_thread`.
 
 Switches of the hardware tests [agent 73]:
 
 - `SKELLYCAM_HARDWARE=1`: each hardware test runs; without it, each is skipped [agent 2].
 - `SKELLYCAM_HARDWARE_DARK=1`: T-CAP-55 runs; it needs a dark room. (T-CAP-96 is retired, item 10 of
   ADR-22EJ.)
-- `SKELLYCAM_HARDWARE_UNPLUG=1`: T-CAP-58 and T-CAP-95 run; they need a person who unplugs a camera.
+- `SKELLYCAM_HARDWARE_UNPLUG=1`: T-CAP-58 runs; it needs a person who unplugs a camera. (T-CAP-95 is retired,
+  item 10 of ADR-22EJ.)
 - `SKELLYCAM_HARDWARE_RESULTS`: the file of the recorded results (JSON lines). The default is a file
   in the temporary folder of the system. It is not in the repository.
 

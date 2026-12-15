@@ -912,6 +912,7 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
 # T-CERT-261: a cancel sends no signal to a child (rule 6)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.certify_slow
 def test_t_cert_261_a_cancel_sends_no_signal_to_a_child(monkeypatch, tmp_path):
     """T-CERT-261 (rule 6): a cancelled run with the child seam: no `SIGINT`, `SIGBREAK` or `SIGTERM` goes to a child,
     and no child gets `terminate`; each child ends by its own end or by `kill_tree`."""

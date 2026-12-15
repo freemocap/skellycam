@@ -49,6 +49,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     wait_committed,
     write_kwargs,
 )
+from skellycam.tests.pace import bound, margin, one_run
 
 JPEG_ENCODE_PARAMETERS = [int(cv2.IMWRITE_JPEG_QUALITY), 90]  # the decided setting (2.3) [D N:83]
 
@@ -144,19 +145,14 @@ def _capture_stub(jpeg_writer, jpeg, frames, period_s, put=None):
     return starts
 
 
-@pytest.mark.ring_slow
-def test_t_ring_38_slow_decode_skips(cleanup, stages):
-    """T-RING-38, sections 5.3, 8.2 and 8.3 [D N:88]: a decoder stub that sleeps 100 ms;
-    synthetic capture at 60 frames/s. The JPEG ring gets every frame; the capture interval p99 is
-    unchanged within 10 %; the BGR skips are counted; the BGR frames are a subset.
-
-    Phase 1 runs the capture stub with no decode stage, phase 2 with the decode stage. Each phase
-    lasts TIMING_SECONDS (2 s; 10 s with SKELLYCAM_RING_FULL=1). The spec gives no duration.
-    """
+def _t_ring_38_run(cleanup, stages):
+    """The run of T-RING-38 (data only, for `one_run`). Phase 1 runs the capture stub with no decode stage, phase 2
+    with the decode stage. Each phase lasts TIMING_SECONDS (2 s; 10 s with SKELLYCAM_RING_FULL=1). The spec gives no
+    duration."""
     fr = ring()
     frames = int(60 * TIMING_SECONDS)
     jpeg = synthetic_jpeg()
-    intervals = {}
+    facts = {"frames": frames, "jpeg": {}, "p99": {}}
     for index, phase in enumerate(("alone", "with decode stage")):
         _, jpeg_creator, jpeg_writer, jpeg_reader = new_ring(cleanup, fps_num=60, camera_index=index)
         put = None
@@ -166,23 +162,46 @@ def test_t_ring_38_slow_decode_skips(cleanup, stages):
             stage = start_stage(stages, bgr_writer, decode=decoder)
             put = stage.waiting_place.put
         starts = _capture_stub(jpeg_writer, jpeg, frames, 1 / 60, put)
-        intervals[phase] = np.diff(starts)
+        facts["p99"][phase] = float(np.percentile(np.diff(starts), 99))
         jpeg_header = parse_ring_header(cleanup.handle(open_raw(jpeg_creator.name)).buf)
-        assert jpeg_header["frames_committed"] == frames, "the JPEG ring did not get every frame"
-        assert jpeg_header["skipped_count"] == 0
-        assert jpeg_reader.read(frames - 1).result == fr.ReadResult.OK
+        facts["jpeg"][phase] = (jpeg_header["frames_committed"], jpeg_header["skipped_count"],
+                                jpeg_reader.read(frames - 1).result == fr.ReadResult.OK)
     stage.stop()
-    p99 = {phase: np.percentile(values, 99) for phase, values in intervals.items()}
-    assert p99["with decode stage"] <= 1.10 * p99["alone"], (
+    header = parse_ring_header(bgr_shm.buf)
+    facts.update(committed=header["frames_committed"], skipped=header["skipped_count"],
+                 place_skipped=stage.waiting_place.skipped, decoder_calls=decoder.calls,
+                 bgr_frames=set(committed_frame_numbers(bgr_shm)))
+    return facts
+
+
+@pytest.mark.ring_slow
+def test_t_ring_38_slow_decode_skips(cleanup, stages):
+    """T-RING-38, sections 5.3, 8.2 and 8.3 [D N:88]: a decoder stub that sleeps 100 ms;
+    synthetic capture at 60 frames/s. The JPEG ring gets every frame; the BGR skips are counted; the BGR frames are a
+    subset. The capture interval p99 is in `test_t_ring_38_the_capture_interval_is_unchanged` (`pace`)."""
+    facts = one_run("T-RING-38", lambda: _t_ring_38_run(cleanup, stages))
+    frames = facts["frames"]
+    for phase, (committed, skipped, last_ok) in facts["jpeg"].items():
+        assert committed == frames, f"the JPEG ring did not get every frame ({phase})"
+        assert skipped == 0, phase
+        assert last_ok, phase
+    committed, skipped = facts["committed"], facts["skipped"]
+    assert skipped >= 1, "no BGR skip counted"
+    assert skipped == facts["place_skipped"]
+    assert committed + skipped in (frames, frames - 1), (committed, skipped, frames)  # one can wait
+    assert committed == facts["decoder_calls"]
+    assert facts["bgr_frames"] <= set(range(frames))
+
+
+@pytest.mark.pace  # two p99 values of real time, as T-RING-36; the tolerance of 10 % grows by the margin
+@pytest.mark.ring_slow
+def test_t_ring_38_the_capture_interval_is_unchanged(cleanup, stages):
+    """T-RING-38, the bound of time: the capture interval p99 with the slow decode stage is within 10 % (times the
+    margin) of the p99 with no decode stage."""
+    p99 = one_run("T-RING-38", lambda: _t_ring_38_run(cleanup, stages))["p99"]
+    assert p99["with decode stage"] <= (1.0 + 0.10 * margin()) * p99["alone"], (
         f"capture interval p99 {p99['alone'] / 1e6:.2f} ms alone, "
         f"{p99['with decode stage'] / 1e6:.2f} ms with the slow decode stage")
-    header = parse_ring_header(bgr_shm.buf)
-    committed, skipped = header["frames_committed"], header["skipped_count"]
-    assert skipped >= 1, "no BGR skip counted"
-    assert skipped == stage.waiting_place.skipped
-    assert committed + skipped in (frames, frames - 1), (committed, skipped, frames)  # one can wait
-    assert committed == decoder.calls
-    assert set(committed_frame_numbers(bgr_shm)) <= set(range(frames))
 
 
 # ---------------------------------------------------------------------------
@@ -299,19 +318,13 @@ class TimedDecoder(CountingDecoder):
         return bgr
 
 
-@pytest.mark.ring_slow
-def test_t_ring_44_decode_speed_with_the_capture_stub(cleanup, stages):
-    """T-RING-44, sections 8.4 and 8.10 [D N:88, A45]: time a reference decode (a 1920x1080
-    synthetic JPEG, `decode_jpeg`) in the decode thread while the capture stub runs, against the
-    same decode alone. The median with the capture stub is at most 1.3 times the median alone.
-
-    Alone: the test puts one frame, then waits for its commit (a poll with a 1 ms sleep). With
-    the capture stub: capture check, JPEG ring write and waiting place at 60 frames/s. Each case
-    lasts TIMING_SECONDS (2 s; 10 s with SKELLYCAM_RING_FULL=1). The spec gives no duration.
-    """
+def _t_ring_44_run(cleanup, stages):
+    """The run of T-RING-44 (data only, for `one_run`). Alone: the test puts one frame, then waits for its commit (a
+    poll with a 1 ms sleep). With the capture stub: capture check, JPEG ring write and waiting place at 60 frames/s.
+    Each case lasts TIMING_SECONDS (2 s; 10 s with SKELLYCAM_RING_FULL=1). The spec gives no duration."""
     jpeg = synthetic_jpeg(width=1920, height=1080)
     frames = int(60 * TIMING_SECONDS)
-    medians = {}
+    facts = {"frames": frames}
     for index, case in enumerate(("alone", "with capture stub")):
         _, writer, _, shm = _bgr_ring(cleanup, width=1920, height=1080, camera_index=index)
         decoder = TimedDecoder()
@@ -324,13 +337,34 @@ def test_t_ring_44_decode_speed_with_the_capture_stub(cleanup, stages):
             _, _, jpeg_writer, _ = new_ring(cleanup, width=1920, height=1080, fps_num=60, camera_index=index)
             _capture_stub(jpeg_writer, jpeg, frames, 1 / 60, stage.waiting_place.put)
         stage.stop()
-        assert threading.get_ident() not in decoder.threads, "the decode ran in the test thread"
-        assert len(decoder.threads) == 1, "the decode ran in more than one thread"
-        assert decoder.calls >= frames // 2, (case, decoder.calls)
-        medians[case] = float(np.median(decoder.durations_ns))
-    ratio = medians["with capture stub"] / medians["alone"]
-    assert ratio <= 1.3, (f"decode median {medians['alone'] / 1e6:.2f} ms alone, "
-                          f"{medians['with capture stub'] / 1e6:.2f} ms with the capture stub ({ratio:.2f} x)")
+        facts[case] = {"in_test_thread": threading.get_ident() in decoder.threads, "threads": len(decoder.threads),
+                       "calls": decoder.calls, "median": float(np.median(decoder.durations_ns))}
+    return facts
+
+
+@pytest.mark.ring_slow
+def test_t_ring_44_decode_speed_with_the_capture_stub(cleanup, stages):
+    """T-RING-44, sections 8.4 and 8.10 [D N:88, A45]: time a reference decode (a 1920x1080
+    synthetic JPEG, `decode_jpeg`) in the decode thread while the capture stub runs, against the
+    same decode alone. Each case decodes in one thread that is not the test thread. The ratio of the medians is in
+    `test_t_ring_44_the_decode_is_at_most_1_3_times_slower` (`pace`)."""
+    facts = one_run("T-RING-44", lambda: _t_ring_44_run(cleanup, stages))
+    for case in ("alone", "with capture stub"):
+        assert not facts[case]["in_test_thread"], f"the decode ran in the test thread ({case})"
+        assert facts[case]["threads"] == 1, f"the decode ran in more than one thread ({case})"
+        assert facts[case]["calls"] >= facts["frames"] // 2, (case, facts[case]["calls"])
+
+
+@pytest.mark.pace  # two medians of real time; the tolerance of 30 % grows by the margin
+@pytest.mark.ring_slow
+def test_t_ring_44_the_decode_is_at_most_1_3_times_slower(cleanup, stages):
+    """T-RING-44, the bound of time: the median with the capture stub is at most 1 + 0.3 times the margin times
+    the median alone (1.3 on a real machine)."""
+    facts = one_run("T-RING-44", lambda: _t_ring_44_run(cleanup, stages))
+    alone, loaded = facts["alone"]["median"], facts["with capture stub"]["median"]
+    ratio = loaded / alone
+    assert ratio <= bound(1.0, 1.3), (f"decode median {alone / 1e6:.2f} ms alone, "
+                                      f"{loaded / 1e6:.2f} ms with the capture stub ({ratio:.2f} x)")
 
 
 # ---------------------------------------------------------------------------

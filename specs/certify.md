@@ -5803,6 +5803,12 @@ same strength or makes it stronger, or is an answer of the owner in
   clock of `run.py` (`JumpingClock`) jumps past the session limit at the first step after the result of
   `<label>:opens`. review2 N6 is a part of N3.
 - `test_session_child_runs_the_product_path` has only the `full` case.
+- A certify test that runs longer than 10 s on the Windows development machine has the marker `certify_slow`, so that
+  the quick set leaves it out and the full run runs it (Q1587, [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)). These got it on 2026-12-14: T-CERT-01/18/33,
+  T-CERT-15 (each case), T-CERT-93 B1, T-CERT-103 `[child]`, T-CERT-133, T-CERT-165 `[limits0]`, the
+  `test_t_cert_209_the_killed_tree_is_gone` half of T-CERT-209, T-CERT-261, T-CERT-278,
+  `test_t_cert_283_each_wait_just_under_its_limit`, T-CERT-305 `[limit]`, review 3, review 9, review2 N3,
+  `test_session_child_runs_the_product_path` and `test_session_child_a_cancel_kills_the_session_tree`.
 - The two session-child tests that stop the run during the open (a kill in review2 N4, a cancel in
   `test_review_2_and_5`) stop it when the fake open has begun: the helper `AtOpen` of `test_certify_review.py` polls
   `FakeLog.opens`, not a timer. When the open does not begin before the run returns, no stop comes, and the test

@@ -4,7 +4,7 @@ Each test has the marker `camera_hardware` and runs only with `SKELLYCAM_HARDWAR
 the user. Lights on, unless a test says else. Two tests need a person: T-CAP-55 needs a dark room
 (`SKELLYCAM_HARDWARE_DARK=1`), and T-CAP-58 needs an unplug (`SKELLYCAM_HARDWARE_UNPLUG=1`).
 T-CAP-54, T-CAP-55 and T-CAP-59 record results; they have no pass value (16.3).
-T-CAP-51, T-CAP-60 and T-CAP-98 are not a part of a run with nobody at the machine: they use the Kiyo Pro with no
+T-CAP-51 and T-CAP-60 are not a part of a run with nobody at the machine: they use the Kiyo Pro with no
 `kiyo_pro_rule` and no `close_and_check`.
 """
 

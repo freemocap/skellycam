@@ -31,7 +31,7 @@ TOOLS = "uv run pytest tools/tests"
 QUICK = ('uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow'
          ' and not recorder_slow and not certify_slow and not sample_data and not real_data"')
 DOCS = (f"{TOOLS} skellycam/tests/preview/test_interface_note.py skellycam/tests/certify/test_source_tree.py"
-        " skellycam/tests/preview/test_old_format_deleted.py"
+        " skellycam/tests/certify/test_certify_check_list.py skellycam/tests/preview/test_old_format_deleted.py"
         " skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone")
 UI_SUITES = ["npm run test:player:unit", "npm run test:player:browser"]
 UI = ["npm run test:cameras", *UI_SUITES, "npm run test:recording-shutdown", "npx tsc --noEmit",

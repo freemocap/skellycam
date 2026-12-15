@@ -833,6 +833,7 @@ def kill_run(tmp_path):
                 pass
 
 
+@pytest.mark.certify_slow
 def test_t_cert_209_the_killed_tree_is_gone(tmp_path):
     """T-CERT-209: `git-timed-out`; the fake, its child and its grandchild all end. A build that kills only the
     direct children of git fails this test."""
