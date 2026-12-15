@@ -1,4 +1,5 @@
 """Each platform's USB link lookup reports 'USB 3', 'USB 2', 'USB 1' or 'unknown', never None or an error."""
+import os
 import plistlib
 from types import SimpleNamespace
 
@@ -104,20 +105,29 @@ def test_detection_gives_each_camera_its_usb_link(monkeypatch):
 
 # ----- usb_place: the host controller and the hub depth -----
 
+def _sysfs_name(name):
+    """A sysfs folder name. Windows refuses a colon in a path, so there the fake tree has `_` in its place; the code
+    reads no folder name that has a colon."""
+    return name.replace(":", "_") if os.name == "nt" else name
+
+
 def _fake_sysfs_camera(sys_root, usb_device_dirs, controller_files, video="video2"):
     """A fake sysfs: a controller folder, the USB device folders below it, and a video4linux link to the interface."""
-    controller = sys_root / "devices" / "pci0000:00" / "0000:00:14.0"
+    controller = sys_root / "devices" / _sysfs_name("pci0000:00") / _sysfs_name("0000:00:14.0")
     controller.mkdir(parents=True)
     for name, text in controller_files.items():
         (controller / name).write_text(text)
     interface = controller / "usb3"
     for name in usb_device_dirs:
         interface = interface / name
-    interface = interface / f"{usb_device_dirs[-1]}:1.0"
+    interface = interface / _sysfs_name(f"{usb_device_dirs[-1]}:1.0")
     interface.mkdir(parents=True)
     camera = sys_root / "class" / "video4linux" / video
     camera.mkdir(parents=True)
-    (camera / "device").symlink_to(interface)
+    try:
+        (camera / "device").symlink_to(interface)
+    except OSError:  # Windows without the right to make symbolic links
+        pytest.skip("the fake sysfs tree needs symbolic links")
     return controller
 
 
