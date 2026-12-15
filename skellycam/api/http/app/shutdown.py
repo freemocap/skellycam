@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from skellycam.api import certify_checks
 from skellycam.core.camera_group.camera_group_manager import close_camera_groups_before_exit
 
 
@@ -39,6 +40,7 @@ async def shutdown_server(
     # for active saves before signaling the server; self-termination would bypass that.
     async def close_then_kill() -> None:
         try:
+            await certify_checks.end_check()  # specs/certify.md 22.3 item 7: before the close and the kill flag
             await close_camera_groups_before_exit()
         finally:
             request.app.state.global_kill_flag.value = True

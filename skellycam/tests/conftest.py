@@ -50,6 +50,17 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
+@pytest.fixture(autouse=True)
+def certify_data_folder(tmp_path_factory, monkeypatch):
+    """specs/certify.md 22: no test writes the certify folder of the real data folder or reaches the relay."""
+    import skellycam.certify_values as values
+    from skellycam.certify_app import app as shared
+    folder = tmp_path_factory.mktemp("certify_data")
+    monkeypatch.setattr(values, "_data_folder", lambda: folder)
+    monkeypatch.setenv("SKELLYCAM_CERTIFY_RELAY_URL", "")
+    monkeypatch.setattr(shared, "_app", None)
+
+
 @pytest.fixture()
 def mock_global_kill_flag():
     """A real multiprocessing.Value used as the global kill flag."""

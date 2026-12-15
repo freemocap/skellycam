@@ -37,5 +37,5 @@ class TestWebsocketConnect:
         with client.websocket_connect("/skellycam/websocket/connect") as ws:
             data = ws.receive_json(mode="text")
             assert data["message_type"] == "app_state"
-            assert data["state"] == {"camera_groups": {}}
+            assert data["state"] == {"camera_groups": {}, "certification": None}  # certify.md 22.3 item 6
             assert data["server_pid"] > 0

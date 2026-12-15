@@ -237,7 +237,7 @@ def test_t_cert_342_the_routes_and_the_refusal_during_the_live_view(monkeypatch,
         assert cancelled.status_code == 200 and cancelled.json()["run"] is None
 
 
-def test_t_cert_343_camera_starts_are_refused_while_a_check_runs(monkeypatch, tmp_path):
+def test_t_cert_343_camera_starts_are_refused_while_a_check_runs(monkeypatch, tmp_path, logging_runtime):
     values_env(monkeypatch, tmp_path)
     from skellycam.api.http.cameras.camera_router import camera_router
     cameras = stand_in_cameras()
@@ -327,7 +327,7 @@ def test_t_cert_345_the_lifespan_end_ends_the_check_first(monkeypatch, tmp_path,
     assert app.state.global_kill_flag.value
 
 
-def test_t_cert_345_a_camera_start_is_refused_until_the_check_ended(monkeypatch, tmp_path):
+def test_t_cert_345_a_camera_start_is_refused_until_the_check_ended(monkeypatch, tmp_path, logging_runtime):
     values_env(monkeypatch, tmp_path)
     from skellycam.api import certify_checks
     cameras = stand_in_cameras()
@@ -374,7 +374,7 @@ def test_t_cert_346_the_lifespan_with_the_real_flag_type_under_beartype(monkeypa
         certify_checks.check_manager()
 
 
-def test_t_cert_347_a_connect_is_admitted_before_and_without_a_good_status_read(monkeypatch, tmp_path):
+def test_t_cert_347_a_connect_is_admitted_before_and_without_a_good_status_read(monkeypatch, tmp_path, logging_runtime):
     values_env(monkeypatch, tmp_path)
     cameras = stand_in_cameras()
 

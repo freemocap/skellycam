@@ -374,7 +374,7 @@ async def test_a_state_read_that_raises_once_does_not_end_the_app_state_sender(m
     monkeypatch.setattr(server, "_send_text", send)  # the capture timings message (capture-timings.md 6.4)
     await asyncio.wait_for(server._app_state_sender(), timeout=10)
     assert not server.global_kill_flag.value
-    assert len(calls) == 2 and sent and sent[0]["state"] == {"camera_groups": {}}
+    assert len(calls) == 2 and sent and sent[0]["state"] == {"camera_groups": {}, "certification": None}  # certify.md 22.3 item 6
 
 
 def capture_timings_off():
