@@ -1,0 +1,122 @@
+"""The values that the app gives to this folder (`CertifyApp`), and where the folder finds them.
+
+The folder holds the certify code that freemocap and SkellyCam share. It imports only the standard library, fastapi,
+pydantic, httpx, psutil and skellycam (`tools/tests/test_certify_app_boundary.py`). Everything that is the app's own (its
+name, its packages and their order, its data folder, its build identity, its host block, the stores of other packages,
+its relay address) comes in through one `CertifyApp`.
+
+The app gives its values in the module `<root package>.certify_values` (`freemocap.certify_values`,
+`skellycam.certify_values`), as the function `certify_app() -> CertifyApp`. `current()` imports it on first use, so the
+values are there in each process of the app, also in a spawn child of a check. `configure()` replaces them (the tests of
+a second app).
+"""
+import importlib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+INTERFACE_VERSION = 2  # a change of `CertifyApp` or of a public function of the folder changes it
+
+
+class ReportStore(Protocol):
+    """A package's hand-in list (the shape of skellytracker's `pending_reports`, `read_report` and `mark_reports`)."""
+
+    def pending_reports(self, include_handed_in: bool = False) -> list[dict]: ...
+
+    def read_report(self, report_id: str) -> dict: ...
+
+    def mark_reports(self, report_ids, state: str, *, reference: str | None = None) -> None: ...
+
+
+def _no_lock_condition() -> bool:
+    return True
+
+
+@dataclass(frozen=True)
+class CertifyApp:
+    name: str
+    """The app's package name, for example `freemocap`: the store of the folder holds its reports under this name, and
+    a report of an interrupted run with no package is its own."""
+    display_name: str
+    """The app's name in the texts, for example `FreeMoCap`."""
+    data_folder: Callable[[], Path]
+    """The base data folder of the app; the folder writes in `<data_folder>/certify`."""
+    app_block: Callable[[], dict]
+    """The `app` block of the report file: `{name, version, commit}`."""
+    host_block: Callable[[], dict]
+    """The `host` block of a module report (report format 1.13.0, 3.3); `["os"]["key"]` is the platform key (3.10)."""
+    versions: Callable[[], dict]
+    """`{package: version}` of each package that the app checks: a fact of the start check record and of a crash
+    report of another package."""
+    own_identity: Callable[[bool], tuple]
+    """`(package, evidence reasons, details)` of the app's own module report, at level full when True."""
+    interrupted_media: Callable[[list], list]
+    """The `test_media` items of an interrupted run of the app's own checks."""
+    own_reason_texts: Mapping[str, str | None]
+    """The texts for the person of the app's own reason codes (format 1.12.0, 5.4)."""
+    exception_text: str
+    """The text of a code of the app that is an exception class name."""
+    stores: Callable[[], Mapping[str, Any]]
+    """The `ReportStore` of each other package whose reports the app hands in; the folder adds its own store."""
+    relay_url: str
+    """The relay address; empty: the relay is off and only the issue form is offered."""
+    relay_url_env_var: str
+    """The environment variable that replaces `relay_url` when it is set, also to empty."""
+    relay_repository: str
+    """`<owner>/<repo>` of the issues that the relay files."""
+    has_checks: Callable[[], bool]
+    """Some package's quick plan has a check to run (format 2.6, 2.7)."""
+    jobs: Mapping[str, Callable]
+    """The child function of each level (`quick`: the start check, `full`: the full benchmark), module-level so that
+    a spawn child can import it: `job(progress, cancel, wrap, **options) -> ("start" | "full", rows)`. `wrap(certify,
+    cameras=False)` gives a package's `certify` its `abandon` (format 2.4)."""
+    plans: Callable[..., tuple]
+    """`plans(level, **options)`: each package's `certify_plan(level)` in its run order."""
+    manager: Callable[[], Any]
+    """The app's `CheckManager`; it raises `RuntimeError` while the app has none."""
+    holds: Callable[[], tuple]
+    """What work runs now (`PipelineHold`): a check is refused while any runs."""
+    hung_cameras: Callable[[], list]
+    """The camera ids whose mode read hung (skellycam's `hung_camera_ids`): a check that opens cameras is refused."""
+    wedged_cameras: Callable[[], Mapping[str, tuple[str, str]]]
+    """`{camera_id: (name, code)}` of each camera with a failure code of skellycam's `WEDGE_CODES` (stalled, hung,
+    device-removed, process-ended): a check that opens cameras is refused. The name is empty when the app does not know
+    it."""
+    log_queue: Callable[[], Any] = lambda: None
+    """The queue that a check child sends its log records to, or None."""
+    reviewed_rows: tuple[dict, ...] = ()
+    """The reviewed rows "this platform is certified for the app": `{"platform", "kind": "full", "issue", "reviewed"}`."""
+    lock_on_new_platform: bool = True
+    """The app is locked until the start check ran on a new platform (C8)."""
+    lock_condition: Callable[[], bool] = _no_lock_condition
+    """An extra condition of the lock, for example "at least one camera is detected"."""
+    platform_key: Callable[[], str | None] | None = None
+    """This system's platform key; None: `host_block()["os"]["key"]`. Called often: the app caches it."""
+    gated_kinds: Mapping[str, str] = field(default_factory=lambda: {"cameras": "cameras", "realtime": "processing",
+                                                                    "posthoc": "processing"})
+    """The claim kinds that the lock refuses, with their words in the refusal."""
+    on_crash: Callable[[dict, str | None], None] | None = None
+    """`on_crash(record, crashed check)`: the app's own work after a crash of a check child (freemocap: the failed EP
+    pair)."""
+
+
+_app: CertifyApp | None = None
+
+
+def configure(app: CertifyApp | None) -> None:
+    """Use these values; None: read the app's `certify_values` module again at the next use."""
+    global _app
+    _app = app
+
+
+def current() -> CertifyApp:
+    global _app
+    if _app is None:
+        root = __name__.split(".")[0]
+        _app = importlib.import_module(f"{root}.certify_values").certify_app()
+    return _app
+
+
+def certify_folder() -> Path:
+    return Path(current().data_folder()) / "certify"
