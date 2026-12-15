@@ -126,13 +126,16 @@ class Spy:
         return [(t, asked[camera_id]) for t, asked in self.requests if camera_id in asked]
 
 
-def focus_run(monkeypatch, tmp_path, first, second=True, workers="thread", prepare=None):
+def focus_run(monkeypatch, tmp_path, first, second=True, workers="thread", prepare=None, warm_up_frames=20):
     """A full run: `first(set_log)` gives the script of the first camera, which gets the write; with `second`, a
     second model with focus auto on too. `prepare(app, out)` runs before the run. Gives `out` with `report`,
-    `checks`, `spy`, `first` and `second` (labels), `paths` (set logs), `ids` and `logs`."""
+    `checks`, `spy`, `first` and `second` (labels), `paths` (set logs), `ids` and `logs`. `warm_up_frames` is for
+    PROCESS workers; a `live_set_*` script needs None (90), because the fake counts a live change only 90 frames after
+    the read-back."""
     paths = [tmp_path / "sets0.jsonl", tmp_path / "sets1.jsonl"][:1 + second]
     scripts = [first(paths[0])] + ([focus(paths[1])] if second else [])
-    with capture_app(monkeypatch, scripts, workers=workers) as app:
+    with capture_app(monkeypatch, scripts, workers=workers,
+                     warm_up_frames=warm_up_frames if workers == "process" else None) as app:
         names = labels(app.factory.device_infos())
         out = SimpleNamespace(spy=Spy(monkeypatch, app, paths[0]), first=names[0], second=names[1] if second else None,
                               paths=paths, ids=app.factory.camera_ids,
@@ -491,6 +494,7 @@ def test_t_cert_275_a_and_f_the_product_gives_up_on_the_write(monkeypatch, tmp_p
     prepare = patch_close_dict(monkeypatch, dict(t_close_ms=12.0, restore_ok=True, focus_auto=True)) if case == "f" \
         else None
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((2, 60),)), workers="process",
+                    warm_up_frames=None,
                     prepare=prepare)
     assert result(out, AF) == ("fail", "open-failed")
     took = out.spy.done_at(f"{out.first}:{AF}") - out.spy.begun_at(f"{out.first}:{AF}")
@@ -522,6 +526,7 @@ def test_t_cert_275_a2_the_product_gives_up_on_step_5(monkeypatch, tmp_path):
     30 s: `control:autofocus` `fail` `open-failed`; the status still gives the `controls` of the periodic read, but no
     `"on"`; `camera-not-restored` with its notice, and `camera-focus-off`."""
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((3, 60),)), workers="process",
+                    warm_up_frames=None,
                     second=False)
     assert result(out, AF) == ("pass", None)
     assert result(out, AUTOFOCUS) == ("fail", "open-failed")
@@ -571,7 +576,7 @@ def test_t_cert_272_the_camera_hangs_ends_or_is_removed_at_the_write(monkeypatch
     `camera-focus-off` also with the stale `focus_auto` true; `<model>:gate:no-hang` `fail`. Removal:
     `control:autofocus` `fail` `device-removed`, `camera-wedged`, `camera-focus-off`, `gate:no-hang` `pass`. Each:
     the second model is stopped with no focus set."""
-    script = dict(hang=dict(hang_on_control="focus"), exit=dict(exit_on_control="focus"),
+    script = dict(hang=dict(hang_on_control="focus", hang_s=1.5), exit=dict(exit_on_control="focus"),
                   removal=dict(on_arm="remove"))[case]
     prepare = dict(hang=arm_at(begin_of(AF), hang), exit=None, removal=arm_at(begin_of(AUTOFOCUS), event))[case]
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, **script), workers="process", prepare=prepare)
@@ -606,7 +611,8 @@ def test_t_cert_274_the_camera_hangs_in_step_5_or_stalls_in_step_3(monkeypatch, 
     stalls in step 3 or 4. Hang: `control:autofocus` `fail` `hung`; no `"on"`; `camera-wedged` with its notice, and
     `camera-focus-off`. Stall: `fail` `stalled`; step 5 sends no `"auto"` change and no `"on"`; `camera-not-restored`
     with its notice, and `camera-focus-off`. Both: no later call to that camera; the next model is stopped."""
-    script, action = (dict(hang_on_control="focus"), hang) if case == "hang" else (dict(on_arm="stall"), event)
+    script, action = ((dict(hang_on_control="focus", hang_s=1.5), hang) if case == "hang"
+                      else (dict(on_arm="stall"), event))
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, **script), workers="process",
                     prepare=arm_at(begin_of(AUTOFOCUS), action))
     assert result(out, AF) == ("pass", None)

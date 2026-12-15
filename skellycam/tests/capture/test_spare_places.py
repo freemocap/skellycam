@@ -55,7 +55,7 @@ def gate_snapshot(statuses, first, second):
 def test_t_cap_181_a_camera_never_in_the_group_joins_through_a_spare(monkeypatch, tmp_path):
     """T-CAP-181, 5.2, 11.3: in camera processes, a camera that was never in the group joins it with no reopen of the
     other camera, at the largest gate count, and a take records both."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process", warm_up_frames=20) as app:
         first, second = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(first)]).status_code == 200
@@ -115,7 +115,8 @@ def test_t_cap_184_the_first_camera_waits_at_the_gate_for_a_joining_camera(monke
     """T-CAP-184, 5.2, 11.3: the spare that B takes is the status that A's camera process holds. While B stalls and is
     still in the gate, A takes at most one frame in 0.5 s; after B is `dead` (2 s with no frame), A takes frames
     again."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")], workers="process",
+                     warm_up_frames=20) as app:
         first, second = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(first)]).status_code == 200

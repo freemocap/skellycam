@@ -386,7 +386,7 @@ def test_t_unx_101_the_server_of_the_app_gets_the_folder_of_the_app(monkeypatch,
 def test_t_unx_101_a_camera_process_writes_its_file_and_a_kill_keeps_it(monkeypatch, tmp_path):
     """T-UNX-101 (the reviewer's case): PROCESS workers. The camera process writes the file with the values of before;
     after a kill of that process the file stays."""
-    factory = FakeSourceFactory([FakeScript(controls=AUTO_BEFORE, keeps_controls=True)])
+    factory = FakeSourceFactory([FakeScript(controls=AUTO_BEFORE, keeps_controls=True)], warm_up_frames=20)
     camera_id = factory.camera_ids[0]
     path = file_of(tmp_path, factory, camera_id)
     app = CaptureApp(monkeypatch, factory, workers="process", restore_store=tmp_path)

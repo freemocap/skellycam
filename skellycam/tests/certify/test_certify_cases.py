@@ -274,7 +274,7 @@ def _std_caller(out_path: str) -> None:
         run._private_terms = lambda: ()
         run.PROGRESS_GAP_S = 0.0
 
-        factory = FakeSourceFactory([good()])
+        factory = FakeSourceFactory([good()], warm_up_frames=20)
         folder = Path(out_path).parent
         options = paths(folder)
         options["recording_folder"].mkdir(exist_ok=True)
@@ -476,7 +476,7 @@ class ChildFault(FakeSourceFactory):
     alive after its result; `bad-output` sends a value that is not a result right after the take starts."""
 
     def __init__(self, scripts, fault):
-        super().__init__(scripts)
+        super().__init__(scripts, warm_up_frames=20)
         self.fault = fault
 
     def __setstate__(self, state):

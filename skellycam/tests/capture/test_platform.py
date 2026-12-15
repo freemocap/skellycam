@@ -146,7 +146,7 @@ def test_t_cap_49_idle_cpu_of_the_shared_loop(monkeypatch):
     on the Windows development machine: a camera process with a fake source, paused for 10 s. Process
     CPU under 2 % of one core. Windows counts CPU time in steps of 15.6 ms, so 10 s keeps that step
     under 0.2 %. Real time: about 20 s."""
-    with capture_app(monkeypatch, [FakeScript()], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript()], workers="process", warm_up_frames=20) as app:
         ready_app_steps(app)
         camera_id = app.factory.camera_ids[0]
         asyncio.run(app.group.cameras.orchestrator.pause(await_paused=False))  # the internal pause (Q495)

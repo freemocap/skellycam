@@ -40,7 +40,8 @@ def test_t_unx_70_the_diagnostics_path_with_process_workers(monkeypatch):
     source = product(SOURCE_MODULE)
     from skellycam.core.ipc.pubsub.pubsub_topics import DiagnosticsMessage, RecordingFinishedMessage
 
-    with capture_app(monkeypatch, [FakeScript(diagnostics={"frame_log": FRAME_LOG})], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(diagnostics={"frame_log": FRAME_LOG})], workers="process",
+                     warm_up_frames=20) as app:
         ready_app_steps(app)
         camera_id = app.factory.camera_ids[0]
         app.wait(lambda: diagnostics_of(app, camera_id).get("sha256_29"), "a dict with 30 hashes", timeout=30)
@@ -405,7 +406,7 @@ def test_f4_the_close_dict_reaches_the_main_process(monkeypatch):
     its close reaches the main process: after the close of the group, `CameraGroupManager.diagnostics()` holds
     `restore_ok`, `restore_failed` and `t_close_ms` of each camera."""
     scripts = [FakeScript(controls=(("exposure", True, True, -6),)), FakeScript(controls=(("exposure", True, True, -6),))]
-    with capture_app(monkeypatch, scripts, workers="process") as app:
+    with capture_app(monkeypatch, scripts, workers="process", warm_up_frames=20) as app:
         ready_app_steps(app)
         assert app.client.delete("/skellycam/camera/group/close/all").status_code == 200
         found = app.manager.diagnostics()

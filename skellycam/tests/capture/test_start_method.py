@@ -108,7 +108,7 @@ def test_a_camera_process_starts_after_a_video_decode_in_the_main_process(monkey
     """4.12 (CI run 45214740615): the main process decodes a video with PyAV; then two camera processes start. Each
     is `ready`. With `fork` on Linux each one hung at its start ("no answer from the camera process in 30 s")."""
     decode_a_video_with_pyav(tmp_path)
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process", warm_up_frames=20) as app:
         ready_app_steps(app)
         assert all(app.state(camera_id) == "ready" for camera_id in app.factory.camera_ids)
 

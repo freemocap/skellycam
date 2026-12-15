@@ -172,7 +172,7 @@ def main():
     else:
         scripts = [FakeScript(modes=((640, 480, 30, 1, "MJPG"),), brightness=((-7, 120), (-8, 60)), controls=controls,
                               diagnostics=dict(SOURCE_FACTS)) for _ in range(2)]  # `good()` of test_certify.py
-        factory = Fakes(scripts, source_class=RecordingSource, folder=str(folder))
+        factory = Fakes(scripts, source_class=RecordingSource, folder=str(folder), warm_up_frames=20)
     devices = factory.device_infos()
     label_of = {device.camera_id: label for label, device, _ in catalog.camera_units(devices, catalog.system_backend(), ())}
     first = label_of.get(devices[0].camera_id)

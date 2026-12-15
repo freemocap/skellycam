@@ -35,7 +35,7 @@ def test_t_prv_29_each_ring_reader_close_runs_on_the_event_loop(monkeypatch):
 
     monkeypatch.setattr(FrameRingReader, "close", spy_close)
     scripts = [FakeScript(), FakeScript(on_arm="exit"), FakeScript()]
-    with capture_app(monkeypatch, scripts, workers="process") as app:
+    with capture_app(monkeypatch, scripts, workers="process", warm_up_frames=20) as app:
         app.detect()
         a, b, c = app.factory.camera_ids
         assert app.apply([app.config(cid) for cid in (a, b, c)]).status_code == 200

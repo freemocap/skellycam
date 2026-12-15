@@ -911,7 +911,7 @@ def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
     `SKELLYCAM_WINDOWS_CAPTURE=opencv` does not change the source (the factory gives the fakes); each check of
     the five groups of the level passes (full: also the six of 3.6.1, Q902); no process of the run is left."""
     monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
     before = {p.pid for p in psutil.Process().children(recursive=True)}
     report = product(RUN).run(level, devices=factory.device_infos(), source_factory=factory, **paths(tmp_path))
     assert_valid(report)
@@ -929,7 +929,7 @@ def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
     the checks that did not end are `not-run` `cancelled`; phase G opens the touched camera again in a recheck
     child; no process of the run is left."""
     cancel = threading.Event()
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
 
     def progress(message):
         if (message.get("step") or {}).get("name") == "group:take:finished":
