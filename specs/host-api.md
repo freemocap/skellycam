@@ -257,8 +257,8 @@ each function on the event loop of the server, except `camera_ids_for_labels`. N
   with no virtual camera. `label` is the certify label of the first camera of the model (certify.md 3.1): the label
   that `details.unchecked` of `certify_plan("quick")` gives for the same device list. `camera_ids` holds each
   detected camera of the model. `not_now` is true when the model is in the "Not now" set. `name` and `label` come
-  from the stored product text and the shipped list. The function reads no file and no device: it uses the marks of
-  the last detection or of the last `refresh_checked()`. The order of the devices can change between two
+  from the stored product text and the shipped list. The function reads no device and no record: it uses the marks
+  of the last detection or of the last `refresh_checked()`. The order of the devices can change between two
   detections [NV], so a label can name the other camera of a model; the record is for the model.
 - **`refresh_checked()`.** certify.md 2.5.1 item 7. Call it after each run of certify, before the next turn-on.
 - **`skellycam.certify(..., wedged_out=set())`.** certify.md 2.4. The host passes an empty set and holds each ID

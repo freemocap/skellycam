@@ -481,8 +481,8 @@ detection of Windows marks a camera.
 4. **The refusal.** HTTP 409 with the detail `{"code": "camera-unchecked", "models": [{"device", "product", "name",
    "camera_ids"}], "message"}`. There is one item for each refused model, in the order of the detection. `camera_ids`
    holds the refused cameras of that model in this request. `name` is the name of the model in the shipped list of
-   9.4 (rule 1), else the product text, else the name of the detection. The refusal itself opens no camera and
-   changes no set and no group.
+   9.4 (rule 1), else the product text, else the name of the detection. The refusal opens no camera and changes no
+   group. Only item 5 changes the set, also in a request that gets the refusal.
 5. **"Not now"** [U Q1603]. The request field `unchecked` takes only the value `"not-now"`. Another value gets HTTP
    422. With `"not-now"`, the request field `not_now_models` (`[{"device", "product"}]`) names the models. The gate
    adds each named model that it refuses in this request to the "Not now" set. It does not refuse a model of the
@@ -493,8 +493,8 @@ detection of Windows marks a camera.
    from the record of 2.5 and the evidence file of 11.2. It uses the product text that the detection kept. It reads
    no camera and no device. The gate calls it. A host calls it after each run of certify.
 8. **The read-only check.** `unchecked_refusal(configs, unchecked=None, not_now_models=())` gives the detail of
-   item 4, or `None`, by items 1 to 5 for a request that makes a group. It calls `refresh_checked()`. It changes no
-   set, and it opens no camera.
+   item 4, or `None`, by items 1 to 5. It uses the open group, if there is one. It calls `refresh_checked()`. It
+   changes no set, and it opens no camera.
 9. **Linux and macOS.** The detection does not mark a camera there, so the gate refuses no camera and
    `unchecked_models()` is empty. When the native detection of Linux and macOS marks cameras, the gate works there
    with no other change [NV] (22.2).
