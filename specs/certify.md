@@ -6878,12 +6878,11 @@ inside its functions, because each process imports it, also the spawn child of a
 
 ### 22.5 Build 1: the live view, the lock and the records [P]
 
-1. **Run while the live view is on** [U Q1598]. Build 1 does not close and open the cameras around a check.
+1. **Run while the live view is on** [U Q1598, Q1602]. The app does not close and open the cameras around a check.
    The shared start refuses a check while a hold exists: 409 `pipelines-running`, with the words "the live view. Stop
    it first." The dialog shows the refusal. Run keeps its label and stays enabled. During a recording the hold is
    "a recording". This refusal also protects the cameras: certify sees only a camera group of its own process, and the
-   check runs in a spawn child. When the camera-safety functions exist, a later lane changes this to the automatic
-   close, check and reopen [U Q1558, Q1598]. Then the refusal stays only for a recording.
+   check runs in a spawn child. The refusal stays: the person stops the live view and then runs the check (Q1602).
 2. **The lock** [U Q1597]. The user decided: "no, lock on an unseen platform as well". `lock_on_new_platform` is
    `True`. On a platform with no record and no reviewed row, the dialog is required and the rest of the app is
    `inert`. A Connect gets 409 `start-check-required`. A Detect is admitted. A start check that ends other than by a
@@ -6948,8 +6947,8 @@ Each item is word for word. An item that names another source came from that sou
   `group:take-300:*`. The code is behind the spec; 2.4 does not mark it not built (2026-12-08). This list marks it.
 - After 2.0.0 pre: the native control tests of `full` (5.4).
 - The certify screens of the SkellyCam app (22.6): the pop-up, the gate of an unchecked camera and "Not now"; a
-  `cameras` field of the shared start route; the close, the check and the reopen of the cameras around a check
-  [U Q1558]; the marks of the detection on Linux and macOS (`mark_devices` runs only on Windows).
+  `cameras` field of the shared start route; the marks of the detection on Linux and macOS (`mark_devices` runs only
+  on Windows).
 
 ### 23.2 Not verified
 

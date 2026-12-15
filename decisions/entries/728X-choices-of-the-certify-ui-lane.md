@@ -1,7 +1,7 @@
 # 728X — Choices of the certify UI lane
 
 **Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor). Items 1, 2, 3
-and 14 hold decisions of the user (Q1597, Q1598, Q1599, Q1600). The other items, and the lock condition of item 1,
+and 14 hold decisions of the user (Q1597, Q1598, Q1599, Q1600, Q1602). The other items, and the lock condition of item 1,
 are choices of the agent.
 
 ## Decision
@@ -14,9 +14,9 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
    `lock_on_new_platform` is `True`, with the default `gated_kinds`. The lock condition (proposed): the app does not
    lock when a Detect of this server found no camera. Before the first Detect and while a Detect runs, the condition
    is true.
-2. **Refuse Run while the live view is on** [U Q1598]. Build 1 has no close, check and reopen. The shared
-   start refuses with 409 `pipelines-running` and the words "the live view. Stop it first." Run keeps its label and
-   stays enabled. This changes to the automatic close, check and reopen when the camera-safety functions exist.
+2. **Refuse Run while the live view is on** [U Q1598, Q1602]. The app does not close and open the cameras around a
+   check. The shared start refuses with 409 `pipelines-running` and the words "the live view. Stop it first." Run
+   keeps its label and stays enabled. The refusal stays: the person stops the live view and then runs the check.
 3. **No pop-up of SkellyCam** [U Q1599]. The user decided: "no, wait for freemocap to build the pop-up". The pop-up
    and the gate come in Build 2, after the shared pop-up is in the folder of FreeMoCap.
 4. **The default `gated_kinds`.** A Connect gets 409 "still starting" until the first good status read of the copy,
@@ -48,8 +48,9 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
 - Item 1: the user decided the lock (Q1597). The condition: the copy reads it only at a status read, each 5 s. A
   condition that waited for a found camera would admit a Connect in the seconds after the first Detect. A system with
   no camera has nothing to check, so it does not lock after its first Detect.
-- Item 2: the user decided it (Q1598). Certify sees only a camera group of its own process, and the check runs in a spawn child. Without the
-  refusal the child opens cameras that the server has open.
+- Item 2: the user decided it (Q1598). The user decided that the refusal stays, as in freemocap (Q1602). Certify
+  sees only a camera group of its own process, and the check runs in a spawn child. Without the refusal the child
+  opens cameras that the server has open.
 - Item 3: the user decided it (Q1599). A pop-up of SkellyCam now would be a second original of a shared screen.
 - Item 4: the admission of the copy refuses a gated kind while `start_required` is true, and `start_required` is true
   until the first good status read.
