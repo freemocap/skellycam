@@ -12,6 +12,7 @@ logs that one time for each file, and never raises for the file.
 import json
 import logging
 import platform
+import re
 import struct
 from pathlib import Path
 
@@ -20,6 +21,8 @@ logger = logging.getLogger(__name__)
 CHECKS_FILE = "camera_checks.json"
 EVIDENCE_PATH = Path(__file__).resolve().parents[1] / "camera_evidence.json"
 _logged: set[str] = set()
+_ARCH = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}
+_PLATFORM = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}-[a-z0-9][a-z0-9._]{0,31}-(x86_64|arm64)")  # report-format 3.10
 
 
 def _read(path: Path, list_key: str, check) -> list:
@@ -61,9 +64,17 @@ def _newest(rows: list[dict], device: str, backend: str, os_key: str, abi: str, 
     return found
 
 
-def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *, product: str | None = None) -> bool:
-    """A `quick` or `full` row of the model on this backend, OS key and ABI (certify.md 2.5)."""
-    return _newest(rows, device, backend, os_key, abi, product=product) is not None
+def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *, platform: str | None,
+            product: str | None = None) -> bool:
+    """A `quick` or `full` row of the model on this backend, ABI and platform (certify.md 2.5 [U Q1566], ADR-99EA).
+    `platform` None: this system has no platform key. A row with no `platform` counts when the text of its OS key
+    before the first space is that of `os_key`."""
+    main = os_key.split(" ")[0]
+    return any((row.get("device"), row.get("product"), row.get("backend"), row.get("abi"))
+               == (device, product, backend, abi)
+               and (row["platform"] == platform if row.get("platform") is not None
+                    else isinstance(row.get("os_key"), str) and row["os_key"].split(" ")[0] == main)
+               for row in rows)
 
 
 def local_pass(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *,
@@ -110,24 +121,46 @@ def current_os_key() -> str:
     return ".".join(platform.release().split(".")[:2])
 
 
+def current_platform() -> str | None:
+    """certify.md 2.5, ADR-99EA: the OS key of the certify contract (report-format 3.10, `host.os.key`),
+    `<id>-<version>-<arch>`, for example `windows-11-x86_64`. None (the whole key null, 3.10) when a part cannot be
+    read: no `ID` in `/etc/os-release`, a Windows build that is not a number, a processor type outside 3.10. It never
+    raises."""
+    try:
+        arch = _ARCH.get(platform.machine().lower())
+        system = platform.system()
+        if system == "Windows":
+            name, version = "windows", "11" if int(platform.version().split(".")[2]) >= 22000 else "10"
+        elif system == "Darwin":
+            name, version = "macos", platform.mac_ver()[0].split(".")[0]
+        else:
+            release = platform.freedesktop_os_release()
+            name, version = release["ID"], release.get("VERSION_ID", "rolling").replace("-", "_")
+    except Exception:  # 3.10: a part that cannot be read makes the key null; a caller never gets an error
+        return None
+    key = f"{name}-{version}-{arch}".lower()
+    return key if arch is not None and _PLATFORM.fullmatch(key) else None
+
+
 def current_abi() -> str:
     """certify.md 11.2: `lp64` for a 64-bit process, `ilp32` for a 32-bit one."""
     return "lp64" if struct.calcsize("P") == 8 else "ilp32"
 
 
 def mark_devices(devices: list, *, checks_path: Path | None = None, evidence_path: Path = EVIDENCE_PATH,
-                 os_key: str | None = None, abi: str | None = None, product=None) -> list:
+                 os_key: str | None = None, abi: str | None = None, platform: str | None = None,
+                 product=None) -> list:
     """Set `evidence` and `checked` of each detected camera with a backend and USB ids (unix-capture.md 4.2
     item 8). Returns the same list. `product(device)` gives the product text of the model (certify.md 3.1,
     skellyspecs ADR-ABF7); the caller gives it, because this module reads only files. With no `product`, each model
     has the product `null`."""
     rows, cameras = read_rows(checks_path), read_evidence(evidence_path)
-    os_key, abi = os_key or current_os_key(), abi or current_abi()
+    os_key, abi, platform = os_key or current_os_key(), abi or current_abi(), platform or current_platform()
     for device in devices:
         if device.backend is None or device.vendor_id is None or device.product_id is None:
             continue
         key = (f"{device.vendor_id:04x}:{device.product_id:04x}", device.backend, os_key, abi)
         text = product(device) if product is not None else None
         device.evidence = evidence_state(cameras, *key, product=text)
-        device.checked = checked(rows, *key, product=text)
+        device.checked = checked(rows, *key, platform=platform, product=text)
     return devices

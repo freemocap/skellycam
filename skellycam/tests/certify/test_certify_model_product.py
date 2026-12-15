@@ -136,8 +136,8 @@ def test_t_cert_303_the_record_and_the_evidence_by_product_text(catalog, tmp_pat
                skellycam="2.0.0", date="2026-11-21")
     path.write_text(json.dumps({"format": 1, "rows": [old]}), encoding="utf-8")
     rows = checks.read_rows(path)
-    assert checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI)
-    assert not checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, product="HD Webcam")
+    assert checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform=None)
+    assert not checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform=None, product="HD Webcam")
     for text, item in (("HD Webcam", "pass"), ("Laptop Camera", "fail"), ("HD Webcam", "fail")):
         catalog.write_record(path, [catalog.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", item, "2.0.0",
                                                        "2026-12-14", None, {}, product=text)])
@@ -146,9 +146,9 @@ def test_t_cert_303_the_record_and_the_evidence_by_product_text(catalog, tmp_pat
                                                              ("HD Webcam", "fail")]
     assert "product" not in catalog.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", "pass", "2.0.0",
                                                "2026-12-14", None, {})
-    assert all(checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, product=t)
+    assert all(checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform=None, product=t)
                for t in (None, "HD Webcam", "Laptop Camera"))
-    assert not checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, product="Other Camera")
+    assert not checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform=None, product="Other Camera")
 
     evidence = [{"device": "1234:5678", "product": "HD Webcam", "backend": "v4l2", "os_key": OS_KEY, "abi": ABI,
                  "state": "verified"},

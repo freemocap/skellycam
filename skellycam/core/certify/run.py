@@ -119,6 +119,7 @@ class _Context:
     def __init__(self, level, devices, cameras, backend, checks_path, evidence_path, os_key, abi, private_terms):
         self.level, self.backend = level, backend
         self.os_key, self.abi = os_key or camera_checks.current_os_key(), abi or camera_checks.current_abi()
+        self.platform = camera_checks.current_platform()  # 2.5 [ADR-99EA]: only for `checked`
         terms = _private_terms() if private_terms is None else private_terms
         rows, evidence = camera_checks.read_rows(checks_path), camera_checks.read_evidence(evidence_path)
         self.cameras, self.models = [], {}
@@ -132,7 +133,7 @@ class _Context:
                         evidence=camera_checks.evidence_state(evidence, key, backend, self.os_key, self.abi,
                                                               product=product) if key else "unknown",
                         checked=camera_checks.checked(rows, record_key, backend, self.os_key, self.abi,
-                                                      product=product),
+                                                      platform=self.platform, product=product),
                         base=catalog.base_mode(device))
             self.cameras.append(info)
             self.models.setdefault(model, dict(module=name, device=key, product=product, record_key=record_key,
@@ -1318,7 +1319,7 @@ def _host() -> dict:
     machine = platform.machine().lower()
     arch = {"amd64": "x86_64", "x86_64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}.get(machine, machine or None)
     os_info = dict(name=name, release=platform.release() or None, version=platform.version() or None, build=None,
-                   label=None, arch=arch)
+                   label=None, arch=arch, key=camera_checks.current_platform())  # C 3.10
     cpu = platform.processor() or None
     if system == "Windows":
         with contextlib.suppress(Exception):
@@ -1714,7 +1715,8 @@ def _write_record(rows, context, level, summary, checks_path):
         controls = {"exposure": {path: result}} if path not in (None, "none") and result else {}
         for record_key in dict.fromkeys(c["record_key"] for c in units):  # 2.5: one row for each raw name with no USB id
             out.append(catalog.record_row(record_key, context.backend, context.os_key, context.abi, level,
-                                          item["result"], _version(), date, gate, controls, product=m["product"]))
+                                          item["result"], _version(), date, gate, controls, product=m["product"],
+                                          platform=context.platform))
     if out:
         catalog.write_record(checks_path, out)
 

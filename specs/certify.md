@@ -347,8 +347,11 @@ This spec owns the local record. The details [A]:
   `turn_on` `not-run` keeps the judged `turn_on` and `turn_on_utc` of the row that it replaces (11.3).
 - **The platform of a row** [P] ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
   Each new row also has `platform`: the OS key of the certify contract (`host.os.key`, report-format 3.10), for
-  example `windows-11-x86_64`, `macos-15-arm64` or `ubuntu-24.04-x86_64`. When the contract gives `null` for this
-  system, the row has no `platform`. A model counts as checked when a row of its model, backend and ABI has the
+  example `windows-11-x86_64`, `macos-15-arm64` or `ubuntu-24.04-x86_64`. The processor type is
+  `platform.machine()`, as in the writer of skellytracker: on Windows, CPython 3.13 reads the processor of the system
+  (WMI), so an x64 Python on Windows on Arm gives `arm64` [NV]; on macOS a Python under Rosetta 2 gives `x86_64` [NV].
+  When the contract gives `null` for this system (for example a 32-bit Arm Linux), the row has no `platform`, and the
+  rule of a row with no `platform` below applies [P]. A model counts as checked when a row of its model, backend and ABI has the
   `platform` of this system; the `os_key` of that row can differ. A row with no `platform`, for example each row from
   before this rule, counts when the text of its `os_key` before the first space is that of the OS key of this system:
   the release on Windows (`11` of `11 26H2`), the major version on macOS and the kernel version on Linux. So no model
@@ -6462,6 +6465,11 @@ section 14.
    (open work). The close path of `CameraGroup` belongs to another lane today; the code waits for it.
 4. **The reason texts** (built). A host reads the text for the person of each reason code from the file
    `REASON_CODES.md` of the package folder, with no import of skellycam (3.8 item 3) [P].
+5. **`platform_key() -> str | None`** (built,
+   [ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)). The platform key of
+   2.5 (`host.os.key`, report-format 3.10) of this system, or `None`. The record of checked models and `host.os.key`
+   of the report use it, so freemocap can key its start check with the same value. It reads no file but
+   `/etc/os-release` on Linux, and it opens no camera.
 
 ### 20.7 The light data for `DARK_LUMA` [Q773, Q774]
 

@@ -51,7 +51,7 @@ def test_t_unx_62_the_reader_of_the_record(tmp_path):
     assert checks.control_routes(read, **KEY) == {"exposure": {"v4l2": "works"}, "gain": {"v4l2": "unproven"},
                                                   "focus": {"v4l2": "no"}}
     assert checks.control_routes(read, **{**KEY, "device": "1532:0e05"}) == {}
-    assert checks.checked(read, **{**KEY, "device": "1532:0e05"}) and not checks.checked(read, **{**KEY, "os_key": "7.1"})
+    assert checks.checked(read, **{**KEY, "device": "1532:0e05"}, platform=None) and not checks.checked(read, **{**KEY, "os_key": "7.1"}, platform=None)
     assert path.read_bytes() == before
 
 

@@ -259,9 +259,9 @@ def test_t_cert_41_the_record_rule_and_a_damaged_file(tmp_path):
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["format"] == 1 and len(data["rows"]) == 3
     assert [r["item"] for r in data["rows"] if r["device"] == "feed:0001"] == ["fail"]
-    assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", OS_KEY, ABI)
+    assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", OS_KEY, ABI, platform=None)
     # 2.5 [U Q1566]: a new Windows feature version keeps the model checked
-    assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", "11 27H2", ABI)
+    assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", "11 27H2", ABI, platform=None)
     text = path.read_text(encoding="utf-8")
     assert "camera_id" not in text and "serial" not in text and "\\" not in text
 
@@ -308,6 +308,7 @@ def test_t_cert_41_a_model_is_unchecked_again_only_on_a_new_platform():
     ("Windows", dict(version="10.0.22000", machine="ARM64"), "windows-11-arm64"),
     ("Windows", dict(version="10.0.19045", machine="x64"), "windows-10-x86_64"),
     ("Windows", dict(version="", machine="AMD64"), None),
+    ("Windows", dict(version="10.0.abc", machine="AMD64"), None),
     ("Darwin", dict(mac_ver=("15.2", ("", "", ""), "arm64"), machine="arm64"), "macos-15-arm64"),
     ("Darwin", dict(mac_ver=("", ("", "", ""), ""), machine="x86_64"), None),
     ("Linux", dict(os_release={"ID": "ubuntu", "VERSION_ID": "24.04"}, machine="x86_64"), "ubuntu-24.04-x86_64"),
@@ -317,30 +318,34 @@ def test_t_cert_41_a_model_is_unchecked_again_only_on_a_new_platform():
     ("Linux", dict(os_release={"ID": "ubuntu", "VERSION_ID": "24.04"}, machine="riscv64"), None),
     ("Linux", dict(os_release=OSError("no /etc/os-release"), machine="x86_64"), None),
     ("Linux", dict(os_release={"ID": "no space allowed", "VERSION_ID": "1"}, machine="x86_64"), None),
-], ids=["w11", "w11-arm", "w10", "no-build", "macos", "no-macos-version", "ubuntu", "fedora-arm", "rolling", "dash",
-        "riscv", "no-os-release", "bad-id"])
+    ("Linux", dict(os_release={"VERSION_ID": "24.04"}, machine="x86_64"), None),
+    ("Linux", dict(os_release={"ID": "ubuntu", "VERSION_ID": "24.04"}, machine=RuntimeError("no machine")), None),
+], ids=["w11", "w11-arm", "w10", "no-build", "build-not-a-number", "macos", "no-macos-version", "ubuntu", "fedora-arm",
+        "rolling", "dash", "riscv", "no-os-release", "bad-id", "no-id", "machine-raises"])
 def test_t_cert_41_the_platform_key(monkeypatch, system, values, expected):
     """T-CERT-41, 2.5, ADR-99EA: the platform is the OS key of the contract (report-format 3.10): `<id>-<version>-<arch>`;
     Windows `11` from build 22000; macOS the major version; Linux `ID` and `VERSION_ID` (`-` to `_`, `rolling` with
-    none); `x86_64` or `arm64`, else no key; a part that cannot be read gives no key."""
+    none); `x86_64` or `arm64`, else no key; a part that cannot be read gives no key, and the call never raises."""
     from types import SimpleNamespace
 
     checks = product("skellycam.core.camera.capture.camera_checks")
 
-    def os_release():
-        if isinstance(values.get("os_release"), Exception):
-            raise values["os_release"]
-        return values.get("os_release", {})
+    def part(name, default):
+        if isinstance(values.get(name), Exception):
+            raise values[name]
+        return values.get(name, default)
 
     monkeypatch.setattr(checks, "platform", SimpleNamespace(
-        system=lambda: system, version=lambda: values.get("version", ""), machine=lambda: values["machine"],
-        mac_ver=lambda: values.get("mac_ver", ("", ("", "", ""), "")), freedesktop_os_release=os_release))
+        system=lambda: system, version=lambda: values.get("version", ""), machine=lambda: part("machine", ""),
+        mac_ver=lambda: values.get("mac_ver", ("", ("", "", ""), "")),
+        freedesktop_os_release=lambda: part("os_release", {})))
     assert checks.current_platform() == expected
+    assert product("skellycam").platform_key() == expected  # 20.6 item 5: the public name of the same function
 
 
 def test_t_cert_41_the_platform_of_this_system_and_the_report():
-    """2.5, ADR-99EA item 9: the key of this system has the form of the contract or is null, and the report gives it
-    in `host.os.key`."""
+    """2.5, 20.6 item 5, ADR-99EA items 9 and 10: the key of this system has the form of the contract or is null; the
+    report gives it in `host.os.key`, and `skellycam.platform_key()` gives it to freemocap."""
     import re
 
     checks = product("skellycam.core.camera.capture.camera_checks")
@@ -349,6 +354,7 @@ def test_t_cert_41_the_platform_of_this_system_and_the_report():
     if sys.platform == "win32":
         assert key in ("windows-10-x86_64", "windows-11-x86_64", "windows-10-arm64", "windows-11-arm64"), key
     assert product(RUN)._host()["os"]["key"] == key
+    assert product("skellycam").platform_key() == key  # 20.6 item 5: the call of freemocap
 
 
 def test_t_cert_41_the_plan_after_an_update_and_on_a_new_platform(monkeypatch, tmp_path):
