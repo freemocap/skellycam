@@ -1184,7 +1184,9 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   The unselect counts the camera as `failed` or `dead` at its unselect (the exception above) also when, after the
   join of its process, its failure blocks (11.3) or its process still runs. It stores `dead` then. "Apply again"
   never starts a second camera process while the old process of that camera still runs after its kill: the camera
-  becomes `failed` with the code `not-killed` and stage `close`, and the close of the group reports the old process
+  becomes `failed` with the code `not-killed` and stage `close`, and the close of the group reports the old process.
+  The old process is then no longer the process of the camera. Each later "apply again" of that camera is refused in
+  the same way while the old process runs
   ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed).
 - An apply to a group whose close raised (`close_failed`, [`host-api.md`](host-api.md) 6a) is refused with 409 and
   the text "The close of the cameras failed: close the cameras again". A close that then succeeds removes the group.
@@ -1615,6 +1617,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
     in `LEFT_OUT_REASONS` (`failure_codes.py`). The four codes of `WEDGE_CODES` are in `LEFT_OUT_REASONS`.
   - The close of the cameras writes the memory at its end, after the joins, also when a step of the close raises.
     Thus a failure that a camera gets in its own close (a removed device, a hang in the restore) is in the memory.
+    This is also true for a failure that does not block, for example a restore error: a reopen with the carry then
+    keeps that camera failed until a retry names it.
     The close copies each `failed` or `dead` camera of the group and each unselected camera that `removed_failed`
     holds. It does not replace an entry that blocks.
   - The failure of a status for the memory is its first failure when it blocks; else a later failure that blocks
