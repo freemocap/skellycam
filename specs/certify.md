@@ -6171,7 +6171,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-339 | 3 OS, no camera [P, 22.2]. A stand-in camera group manager: a hung camera, a `closed_failures` entry with the code `stalled`, a camera of an open group `failed` with `device-removed`, a camera `failed` with a code that is not in `WEDGE_CODES`. | `hung_cameras` gives the hung camera. `wedged_cameras` gives the first two with their name and code, and not the third. |
 | T-CERT-340 | 3 OS, no camera [P, 22.3 item 4]. `holds()` with an open group, a group that records, a Detect that holds the lock, and claims. | `cameras` for the open group, `recording` for the other, `detect`, and each claim one time. |
 | T-CERT-341 | 3 OS, no camera [P, 22.2 `jobs`]. The quick job with a stand-in of `skellycam.certify` that returns a report. | The stand-in gets `recording_folder` `<data folder>/certify`. The report is in the hand-in list. The start check record has the platform of this system. |
-| T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager: plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message holds "the live view". |
+| T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager: plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message ends with ": the live view (press Close all cameras to turn it off). Stop it first." The hold texts of `hold_text` are "the live view (press Close all cameras to turn it off)" and "a recording (press Stop Recording first)". |
 | T-CERT-343 | 3 OS, no camera [P, 22.3 item 2]. The SkellyCam app while a check runs, after a good status read: an apply, a record start and a Detect. | Each gets 409 `quick-check-running`. `camera_router.dependencies` is empty. |
 | T-CERT-344 | 3 OS, no camera [P, 22.3 item 6]. `app_state` before the first refresh, after a start, and with no check manager. | `certification` is `null`, then the state with the run, then `null`. |
 | T-CERT-345 | 3 OS, no camera [P, 22.3 item 7]. `/shutdown` and the lifespan end with a check that runs; an apply while `end_check()` waits. | `end_check()` comes before the camera close and before the kill flag. The apply gets 409 `quick-check-running`. |
@@ -6847,7 +6847,9 @@ inside its functions, because each process imports it, also the spawn child of a
    record start and a Detect get 409 `quick-check-running` while a check runs. The dependency is on the mount of the
    SkellyCam app only. `camera_router` itself has no dependency, so the mount of freemocap does not change.
 3. `skellycam/api/certify_checks.py` holds the check manager of the server, a subclass of the `CheckManager` of the
-   copy. It changes only the hold texts: an open group is "the live view", a group that records is "a recording".
+   copy. It changes only the hold texts [U Q1607]: an open group is "the live view (press Close all cameras to turn
+   it off)", a group that records is "a recording (press Stop Recording first)". They name the labels of the
+   SkellyCam UI, so the person knows how to clear the hold.
 4. `holds()` gives one hold for each open group (`cameras`, or `recording` during a take), the hold `detect` while
    a Detect runs, and each claim of the check manager that is not listed yet.
 5. The lifespan makes the check manager only when the app has a worker registry. It starts the outbox retry of the
@@ -6879,10 +6881,10 @@ inside its functions, because each process imports it, also the spawn child of a
 ### 22.5 Build 1: the live view, the lock and the records [P]
 
 1. **Run while the live view is on** [U Q1598, Q1602]. The app does not close and open the cameras around a check.
-   The shared start refuses a check while a hold exists: 409 `pipelines-running`, with the words "the live view. Stop
-   it first." The dialog shows the refusal. Run keeps its label and stays enabled. During a recording the hold is
-   "a recording". This refusal also protects the cameras: certify sees only a camera group of its own process, and the
-   check runs in a spawn child. The refusal stays: the person stops the live view and then runs the check (Q1602).
+   The shared start refuses a check while a hold exists: 409 `pipelines-running`, with the words "the live view
+   (press Close all cameras to turn it off). Stop it first." The dialog shows the refusal. Run keeps its label and
+   stays enabled. During a recording the hold is "a recording (press Stop Recording first)". This refusal also
+   protects the cameras: certify sees only a camera group of its own process, and the check runs in a spawn child. The refusal stays: the person stops the live view and then runs the check (Q1602).
 2. **The lock** [U Q1597]. The user decided: "no, lock on an unseen platform as well". `lock_on_new_platform` is
    `True`. On a platform with no record and no reviewed row, the dialog is required and the rest of the app is
    `inert`. A Connect gets 409 `start-check-required`. A Detect is admitted. A start check that ends other than by a

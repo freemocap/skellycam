@@ -1,8 +1,8 @@
 # 728X — Choices of the certify UI lane
 
-**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor). Items 1, 2, 3
-and 14 hold decisions of the user (Q1597, Q1598, Q1599, Q1600, Q1602). The other items, and the lock condition of item 1,
-are choices of the agent.
+**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-ui`; the design review of the supervisor). Items 1, 2, 3,
+8 and 14 hold decisions of the user (Q1597, Q1598, Q1599, Q1600, Q1602, Q1607). The other items, and the lock
+condition of item 1, are choices of the agent.
 
 ## Decision
 
@@ -15,8 +15,9 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
    lock when a Detect of this server found no camera. Before the first Detect and while a Detect runs, the condition
    is true.
 2. **Refuse Run while the live view is on** [U Q1598, Q1602]. The app does not close and open the cameras around a
-   check. The shared start refuses with 409 `pipelines-running` and the words "the live view. Stop it first." Run
-   keeps its label and stays enabled. The refusal stays: the person stops the live view and then runs the check.
+   check. The shared start refuses with 409 `pipelines-running` and the words "the live view (press Close all cameras
+   to turn it off). Stop it first." Run keeps its label and stays enabled. The refusal stays: the person stops the
+   live view and then runs the check.
 3. **No pop-up of SkellyCam** [U Q1599]. The user decided: "no, wait for freemocap to build the pop-up". The pop-up
    and the gate come in Build 2, after the shared pop-up is in the folder of FreeMoCap.
 4. **The default `gated_kinds`.** A Connect gets 409 "still starting" until the first good status read of the copy,
@@ -27,7 +28,8 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
    then calls `shutdown()`. It runs before the camera close and before the kill flag. It never raises: it logs an
    error of each step. A read of the `certification` field that raises gives `null` and one log line.
 7. **The hold `detect`** while a Detect holds the lock of the camera group manager.
-8. **The hold texts** "the live view" and "a recording".
+8. **The hold texts** [U Q1607] "the live view (press Close all cameras to turn it off)" and "a recording (press
+   Stop Recording first)". They name the labels of the SkellyCam UI, as freemocap names its Close button.
 9. **The certify parts start only when the app has a worker registry**, so a lifespan test with no registry does not
    change.
 10. **`has_checks` is always true.** A plan enumerates the cameras in a child, and the copy reads `has_checks` each 5 s.
@@ -54,6 +56,7 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
 - Item 3: the user decided it (Q1599). A pop-up of SkellyCam now would be a second original of a shared screen.
 - Item 4: the admission of the copy refuses a gated kind while `start_required` is true, and `start_required` is true
   until the first good status read.
+- Item 8: the user decided it (Q1607). The person reads how to clear the hold in the refusal.
 - Items 5 to 10: camera safety at a stop, and no stop of the camera app for a fault of the certify status. The
   review of the build found that an error of `shutdown()` skipped the ordered camera close (item 6).
 - Items 11 to 14: the same values as freemocap, where SkellyCam has no reason to differ. The user decided item 14
