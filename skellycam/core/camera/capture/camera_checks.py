@@ -148,21 +148,27 @@ def current_abi() -> str:
     return "lp64" if struct.calcsize("P") == 8 else "ilp32"
 
 
+def markable(device) -> bool:
+    """unix-capture.md 4.2 item 8: only a camera with a backend and USB ids gets `evidence` and `checked`."""
+    return device.backend is not None and device.vendor_id is not None and device.product_id is not None
+
+
 def mark_devices(devices: list, *, checks_path: Path | None = None, evidence_path: Path = EVIDENCE_PATH,
                  os_key: str | None = None, abi: str | None = None, platform_key: str | None = None,
                  product=None) -> list:
     """Set `evidence` and `checked` of each detected camera with a backend and USB ids (unix-capture.md 4.2
     item 8). Returns the same list. `product(device)` gives the product text of the model (certify.md 3.1,
     skellyspecs ADR-ABF7); the caller gives it, because this module reads only files. With no `product`, each model
-    has the product `null`."""
+    has the product `null`. The device keeps the text, so that a later mark reads no device (certify.md 2.5.1
+    item 7)."""
     rows, cameras = read_rows(checks_path), read_evidence(evidence_path)
     os_key, abi = os_key or current_os_key(), abi or current_abi()
     platform_key = platform_key or current_platform()
     for device in devices:
-        if device.backend is None or device.vendor_id is None or device.product_id is None:
+        if not markable(device):
             continue
         key = (f"{device.vendor_id:04x}:{device.product_id:04x}", device.backend, os_key, abi)
-        text = product(device) if product is not None else None
+        text = device.product = product(device) if product is not None else None
         device.evidence = evidence_state(cameras, *key, product=text)
         device.checked = checked(rows, *key, platform_key=platform_key, product=text)
     return devices

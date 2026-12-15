@@ -24,11 +24,13 @@ from skellycam.core.camera.capture.modes import (
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
+from skellycam.core.camera.capture.camera_checks import mark_devices, markable
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
 from skellycam.core.camera_group.camera_group import CLOSING, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
+from skellycam.core.certify import catalog
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
@@ -44,6 +46,8 @@ from skellycam.core.take_recorder import TakeSummary  # noqa: TC001 — beartype
 logger = logging.getLogger(__name__)
 CLOSED_DURING_REQUEST = "The cameras were closed while the request ran. Send the request again."
 CLOSING_REFUSED = "The cameras close: no recording starts"  # recorder.md 9.1 item 7
+NOT_NOW = "not-now"  # certify.md 2.5.1 item 5 [U Q1603]: the one value of the request field `unchecked`
+UNCHECKED_TEXT = "Certify did not check these camera models on this computer: {}. Check them, or select Not now."
 
 
 @dataclass
@@ -77,6 +81,10 @@ class CameraGroupManager:
     # never assign a new set (T-CAP-268)
     released_camera_ids: set = field(default_factory=set)  # 7.6 item 18: a hung camera that was unplugged; still held
     opening_camera_ids: set = field(default_factory=set)  # 7.6 item 17 [31CX 6]: the cameras that an apply opens now
+    # certify.md 2.5.1 [U Q1603, Q1615]: the gate of an unchecked model. A host sets it only when its screen shows the
+    # pop-up; the certify session child keeps False
+    ask_unchecked: bool = False
+    not_now_models: set = field(default_factory=set)  # 2.5.1 item 6: (USB id, product text); a restart empties it
 
     @property
     def log_capture_times(self) -> bool:
@@ -112,6 +120,7 @@ class CameraGroupManager:
 
     async def create_and_start_camera_group(self, camera_configs: CameraConfigs) -> CameraGroup:
         """Create a camera group with the provided configuration settings."""
+        self._gate(camera_configs, None, None, ())  # certify.md 2.5.1 item 2
         camera_group, _ = await self._create_and_start(camera_configs)
         camera_group.request_runs = False
         return camera_group
@@ -175,14 +184,17 @@ class CameraGroupManager:
         )
         return camera_group, failures
 
-    async def create_or_update_camera_group(self, camera_configs: CameraConfigs,
-                                            retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
+    async def create_or_update_camera_group(self, camera_configs: CameraConfigs, retry=(), carry: bool = False,
+                                            unchecked: str | None = None,
+                                            not_now_models=()) -> tuple[CameraGroup, dict, list]:
         """One change of the cameras at a time (camera-requests.md 2.4a item 7) [ADR-1T0S]: the request sets
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
-        `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3)."""
+        `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3).
+        `unchecked`, `not_now_models`: "Not now" of the gate (certify.md 2.5.1 item 5)."""
         flagged, opening = [], set()
         try:
-            return await self._create_or_update(camera_configs, flagged, opening, retry, carry)
+            return await self._create_or_update(camera_configs, flagged, opening, retry, carry, unchecked,
+                                                not_now_models)
         finally:
             self.opening_camera_ids -= opening
             for camera_group in flagged:
@@ -192,7 +204,8 @@ class CameraGroupManager:
                     camera_group.request_runs = False
 
     async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list, opening: set,
-                                retry=(), carry: bool = False) -> tuple[CameraGroup, dict, list]:
+                                retry=(), carry: bool = False, unchecked: str | None = None,
+                                not_now_models=()) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
 
         Return the group, the failure object of each camera that failed (8.4) and the warnings (11.3).
@@ -235,9 +248,9 @@ class CameraGroupManager:
             self.opening_camera_ids |= opening
         if self.closes != closes:  # a close came during the wait or the detection: it ends this change (2.4a item 7)
             raise RequestRefused(409, CLOSED_DURING_REQUEST)
-        hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160] [K9S3 5]: never opened
-                     text=f"Camera {camera_id} stopped responding when its modes were read: it stays closed. Unplug it "
-                          f"and plug it in again, or restart SkellyCam.")
+        hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160, Q1617]: never opened
+                     text=f"Camera {camera_id} stopped responding: it stays closed. Unplug it and plug it in again, or "
+                          f"restart the app.")
                 for camera_id, config in camera_configs.items()
                 if config.use_this_camera and camera_id in self.hung_camera_ids]
         camera_configs = {camera_id: config for camera_id, config in camera_configs.items()
@@ -245,6 +258,7 @@ class CameraGroupManager:
         if camera_group is not None:
             camera_group.adopt_search_results()
         warnings, rates_known = self._check_request(camera_configs, camera_group)
+        self._gate(camera_configs, camera_group, unchecked, not_now_models)  # certify.md 2.5.1 item 2: before any open
         # 7.6 item 18: an attempt to open a released camera is the act of the user that reads it
         self.released_camera_ids -= {camera_id for camera_id, config in camera_configs.items() if config.use_this_camera}
         before, counts = {}, {}  # camera-requests.md 2.4a [ADR-1T0S]: for the fall back to 30 fps
@@ -328,6 +342,92 @@ class CameraGroupManager:
                 warnings.append(dict(kind="mixed_rate", camera_ids=sorted(rates), text=text))
                 logger.warning(text)
         return camera_group, failures, warnings
+
+    def refresh_checked(self) -> None:
+        """certify.md 2.5.1 item 7 [U Q1603]: mark each stored detected camera again from the record and the evidence
+        file, with the product text that its detection kept. It reads no camera and no device."""
+        mark_devices(list(self.detected_cameras.values()), product=lambda device: device.product)
+
+    def unchecked_refusal(self, camera_configs: CameraConfigs, unchecked: str | None = None,
+                          not_now_models=()) -> dict | None:
+        """certify.md 2.5.1 item 8: the detail of the 409 of the gate for these configs and the open group, or None.
+        It keeps no model and opens no camera."""
+        group = next(iter(self.camera_groups.values()), None)
+        return self._refused(camera_configs, group, unchecked, not_now_models)[0]
+
+    def _gate(self, camera_configs: CameraConfigs, camera_group: CameraGroup | None, unchecked: str | None,
+              not_now_models) -> None:
+        """certify.md 2.5.1 items 3 to 6: keep the models that "Not now" admits, then refuse each other one."""
+        detail, admitted = self._refused(camera_configs, camera_group, unchecked, not_now_models)
+        self.not_now_models |= admitted
+        if detail is not None:
+            raise RequestRefused(409, detail)
+
+    def _refused(self, camera_configs: CameraConfigs, camera_group: CameraGroup | None, unchecked: str | None,
+                 not_now_models) -> tuple[dict | None, set]:
+        """2.5.1 items 3 to 5: (the detail of the 409 or None, the models of the request that "Not now" admits)."""
+        if unchecked not in (None, NOT_NOW):
+            raise RequestRefused(422, f"unchecked takes only the value {NOT_NOW!r}")
+        if not self.ask_unchecked:
+            return None, set()
+        self.refresh_checked()
+        adds = {camera_id for camera_id, config in camera_configs.items() if config.use_this_camera}
+        if camera_group is not None:  # item 3: a camera of the group, also an unselected one, is not examined
+            adds -= set(camera_group.configs) | set(camera_group.cameras.removed_statuses)
+        found = {}
+        for camera_id, device in self.detected_cameras.items():
+            if camera_id in adds and _unchecked(device):  # the apply removed each hung camera
+                found.setdefault(_model(device), []).append(device)
+        named = {(item["device"], item.get("product")) for item in not_now_models} if unchecked == NOT_NOW else set()
+        admitted = set(found) & named
+        refused = {key: devices for key, devices in found.items() if key not in self.not_now_models | admitted}
+        if not refused:
+            return None, admitted
+        models = [dict(device=key, product=product, name=_name(devices[0]),
+                       camera_ids=[device.camera_id for device in devices])
+                  for (key, product), devices in refused.items()]
+        return {"code": "camera-unchecked", "models": models,
+                "message": UNCHECKED_TEXT.format(", ".join(item["name"] for item in models))}, admitted
+
+    def unchecked_models(self) -> list[dict]:
+        """host-api.md 6b: one item for each unchecked model of the stored detection, with the certify label of its
+        first camera (certify.md 3.1) from the product text that the detection kept. It reads no device."""
+        items = {}
+        for label, device, _ in catalog.camera_units(list(self.detected_cameras.values()), catalog.system_backend(),
+                                                     (), product_of=lambda camera: camera.product):
+            if not _unchecked(device):
+                continue
+            key = _model(device)
+            item = items.setdefault(key, dict(device=key[0], product=key[1], name=_name(device), label=label,
+                                              camera_ids=[], not_now=key in self.not_now_models))
+            item["camera_ids"].append(device.camera_id)
+        return list(items.values())
+
+    def camera_ids_for_labels(self, labels) -> set:
+        """host-api.md 6b [U Q1604]: the fallback (a) when certify gave no IDs. Each camera of the model of each label
+        in the stored detection and in a new device list with no activation; for a model in neither list, each camera
+        of its USB id; `None`, each camera that is not virtual. The device list runs a child on Windows: call this off
+        the event loop."""
+        devices = list(self.detected_cameras.values())
+        try:
+            devices += detect_available_cameras(modes=False)
+        except Exception as error:  # the stored detection still names the cameras
+            logger.error(f"The device list for the held cameras failed: {error!r}")
+        devices = [device for device in devices if not device.virtual]
+        if labels is None:
+            return {device.camera_id for device in devices}
+        found = set()
+        for label in labels:
+            model = catalog.model_of(label)
+            _, backend, ids = model.split(".")
+            same = {device.camera_id for device in devices
+                    if catalog.model_name(backend, device.vendor_id, device.product_id, device.product) == model}
+            if not same:
+                vendor, product = ids.split("-")[:2]
+                usb = None if vendor == "nousb" else f"{vendor}:{product}"
+                same = {device.camera_id for device in devices if catalog.device_key(device) == usb}
+            found |= same
+        return found
 
     def _check_request(self, camera_configs: CameraConfigs, camera_group: CameraGroup | None) -> tuple[list, bool]:
         """The whole-request check of 8.3: 422 by content (7.5, U11), then 409 by the camera states.
@@ -595,19 +695,27 @@ class CameraGroupManager:
         """7.6 item 16: the camera of a hang goes into `hung_camera_ids` (also out of the released set)."""
         camera_id = getattr(error, "hung_camera_id", None)
         if camera_id:
-            self.hung_camera_ids.add(camera_id)
-            self.released_camera_ids.discard(camera_id)
+            self.hold_hung({camera_id})
         return camera_id
 
+    def hold_hung(self, camera_ids) -> None:
+        """host-api.md 6b, 7.6 items 16, 18 [U Q1604]: each camera goes into `hung_camera_ids` and out of
+        `released_camera_ids`, in place: each group holds the same set (T-CAP-268)."""
+        self.hung_camera_ids.update(camera_ids)
+        self.released_camera_ids.difference_update(camera_ids)
+
     def open_camera_ids(self) -> set:
-        """7.6 item 17 [U Q1165]: the cameras that no detection reads: each camera of a group that is not `failed` or
-        `dead` (also one that starts), each camera whose old process that a restart could not end still runs (8.3),
-        and each camera that an apply opens now."""
+        """7.6 item 17 [U Q1165, Q1614]: the cameras that no detection reads: each camera of a group that is not `failed`
+        or `dead` (also one that starts), each camera whose process still runs (also an unselected or a dead one), each
+        camera whose old process that a restart could not end still runs (8.3), and each camera that an apply opens
+        now."""
         cameras = set(self.opening_camera_ids)
         for group in list(self.camera_groups.values()):
             cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
                         if status.state not in ("failed", "dead")}
             cameras |= {lost.camera_id for lost in list(group.cameras.lost_workers) if lost.worker.is_alive()}
+            workers = {**group.cameras.camera_workers, **group.cameras.removed_workers}
+            cameras |= {camera_id for camera_id, holder in list(workers.items()) if holder.worker.is_alive()}
         return cameras
 
     def wedged_camera_ids(self) -> dict:
@@ -661,6 +769,22 @@ class CameraGroupManager:
 
 
 _CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
+
+
+def _unchecked(device) -> bool:
+    """certify.md 2.5.1: a marked camera that is not virtual, with no row of the record and no `verified` evidence."""
+    return markable(device) and not device.virtual and not device.checked and device.evidence != "verified"
+
+
+def _model(device) -> tuple:
+    """certify.md 2.5: the model of a marked camera, (USB id, product text)."""
+    return catalog.device_key(device), device.product
+
+
+def _name(device) -> str:
+    """certify.md 2.5.1 item 4: the name of the shipped list of 9.4 (rule 1), else the product text, else the name of
+    the detection. Never `catalog.camera_name`, which reads the firmware."""
+    return catalog.known_entry(catalog.device_key(device), device.product).get("name") or device.product or device.name
 
 
 def _check_busy(camera_group: CameraGroup) -> None:

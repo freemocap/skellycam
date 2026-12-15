@@ -1869,7 +1869,7 @@ async def test_t_cap_268_a_group_of_the_manager_sees_each_later_hang(monkeypatch
         ipc, cameras = MagicMock(spec=CameraGroupIPC), MagicMock(spec=CameraManager)
         ipc.group_id, ipc.pubsub = "g", MagicMock()
         cameras.removed_statuses, cameras.orchestrator = {}, types.SimpleNamespace(camera_statuses=statuses)
-        cameras.lost_workers = []
+        cameras.lost_workers, cameras.camera_workers, cameras.removed_workers = [], {}, {}
         return CameraGroup(ipc=ipc, configs=dict(kwargs["camera_configs"]), cameras=cameras)
 
     monkeypatch.setattr(CameraGroup, "create", create)

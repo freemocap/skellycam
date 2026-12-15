@@ -73,12 +73,14 @@ BUILD_INFO = Path(__file__).resolve().parents[2] / "build_info.json"  # 3.5.2: `
 # ---------------------------------------------------------------------------
 
 def certify(level: str, progress=None, cancel=None, *, cameras=None, recording_folder=None,
-            test_media_dir=None, abandon=None, opencv_checks: bool = False, setups=None) -> dict:
+            test_media_dir=None, abandon=None, opencv_checks: bool = False, setups=None,
+            wedged_out: set | None = None) -> dict:
     """Run the certify checks of skellycam and return one module report. skellycam reads and writes nothing in
     `test_media_dir` (2.4). `abandon` (C 1.6.0 2.4) stops the run as a cancel does, and the run stores no result.
-    skellycam has no setup check, so `setups` changes nothing (3.7)."""
+    skellycam has no setup check, so `setups` changes nothing (3.7). `wedged_out` (2.4) gets the `camera_id` of each
+    camera that certify never opens again."""
     return run(level, progress, cancel, cameras=cameras, recording_folder=recording_folder, abandon=abandon,
-               opencv_checks=opencv_checks)
+               opencv_checks=opencv_checks, wedged_out=wedged_out)
 
 
 def certify_plan(level: str, *, cameras=None, recording_folder=None, test_media_dir=None,
@@ -603,7 +605,8 @@ RESULTS = ("pass", "fail", "not-run", "record-only")  # C 3.4
 _PAIR = lambda item: isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str)  # noqa: E731
 FACTS = {"closing": lambda item: item is None, "touched": lambda item: isinstance(item, list),
          "before": _PAIR, "release": _PAIR, "prior": _PAIR,
-         "focus": lambda item: _PAIR(item) and item[1] == "on"}  # 5.4.1
+         "focus": lambda item: _PAIR(item) and item[1] == "on",  # 5.4.1
+         "unclosed": lambda item: isinstance(item, str)}  # 2.4 `wedged_out`: a camera whose close did not end
 
 
 def _well_formed(event, rows) -> bool:
@@ -626,7 +629,7 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
     """Serve the session until its end, a stop of the caller or the end of the time (9.3). A stop cause in a window of
     the auto focus step is held (5.4.1, "The caller"): it applies when the windows are empty and no `begin` was
     refused in them, at `closing` (then the close rule N3), or `FOCUS_RESTORE_LIMIT_S` after the cause."""
-    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}), [])
+    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}, unclosed=[]), [])
     stopped = False
     deadline = [deadline]  # 5.4.1: it grows for each camera of the auto focus step
     held_at = [None]  # the time at which the caller saw a cause in a window
@@ -683,6 +686,8 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
                 out.facts[name].setdefault(item[0], item[1])
             elif name == "focus":
                 out.windows.discard(item[0])
+            elif name == "unclosed":
+                out.facts["unclosed"].append(item)
 
     last_seen = 0.0
     closing_at = [None]
@@ -1103,14 +1108,15 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
 
 
 def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, source_factory=None, manager=None,
-                 skip=None, mapped=None, release=None) -> tuple:
+                 skip=None, mapped=None, release=None, held=None) -> tuple:
     """10.8: each camera of the block alone, one after the other, after the session. Returns (cleanup rows,
     notices). `skip(device)` names a camera that is not opened (2.3, `opencv_skip`). On Windows, after a probe that
     ended, each camera gets the re-check of 8.3 with Media Foundation and the first "before" values of the session
     (`source_factory` and `manager` are the seams of the run). A cancelled camera is not opened again (8.3 item 14,
     X8XE q6): it is `camera-not-restored`. The code of a camera that the session also had (`mapped`: its
     `camera_id` to its session label) goes into `release` (the facts of phase G), so that phase G gives its one row
-    and never opens it again; each other code gives a cleanup row of the block."""
+    and never opens it again; each other code gives a cleanup row of the block. `held` (a set) gets the `camera_id` of
+    each cancelled camera (2.4 `wedged_out`)."""
     seam, mapped = seam or {}, mapped or {}
     release = release if release is not None else {}
     cleanup, notices = [], []
@@ -1129,6 +1135,8 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
         before = before_by_id.get(device.camera_id)
         if outcome == "cancelled":
             codes.append("camera-not-restored")
+            if held is not None:
+                held.add(device.camera_id)
         elif outcome == "ended" and "camera-wedged" not in codes and backend == "media-foundation" and before:
             target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
                           module=unit["name"], device=device)
@@ -1346,7 +1354,7 @@ def _host() -> dict:
 def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=None, abandon=None, devices=None,
         manager=None, source_factory=None, sleep=time.sleep, checks_path=None,
         evidence_path=camera_checks.EVIDENCE_PATH, os_key=None, abi=None, budget_s=None, private_terms=None,
-        opencv=None, opencv_checks=False) -> dict:
+        opencv=None, opencv_checks=False, wedged_out=None) -> dict:
     """`certify()` with the seams of the tests: `devices` (the detection result), `manager` (a session in a thread
     of this process), `source_factory` (the fakes of a session child), the paths of the record and the evidence
     file, the OS key and the ABI, `budget_s` (the budget of quick, or the session limit of full), and `opencv` (the
@@ -1364,17 +1372,23 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     reporter.send("starting", {})
     stops = _Stops(cancel, abandon)
     limit = budget_s if budget_s is not None else QUICK_BUDGET_S if level == "quick" else FULL_SESSION_LIMIT_S
-    out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None)
+    # ids, never, held: only for `wedged_out` (2.4); `_report` reads none of them
+    out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None,
+               ids={}, never=set(), held=set())
     work = None
     with contextlib.ExitStack() as stack:
         refused = _run_lock(checks_path, stack)
+        raised = True
         try:
             if refused is None:
                 work = _work_folder(recording_folder)
             _run(out, level, reporter, stops, cameras, devices, manager, source_factory, sleep, checks_path,
                  evidence_path, os_key, abi, private_terms, backend, work, refused, start + limit,
                  "over-budget" if level == "quick" else "timed-out", opencv, opencv_checks)
+            raised = False
         finally:
+            if wedged_out is not None:  # 2.4 [U Q1604]: also after a raise, which loses the facts of the session
+                wedged_out.update(_held_ids(out, raised))
             reporter.send("cleaning-up", out["rows"])
             if work is not None:
                 shutil.rmtree(work, ignore_errors=True)
@@ -1383,6 +1397,20 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     report = _report(level, created, out, backend, skip_git=stops.cause() is not None)
     reporter.send("done", out["rows"])
     return report
+
+
+def _held_ids(out, raised) -> set:
+    """2.4 `wedged_out` [U Q1604, Q1616]: the cameras that certify never opens again. After a raise or a stop that
+    stores no result, each camera of each selected model of the run's own detection and each camera of the OpenCV
+    block."""
+    ids, context = out["ids"], out["context"]
+    if raised or out["stop"] in ("crashed", "timed-out", "bad-output", "abandoned"):
+        selected = context.checked_models if context is not None else ()
+        cameras = context.cameras if context is not None else ()
+        return {c["raw"].camera_id for c in cameras if c["model"] in selected} | set(ids.values())
+    wedged = {row["name"].split(":", 1)[1] for row in out["cleanup"]
+              if row["name"].startswith("release:") and row["reason"] == "camera-wedged"}
+    return {ids[label] for label in wedged | out["never"] if label in ids} | out["held"]
 
 
 def _nothing_to_check(level, context) -> bool:
@@ -1450,7 +1478,9 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         stop = _quick_sync_rate(rows, stops)
     units = [Unit(label=c["label"], camera_id=c["raw"].camera_id, index=c["raw"].index, base=c["base"],
                   module=c["module"], device=c["raw"]) for c in context.units]
-    facts = dict(touched=[], before={}, release={}, prior={})
+    out["ids"] = {unit.label: unit.camera_id for unit in units} | {u["label"]: u["device"].camera_id
+                                                                   for u in opencv_units}
+    facts = dict(touched=[], before={}, release={}, prior={}, unclosed=[])
     if units and stop is None:
         session = (_ThreadSession(manager, units, work, level, unix, sleep) if manager is not None else
                    _ChildSession(units, work, level, unix, source_factory))
@@ -1472,7 +1502,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
                                                     skip=opencv_skip(units, facts["release"], _stalled(rows, units),
                                                                      driven.windows if driven else ()),
                                                     mapped={unit.camera_id: unit.label for unit in units},
-                                                    release=facts["release"])
+                                                    release=facts["release"], held=out["held"])
         stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}
@@ -1488,8 +1518,9 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     _fill(rows, modules, context, level, stop, facts["prior"], skip=set())
     out["summary"] = _summary(rows, context, level, unix)
     clean = driven is not None and driven.clean
-    _phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager, out["cleanup"],
-             out["notices"])
+    out["never"] |= _phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager,
+                             out["cleanup"], out["notices"])
+    out["never"] |= _stalled(rows, units) | set(facts.get("unclosed", ()))  # 2.4: G770, a stall counts as a wedge
     names = {c["label"]: c["name"] for c in context.cameras}
     for unit in units if driven is not None else ():  # 5.4.1 [U Q1468]: auto focus can still be off
         if unit.label in driven.windows:
@@ -1664,9 +1695,11 @@ def _phase_g(context, units, facts, stop, judged, clean, source_factory, manager
       stop can be in a hang that is not yet declared: it is never opened again, and it is `camera-not-restored`;
     - a camera in use by another program, or one with no known "before" values (no control was set), needs nothing;
     - else a plain open of at most 5 s (20 s after a crash or a time-out) sets each control back.
+    Returns the labels of the first kind (2.4 `wedged_out`).
     """
     states = {label: "replug" if code == "camera-wedged" else "not-restored"
               for label, code in facts["release"].items()}
+    never = set()
     if stop is not None and not clean:
         limit = RECHECK_CRASH_LIMIT_S if stop in ("crashed", "timed-out", "bad-output") else RECHECK_LIMIT_S
         for unit in units:
@@ -1675,6 +1708,7 @@ def _phase_g(context, units, facts, stop, judged, clean, source_factory, manager
             before = facts["before"].get(unit.label)
             if unit.label not in judged:
                 states[unit.label] = "not-restored"
+                never.add(unit.label)
             elif before:
                 state = _recheck(unit, before, source_factory, manager, limit)
                 if state in ("replug", "not-restored"):
@@ -1687,6 +1721,7 @@ def _phase_g(context, units, facts, stop, judged, clean, source_factory, manager
         code = "camera-wedged" if state == "replug" else "camera-not-restored"
         cleanup.append(_row(f"release:{unit.label}", "fail", code, unit.module))
         notices.append({"code": code, "values": {"camera": names[unit.label]}})
+    return never
 
 
 def _write_record(rows, context, level, summary, checks_path):

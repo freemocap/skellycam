@@ -6,7 +6,7 @@ import cv2
 from cv2.videoio_registry import getBackendName
 from cv2_enumerate_cameras import supported_backends, enumerate_cameras
 from cv2_enumerate_cameras.camera_info import CameraInfo
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 from tabulate import tabulate
 
 from skellycam.core.camera.capture.modes import CaptureMode, CaptureModeEntry  # ADR-HP7D item 3, 3WCA 1: also here
@@ -55,6 +55,8 @@ class CameraDeviceInfo(BaseModel):
     has_serial: bool | None = None
     evidence: str = "unknown"  # "verified", "known-bad", "unknown" (certify.md 11.2)
     checked: bool = False  # a row of the record of checked models for the model on this OS key (certify.md 2.5)
+    # certify.md 2.5.1 item 7: the product text of the model that `mark_devices` used; the server only, never sent
+    product: str | None = Field(default=None, exclude=True)
 
     @computed_field
     @property
