@@ -24,10 +24,10 @@ from skellycam.core.camera.capture.modes import (
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
-from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
+from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
-from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
+from skellycam.core.camera_group.camera_group import CLOSING, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -57,8 +57,9 @@ class CameraGroupManager:
     searching: bool = False  # an exposure search of the endpoint runs (camera-requests.md 1.5)
     creating: bool = False  # an apply request makes a group: no second one may (camera-requests.md 2.4a item 7) [Z7F3]
     closes: int = 0  # the count of close requests: a close ends a request that makes a group (2.4a item 7) [Z7F3]
-    # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera of the groups
-    # that the last close ended, until the next group is made
+    # windows-capture.md 11.3 [U Q1078]: the memory, camera_id -> (state, failure), that each close writes. A create
+    # clears the entries that it saw, after the carry, except a retry camera that it does not open; a retry that opens a
+    # camera of a running group clears its entry
     closed_failures: dict = field(default_factory=dict)
     restore_records: dict = field(default_factory=dict)  # unix-capture.md 4.7 [NYT6]: from a group to the next
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files. None (certify, the tests): no file is read or written.
@@ -157,10 +158,15 @@ class CameraGroupManager:
             logger.error(f"Camera group {camera_group.id} failed to start, tearing it down")
             try:
                 await camera_group.close()
-            except Exception as close_err:
+            except BaseException as close_err:
+                # [ADR-GN2W]: a camera process can still run; the group stays listed and held, and a later close tries
+                # again
                 logger.error(f"Error closing failed camera group {camera_group.id}: {close_err}")
-            self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
-            self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
+                if not isinstance(close_err, Exception):
+                    raise
+            else:
+                self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
+                self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
             raise
 
         logger.info(
@@ -255,16 +261,23 @@ class CameraGroupManager:
             selected ={camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
             # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
             # A camera of the memory that the request does not select is carried in the unselect state (8.3).
-            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in self.closed_failures.items()
+            seen = dict(self.closed_failures)
+            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in seen.items()
                        if carry and camera_id not in retry}
             camera_group, failures = await self._create_and_start(
                 {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
                 extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
-            self.closed_failures.clear()  # after the group is made: a start that raised keeps it
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
             if carried:
                 camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
                 failures.update(camera_group.carry_failed(carried))
+            # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
+            # this create saw, so an entry that a close wrote during the start stays
+            for camera_id, entry in seen.items():
+                if carry and camera_id in retry and camera_id not in selected:
+                    continue  # 11.3: a carry keeps a retry camera that it does not open; a Connect clears all
+                if self.closed_failures.get(camera_id) is entry:
+                    del self.closed_failures[camera_id]
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
                    and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
@@ -588,12 +601,38 @@ class CameraGroupManager:
 
     def open_camera_ids(self) -> set:
         """7.6 item 17 [U Q1165]: the cameras that no detection reads: each camera of a group that is not `failed` or
-        `dead` (also one that starts), and each camera that an apply opens now."""
+        `dead` (also one that starts), each camera whose old process that a restart could not end still runs (8.3),
+        and each camera that an apply opens now."""
         cameras = set(self.opening_camera_ids)
         for group in list(self.camera_groups.values()):
             cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
                         if status.state not in ("failed", "dead")}
+            cameras |= {lost.camera_id for lost in list(group.cameras.lost_workers) if lost.worker.is_alive()}
         return cameras
+
+    def wedged_camera_ids(self) -> dict:
+        """host-api.md 6a [ADR-GN2W]: {camera_id: {"code", "name"}} of each camera whose failure blocks (windows-capture.md
+        11.3): the memory, also after a close, and each failed, dead or unselected camera of an open group. The memory
+        comes first. "name": the name of its config when it is not the default, else the detected name, else ""."""
+        found = {}
+
+        def add(camera_id, failure, config=None):
+            if camera_id in found or not blocks(failure):
+                return
+            name = config.camera_name if config is not None and config.camera_name != f"Camera-{camera_id}" else ""
+            detected = self.detected_cameras.get(camera_id)
+            found[camera_id] = {"code": failure.get("code"), "name": name or (detected.name if detected else "")}
+
+        for camera_id, (_, failure) in list(self.closed_failures.items()):
+            add(camera_id, failure)
+        for group in list(self.camera_groups.values()):
+            cameras = group.cameras
+            for camera_id, status in list(cameras.orchestrator.camera_statuses.items()):
+                if status.state in ("failed", "dead"):
+                    add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
+            for camera_id, status in list(cameras.removed_statuses.items()):
+                add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
+        return found
 
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
@@ -627,6 +666,8 @@ _CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
 def _check_busy(camera_group: CameraGroup) -> None:
     """The 409 checks of an apply request to a group before its flag and its wait (2.4a item 7, D36; windows-capture.md
     7.6 item 19 [K9S3 6]): another change runs, a recording runs, or a take runs or starts."""
+    if camera_group._closing:  # 2.4a item 7 [ADR-GN2W]: a group whose close failed stays listed with its flag set
+        raise RequestRefused(409, CLOSING)
     if camera_group.request_runs:  # camera-requests.md 2.4a item 7 [ADR-1T0S]
         raise RequestRefused(409, REQUEST_RUNS)
     recording = [camera_id for camera_id, status in list(camera_group.cameras.orchestrator.camera_statuses.items())

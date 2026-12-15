@@ -37,6 +37,8 @@ lists the later lanes (Q1133).
 | `FrameRingWriter.set_first_group_frame(value)` | 5 |
 | `close_camera_groups` (`skellycam.core.camera_group.camera_group_manager`) | 6 |
 | `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
+| `CameraGroupManager.wedged_camera_ids()` | 6a |
+| `blocks(failure)`, `CUT_CODES`, `WEDGE_CODES` (`skellycam.core.camera.capture.failure_codes`) | 6a |
 
 `CameraGroup.ring_readers` is not for hosts: skellycam closes those readers on its event loop [P12].
 
@@ -218,6 +220,26 @@ The reason texts of certify are not a Python name. A host reads them from the fi
 package folder ([`certify.md`](certify.md) 3.8 item 3,
 [ADR-22X5](../decisions/entries/22X5-choices-of-the-reason-texts-lane.md)).
 
+## 6a. The failed cameras after a close
+
+A host can ask which cameras must not open again by themselves, also the cameras that a close ended by force
+([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed). Call each
+one on the event loop of the server. None of them opens a camera.
+
+- **The close ended.** The close ended when `close_all_camera_groups()` returned or raised and `camera_groups` is
+  empty. Then each camera process and camera thread of this manager ended: the processes of the group, of each
+  unselected camera and each old process that a retry left. "Ended" is not "closed cleanly": the memory holds each
+  camera whose process the close ended by force (`camera-close-cut`) or could not end (`not-killed`), and
+  `wedged_camera_ids()` lists it (windows-capture.md 11.3). This contract does not cover a detection thread of the
+  main process that hung in a mode read (windows-capture.md 7.6 item 16): `hung_camera_ids` names its camera.
+- **`wedged_camera_ids() -> dict[str, dict]`.** `{camera_id: {"code": str, "name": str}}` of each camera with a failure
+  that blocks (`blocks(failure)`: a code of `CUT_CODES` or `WEDGE_CODES`): in the memory, as a `failed` or `dead`
+  camera of an open group (a carried camera too), or as an unselected camera. It lists an entry also after a close.
+  A Detect and a replug do not clear it; a Connect does, and a retry that opens the camera does. `name` is the `camera_name` of the config when it is not the
+  default `Camera-<camera_id>`, else the name of the detection, else `""`. It never gives the id as the name.
+- **What the memory blocks.** A blocking entry keeps the camera closed on the automatic paths: the carry of a reopen
+  (`carry_failures`), a tick and the auto-apply. A server exit forgets the memory.
+
 ## 7. Later lanes
 
 These lanes come after this one [U Q1133]. Each writes its own section here:
@@ -242,6 +264,7 @@ The test rows are in the tables of the specs that own the code:
 
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
+- [cap 16.2]: T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323 (section 6a: the memory, the cut).
 - [cap 16.2]: T-CAP-210 to T-CAP-234, with no T-CAP-226 [U Q1153] (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
