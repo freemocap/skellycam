@@ -1199,11 +1199,11 @@ def _group_open() -> bool:
     return bool(manager is not None and manager.camera_groups)
 
 
-def _detect(backend, stops, deadline, over, modes=True, held=None):
+def _detect(backend, stops, deadline, over, modes=True, out=None):
     """(the `detect` row or None, the devices). Windows: the product detection, which has its own child (cap 7.1). It
-    ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `held` (a set) gets the camera of a
+    ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `out["held"]` gets the camera of a
     mode read that hung (2.4 `wedged_out`, Q1604); a hang that names no camera came in the device list, which
-    activates no camera."""
+    activates no camera. `out["detection"]` keeps the thread, which can still run at the end of the run (Q1619)."""
     if backend != "media-foundation":
         return dict(name="detect", result="not-run", reason="not-built"), []
     from skellycam.core.camera.capture.media_foundation import detect
@@ -1215,12 +1215,14 @@ def _detect(backend, stops, deadline, over, modes=True, held=None):
             box["devices"] = detect.detect_media_foundation_cameras(modes=modes, ignore_ctrl_c=True)  # 9.3.1 rule 2
         except BaseException as error:
             box["error"] = error
-            if held is not None and getattr(error, "hung_camera_id", None):
-                held.add(error.hung_camera_id)
+            if out is not None and getattr(error, "hung_camera_id", None):
+                out["held"].add(error.hung_camera_id)
     t0 = time.monotonic()
     limit = min(DETECT_LIMIT_S, max(0.0, deadline - t0))
     thread = threading.Thread(target=target, name="certify detection", daemon=True)
     thread.start()
+    if out is not None:
+        out["detection"] = thread
     while thread.is_alive() and time.monotonic() - t0 < limit and stops.cause() is None:
         thread.join(0.05)
     if "devices" in box:
@@ -1376,9 +1378,9 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     reporter.send("starting", {})
     stops = _Stops(cancel, abandon)
     limit = budget_s if budget_s is not None else QUICK_BUDGET_S if level == "quick" else FULL_SESSION_LIMIT_S
-    # ids, never, held: only for `wedged_out` (2.4); `_report` reads none of them
+    # ids, never, held, detection: only for `wedged_out` (2.4); `_report` reads none of them
     out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None,
-               ids={}, never=set(), held=set())
+               ids={}, never=set(), held=set(), detection=None)
     work = None
     with contextlib.ExitStack() as stack:
         refused = _run_lock(checks_path, stack)
@@ -1391,9 +1393,12 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
                  "over-budget" if level == "quick" else "timed-out", opencv, opencv_checks)
             raised = False
         finally:
-            if wedged_out is not None:  # 2.4 [U Q1604]: also after a raise, which loses the facts of the session
-                wedged_out.update(_held_ids(out, raised))
-            reporter.send("cleaning-up", out["rows"])
+            try:
+                reporter.send("cleaning-up", out["rows"])  # before the wait of Q1619, which can take STEP_LIMIT_S
+            finally:
+                if wedged_out is not None:  # 2.4 [U Q1604]: also after a raise, which loses the facts of the session
+                    _wait_detection(out, backend)
+                    wedged_out.update(_held_ids(out, raised))
             if work is not None:
                 shutil.rmtree(work, ignore_errors=True)
                 if work.exists():
@@ -1403,15 +1408,29 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     return report
 
 
+def _wait_detection(out, backend) -> None:
+    """2.4 [U Q1619]: a detection of the run that still runs (a cancel, the end of the budget or the 20 s cut came
+    during a mode read) gets up to `STEP_LIMIT_S` to name its hung camera. With no end in that time, each camera of a
+    device list that reads no modes is held; when that list fails too, only the cameras named so far are held."""
+    from skellycam.core.camera.capture.media_foundation import detect
+
+    thread = out["detection"]
+    if thread is None or not thread.is_alive():
+        return
+    thread.join(detect.STEP_LIMIT_S)
+    if thread.is_alive():
+        out["held"] |= {device.camera_id for device in _enumerate(backend) if not device.virtual}
+
+
 def _held_ids(out, raised) -> set:
     """2.4 `wedged_out` [U Q1604, Q1616]: the cameras that certify never opens again. After a raise or a stop that
     stores no result, each camera of each selected model of the run's own detection and each camera of the OpenCV
-    block."""
+    block. `held` (a hung detection, a cancelled OpenCV probe) counts in each case."""
     ids, context = out["ids"], out["context"]
     if raised or out["stop"] in ("crashed", "timed-out", "bad-output", "abandoned"):
         selected = context.checked_models if context is not None else ()
         cameras = context.cameras if context is not None else ()
-        return {c["raw"].camera_id for c in cameras if c["model"] in selected} | set(ids.values())
+        return {c["raw"].camera_id for c in cameras if c["model"] in selected} | set(ids.values()) | out["held"]
     wedged = {row["name"].split(":", 1)[1] for row in out["cleanup"]
               if row["name"].startswith("release:") and row["reason"] == "camera-wedged"}
     return {ids[label] for label in wedged | out["never"] if label in ids} | out["held"]
@@ -1435,7 +1454,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     t0 = time.monotonic()
     detect_row = None
     if devices is None:
-        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy, held=out["held"])
+        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy, out=out)
     context = out["context"] = _Context(level, devices, cameras, backend, checks_path, evidence_path, os_key, abi,
                                         private_terms)
     # 9.1 [U Q1458]: with no camera to check, quick writes no row; a failed or stopped detection is an event and keeps
