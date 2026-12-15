@@ -6180,7 +6180,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-348 | 3 OS, no camera [P, 22.2 `own_identity`]. `own_identity` and `run._report(...)["package"]` with the same stand-in build values. | The package blocks are equal. |
 | T-CERT-349 | 3 OS, no camera [P, 22.3 item 5]. The refresh loop with a `refresh()` that raises one time. | The loop logs the error and runs the next pass. The kill flag stays false. |
 | T-CERT-350 | 3 OS, no camera [P, 22.2 `log_queue`]. No websocket log queue. | `log_queue()` is `None`. |
-| T-CERT-351 | UI unit, Node [P, 22.4 item 2]. The connection slice: a snapshot with `certification`, a second snapshot, a snapshot with no field, a disconnect. | The state holds the field, then the new value, then `null`, then `null`. |
+| T-CERT-351 | UI unit, Node [P, 22.4 item 2]. `certificationAfter` of `skellycam-ui/src/store/slices/connection/certification.ts`, which the connection slice uses: a snapshot with `certification`, a second snapshot, a snapshot with no field, a disconnect. | The state holds the field, then the new value, then `null`, then `null`. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
