@@ -42,6 +42,7 @@ LEVELS = ("quick", "full")
 QUICK_BUDGET_S = 30.0  # 4.1
 FULL_SESSION_LIMIT_S = 240.0  # 9.3: the limit of a camera block, for the session of this step
 DETECT_LIMIT_S = 20.0  # 9.3
+DRAIN_S = 1.0  # 2.4 [U Q1621]: after the kill of the detection, its pipe gives the last `alive` link (a few ms)
 RECHECK_LIMIT_S = 5.0  # 8.3: after a cancel, at most 5 s for each touched camera
 RECHECK_CRASH_LIMIT_S = 20.0  # 8.3: after a crash or a time-out, at most 20 s for each camera
 ANSWER_END_S = 1.0  # 9.3.1 rule 7.4: after its answer a phase G child gets this long to end, then the kill
@@ -1203,16 +1204,18 @@ def _detect(backend, stops, deadline, over, modes=True, out=None):
     """(the `detect` row or None, the devices). Windows: the product detection, which has its own child (cap 7.1). It
     ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `out["held"]` gets the camera of a
     mode read that hung (2.4 `wedged_out`, Q1604); a hang that names no camera came in the device list, which
-    activates no camera. `out["detection"]` keeps the thread, which can still run at the end of the run (Q1619)."""
+    activates no camera. `out["detection"]` keeps a detection that reads modes, for its kill at the end of the run
+    (`_kill_detection`, Q1621)."""
     if backend != "media-foundation":
         return dict(name="detect", result="not-run", reason="not-built"), []
     from skellycam.core.camera.capture.media_foundation import detect
 
-    box = {}
+    box, progress = {}, {}
 
     def target():
         try:
-            box["devices"] = detect.detect_media_foundation_cameras(modes=modes, ignore_ctrl_c=True)  # 9.3.1 rule 2
+            box["devices"] = detect.detect_media_foundation_cameras(modes=modes, ignore_ctrl_c=True,  # 9.3.1 rule 2
+                                                                    progress=progress)
         except BaseException as error:
             box["error"] = error
             if out is not None and getattr(error, "hung_camera_id", None):
@@ -1221,8 +1224,8 @@ def _detect(backend, stops, deadline, over, modes=True, out=None):
     limit = min(DETECT_LIMIT_S, max(0.0, deadline - t0))
     thread = threading.Thread(target=target, name="certify detection", daemon=True)
     thread.start()
-    if out is not None:
-        out["detection"] = thread
+    if out is not None and modes:  # 2.4: a device list activates no camera, so its kill holds nothing
+        out["detection"] = (thread, progress, box)
     while thread.is_alive() and time.monotonic() - t0 < limit and stops.cause() is None:
         thread.join(0.05)
     if "devices" in box:
@@ -1394,10 +1397,12 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
             raised = False
         finally:
             try:
-                reporter.send("cleaning-up", out["rows"])  # before the wait of Q1619, which can take STEP_LIMIT_S
+                if wedged_out is not None:  # 2.4: also before the steps that can block, for an interrupt in them
+                    wedged_out.update(_held_ids(out, raised))
+                reporter.send("cleaning-up", out["rows"])  # before the kill step
             finally:
                 if wedged_out is not None:  # 2.4 [U Q1604]: also after a raise, which loses the facts of the session
-                    _wait_detection(out, backend)
+                    _kill_detection(out)
                     wedged_out.update(_held_ids(out, raised))
             if work is not None:
                 shutil.rmtree(work, ignore_errors=True)
@@ -1408,18 +1413,24 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     return report
 
 
-def _wait_detection(out, backend) -> None:
-    """2.4 [U Q1619]: a detection of the run that still runs (a cancel, the end of the budget or the 20 s cut came
-    during a mode read) gets up to `STEP_LIMIT_S` to name its hung camera. With no end in that time, each camera of a
-    device list that reads no modes is held; when that list fails too, only the cameras named so far are held."""
+def _kill_detection(out) -> None:
+    """2.4 [U Q1621]: a detection of the run that reads modes and still runs at the end of the run is killed at once
+    with its tree (9.3). Only the camera that it was reading at the kill is held; with no read, nothing is held."""
     from skellycam.core.camera.capture.media_foundation import detect
 
-    thread = out["detection"]
-    if thread is None or not thread.is_alive():
+    if out["detection"] is None:
         return
-    thread.join(detect.STEP_LIMIT_S)
-    if thread.is_alive():
-        out["held"] |= {device.camera_id for device in _enumerate(backend) if not device.virtual}
+    thread, progress, box = out["detection"]
+    if not thread.is_alive():
+        return
+    progress["kill"] = True  # a child that is still in its start: `in_child` kills it
+    child = progress.get("child")
+    if child is not None:
+        kill_tree(child.pid)
+    thread.join(DRAIN_S)
+    link = progress.get("alive")
+    if link and "devices" not in box:
+        out["held"].add(detect.camera_id_of(link))
 
 
 def _held_ids(out, raised) -> set:

@@ -14,6 +14,7 @@ import ctypes
 import logging
 import sys
 import threading
+import time
 import types
 import uuid
 from unittest.mock import MagicMock, patch
@@ -436,6 +437,54 @@ def test_t_cap_206_a_hung_mode_read_names_its_camera_and_a_hold_skips_it(tmp_pat
     found = detect.detect_media_foundation_cameras(backend=backend, known={}, hold={hung})
     assert _reads(log) == sorted([links[0], links[2]]), "B is not activated again"
     assert {x.camera_id: x.needs_detect for x in found}[hung]
+
+
+
+@WINDOWS_ONLY
+@pytest.mark.parametrize("when", ["during-a-read", "before-the-start"])
+def test_t_cap_340_a_caller_kills_the_detection_child_through_progress(tmp_path, when):
+    """T-CAP-340, 7.6 item 16 (certify.md 2.4 [U Q1621]): `progress` of the detection gets the child of `in_child`,
+    so a certify run can kill it at the end of the run. A kill during the mode read of B ends the call at once with
+    `process-ended` and `hung_camera_id` B. A `kill` flag set before the call ends the child at its start: it reads
+    no camera, and the call names none."""
+    import importlib
+
+    from skellycam.core.camera.capture.source import CaptureFailure
+
+    detect = importlib.import_module("skellycam.core.camera.capture.media_foundation.detect")
+    links = [fake_link(k) for k in range(2)]
+    log = tmp_path / "reads.txt"
+    backend = FakeDetectionBackend(tuple((f"Camera {k}", links[k], ((1280, 720, 30, 1, "MJPG"),)) for k in range(2)),
+                                   hang_link=links[1], read_log=str(log))
+    progress, box = ({"kill": True} if when == "before-the-start" else {}), {}
+
+    def call():
+        try:
+            detect.detect_media_foundation_cameras(backend=backend, known={}, progress=progress)
+        except CaptureFailure as failure:
+            box["failure"] = failure
+    thread = threading.Thread(target=call, daemon=True)
+    thread.start()
+    if when == "during-a-read":
+        deadline = time.monotonic() + 30
+        while progress.get("alive") != links[1] and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert progress.get("alive") == links[1], progress
+        killed_at = time.monotonic()
+        progress["child"].kill()
+        thread.join(3.0)
+        assert not thread.is_alive() and time.monotonic() - killed_at < 3.0, "the call waits for the bounded limit"
+        assert (box["failure"].code, box["failure"].hung_camera_id) == ("process-ended", detect.camera_id_of(links[1]))
+    else:
+        deadline = time.monotonic() + 30
+        while "child" not in progress and time.monotonic() < deadline:
+            time.sleep(0.01)
+        progress["child"].join(3.0)
+        assert not progress["child"].is_alive(), "the child runs on after its start"
+        thread.join(30)  # a child killed in its bootstrap closes no pipe end: the call ends at its limit (`hung`)
+        assert not thread.is_alive()
+        assert getattr(box["failure"], "hung_camera_id", None) is None
+        assert _reads(log) == [], "the child read a camera"
 
 
 # ---------------------------------------------------------------------------
