@@ -39,6 +39,8 @@ lists the later lanes (Q1133).
 | `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
 | `CameraGroupManager.wedged_camera_ids()` | 6a |
 | `blocks(failure)`, `CUT_CODES`, `WEDGE_CODES` (`skellycam.core.camera.capture.failure_codes`) | 6a |
+| `CameraGroupManager.ask_unchecked`, `not_now_models`, `refresh_checked()`, `unchecked_refusal()`, `unchecked_models()`, `camera_ids_for_labels()`, `hold_hung()`; `create_or_update_camera_group(..., unchecked=None, not_now_models=())` | 6b |
+| `skellycam.certify(..., wedged_out=None)` | 6b |
 
 `CameraGroup.ring_readers` is not for hosts: skellycam closes those readers on its event loop [P12].
 
@@ -240,6 +242,43 @@ one on the event loop of the server. None of them opens a camera.
 - **What the memory blocks.** A blocking entry keeps the camera closed on the automatic paths: the carry of a reopen
   (`carry_failures`), a tick and the auto-apply. A server exit forgets the memory.
 
+## 6b. The gate of an unchecked model and the held cameras of a check
+
+The rules come from [`certify.md`](certify.md) 2.4 and 2.5.1, and from [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md) [U Q1603, Q1604, Q1615 to Q1617]. Call
+each function on the event loop of the server, except `camera_ids_for_labels`. None of them opens a camera.
+
+- **The switch.** `ask_unchecked` is `False` by default. A host sets `True` only when its screen shows the pop-up
+  for the 409 of certify.md 2.5.1 item 4.
+- **The turn-on.** The host passes `unchecked` and `not_now_models` to `create_or_update_camera_group` on each path
+  that opens a camera, and the same values to `unchecked_refusal` when it checks before it starts a pipeline. The
+  gate inside the create is the guard; `unchecked_refusal` only lets the host refuse early.
+- **`unchecked_models() -> list[dict]`.** One item `{"device", "product", "name", "label", "camera_ids",
+  "not_now"}` for each unchecked model of the stored detection (certify.md 2.5.1), in the order of the detection,
+  with no virtual camera. `label` is the certify label of the first camera of the model (certify.md 3.1): the label
+  that `details.unchecked` of `certify_plan("quick")` gives for the same device list. `camera_ids` holds each
+  detected camera of the model. `not_now` is true when the model is in the "Not now" set. `name` and `label` come
+  from the stored product text and the shipped list. The function reads no file and no device: it uses the marks of
+  the last detection or of the last `refresh_checked()`. The order of the devices can change between two
+  detections [NV], so a label can name the other camera of a model; the record is for the model.
+- **`refresh_checked()`.** certify.md 2.5.1 item 7. Call it after each run of certify, before the next turn-on.
+- **`skellycam.certify(..., wedged_out=set())`.** certify.md 2.4. The host passes an empty set and holds each ID
+  that certify adds, also after a raise or a cancel of the run.
+- **`camera_ids_for_labels(labels) -> set`.** The fallback when the host gets no IDs from certify, for example after
+  a crash of the process that ran certify [U Q1604]. For each certify label: each camera of the model of the label
+  in the stored detection and in a new device list with no activation (`detect_available_cameras(modes=False)`).
+  For a model that neither list holds: each camera of the USB id of the label in both lists (each camera with no
+  USB id for a label of a camera with no USB id). `labels=None`: each camera of both lists that is not virtual. The
+  device list runs a child with a time limit of 20 s on Windows: call the function off the event loop.
+- **`hold_hung(camera_ids)`.** Each ID goes into `hung_camera_ids` and out of `released_camera_ids`, in place
+  ([`windows-capture.md`](windows-capture.md) 7.6 items 16, 18, 19). A held camera stays closed in each apply, with
+  the warning `camera_hung`, and no detection reads it. Call it before the next turn-on, when no camera group is
+  open: it does not close a camera that is open.
+- **The end of a hold.** A hold ends when the camera is unplugged (windows-capture.md 7.6 item 18): a device
+  notification of its removal, or a detection that succeeds and does not list it. The host must feed
+  `device_changed`: it starts the `DeviceNotifier` of skellycam, or it calls `device_changed(removed)` itself.
+  With no such call, a hold ends only at a Detect while the camera is unplugged, or at a restart of the server. A
+  replug during the check, before `hold_hung`, is lost: the camera then stays held until a second replug.
+
 ## 7. Later lanes
 
 These lanes come after this one [U Q1133]. Each writes its own section here:
@@ -265,6 +304,7 @@ The test rows are in the tables of the specs that own the code:
 - [ring 12]: T-RING-52 to T-RING-57 (the header field, the old reader, the writer method, the BGR ring, the store
   rule, the probe pattern).
 - [cap 16.2]: T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323 (section 6a: the memory, the cut).
+- [cap 16.2]: T-CAP-336 to T-CAP-339; [`certify.md`](certify.md) 17: T-CERT-360 to T-CERT-369 (section 6b).
 - [cap 16.2]: T-CAP-210 to T-CAP-234, with no T-CAP-226 [U Q1153] (the pairing for a camera in the group since its start and after each kind of
   restart, checked against the rows of a take; the join against a stub orchestrator; the store at the join; the
   generation; the snapshot; the live state; a host-style reader; the close result; the freeze of the gate; each
