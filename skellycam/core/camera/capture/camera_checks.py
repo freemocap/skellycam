@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 CHECKS_FILE = "camera_checks.json"
 EVIDENCE_PATH = Path(__file__).resolve().parents[1] / "camera_evidence.json"
 _logged: set[str] = set()
-_ARCH = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}
+ARCHES = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}
 _PLATFORM = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}-[a-z0-9][a-z0-9._]{0,31}-(x86_64|arm64)")  # report-format 3.10
 
 
@@ -64,16 +64,17 @@ def _newest(rows: list[dict], device: str, backend: str, os_key: str, abi: str, 
     return found
 
 
-def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *, platform: str | None,
+def checked(rows: list[dict], device: str, backend: str, os_key: str, abi: str, *, platform_key: str | None,
             product: str | None = None) -> bool:
     """A `quick` or `full` row of the model on this backend, ABI and platform (certify.md 2.5 [U Q1566], ADR-99EA).
-    `platform` None: this system has no platform key. A row with no `platform` counts when the text of its OS key
-    before the first space is that of `os_key`."""
+    `platform_key` None: this system has no platform key. A row with no `platform` counts on Linux (`v4l2`: a new
+    kernel never resets it), and elsewhere when the text of its OS key before the first space is that of `os_key`."""
     main = os_key.split(" ")[0]
     return any((row.get("device"), row.get("product"), row.get("backend"), row.get("abi"))
                == (device, product, backend, abi)
-               and (row["platform"] == platform if row.get("platform") is not None
-                    else isinstance(row.get("os_key"), str) and row["os_key"].split(" ")[0] == main)
+               and (row["platform"] == platform_key if row.get("platform") is not None
+                    else isinstance(row.get("os_key"), str)
+                    and (backend == "v4l2" or row["os_key"].split(" ")[0] == main))
                for row in rows)
 
 
@@ -127,7 +128,7 @@ def current_platform() -> str | None:
     read: no `ID` in `/etc/os-release`, a Windows build that is not a number, a processor type outside 3.10. It never
     raises."""
     try:
-        arch = _ARCH.get(platform.machine().lower())
+        arch = ARCHES.get(platform.machine().lower())
         system = platform.system()
         if system == "Windows":
             name, version = "windows", "11" if int(platform.version().split(".")[2]) >= 22000 else "10"
@@ -148,19 +149,20 @@ def current_abi() -> str:
 
 
 def mark_devices(devices: list, *, checks_path: Path | None = None, evidence_path: Path = EVIDENCE_PATH,
-                 os_key: str | None = None, abi: str | None = None, platform: str | None = None,
+                 os_key: str | None = None, abi: str | None = None, platform_key: str | None = None,
                  product=None) -> list:
     """Set `evidence` and `checked` of each detected camera with a backend and USB ids (unix-capture.md 4.2
     item 8). Returns the same list. `product(device)` gives the product text of the model (certify.md 3.1,
     skellyspecs ADR-ABF7); the caller gives it, because this module reads only files. With no `product`, each model
     has the product `null`."""
     rows, cameras = read_rows(checks_path), read_evidence(evidence_path)
-    os_key, abi, platform = os_key or current_os_key(), abi or current_abi(), platform or current_platform()
+    os_key, abi = os_key or current_os_key(), abi or current_abi()
+    platform_key = platform_key or current_platform()
     for device in devices:
         if device.backend is None or device.vendor_id is None or device.product_id is None:
             continue
         key = (f"{device.vendor_id:04x}:{device.product_id:04x}", device.backend, os_key, abi)
         text = product(device) if product is not None else None
         device.evidence = evidence_state(cameras, *key, product=text)
-        device.checked = checked(rows, *key, platform=platform, product=text)
+        device.checked = checked(rows, *key, platform_key=platform_key, product=text)
     return devices

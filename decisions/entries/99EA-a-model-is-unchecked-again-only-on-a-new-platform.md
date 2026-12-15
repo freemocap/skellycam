@@ -27,20 +27,19 @@ Items 3 to 10 are proposed choices of the agent.
    `skellytracker/certification.py`. On Windows, CPython 3.13 reads the processor of the system through WMI, so an
    x64 Python on Windows on Arm gives `arm64`; on macOS, a Python under Rosetta 2 gives `x86_64`. Both are not
    verified.
-4. Each new row of `camera_checks.json` gets the field `platform`, and keeps `os_key`. A row has no `platform` when
-   the key is null, for example on a 32-bit Arm Linux; such a row and such a system then use the rule of item 6, so
-   the model keeps the rule of the OS key and is not unchecked at each start. The format number of the file stays 1, and the replace key of a row stays (device, product,
-   backend, OS key, ABI, level).
+4. Each new row of `camera_checks.json` gets the field `platform`. It keeps `os_key`. When the key is null (for
+   example on a 32-bit Arm Linux), the row has no `platform`. Such a row uses the rule of item 6. Thus the model is
+   not unchecked at each start. The file format stays 1. The replace key of a row does not change.
 5. Only `checked` (the pop-up and `details.unchecked`) uses the platform. The local pass of 11.3 keeps the OS key
    of 11.2 ([ADR-J83M](J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md)
    rule 6), and the choice of a route from `controls` keeps it too. The shipped file (11.2) and `details.os_key` of
    the report keep the OS key of 11.2.
-6. A row with no `platform` counts when the text of its `os_key` before the first space equals that of the OS key
-   of this system. A Windows row `11 26H2` thus counts on each Windows 11 feature version, and a macOS row on the
-   same major version. A Linux row holds only the kernel version, so it counts only on the same kernel: after a new
-   kernel the model is unchecked one time. An old row has no processor type, so it counts for the processor type of
-   this system: the record is in the home folder of one machine, and its processor type changes only with a move
-   of that folder to a new machine.
+6. A row with no `platform` counts on Windows and macOS when the text of its `os_key` before the first space
+   equals that of the OS key of this system. Thus a Windows row `11 26H2` counts on each Windows 11 feature version.
+   A macOS row counts on the same major version. A Linux row (backend `v4l2`) always counts, because a new kernel
+   must not reset it (Q1566). The risk: after an upgrade of the distribution, an old Linux row still counts, and the
+   person does not get the pop-up for that model one time. An old row has no processor type. It counts for the
+   processor type of this system, because the record is in the home folder of one machine.
 7. The app prompt of `specs/certify.md` 11.4 comes at the first detection of a new platform, not of a new OS key.
 8. The real platform of this system is used in a run and a plan. `plan()` and `run()` get no new argument; a test
    replaces `current_platform`.
@@ -53,7 +52,7 @@ Items 3 to 10 are proposed choices of the agent.
 
 [`specs/certify.md` 2.5](../../specs/certify.md#25-checked-camera-models-and-the-local-record-u-a),
 [20.6](../../specs/certify.md#206-public-calls-for-freemocap-q790-q792) and
-[11.4](../../specs/certify.md#114-the-prompt-for-a-new-os-version-or-camera-a) state the rules.
+[11.4](../../specs/certify.md#114-the-prompt-for-a-new-platform-or-camera-a) state the rules.
 
 ## Reason
 
@@ -66,8 +65,8 @@ Items 3 to 10 are proposed choices of the agent.
 ## Consequences
 
 - A broken camera after a regular update gets no automatic check. The certify page still runs it.
-- A missed pop-up, one time: an old Linux row of the same kernel on another distribution version, and an old macOS
-  row after a move of the home folder from an Intel Mac to an Apple silicon Mac.
+- A missed pop-up, one time: an old Linux row after an upgrade of the distribution, and an old macOS row after a
+  move of the home folder from an Intel Mac to an Apple silicon Mac.
 
 ## Alternatives rejected
 

@@ -493,13 +493,13 @@ RECORD_KEY = ("device", "product", "backend", "os_key", "abi", "level")  # 2.5: 
 
 
 def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls, product=None,
-               platform=None) -> dict:
+               platform_key=None) -> dict:
     row = dict(device=device, backend=backend, os_key=os_key, abi=abi, level=level, item=item, skellycam=version,
                date=date)
     if product is not None:  # 2.5 [skellyspecs ADR-ABF7]: a row with no `product` has the product `null`
         row["product"] = product
-    if platform is not None:  # 2.5 [ADR-99EA]: a system with no platform key writes none
-        row["platform"] = platform
+    if platform_key is not None:  # 2.5 [ADR-99EA]: a system with no platform key writes none
+        row["platform"] = platform_key
     if level == "full":
         row["gate"] = gate
     if controls:
