@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  SKELLYSPECS_COMMIT: 42db3887f4c8e486d7df5731a8f0741075a8cda0
+  SKELLYSPECS_COMMIT: de28eb4e371159c7459b9c0f252df9c2af9d5f32
 
 jobs:
   certify-templates:
