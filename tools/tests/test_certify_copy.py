@@ -102,7 +102,7 @@ def test_t_cert_331_check_passes_on_the_pulled_copy_with_crlf_and_with_pycache(p
 @pytest.mark.parametrize("change", ["edited", "added", "removed"])
 def test_t_cert_332_check_fails_and_names_the_file(pulled: tuple[Path, Path], change: str) -> None:
     root, _ = pulled
-    name = {"edited": f"{SERVER}/app.py", "added": f"{SERVER}/extra.py", "removed": f"{UI}/texts.ts"}[change]
+    name = {"edited": f"{SERVER}/app.py", "added": f"{SERVER}/extra.py", "removed": f"{SERVER}/state.py"}[change]
     if change == "removed":
         (root / name).unlink()
     else:
