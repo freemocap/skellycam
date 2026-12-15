@@ -154,21 +154,33 @@ class CameraManager:
                 logger.error(f"The old thread of camera {camera_id} still runs; a thread cannot be killed")
             if worker.is_alive():
                 self.lost_workers.append(old)  # host-api.md 6: the close reports it
-        self.orchestrator.camera_statuses[camera_id].reset_for_start()
+                self.camera_workers.pop(camera_id, None)
+        status = self.orchestrator.camera_statuses[camera_id]
+        if any(lost.camera_id == camera_id and lost.worker.is_alive() for lost in self.lost_workers):
+            # 8.3 [ADR-GN2W]: two processes must never open one camera
+            logger.error(f"Camera {camera_id} does not start again: its old process still runs")
+            status.update_info(failure=dict(camera_id=camera_id, stage="close", reason=NOT_KILLED, code="not-killed"))
+            status.set_state("failed")
+            return
+        status.reset_for_start()
         self.camera_workers[camera_id] = self._create_worker(camera_id, config)
         self.camera_workers[camera_id].start()
 
     def remove_camera(self, camera_id: CameraIdString) -> None:
         """Unselect (8.3, agent 24): close the camera and remove it from the gate and the record check."""
         status = self.orchestrator.camera_statuses[camera_id]
-        if status.state in ("failed", "dead"):
-            self.removed_failed[camera_id] = status.state
+        state = status.state if status.state in ("failed", "dead") else None
         status.should_close.value = True
         worker = self.camera_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
         if worker is not None:
             self.removed_workers[camera_id] = worker
             worker.worker.mark_stopping()
             worker.join(timeout=2 * BOUNDED_CALL_LIMIT_S)
+        # [ADR-GN2W]: a process that outlived the join, or a wedge in the join, keeps the camera failed
+        if (worker is not None and worker.is_alive()) or blocks(memory_failure(status.info_dict())):
+            state = "dead"
+        if state is not None:
+            self.removed_failed[camera_id] = state
         status.set_state("failed")  # not in the gate of the other camera processes, which keep this status
         self.removed_statuses[camera_id] = self.orchestrator.camera_statuses.pop(camera_id)
 

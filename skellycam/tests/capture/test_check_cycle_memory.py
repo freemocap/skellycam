@@ -15,6 +15,7 @@ import pytest
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
 from skellycam.core.camera.camera_worker import CameraWorker
+from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
@@ -265,3 +266,45 @@ def test_t_cap_330_a_thread_that_ends_after_its_flag_is_terminated(quiet):
     cameras = manager({"a": status()}, {"a": thread})
     cameras.close()
     assert cameras.cut == {"a": "terminated"} and code_of(cameras, "a") == "camera-close-cut"
+
+
+def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_its_join(quiet):
+    """T-CAP-327, 8.3: a process that outlives the join and a camera that became `dead` with `device-removed` in the
+    join are kept failed (`dead`); a camera that ends cleanly is not; one `failed` at the start keeps `failed`. The
+    close then has them in the memory."""
+    camera = status()
+
+    def removed():
+        camera.update_info(failure=dict(camera_id="b", stage="close", reason="gone", code="device-removed"))
+        camera.set_state("dead")
+
+    cameras = manager({"a": status(), "b": camera, "c": status(), "d": status("failed", "camera-in-use", "open")},
+                      {"a": Worker("never"), "b": Worker(on_join=removed), "c": Worker(), "d": Worker()})
+    for camera_id in "abcd":
+        cameras.remove_camera(camera_id)
+    assert cameras.removed_failed == {"a": "dead", "b": "dead", "d": "failed"}
+    cameras.keep_failed("b")
+    assert cameras.orchestrator.camera_statuses["b"].state == "dead"
+    with pytest.raises(CamerasNotClosed):
+        cameras.close()
+    assert code_of(cameras, "a") == "not-killed" and code_of(cameras, "b") == "device-removed"
+    assert "c" not in cameras.closed_failures
+
+
+def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(quiet):
+    """T-CAP-331, 8.3: two processes never open one camera. The old process outlives its kill: no new worker, the
+    camera is `failed` with `not-killed`; a second retry refuses too; when the old process ended, a retry starts."""
+    old = Worker("never")
+    cameras = manager({"a": status("dead", "stalled")}, {"a": old})
+    cameras._create_worker = Mock(side_effect=lambda camera_id, config: CameraWorker(
+        camera_id=camera_id, worker=Worker(), ipc=cameras.ipc, orchestrator=cameras.orchestrator))
+    for _ in range(2):
+        cameras.restart_camera("a", CameraConfig(camera_id="a"))
+        cameras._create_worker.assert_not_called()
+        camera = cameras.orchestrator.camera_statuses["a"]
+        assert camera.state == "failed"
+        failure = camera.info_dict()["failure"]
+        assert failure["code"] == "not-killed" and failure["stage"] == "close" and failure["reason"] == ZOMBIE
+    old.alive = False
+    cameras.restart_camera("a", CameraConfig(camera_id="a"))
+    cameras._create_worker.assert_called_once()

@@ -225,7 +225,8 @@ def test_a_restart_after_an_unselect_joins_the_old_process_first(manager, monkey
     status = manager.orchestrator.camera_statuses["camera1"]
     flags_at_join = []
     old.join.side_effect = lambda timeout: flags_at_join.append(bool(status.should_close.value))
-    old.is_alive.return_value = True
+    # it ends at the kill: a process that outlives the kill gets no second process (T-CAP-331)
+    old.is_alive.side_effect = lambda: not old.kill.called
     manager.camera_workers["camera1"] = CameraWorker(camera_id="camera1", worker=old, ipc=manager.ipc,
                                                      orchestrator=manager.orchestrator)
     manager.remove_camera("camera1")
