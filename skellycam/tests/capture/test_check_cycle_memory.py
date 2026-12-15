@@ -275,13 +275,13 @@ def test_t_cap_330_a_thread_that_ends_after_its_flag_is_terminated(quiet):
 
 
 def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_its_join(quiet):
-    """T-CAP-327, 8.3: a process that outlives the join and a camera that became `dead` with `device-removed` in the
-    join are kept failed (`dead`); a camera that ends cleanly is not; one `failed` at the start keeps `failed`. The
-    close then has them in the memory."""
+    """T-CAP-327, 8.3: a process that outlives the join and a camera that became `dead` with `hung` in the join are
+    kept failed (`dead`); a camera that ends cleanly is not; one `failed` at the start keeps `failed`. A tick of each
+    (no retry) keeps it `dead` with its old process and no new one. The close then has them in the memory."""
     camera = status()
 
     def removed():
-        camera.update_info(failure=dict(camera_id="b", stage="close", reason="gone", code="device-removed"))
+        camera.update_info(failure=dict(camera_id="b", stage="close", reason="no return", code="hung"))
         camera.set_state("dead")
 
     cameras = manager({"a": status(), "b": camera, "c": status(), "d": status("failed", "camera-in-use", "open")},
@@ -289,11 +289,16 @@ def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_
     for camera_id in "abcd":
         cameras.remove_camera(camera_id)
     assert cameras.removed_failed == {"a": "dead", "b": "dead", "d": "failed"}
-    cameras.keep_failed("b")
-    assert cameras.orchestrator.camera_statuses["b"].state == "dead"
+    old = {camera_id: cameras.removed_workers[camera_id] for camera_id in "ab"}
+    cameras._create_worker = Mock()
+    for camera_id in "ab":  # the tick of `CameraGroup.apply` for a camera of `removed_failed` with no retry
+        cameras.keep_failed(camera_id)
+        assert cameras.orchestrator.camera_statuses[camera_id].state == "dead"
+        assert cameras.camera_workers[camera_id] is old[camera_id]
+    cameras._create_worker.assert_not_called()
     with pytest.raises(CamerasNotClosed):
         cameras.close()
-    assert code_of(cameras, "a") == "not-killed" and code_of(cameras, "b") == "device-removed"
+    assert code_of(cameras, "a") == "not-killed" and code_of(cameras, "b") == "hung"
     assert "c" not in cameras.closed_failures
 
 
@@ -311,6 +316,9 @@ def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(qui
         assert camera.state == "failed"
         failure = camera.info_dict()["failure"]
         assert failure["code"] == "not-killed" and failure["stage"] == "close" and failure["reason"] == ZOMBIE
+    with pytest.raises(CamerasNotClosed) as raised:
+        cameras.close()
+    assert raised.value.failures == {"a": ZOMBIE}, "the close names the old process"
     old.alive = False
     cameras.restart_camera("a", CameraConfig(camera_id="a"))
     cameras._create_worker.assert_called_once()
@@ -343,38 +351,51 @@ def test_t_cap_317_wedged_camera_ids_reads_each_source(quiet):
     cgm.closed_failures.update({
         "m1": ("failed", dict(camera_id="m1", stage="check", reason="left off", code="stalled")),
         "m2": ("failed", dict(camera_id="m2", stage="open", reason="busy", code="camera-in-use")),
-        "g1": ("failed", dict(camera_id="g1", stage="check", reason="left off", code="state-unknown"))})
+        "g1": ("failed", dict(camera_id="g1", stage="check", reason="left off", code="state-unknown")),
+        "m3": ("failed", dict(camera_id="m3", stage="check", reason="left off", code="a-new-code"))})
     later = status("dead", "stream-error")
     later.update_info(later_failure=dict(camera_id="g3", stage="close", reason="gone", code="device-removed"))
     hung = status("dead", "stream-error")
     hung.update_info(hung=True)
     cameras = manager({"g1": status("dead", "stalled"), "g2": status("failed", "camera-in-use", "open"), "g3": later,
-                       "g4": status(), "g5": hung}, {})
+                       "g4": status(), "g5": hung, "g6": status("dead", "rate-low"),
+                       "c1": status("failed", "camera-close-cut", "close")}, {})  # c1: carried from the memory
     cameras.removed_statuses["r1"] = status("failed", "not-killed", "close")
     cgm.camera_groups["g"] = group_of(cameras, {"g3": CameraConfig(camera_id="g3"),
                                                 "g5": CameraConfig(camera_id="g5", camera_name="Left camera")})
     cgm.detected_cameras = {"g3": SimpleNamespace(name="Fake camera 3")}
     assert cgm.wedged_camera_ids() == {
         "m1": {"code": "stalled", "name": ""}, "g1": {"code": "state-unknown", "name": ""},
+        "m3": {"code": "a-new-code", "name": ""}, "c1": {"code": "camera-close-cut", "name": ""},
         "g3": {"code": "device-removed", "name": "Fake camera 3"}, "g5": {"code": "hung", "name": "Left camera"},
         "r1": {"code": "not-killed", "name": ""}}
 
 
 def test_t_cap_318_a_wedged_camera_stays_listed_until_a_connect(monkeypatch):
-    """T-CAP-318, 11.3: listed while the group is open, after the close and after a Detect; a Connect (a new group with
-    no carry) clears it."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+    """T-CAP-318, 11.3: a camera that stalls is listed while the group is open, after the close, after a Detect and
+    after a device notification; a carry keeps it listed; a retry that opens it clears it; a Connect (a new group with
+    no carry) clears the memory."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")]) as app:
         first, second = app.factory.camera_ids
         dead_group(app, [first, second], [second])
-        expected = {second: {"code": "device-removed", "name": "Fake camera 1"}}
+        expected = {second: {"code": "stalled", "name": "Fake camera 1"}}
         assert app.manager.wedged_camera_ids() == expected
         assert app.client.delete(CLOSE).status_code == 200
         assert app.manager.wedged_camera_ids() == expected
         app.detect()
         assert app.manager.wedged_camera_ids() == expected
-        assert app.apply([app.config(first)]).status_code == 200
+        app.client.portal.call(app.manager.device_changed)
+        assert app.manager.wedged_camera_ids() == expected
+        assert app.apply([app.config(first), app.config(second)], carry=True).status_code == 200
+        app.wait_state(first, "ready")
+        assert app.state(second) == "dead" and app.manager.wedged_camera_ids() == expected
+        assert app.apply([app.config(first), app.config(second)], retry=[second]).status_code == 200
+        app.wait_state(second, "ready")
         assert app.manager.wedged_camera_ids() == {}
-
+        assert app.client.delete(CLOSE).status_code == 200
+        app.manager.remember_left_out({second: "stalled"})
+        assert app.apply([app.config(first)]).status_code == 200
+        assert app.manager.wedged_camera_ids() == {} and not app.manager.closed_failures
 
 def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
     """T-CAP-319, host-api.md 6a: with no group; it replaces each entry, also a blocking one; the entry has a reason
@@ -390,6 +411,32 @@ def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
 
 
 
+
+def test_t_cap_319_a_reopen_carries_each_remembered_camera(monkeypatch):
+    """T-CAP-319, host-api.md 6a: `remember_left_out` with no group over a `camera-in-use` entry; a create that raises
+    keeps the entries; then a reopen with `carry_failures` carries each remembered camera, also one with no config,
+    and no fake of them opens."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript()]) as app:
+        first, second, third = app.factory.camera_ids
+        app.detect()
+        app.manager.closed_failures[second] = ("failed", dict(camera_id=second, stage="open", reason="busy",
+                                                               code="camera-in-use"))
+        app.manager.remember_left_out({second: "stalled", third: "not-closed"})
+        with monkeypatch.context() as patch:
+            patch.setattr(type(app.manager), "_create_and_start", AsyncMock(side_effect=RuntimeError("start failed")))
+            response = app.apply([app.config(first), app.config(second)], carry=True)
+        assert response.status_code == 500 and "start failed" in response.text, response.text
+        assert set(app.manager.closed_failures) == {second, third}
+        opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)}
+        response = app.apply([app.config(first), app.config(second)], carry=True)
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        assert app.state(second) == "failed" and app.status(second)["failure"]["code"] == "stalled"
+        assert app.status(second)["failure"]["stage"] == "check"
+        cameras = app.group.cameras
+        assert third in cameras.removed_statuses and cameras.removed_failed[third] == "failed", "no config: unselected"
+        assert {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)} == opens
+
 def test_t_cap_319_the_codes_of_a_host_check_block_and_are_listed_unchanged(quiet):
     """T-CAP-319, host-api.md 6a: `check-ended-badly` and `check-process-alive` (written by a host after its check) are
     left-out reasons and block also with no stage; `remember_left_out` takes them and any other code, and
@@ -400,6 +447,7 @@ def test_t_cap_319_the_codes_of_a_host_check_block_and_are_listed_unchanged(quie
     cgm.remember_left_out({"a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"})
     assert {camera_id: item["code"] for camera_id, item in cgm.wedged_camera_ids().items()} == {
         "a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"}
+
 
 def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(monkeypatch):
     """T-CAP-320, 8.3, 11.3: a remembered camera that a request ticks joins failed with no open: a camera never in the
@@ -423,10 +471,12 @@ def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(
             assert app.factory.logs[camera_id].opens.value == opens[camera_id]
             assert camera_id in app.manager.closed_failures
         assert len(app.group.cameras.spare_statuses) == spares - 1, "only the camera never in the group takes a spare"
-        response = app.apply([app.config(first), app.config(second), app.config(third)], retry=[second])
+        response = app.apply([app.config(first), app.config(second), app.config(third)], retry=[second, third])
         assert response.status_code == 200, response.text
-        app.wait_state(second, "ready")
-        assert second not in app.manager.closed_failures and third in app.manager.closed_failures
+        for camera_id in (second, third):
+            app.wait_state(camera_id, "ready")
+            assert app.factory.logs[camera_id].opens.value == opens[camera_id] + 1
+            assert camera_id not in app.manager.closed_failures
 
 
 def test_t_cap_321_a_carry_that_raises_keeps_the_memory(monkeypatch):
@@ -441,9 +491,12 @@ def test_t_cap_321_a_carry_that_raises_keeps_the_memory(monkeypatch):
         response = app.apply([app.config(first), app.config(second)], carry=True)
         assert response.status_code == 500 and "carry failed" in response.text, response.text
         assert app.manager.closed_failures.get(second) is entry
-        assert not app.group.request_runs
+        assert not app.group.request_runs and not app.manager.creating
         app.wait_state(first, "ready")
         assert app.apply([app.config(first, exposure=-6)]).status_code == 200
+        assert app.client.delete(CLOSE).status_code == 200 and app.group_or_none() is None
+        assert app.apply([app.config(first)]).status_code == 200
+        app.wait_state(first, "ready")
 
 
 def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
