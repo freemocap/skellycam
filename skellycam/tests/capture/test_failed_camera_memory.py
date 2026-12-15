@@ -526,6 +526,35 @@ def test_t_cap_333_a_retry_that_does_not_open_a_camera_keeps_its_entry(monkeypat
         assert app.state(second) == entry[0] and app.factory.logs[second].opens.value == opens
 
 
+def test_t_cap_333_a_connect_clears_the_memory_also_with_a_retry_list(monkeypatch):
+    """T-CAP-333, 11.3: a create with no carry (a Connect) clears the memory, also the entry of a camera that its
+    `retry_camera_ids` names and that it does not select."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        assert second in app.manager.closed_failures
+        response = app.apply([app.config(first)], retry=[second])
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        assert not app.manager.closed_failures and app.manager.wedged_camera_ids() == {}
+
+
+def test_t_cap_333_a_carry_create_that_opens_a_retry_camera_clears_its_entry(monkeypatch):
+    """T-CAP-333, 11.3: a create with the carry whose `retry_camera_ids` names a remembered camera that it selects
+    opens that camera and clears its entry."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        opens = app.factory.logs[second].opens.value
+        response = app.apply([app.config(first), app.config(second)], carry=True, retry=[second])
+        assert response.status_code == 200, response.text
+        app.wait_state(first, "ready")
+        assert app.factory.logs[second].opens.value == opens + 1
+        assert second not in app.manager.closed_failures
+
+
 def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):
     """T-CAP-332, 11.3: the start of a new group raises and its close raises too. The group stays listed, so its
     cameras stay held and a later close tries again; the start error goes to the caller."""

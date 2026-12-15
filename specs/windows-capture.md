@@ -1643,7 +1643,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
     (`camera_not_retried`).
   - What clears an entry: a create with no carry (Connect) clears the memory; a create with the carry clears the
     entries that existed when it began, after it carried them, so that a raise in the carry keeps them. It keeps the
-    entry of a camera that `retry_camera_ids` names and the request does not select: the create does not open it; an apply
+    entry of a camera that `retry_camera_ids` names and the request does not select: the create does not open it. A
+    create with no carry clears each entry, also such an entry; an apply
     clears the entry of each camera that it restarted. A Detect and a replug clear no entry.
 - The status (8.4) shows the same items in `warnings`, and `auto: true` for the control [agent 33].
 - The camera process also logs the text as a warning.
@@ -2727,7 +2728,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-330 | 3a | fake | THREAD workers: a thread that ends only after its stop flag at a close. | It is `terminated`, with `camera-close-cut` (11.3). |
 | T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `previous-process-alive`, stage `open`, and `later_failure` `not-killed`; `wedged_camera_ids()` lists it; the close names the old process and the memory holds `not-killed`, also when the old process ends in the first join of the close (8.3, 11.3). |
 | T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups`; `held_camera_ids()` holds its cameras; the start error goes to the caller (11.3). |
-| T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name. Then a tick of that camera with no retry. | The create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open (11.3). |
+| T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name, then a tick of that camera with no retry; the same create with no carry (a Connect); a create with the carry that names and selects the camera in its retry list. | The carry create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open. The Connect clears the memory. The create that selects it opens it once and clears its entry (11.3). |
 | T-CAP-334 | 3a | fake | A start that fails, whose teardown close raises (the group stays listed, T-CAP-332); then an apply to the group; then a close and a Connect. | The apply gets 409 with the text of a close that runs or failed ([`camera-requests.md`](camera-requests.md) 2.4a item 7), not the text of a change that runs; the close removes the group; the Connect works. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to

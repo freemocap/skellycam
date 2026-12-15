@@ -274,8 +274,8 @@ class CameraGroupManager:
             # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
             # this create saw, so an entry that a close wrote during the start stays
             for camera_id, entry in seen.items():
-                if camera_id in retry and camera_id not in selected:
-                    continue  # 11.3: a retry clears only a camera that it opens
+                if carry and camera_id in retry and camera_id not in selected:
+                    continue  # 11.3: a carry keeps a retry camera that it does not open; a Connect clears all
                 if self.closed_failures.get(camera_id) is entry:
                     del self.closed_failures[camera_id]
         else:
