@@ -1,7 +1,7 @@
 # 6M27 — The gate of an unchecked model, "Not now", the held cameras of a check and the Detect hold
 
-**Status:** proposed, 2026-12-15 (agent; items 1 to 4 are decisions of the user, Q1603, Q1604, Q1614 and Q1615 to
-Q1617). FreeMoCap builds the pop-up in the shared certify folders; SkellyCam gives the server side. A design review
+**Status:** proposed, 2026-12-15 (agent; items 1 to 4 and 6 are decisions of the user, Q1603, Q1604, Q1614, Q1615 to
+Q1617 and Q1619). FreeMoCap builds the pop-up in the shared certify folders; SkellyCam gives the server side. A design review
 read the design before the build.
 
 ## Decision
@@ -45,6 +45,11 @@ read the design before the build.
    - `CameraGroup.update_camera_settings` refuses a camera that is not in the group: its apply opens a new camera
      with no gate.
    - The SkellyCam hook after a run and the screen for the 409 come in a later lane.
+6. **Q1619 (user, "Q1619 yes", option (A)).** "certify waits up to 7 s for the detection to name the hung camera,
+   and only that camera is kept closed. If nothing comes in 7 s, certify keeps every camera closed, from a quick list
+   that reads no modes. Cost: a Cancel during a hung read can take up to 7 s more. It shows "cleaning up" while it
+   waits. Nothing else changes." The wait uses `STEP_LIMIT_S` of the detection. When the quick list also fails,
+   certify holds only the cameras that it named (agent).
 
 ## Reason
 
