@@ -2384,9 +2384,9 @@ Systems [U18, U20, U21]:
   test with no source factory that does not test a source (`TestExposureClamp` of
   `test_camera_group_manager.py`, `test_the_manager_adds_one_start_failure_warning`) does not set it: its
   detection stubs give `capture_modes=None`, so it starts no Quick Sync check [ADR-EK5S item 4].
-- The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 are their
-  counterparts with the OpenCV source on Linux and macOS [U21]. They are skipped on Windows, and they
-  run in phase 0 on the word of the user. 16.7 gives the state of each test on each system [U22].
+- The hardware tests T-CAP-51 to T-CAP-60 and T-CAP-88 run on Windows. T-CAP-92 to T-CAP-98 were their
+  counterparts with the OpenCV source on Linux and macOS [U21]. They are retired on 2026-11-20 (16.2), and their
+  test file is deleted [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md). 16.7 gives the state of each test on each system [U22].
 
 Limits produced by the fake source:
 
@@ -2433,7 +2433,8 @@ Switches of the hardware tests [agent 73]:
 - `SKELLYCAM_HARDWARE=1`: each hardware test runs; without it, each is skipped [agent 2].
 - `SKELLYCAM_HARDWARE_DARK=1`: T-CAP-55 runs; it needs a dark room. (T-CAP-96 is retired, item 10 of
   ADR-22EJ.)
-- `SKELLYCAM_HARDWARE_UNPLUG=1`: T-CAP-58 and T-CAP-95 run; they need a person who unplugs a camera.
+- `SKELLYCAM_HARDWARE_UNPLUG=1`: T-CAP-58 runs; it needs a person who unplugs a camera. (T-CAP-95 is retired,
+  item 10 of ADR-22EJ.)
 - `SKELLYCAM_HARDWARE_RESULTS`: the file of the recorded results (JSON lines). The default is a file
   in the temporary folder of the system. It is not in the repository.
 
