@@ -47,7 +47,25 @@ test, so their bounds see the same load as before.
 
 ## Evidence
 
-The trial runs are in the next section. Pending.
+Trial runs on 2026-12-15 on the Windows development machine (28 logical CPUs), head f9779b338, pytest 9.2.0,
+pytest-xdist 3.9.0. The commands are the four commands of "When to run" with `-q -rfE --durations=30`; no script.
+Each phase held the exclusive test lock, and a process scan every 30 s during the full run found no other test
+process. The CPU load is the mean of `\Processor(_Total)\% Processor Time` each 5 s (`typeperf`).
+
+| Run | Phase 1 | Phase 2 | Total | Before (one process) |
+|---|---|---|---|---|
+| Quick set, trial 1 | 3 min 14 s, 3203 passed, CPU 19 % (max 35 %) | 55 s, 32 passed, CPU 10 % | 4 min 9 s | 12 min 51 s |
+| Quick set, trial 2 | 3 min 8 s, 3203 passed, CPU 18 % (max 36 %) | 54 s, 32 passed, CPU 8 % | 4 min 2 s | 12 min 51 s |
+| Full run, 1 trial | 7 min 33 s, 3310 passed, CPU 16 % (max 46 %) | 19 min 14 s, 197 passed, CPU 11 % | 26 min 47 s | 47 min 43 s |
+
+- No test failed or flaked in phase 1 or phase 2. Two quick-set trials give a spread of 7 s; the full run is one
+  run, with no spread.
+- The counts of `--collect-only -q`: before this change, the quick set 3301 and all tests 3574. After it, 3305
+  and 3578: four new tests of this change (the phase checks of `test_pace_marker.py` and `test_select_tests.py`,
+  and the link test of this entry). Quick set: phase 1 3273, phase 2 32. Full run: phase 1 3381, phase 2 197. The
+  sorted node IDs of the two phases are the node IDs of the set, with no overlap.
+- In phase 2 of the full run, the tests with `alone` of `test_certify_focus_stops.py` and
+  `test_certify_focus_faults.py` take about 7 min of the 19 min.
 
 ## Alternatives rejected
 
