@@ -461,9 +461,11 @@ def test_t_cert_352_the_lock_on_an_unseen_platform(monkeypatch, tmp_path, loggin
     assert connect(1, one_camera) == (409, True)  # a camera is detected
     assert connect(1, {}) == (200, False)  # a Detect found no camera: no lock
     ended = SimpleNamespace(cancel=threading.Event(), packages={}, cancelled={}, drain_progress=lambda: None,
-                            poll_result=lambda: ("start", (("skellycam", "pass", None),)), is_alive=False,
-                            cameras=True, end=lambda: None, record={}, pair=None, level="quick", progress_received=0,
-                            worker=SimpleNamespace(exitcode=0))
+                            poll_result=lambda: ("start", (("skellycam", "pass", None),),
+                                                 {"wedged_ids": None, "wedged_labels": [], "stopped_badly": False}),
+                            is_alive=False, cameras=True, end=lambda: None, record={}, pair=None, level="quick",
+                            progress_received=0, worker=SimpleNamespace(exitcode=0), cameras_only=False,
+                            selected_cameras=None)
     assert connect(1, one_camera, job=ended) == (200, False)  # the start check ended: the app opens
     start_check.record_finished((("skellycam", "pass", None),))
     assert connect(1, one_camera) == (200, False)  # a seen platform: no lock
