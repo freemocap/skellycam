@@ -91,6 +91,8 @@ jobs:
 
   # The one check that a branch rule requires [ADR-FM2D]. `always()`: a job that a failed `needs` skips counts as
   # passed for a required check, so the gate must run and fail by itself.
+  # When a newer push cancels a run, the gate of the old commit is red. This is expected and does not block the
+  # new head. Not `!cancelled()`: a run cancelled by hand would then skip the gate, and a skipped check passes.
   gate:
     name: Tests gate
     if: ${{ always() }}

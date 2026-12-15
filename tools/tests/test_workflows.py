@@ -14,7 +14,9 @@
 - The quick tier (ADR-FM2D): `test.yml`, `player.yml` and `frontend-typecheck.yml` run on each pull request into
   `main`, `development` or `dom/native-jpeg`, with no path filter. A pull request into `dom/native-jpeg` runs no
   macOS job. `test.yml` and `player.yml` each end with a gate job that runs always, needs each other job of the
-  workflow and fails when one of them failed or was cancelled.
+  workflow and fails when one of them failed or was cancelled. Its one step is `exit 1` under that condition, and no
+  part of it has `continue-on-error`. The quick step of `test.yml` uses the quick set of `AGENTS.md` section 3,
+  and the full step has the opposite `github.base_ref` condition. A broken copy of `test.yml` fails each check.
 - The type check of the UI test code (Q897): the job `frontend-typecheck` of `frontend-typecheck.yml` also runs
   `npx tsc -p tsconfig.tests.json --noEmit`. `skellycam-ui/tsconfig.tests.json` extends the root
   `tsconfig.json`, includes `src` and excludes nothing, so it checks the test folders that the root
@@ -123,16 +125,68 @@ def test_a_pull_request_into_each_branch_runs_the_quick_tier_with_no_path_filter
     assert "\n  pull_request:\n    branches: [main, development, dom/native-jpeg]\n    paths" not in text
 
 
-@pytest.mark.parametrize("workflow", ["test.yml", "player.yml"])
-def test_the_gate_runs_always_and_needs_each_other_job(workflow: str) -> None:
-    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+FAIL_IF = "if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}"
+QUICK_IF = "github.base_ref == 'dom/native-jpeg'"
+FULL_IF = "github.base_ref != 'dom/native-jpeg'"
+
+
+def check_gate(text: str) -> None:
     jobs = re.findall(r"^  ([\w-]+):\n", text.split("\njobs:\n", 1)[1], re.MULTILINE)
     assert jobs[-1] == "gate"
     gate = text.split("\n  gate:\n", 1)[1]
-    assert job_condition(workflow, "gate") == "${{ always() }}"
+    assert re.search(r"^    if: (.*)$", gate, re.MULTILINE).group(1) == "${{ always() }}"
     needs = re.search(r"^    needs: \[([^\]]*)\]", gate, re.MULTILINE).group(1)
     assert sorted(n.strip() for n in needs.split(",")) == sorted(jobs[:-1])
-    assert "if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" in gate
+    assert re.findall(r"^\s+(?:- )?(?:if|run): (.*)$", gate.split("    steps:\n", 1)[1], re.MULTILINE) == [
+        FAIL_IF.removeprefix("if: "), "exit 1"]
+    assert "continue-on-error" not in gate
+
+
+def quick_set() -> str:
+    agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+    return re.search(r'The quick set is\n`uv run pytest -m "([^"]+)"`', agents).group(1)
+
+
+def check_quick_tier(text: str) -> None:
+    """The two blocking pytest steps of `test.yml`: the full one and the quick one, with opposite conditions."""
+    steps = [step for step in text.split("\n      - ")[1:] if "pytest skellycam/tests/ -m \"not pace" in step]
+    found = {re.search(r"^        if: (.*)$", step, re.MULTILINE).group(1): re.search(r'-m "([^"]+)"', step).group(1)
+             for step in steps}
+    assert len(steps) == 2
+    assert set(found) == {QUICK_IF, FULL_IF}
+    assert found[QUICK_IF] == quick_set()
+    assert found[FULL_IF] == "not pace and not capture_local and not sample_data"
+
+
+@pytest.mark.parametrize("workflow", ["test.yml", "player.yml"])
+def test_the_gate_runs_always_needs_each_other_job_and_fails_on_a_bad_result(workflow: str) -> None:
+    check_gate((WORKFLOWS / workflow).read_text(encoding="utf-8"))
+
+
+def test_a_pull_request_into_the_product_branch_runs_the_quick_set_of_agents_md() -> None:
+    check_quick_tier((WORKFLOWS / "test.yml").read_text(encoding="utf-8"))
+
+
+# Each broken copy of test.yml must fail its check, so that a broken gate or quick tier cannot pass.
+BROKEN = [
+    (check_gate, "run: exit 1", "run: exit 0"),
+    (check_gate, "    if: ${{ always() }}", "    if: ${{ !cancelled() }}"),
+    (check_gate, " || contains(needs.*.result, 'cancelled') }}\n        run: exit 1", " }}\n        run: exit 1"),
+    (check_gate, "    timeout-minutes: 5\n", "    timeout-minutes: 5\n    continue-on-error: true\n"),
+    (check_gate, "        run: exit 1", "        continue-on-error: true\n        run: exit 1"),
+    (check_gate, "needs: [backend-tests]", "needs: []"),
+    (check_quick_tier, " and not real_data\" -v", "\" -v"),
+    (check_quick_tier, f"if: {FULL_IF}", f"if: {QUICK_IF}"),
+    (check_quick_tier, f"if: {QUICK_IF}", "if: always()"),
+]
+
+
+@pytest.mark.parametrize(("check", "old", "new"), BROKEN, ids=[f"{c.__name__}-{i}" for i, (c, _, _) in enumerate(BROKEN)])
+def test_a_broken_copy_fails_its_check(check, old: str, new: str) -> None:
+    text = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
+    assert text.count(old) == 1, old
+    with pytest.raises(AssertionError):
+        check(text.replace(old, new))
 
 
 def test_the_ui_test_code_has_a_type_check() -> None:
