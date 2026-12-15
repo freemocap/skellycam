@@ -879,7 +879,8 @@ class StandInGroup:
         self._closing = False  # as `CameraGroup`: the busy check reads it (camera-requests.md 2.4a item 7)
         self.fall_back_armed, self.request_count = None, 0
         self.cameras = types.SimpleNamespace(orchestrator=types.SimpleNamespace(camera_statuses={}),
-                                             removed_statuses={}, removed_failed={}, restore_identities={})
+                                             removed_statuses={}, removed_failed={}, restore_identities={},
+                                             lost_workers=[])
         self.fail_open, self.hold_open = set(), None
 
     @property
@@ -1837,6 +1838,7 @@ async def test_t_cap_268_a_group_of_the_manager_sees_each_later_hang(monkeypatch
         ipc, cameras = MagicMock(spec=CameraGroupIPC), MagicMock(spec=CameraManager)
         ipc.group_id, ipc.pubsub = "g", MagicMock()
         cameras.removed_statuses, cameras.orchestrator = {}, types.SimpleNamespace(camera_statuses=statuses)
+        cameras.lost_workers = []
         return CameraGroup(ipc=ipc, configs=dict(kwargs["camera_configs"]), cameras=cameras)
 
     monkeypatch.setattr(CameraGroup, "create", create)

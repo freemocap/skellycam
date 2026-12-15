@@ -555,6 +555,21 @@ def test_t_cap_333_a_carry_create_that_opens_a_retry_camera_clears_its_entry(mon
         assert second not in app.manager.closed_failures
 
 
+def test_t_cap_335_a_detection_holds_a_camera_whose_old_process_runs(quiet):
+    """T-CAP-335, 7.6 item 17: a `failed` camera whose restart was refused because its old process still runs is in
+    `open_camera_ids()`, so a user Detect reads no mode of it; when the old process ended, it is not."""
+    old = Worker("never")
+    cameras = manager({"a": status("dead", "stalled"), "b": status("dead", "stalled")}, {"a": old})
+    cameras._create_worker = Mock(side_effect=lambda camera_id, config: CameraWorker(
+        camera_id=camera_id, worker=Worker(), ipc=cameras.ipc, orchestrator=cameras.orchestrator))
+    cameras.restart_camera("a", CameraConfig(camera_id="a"))
+    cgm = group_manager()
+    cgm.camera_groups["g"] = group_of(cameras)
+    assert cgm.open_camera_ids() == {"a"}
+    old.alive = False
+    assert cgm.open_camera_ids() == set()
+
+
 def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):
     """T-CAP-332, 11.3: the start of a new group raises and its close raises too. The group stays listed, so its
     cameras stay held and a later close tries again; the start error goes to the caller."""

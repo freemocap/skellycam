@@ -25,7 +25,8 @@ of the agent for the parts that stay.
    worker is still alive. It stores `failed` or `dead` only. `restart_camera` starts no new worker while the old one
    is alive: the camera becomes `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13), and its
    `later_failure` is `not-killed`, which blocks. The earlier failure (for example `stalled`) is not kept: `not-killed`
-   is true at that time and blocks in the same way, and the status has one later failure.
+   is true at that time and blocks in the same way, and the status has one later failure. While that old worker is
+   alive, `open_camera_ids()` holds the camera, so a Detect of the user does not read the device that it holds.
 6. **A tick.** A remembered camera with a blocking entry joins a running group failed, with no
    process, when the request does not name it in `retry_camera_ids`: an unselected camera gets its old status back,
    and another camera takes a spare place. The apply clears the entry of each camera that it restarted.

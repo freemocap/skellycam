@@ -601,11 +601,13 @@ class CameraGroupManager:
 
     def open_camera_ids(self) -> set:
         """7.6 item 17 [U Q1165]: the cameras that no detection reads: each camera of a group that is not `failed` or
-        `dead` (also one that starts), and each camera that an apply opens now."""
+        `dead` (also one that starts), each camera whose old process that a restart could not end still runs (8.3),
+        and each camera that an apply opens now."""
         cameras = set(self.opening_camera_ids)
         for group in list(self.camera_groups.values()):
             cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
                         if status.state not in ("failed", "dead")}
+            cameras |= {lost.camera_id for lost in list(group.cameras.lost_workers) if lost.worker.is_alive()}
         return cameras
 
     def wedged_camera_ids(self) -> dict:

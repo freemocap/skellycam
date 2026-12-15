@@ -956,7 +956,8 @@ Rules of this spec:
     of the user passes the stored rows of the open cameras as `known` (no `known` when no camera is open), so the
     row of an open camera after a Detect is its stored row. An open camera with no stored modes is not read: its row
     has `modes_read` false and `needs_detect` false, because a Detect cannot read it while it is open; close it
-    first. The rescan, the automatic Detect and the detection of an apply request hold each camera of a group
+    first. A camera whose old process still runs is also open: a restart refused to start it (8.3), and its old
+    process holds the device. It stays open until that process ends (T-CAP-335). The rescan, the automatic Detect and the detection of an apply request hold each camera of a group
     already (items 13, 19). The hold of a pass is the state at the start of the pass: a camera that closes during
     the pass keeps its stored row in that pass, and the next detection reads it. An apply request (each camera
     change: a tick, an untick, an exposure, a mode) takes `detect_lock` also when it needs no detection, so it
@@ -2730,6 +2731,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups`; `held_camera_ids()` holds its cameras; the start error goes to the caller (11.3). |
 | T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name, then a tick of that camera with no retry; the same create with no carry (a Connect); a create with the carry that names and selects the camera in its retry list. | The carry create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open. The Connect clears the memory. The create that selects it opens it once and clears its entry (11.3). |
 | T-CAP-334 | 3a | fake | A start that fails, whose teardown close raises (the group stays listed, T-CAP-332); then an apply to the group; then a close and a Connect. | The apply gets 409 with the text of a close that runs or failed ([`camera-requests.md`](camera-requests.md) 2.4a item 7), not the text of a change that runs; the close removes the group; the Connect works. |
+| T-CAP-335 | 3a | fake | A restart of A that 8.3 refuses, because the old process of A still runs; B is `dead` with no process. A Detect of the user, then the same after the old process of A ends. | The first Detect holds A and does not hold B (7.6 item 17); the second holds no camera. Catches: a Detect that reads the device that the old process of A still holds. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2740,7 +2742,7 @@ so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
-T-CAP-313 to T-CAP-334, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
+T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
 2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md)); their step
 is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
@@ -2886,10 +2888,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 189 (189 / 162 / 162) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 204 (204 / 163 / 163) |
+| 3a | 190 (190 / 163 / 163) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 205 (205 / 164 / 164) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 249 (248 / 221 / 221) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 284 (283 / 234 / 234) |
+| All | 250 (249 / 222 / 222) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 285 (284 / 235 / 235) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3242,8 +3244,9 @@ Reasons:
 | T-CAP-332 | runs | runs | runs |
 | T-CAP-333 | runs | runs | runs |
 | T-CAP-334 | runs | runs | runs |
+| T-CAP-335 | runs | runs | runs |
 
-Short form: Windows runs 283 tests, Linux 234 and macOS 234 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 284 tests, Linux 235 and macOS 235 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 
