@@ -93,9 +93,9 @@ Before a push, run these one time: the full run of pytest with no marker filter,
 suites and the two type checks.
 The tests of each row and the tests before a push must pass.
 The full run takes the test lock of the machine alone. A run of a test with a marker that the quick set
-leaves out, or with the marker `alone`, also takes it alone. Phase 2 of the quick set takes it alone.
+leaves out, or with the marker `alone`, also takes it alone. Each phase of the quick set takes it alone.
 A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
-Phase 1 of the quick set, or a run of tests with none of these markers, can share the lock
+A run of tests with none of these markers can share the lock
 with two other such runs (skill [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md#test-runs)).
 
 | Changed files | Tests to run |
@@ -118,16 +118,18 @@ The quick set is
 
 Run the quick set and the full run in two phases, one after the other
 ([ADR-QEB4](decisions/entries/QEB4-two-phase-test-runs-with-pytest-xdist.md)).
-Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local` or `alone` in one process.
+Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local`, `camera_hardware`,
+`recorder_bench` or `alone` in one process. Thus a run with `SKELLYCAM_HARDWARE=1` opens the cameras from one
+process only.
 Phase 1 runs each other test on 4 workers of `pytest-xdist`.
 Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
 (`one_run`) with a `pace` test.
 Run phase 2 also when phase 1 fails.
 
-- Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not alone"`
-- Phase 2 of the quick set: `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and alone"`
-- Phase 1 of the full run: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not alone"`
-- Phase 2 of the full run: `uv run pytest -m "pace or capture_timing or capture_local or alone"`
+- Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone"`
+- Phase 2 of the quick set: `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and (camera_hardware or recorder_bench or alone)"`
+- Phase 1 of the full run: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone"`
+- Phase 2 of the full run: `uv run pytest -m "pace or capture_timing or capture_local or camera_hardware or recorder_bench or alone"`
 
 `uv run python tools/select_tests.py` prints the rows that a change matches and their commands.
 

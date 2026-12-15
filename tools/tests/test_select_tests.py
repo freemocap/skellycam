@@ -149,7 +149,7 @@ def test_dotted_import_and_package_root(root: Path) -> None:
 
 def test_main_prints_one_line_for_each_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert st.main([".github/workflows/test.yml"]) == 0
-    assert capsys.readouterr().out == (f"{st.QUICK[0]}    # Each other file; phase 1; can share the test lock\n"
+    assert capsys.readouterr().out == (f"{st.QUICK[0]}    # Each other file; phase 1; needs the exclusive test lock\n"
                                        f"{st.QUICK[1]}    # Each other file; phase 2; needs the exclusive test lock\n")
 
 
@@ -159,8 +159,9 @@ def test_the_marker_alone_needs_the_exclusive_test_lock() -> None:
 
 def test_the_two_phases_of_each_run_are_its_whole_set_with_no_overlap() -> None:
     """ADR-QEB4: phase 1 and phase 2 of the quick set select the quick set, and those of the full run select each
-    test. Each test is in one phase only, and phase 2 holds each test with a phase-2 marker. The check runs each
-    expression on each set of the markers of pyproject.toml."""
+    test. Each test is in one phase only, and phase 2 holds each test with a phase-2 marker: no phase 1 can select a
+    `camera_hardware` or `recorder_bench` test. Phase 1 runs on 4 workers and phase 2 in one process. The check runs
+    each expression on each set of the markers of pyproject.toml."""
     from _pytest.mark.expression import Expression
 
     lines = [line for line in section().splitlines() if line.startswith("- Phase ")]
@@ -169,6 +170,11 @@ def test_the_two_phases_of_each_run_are_its_whole_set_with_no_overlap() -> None:
              (re.fullmatch(r'- Phase ([12]) of the (quick set|full run): `uv run pytest[^`]*-m "([^"]+)"`', line).groups()
               for line in lines)}
     assert sorted(found) == [("full run", "1"), ("full run", "2"), ("quick set", "1"), ("quick set", "2")]
+    for line in lines:
+        if line.startswith("- Phase 1 "):
+            assert " -n 4 " in line, line
+        else:
+            assert " -n" not in line, f"phase 2 runs in one process: {line}"
     quick = Expression.compile(st.QUICK_SET)
     pyproject = tomllib.loads((AGENTS.parent / "pyproject.toml").read_text(encoding="utf-8"))
     names = [m.split(":")[0].strip() for m in pyproject["tool"]["pytest"]["ini_options"]["markers"]]
@@ -178,4 +184,7 @@ def test_the_two_phases_of_each_run_are_its_whole_set_with_no_overlap() -> None:
         for run, whole in (("quick set", quick.evaluate(has)), ("full run", True)):
             one, two = (found[run, phase].evaluate(has) for phase in "12")
             assert (one or two) == whole and not (one and two), (run, sorted(marks), one, two)
-        assert found["full run", "2"].evaluate(has) == bool(marks & {"pace", "capture_timing", "capture_local", "alone"})
+        phase_2 = bool(marks & {"pace", "capture_timing", "capture_local", "camera_hardware", "recorder_bench", "alone"})
+        assert found["full run", "2"].evaluate(has) == phase_2
+        if marks & {"camera_hardware", "recorder_bench"}:
+            assert not found["quick set", "1"].evaluate(has) and not found["full run", "1"].evaluate(has), marks

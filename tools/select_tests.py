@@ -32,9 +32,9 @@ QUICK_SET = ("not pace and not capture_timing and not capture_local and not ring
              " and not certify_slow and not sample_data and not real_data")
 QUICK_DEFINITION = f'uv run pytest -m "{QUICK_SET}"'
 # The two phases of the quick set (ADR-QEB4): phase 1 on 4 workers, then phase 2 alone. Their union is the quick set.
-QUICK = [f'uv run pytest -n 4 --dist loadgroup -m "{QUICK_SET} and not alone"',
-         f'uv run pytest -m "{QUICK_SET} and alone"']
-QUICK_NOTES = {QUICK[0]: "phase 1; can share the test lock", QUICK[1]: "phase 2; needs the exclusive test lock"}
+QUICK = [f'uv run pytest -n 4 --dist loadgroup -m "{QUICK_SET} and not camera_hardware and not recorder_bench and not alone"',
+         f'uv run pytest -m "{QUICK_SET} and (camera_hardware or recorder_bench or alone)"']
+QUICK_NOTES = {QUICK[0]: "phase 1; needs the exclusive test lock", QUICK[1]: "phase 2; needs the exclusive test lock"}
 DOCS = (f"{TOOLS} skellycam/tests/preview/test_interface_note.py skellycam/tests/certify/test_source_tree.py"
         " skellycam/tests/certify/test_certify_check_list.py skellycam/tests/preview/test_old_format_deleted.py"
         " skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone")

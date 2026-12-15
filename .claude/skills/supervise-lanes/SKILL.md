@@ -35,9 +35,9 @@ and worktrees. This skill adds the rules of this repository.
 
 ## Test runs
 
-- A test run uses the smallest set of tests that covers the change. Phase 1 of the quick Python set can run
-  beside two other such runs. Phase 2 of the quick set, timed tests and the full run take the test lock of the
-  machine alone (ADR-S1RR rule 5, ADR-QEB4). Thus timed tests run in one lane at a time (Q750,
+- A test run uses the smallest set of tests that covers the change. A Python run with no timed marker can run
+  beside two other such runs. Both phases of the quick set, timed tests and the full run take the test lock of
+  the machine alone (ADR-S1RR rule 5, ADR-QEB4). Thus timed tests run in one lane at a time (Q750,
   [ADR-N6X6](../../../decisions/entries/N6X6-decisions-of-the-user-on-the-build-lanes-of-2026-11-25.md) item 1).
 - The supervisor tells the user before it runs performance tests. The words of the user in Q750 were: "Let me know
   when you want to run performance tests, as I am currently connected over sunshine" (ADR-N6X6 item 1; ADR-16ZV

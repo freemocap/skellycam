@@ -15,35 +15,40 @@ skipped, loosened or dropped, and no limit, window or bound changes.
 
 ### Choices of the lane
 
-1. **Packages.** The dev group of `pyproject.toml` adds `pytest-xdist==3.9.0` and `execnet==2.1.2`, the versions
-   of freemocap that the answer names. skellytracker also pins `pytest-xdist==3.9.0`. `uv.lock` adds only these two
-   packages.
-2. **Phases.** Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local` or `alone` in one
-   process, with the exclusive test lock. Phase 1 runs each other test with `-n 4 --dist loadgroup`. The quick set
+1. **Packages.** The dev group of `pyproject.toml` adds `pytest-xdist==3.9.0` and `execnet==2.1.2`. No pin of
+   freemocap was found; the pins of skellytracker are these versions (`pytest-xdist==3.9.0` in its `pyproject.toml`,
+   `execnet` 2.1.2 in its `uv.lock`). `uv.lock` adds only these two packages.
+2. **Phases.** Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local`,
+   `camera_hardware`, `recorder_bench` or `alone` in one process, with the exclusive test lock. Thus a run with
+   `SKELLYCAM_HARDWARE=1` opens the cameras from one process: the Kiyo Pro last order and the wedge stop of
+   `skellycam/tests/capture/conftest.py` hold only in one process, and one process appends to the results file of
+   `capture_hardware.py`. A run with `SKELLYCAM_BENCH=1` measures with no other test. Phase 1 runs each other test with `-n 4 --dist loadgroup`. The quick set
    and the full run each have two commands, in "When to run" of [`AGENTS.md`](../../AGENTS.md#when-to-run). The
    selection does not change: the union of the two phases is the old set, and no test is in both phases.
-   `tools/tests/test_select_tests.py` checks this for each set of the registered markers.
+   `tools/tests/test_select_tests.py` checks this for each set of the registered markers. It also checks that no
+   phase 1 can select a `camera_hardware` or `recorder_bench` test, and that only phase 1 has `-n`.
 3. **The marker `alone`.** A new marker, so that the quick set keeps its tests (`pace` or `capture_timing` would
    take them out of the quick set, and change the CI steps). It goes to a test that measures real time with a tight
-   bound, holds a no-trip window, or shares one run (`one_run`) with a `pace` test. 49 test functions (73 cases)
-   get it. Each has the comment `# Q1584: <reason>`.
+   bound, holds a no-trip window, or shares one run (`one_run`) with a `pace` test. 62 test functions (95 cases)
+   get it. Each has the comment `# Q1584: <reason>`. The review of the lane added T-PRV-06, 07, 08, 11, 12, 20, 21
+   and the shutdown endpoint test. A scan for waits with a timeout under 1 s added five no-trip windows: the pubsub
+   order test, T-CAP-200, T-CAP-215, T-CAP-232 and the fake disk self-test.
 4. **Shared runs.** Each `one_run` key has a `pace` test. Thus its other tests get `alone`, and each test of a
    shared run is in phase 2, in one process. No `xdist_group` is necessary. `skellycam/tests/test_pace_marker.py`
-   checks that the tests of one key are all in phase 2 or all in phase 1.
-5. **Worker safety.** No change was necessary. The ring and pipe names hold the process id; the ports come from
-   the system; each test uses `tmp_path` for its data, certify lock and work folder; the "no process left" checks
-   read the children of the test process; the console interrupts go to a new console or process group; the
-   reference data download renames a finished folder into place. `pace._RUNS` and the module globals are per
-   process. The skip guard of `conftest.py` works with xdist: the controller gets each skip report.
-6. **Lock modes.** Phase 1 of the quick set can share the test lock with two other shared runs. Phase 2 of the
-   quick set, and both phases of the full run, take the test lock alone.
+   checks that the tests of one key are all in phase 2 or all in phase 1. Its docstring gives the forms that it does
+   not read.
+5. **Worker safety.** No change was necessary: names of rings and pipes hold the process id, ports come from the
+   system, data and locks are in `tmp_path`, "no process left" checks read the children of the test process, console
+   interrupts go to a new console or process group, and the skip guard gets each skip report from the controller.
+6. **Lock modes.** Each phase of the quick set and of the full run takes the test lock alone. Phase 1 of the quick
+   set takes about 3 min, so a lane loses little. No trial ran phase 1 beside other runs; after such a trial, phase 1
+   of the quick set can share the lock again.
 7. **CI.** This lane does not change the workflows. CI runs the same sets in one process, as before.
 
 ## Reason
 
-The test speed review of 2026-12-14 found that the CPU is idle for most of the full run: the tests wait for process
-starts, warm-ups and real limits. Four workers overlap these waits. The timed tests keep their run with no other
-test, so their bounds see the same load as before.
+Most tests wait for process starts, warm-ups and real limits, with an idle CPU. Four workers overlap these waits.
+The timed tests keep their run with no other test, so their bounds see the same load as before.
 
 ## Evidence
 
@@ -69,8 +74,7 @@ process. The CPU load is the mean of `\Processor(_Total)\% Processor Time` each 
 
 ## Alternatives rejected
 
-- `xdist_group` for each shared run: the `pace` test of each pair must be in phase 2, so the pair cannot stay in
-  phase 1.
+- `xdist_group` for each shared run: its `pace` test must be in phase 2.
 - `pace` or `capture_timing` in place of `alone`: they take the test out of the quick set and change the CI steps.
 - Give `alone` to whole certify files: most of their tests have bounds with a margin of 5 s for a loaded machine
   (`cancel_bound`, `crash_bound` of `test_certify_focus_stops.py`). Only the tests with tight bounds get it.
