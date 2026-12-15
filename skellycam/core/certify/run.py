@@ -1316,7 +1316,7 @@ def _detect_row(devices, seconds):
 def _host() -> dict:
     system = platform.system()
     name = {"Windows": "Windows", "Linux": "Linux", "Darwin": "macOS"}.get(system)
-    machine = platform.machine().lower()
+    machine = camera_checks.native_machine().lower()
     arch = camera_checks.ARCHES.get(machine, machine or None)  # the table of `host.os.key`, so the two agree (C 3.10)
     os_info = dict(name=name, release=platform.release() or None, version=platform.version() or None, build=None,
                    label=None, arch=arch, key=camera_checks.current_platform())  # C 3.10
