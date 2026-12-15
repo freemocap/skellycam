@@ -1,7 +1,8 @@
 # EZA2 — Decisions of the user on the quick-set markers and four test fixes (Q1587, Q1588)
 
-**Status:** proposed, 2026-12-14 (agent). The user answered Q1587 and Q1588 "yes" on 2026-12-14. The items under
-"Choices of the lane" are choices of the agent.
+**Status:** accepted, 2026-12-15 (user, Q1594; commit to dom/accept-entries; was proposed, 2026-12-14 (agent)). The
+user answered Q1587 and Q1588 "yes" on 2026-12-14, and Q1594 "yes" on 2026-12-15. The items under "Choices of the
+lane" are choices of the agent.
 
 ## Decision
 
@@ -15,6 +16,9 @@ loosened, and no wait is shorter. The questions, word for word:
 - Q1588: "May a lane do four fixes? Fix the two server tests so they test the real app. Make the docs row of "When
   to run" include the test of `specs/certify-checks.yaml`. Delete the dead test file of the retired spec rows
   T-CAP-92 to 98. Add the timing marker to T-RING-38 and T-RING-44."
+- Q1594 (2026-12-15), about item 6: "Two frame-ring time limits only warn on CI ... Accept the CI effect. Keep
+  both time limits as `pace` tests, the same as all the other timing limits." The answer: "yes". Thus on a hosted
+  runner the bounds of T-RING-38 and T-RING-44 only warn, with the margin 3 (16.1 of `specs/windows-capture.md`).
 
 ### Choices of the lane
 

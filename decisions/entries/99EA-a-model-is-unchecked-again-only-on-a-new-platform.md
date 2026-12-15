@@ -1,7 +1,11 @@
 # 99EA — A camera model is unchecked again only on a new platform
 
-**Status:** proposed, 2026-12-14 (agent, from the answers of the user of 2026-12-14). Items 1 and 2 are answers of
-the user.
+**Status:** accepted, 2026-12-15 (user, Q1595; commit to dom/accept-entries; was proposed, 2026-12-14 (agent, from
+the answers of the user of 2026-12-14)). Items 1 and 2 are answers of the user. The user accepted item 5
+by Q1595 (2026-12-15), word for word: "Native capture on Linux and macOS after an OS update ... No, keep native
+capture per kernel. ... The cost is one certify prompt after each Linux kernel update, and macOS only changes on a
+major version." The answer: "yes". It stays accepted: no absorb document states item 8 (a run and a plan use the
+real platform of this system, with no new argument; a test replaces `current_platform`).
 
 ## Decision
 
@@ -16,7 +20,7 @@ the user.
    type. Examples: Windows 11, macOS 15, Ubuntu 24.04; x86_64, arm64. A regular system update, for example Windows
    11 25H2 to 26H2, is the same platform." An existing record that has the same platform counts.
 
-Items 3 to 10 are proposed choices of the agent.
+Items 3 to 10 are choices of the agent.
 
 3. The platform key is the OS key of the certify contract (`host.os.key`, report-format 3.10 of skellyspecs):
    `windows-11-x86_64`, `macos-15-arm64`, `ubuntu-24.04-x86_64`, `arch-rolling-x86_64`. The contract makes the

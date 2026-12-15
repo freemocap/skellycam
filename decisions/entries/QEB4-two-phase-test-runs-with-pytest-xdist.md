@@ -1,7 +1,10 @@
 # QEB4 — Two-phase test runs with pytest-xdist (Q1584)
 
-**Status:** proposed, 2026-12-15 (agent). The user answered Q1584 "yes" on 2026-12-15. The items under "Choices of
-the lane" are choices of the agent.
+**Status:** accepted, 2026-12-15 (user, Q1584; commit to dom/accept-entries; was proposed, 2026-12-15 (agent)). The
+user answered Q1584 "yes" on 2026-12-15. The items under "Choices of the lane" are choices of the agent. Since then
+the full run on the merged branch passed more than one time; at `c8952474a`, 3374 tests passed in phase 1 and 231 in
+phase 2. It stays accepted: no absorb document states the comment `# Q1584: <reason>` of each `alone` test (item 3),
+or that phase 1 of the quick set can share the lock again after a trial beside other runs (item 6).
 
 ## Decision
 

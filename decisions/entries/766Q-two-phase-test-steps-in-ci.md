@@ -1,7 +1,10 @@
 # 766Q — Two-phase test steps in CI (Q1606)
 
-**Status:** proposed, 2026-12-15 (agent). The user answered Q1606 "yes" on 2026-12-15. The items under "Choices of
-the lane" are choices of the agent. The user answered Q1613 "yes" on 2026-12-15 (item 4). The trial CI run of
+**Status:** accepted, 2026-12-15 (user, Q1606; commit to dom/accept-entries; was proposed, 2026-12-15 (agent)). It
+stays accepted: no absorb document states the rule of the Consequences (a test that fails only in phase 1 of CI gets
+`alone`, not a looser bound), or the [NV] of the two-phase steps on macOS (item 4). The user answered Q1606 "yes" on
+2026-12-15. The items under "Choices of the lane" are choices of the agent.
+The user answered Q1613 "yes" on 2026-12-15 (item 4). The trial CI run of
 2026-12-15 is in the Evidence section. The macOS jobs did not run in it.
 [ADR-JV30](JV30-ci-shards-and-no-full-local-run-before-a-push.md) splits the
 steps of `test.yml` into shards and changes the condition of the pace steps (item 3).
