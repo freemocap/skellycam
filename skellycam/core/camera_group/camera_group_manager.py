@@ -256,16 +256,21 @@ class CameraGroupManager:
             selected ={camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
             # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
             # A camera of the memory that the request does not select is carried in the unselect state (8.3).
-            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in self.closed_failures.items()
+            seen = dict(self.closed_failures)
+            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in seen.items()
                        if carry and camera_id not in retry}
             camera_group, failures = await self._create_and_start(
                 {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
                 extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
-            self.closed_failures.clear()  # after the group is made: a start that raised keeps it
             flagged.append(camera_group)  # `_create_and_start` set `request_runs`
             if carried:
                 camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
                 failures.update(camera_group.carry_failed(carried))
+            # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
+            # this create saw, so an entry that `remember_left_out` wrote during the start stays
+            for camera_id, entry in seen.items():
+                if self.closed_failures.get(camera_id) is entry:
+                    del self.closed_failures[camera_id]
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
                    and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]

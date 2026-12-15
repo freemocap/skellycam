@@ -415,3 +415,43 @@ def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(
         app.wait_state(second, "ready")
         assert second not in app.manager.closed_failures and third in app.manager.closed_failures
 
+
+def test_t_cap_321_a_carry_that_raises_keeps_the_memory(monkeypatch):
+    """T-CAP-321, 11.3 (L-1): the carry of a reopen raises after the group is made. The memory keeps its entry, and the
+    next request is not refused as one that still runs."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second = app.factory.camera_ids
+        dead_group(app, [first, second], [second])
+        assert app.client.delete(CLOSE).status_code == 200
+        entry = app.manager.closed_failures[second]
+        monkeypatch.setattr(CameraGroup, "carry_failed", Mock(side_effect=OSError("carry failed")))
+        response = app.apply([app.config(first), app.config(second)], carry=True)
+        assert response.status_code == 500 and "carry failed" in response.text, response.text
+        assert app.manager.closed_failures.get(second) is entry
+        assert not app.group.request_runs
+        app.wait_state(first, "ready")
+        assert app.apply([app.config(first, exposure=-6)]).status_code == 200
+
+
+def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
+    """T-CAP-329, 11.3 (Q12): the create clears only the entries that it saw. `remember_left_out` during the start
+    replaces one entry and adds one: both stay; the entry that the create carried is gone."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript(on_arm="remove")]) as app:
+        first, second, third = app.factory.camera_ids
+        dead_group(app, [first, second, third], [third])
+        assert app.client.delete(CLOSE).status_code == 200
+        app.manager.closed_failures[second] = ("failed", dict(camera_id=second, stage="open", reason="busy",
+                                                               code="camera-in-use"))
+        start = type(app.manager)._create_and_start
+
+        async def start_then_remember(self, *args, **kwargs):
+            result = await start(self, *args, **kwargs)
+            self.remember_left_out({second: "stalled", "other": "not-closed"})
+            return result
+
+        monkeypatch.setattr(type(app.manager), "_create_and_start", start_then_remember)
+        response = app.apply([app.config(first), app.config(third)], carry=True)
+        assert response.status_code == 200, response.text
+        assert app.state(third) == "dead"
+        assert set(app.manager.closed_failures) == {second, "other"}
+        assert app.manager.closed_failures[second][1]["code"] == "stalled"
