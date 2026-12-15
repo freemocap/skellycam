@@ -1,19 +1,19 @@
 # Written by tools/certify_copy.py pull. Do not edit it.
-commit = "c0c0bab25b9f839d84269f917f472a8f412c431b"
+commit = "54e6a233953d55f2648662f4f6e468d541fc901f"
 
 [files]
 "skellycam-ui/src/certify-app/CertificationDialog.tsx" = "08a4cde758413f08ae9f0884ab23c22e874f2ecad8c9039a597b417cec3f6340"
 "skellycam-ui/src/certify-app/FullBenchmarkSection.tsx" = "dad8e2ed35310d714334bca1314f559822d3b56dd0ddf84501b7d510568752a4"
 "skellycam-ui/src/certify-app/ReportMarkdown.tsx" = "0112826a230f15b53be57ab14c7560e83232fb22cdb16522dc9025a8f596989f"
-"skellycam-ui/src/certify-app/StartCheckSection.tsx" = "db29c45946de81a2e3587d6e24a29cfa1e872e26f4c84fe95b3df5ea71694f8d"
+"skellycam-ui/src/certify-app/StartCheckSection.tsx" = "36b088c4d4a1933ed32bb0e24055ab4fbc2ba0abd0df8eb5f3fc2f6b5067ccb0"
 "skellycam-ui/src/certify-app/certification-hand-in.ts" = "cc31ea0ac3dac456c75a554dc4cf773a4e3099ed084c5e00240ee6300d01db78"
 "skellycam-ui/src/certify-app/certification-sections.css" = "0cf28212242ecbdbe4b6a9e0ab52706e8082f90aa50ab8bff8983103797ddbba"
-"skellycam-ui/src/certify-app/context.tsx" = "27c922a650b63b09900432b46c1365cabc259e880204a80c67d52c6e17589d73"
+"skellycam-ui/src/certify-app/context.tsx" = "20c2725bad3b0200e44fea771fd6d8bce76ea04885a62f39dc371d73ba6b1b87"
 "skellycam-ui/src/certify-app/full-benchmark.ts" = "b40b0be023bb94ea58138bdabf26b9142ed81e2ddf1f7fcbe371eacf5fc9b329"
 "skellycam-ui/src/certify-app/http.ts" = "32bc128585d5200fada78a9cb952602576e3363a3b9f1d043de86e371aaf8930"
 "skellycam-ui/src/certify-app/report-markdown.ts" = "d66f4ecc2123752169cd49a1ac76ffef42a5fb64983b3ad9b14eab52d4a7d5ad"
 "skellycam-ui/src/certify-app/start-check.ts" = "1e1a78491d86756a410b50e9416d247c88cc0a6106a871829c4512bc3fa6169c"
-"skellycam-ui/src/certify-app/texts.ts" = "6db2fad53ec114f91f0f474fb8f880f83b5a6da4cd8d3536d62dea091b3c508c"
+"skellycam-ui/src/certify-app/texts.ts" = "5f4295ef347d3ee8f88c3ff05723093642050b2c94544b0abf1b3ee4de531e99"
 "skellycam-ui/src/certify-app/types.ts" = "6f9f6936f58b645886e724121c6336971fb465b51543902165d97f578c675796"
 "skellycam-ui/src/certify-app/useCheckWatch.ts" = "ce03588f79ce2a76ba4f4493d7fe50beeb01141fba0676867f62d60f0b82d599"
 "skellycam-ui/src/certify-app/useHandIn.ts" = "dab0bcabf0f19f951785b0494e31e7d2e9c5d500d74d658e88d7e64c02987307"

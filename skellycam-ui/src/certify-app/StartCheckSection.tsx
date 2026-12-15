@@ -111,9 +111,8 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
                 <ButtonSm text={CERTIFICATION_TEXT.cancelChecks} buttonType="secondary" onClick={() =>
                     requestQuickCheckCancel(endpoint).catch(error => console.warn("Could not cancel the quick check:", error))}/>
             </span>
-            {/* One line beside the buttons (truncated, full text as its title), so nothing sits between them and the next section. */}
-            <p className="text sm truncate certify-message-line"
-               title={mine.refusal ? QUICK_CHECK_TEXT.couldNotStart + mine.refusal : undefined}>
+            {/* Beside the buttons, so nothing sits between them and the next section; it wraps, so the person reads the whole refusal. */}
+            <p className="text sm certify-message-line">
                 {mine.refusal ? <span className="text-error" role="alert">{QUICK_CHECK_TEXT.couldNotStart}{mine.refusal}</span>
                     // An EP pair's check is not in the table; the start check's progress is in its status cells.
                     : running?.items.length ? <span className="text-gray">{quickCheckProgressText(running, pairLabel)}</span> : null}

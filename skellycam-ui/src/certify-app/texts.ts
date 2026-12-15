@@ -31,7 +31,7 @@ export function certifyTexts(appName: string, startCheckOptional?: string) {
         startCheck: {
             ...START_CHECK_TEXT,
             required: `Before ${appName} can start, we just need to verify a few things work on your system, as we have not seen some parts of it before.`,
-            optional: startCheckOptional ?? `The cameras and ${appName.toLowerCase()}'s own checks that have no reviewed result on this system.`,
+            optional: startCheckOptional ?? `Checks the cameras and runs ${appName}'s own checks that have no reviewed result on this system.`,
         },
         fullBenchmark: FULL_BENCHMARK_TEXT,
         quickCheck: QUICK_CHECK_TEXT,
