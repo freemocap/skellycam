@@ -172,6 +172,7 @@ def _t_prv_05_run(cleanup, writers, caplog):
     return SimpleNamespace(ids=ids, rings=rings, ws=ws, t0=t0, t1=t1, errors=errors)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_05_camera_ids_that_do_not_fit(cleanup, writers, caplog):
     """T-PRV-05, section 3.3 [agent 4]: camera ids `a1b2`, `abcdefghijklmnop` (16),
     `abcdefghijklmnopq` (17) and `cámara`. The first two are sent, NUL-padded to 16 bytes; the last
@@ -293,6 +294,7 @@ def _answered_run(cleanup, writers, cameras, answer, seconds):
     return SimpleNamespace(rings=rings, ws=ws, t0=t0, t1=t1)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_09_a_camera_with_no_answer_does_not_hold_back_the_others(cleanup, writers):
     """T-PRV-09, sections 4.3 and 4.4 [P2, A6]: three rings at 30 fps for 5 s; the client answers at once
     for cameras A and B; it never answers for camera C. A and B are not held back: blocking, each gets more camera
@@ -312,6 +314,7 @@ def test_t_prv_09_the_answered_cameras_get_their_share(cleanup, writers):
     assert_share(run.ws, run.rings[B], run.t0, run.t1)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_10_four_cameras_that_keep_up(cleanup, writers):
     """T-PRV-10, sections 4.3 and 8.4: four rings at 30 fps for 10 s; the client answers at once.
     `frame_number` increases in the camera messages of each camera; each camera gets more camera messages than the
@@ -430,6 +433,7 @@ def _t_prv_13_run(cleanup, writers):
     return SimpleNamespace(rings=rings, ws1=ws1, ws2=ws2, t0=t0, t1=t1)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_13_two_clients(cleanup, writers):
     """T-PRV-13, section 4.4 [agent 17]: two clients on two rings at 30 fps for 5 s. Client 1 answers at
     once; client 2 never. Client 2 does not hold back client 1: blocking, client 1 gets more camera messages than
@@ -500,6 +504,7 @@ def _t_prv_15_run(cleanup, writers, answered):
                            before_answer=before_answer, t_new=t_new)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.parametrize("answered", [True, False], ids=["answered", "not answered"])
 def test_t_prv_15_ring_recreated(cleanup, writers, answered):
     """T-PRV-15, sections 4.2 and 4.4 [agent 12]: ring A at frame 500, sent. (1) The client has answered;
@@ -547,6 +552,7 @@ def _t_prv_16_run(cleanup, writers):
     return SimpleNamespace(ws=ws, t_last=t_last)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_16_a_camera_stops(cleanup, writers):
     """T-PRV-16, section 4.4: two rings at 30 fps; A's writer stops (a failed or dead camera); the client
     answers at once. After A's last frame, no camera message for A in 2 s; B continues: blocking, 30 camera messages
@@ -587,6 +593,7 @@ def _t_prv_17_run(cleanup, writers, caplog):
                            warnings=warnings_or_above(caplog))
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 def test_t_prv_17_reader_removed_then_closed(cleanup, writers, caplog):
     """T-PRV-17, sections 4.1, 4.4 and 5.1 [agent 21]: remove A's reader from the fake manager, then
     close it, as `_close_rings` does; then send a ready message for A. No exception; no camera message

@@ -560,6 +560,7 @@ def test_t_cert_282_c_no_step_5_when_the_scan_after_the_write_raises(monkeypatch
     assert bool(focus_off) == (not out.watch.on(label))
 
 
+@pytest.mark.alone  # Q1584: each wait is just under its real limit
 @pytest.mark.certify_slow
 def test_t_cert_283_each_wait_just_under_its_limit(monkeypatch, tmp_path):
     """T-CERT-283: each frame wait and each apply just under its limit: the step ends within the sum of the limits

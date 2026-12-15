@@ -233,6 +233,7 @@ def _run(tmp_path, kind, phase, slow_s=SLOW_S, press="two"):
             server.wait()
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.parametrize("phase", ["stop", "take"])
 @pytest.mark.parametrize("kind", SIGNALS)
 def test_a_second_ctrl_c_ends_every_process_and_releases_each_hold(tmp_path, kind, phase):
@@ -252,6 +253,7 @@ def test_a_second_ctrl_c_ends_every_process_within_its_bound(tmp_path, kind, pha
     assert result["left"] == [] and result["end_s"] <= bound(END_S - 3.0, END_S), result
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.parametrize("phase", ["stop", "take"])
 @pytest.mark.parametrize("kind", SIGNALS)
 def test_a_hung_take_stop_ends_with_the_forced_exit(tmp_path, kind, phase):

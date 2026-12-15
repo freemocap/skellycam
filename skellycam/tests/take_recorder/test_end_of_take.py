@@ -75,6 +75,7 @@ def check_finished_pair(run, camera_id, frame_count):
     return sidecar
 
 
+@pytest.mark.alone  # Q1584: a window of 0.2 s of real time
 @pytest.mark.recorder_slow
 def test_t_rec_21_disk_stall_ends_the_take(tmp_path, runs, children):
     """T-REC-21 [C5, C6, M5, review B2, review S8]: camera A writes in a child process; its MKV file

@@ -87,6 +87,7 @@ def test_t_cert_152_the_row_changes_no_summary_item(monkeypatch, tmp_path, backe
     assert by_name(report)[NAME]["numbers"]["failure"] == ANSWERS[kind]["failure"]
 
 
+@pytest.mark.alone  # Q1584: a bound of 2 s of real time
 def test_t_cert_152_a_cancel_during_the_check(monkeypatch, tmp_path, backend):
     """T-CERT-152, 9.3: a cancel while the fake check still runs gives `not-run` `cancelled` within 1 s. Full: with no
     camera, quick has no row [U Q1458]."""
@@ -246,6 +247,7 @@ def test_t_cert_177_failed_rate_rows_change_no_summary_item(monkeypatch, tmp_pat
     assert [item["result"] for item in report["summary"]] == ["pass"], report["summary"]
 
 
+@pytest.mark.alone  # Q1584: a bound of 2 s of real time
 def test_t_cert_178_a_cancel_during_the_rate_rows_and_a_refused_run(monkeypatch, tmp_path, backend):
     """T-CERT-178, 9.3, 9.7: a cancel while the fake call of the second case runs: the rows of the first case keep
     their results, each other rate row is `not-run` `cancelled`, and the run returns within 2 s of the cancel. A

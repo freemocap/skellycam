@@ -48,6 +48,7 @@ def test_d1_a_slow_disk_ends_the_take_normally(tmp_path, runs, disk):
     assert run.manifest()["warnings"] == []
 
 
+@pytest.mark.alone  # Q1584: a window of 0.3 s of real time
 def test_d1_a_stopped_disk_gives_disk_stall_at_the_limit(tmp_path, runs, disk):
     """D1: the writer is held (no progress). A `give` on the full queue raises `RecorderStalled` at
     the stall limit, and `end` returns `disk stall` at the stall limit."""

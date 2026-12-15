@@ -1017,6 +1017,7 @@ def test_a_take_whose_cameras_died_before_its_first_frame_has_no_negative_count(
     assert all(take_rows(tmp_path, cid) == [] for cid in app.factory.camera_ids)
 
 
+@pytest.mark.alone  # Q1584: a bound of 1 s of real time
 def test_a_start_that_fails_before_its_specs_went_out_ends_no_camera(monkeypatch, tmp_path):
     """Third review, S2: the take spec of the second camera cannot be built, so no spec goes out. The record
     start fails at once; it does not wait for the cameras (none got a spec), and no camera ends as "disk

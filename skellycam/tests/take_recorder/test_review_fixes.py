@@ -281,6 +281,7 @@ def patch_lock(monkeypatch, error_number):
         monkeypatch.setattr(fcntl, "flock", refuse)
 
 
+@pytest.mark.alone  # Q1584: a bound of 1 s of real time
 def test_item_10_the_lock_retries_only_a_busy_lock(tmp_path, monkeypatch):
     """Item 10: a lock that another program holds is tried again until the timeout; each other error
     is reported at once."""

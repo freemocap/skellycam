@@ -62,6 +62,7 @@ def test_t_cap_02_newest_frame_wins_and_replaced_frames_count():
     assert clock.now_ns() == frame.arrival_ns > frame_4_arrival, "the second read waited for frame 5"
 
 
+@pytest.mark.alone  # Q1584: a put p99 of 1 ms of real time
 def test_t_cap_03_a_put_never_waits_on_the_consumer():
     """T-CAP-03, section 4.3 [D26, ring 8.3]: a consumer holds the waiting place busy; the producer
     puts 1,000 frames. Each put takes at most 1 ms at p99; no put waits on the consumer.

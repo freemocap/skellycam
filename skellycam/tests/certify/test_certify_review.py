@@ -435,6 +435,7 @@ def _hold_watch(wake, ended, stacks):
                       + "".join(reversed(summary.format())))
 
 
+@pytest.mark.alone  # Q1584: a bound of 1.5 s of real time
 def test_review_6_the_detection_is_inside_the_budget(monkeypatch):
     """4.1: a detection that does not end before the end of the budget is `not-run` `over-budget` at that time.
 

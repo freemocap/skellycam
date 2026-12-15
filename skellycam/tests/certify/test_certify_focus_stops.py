@@ -279,6 +279,7 @@ def assert_clean_close(seen, label, log):
 # T-CERT-276: the stops in the step
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: bounds of 0.5 s to 2.6 s of real time
 @pytest.mark.parametrize("cause", ["cancel", "abandon", "ctrl-c-handler", "timed-out"])
 def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, cause):
     """T-CERT-276, held write: a cause 0.5 s into the write that waits 2 s. No kill; `out.stop` stays None up to the
@@ -327,6 +328,7 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     """T-CERT-276, step 1: a cancel 1 s after the last row before the step (in step 1, or in the wait of step 2 before
     the `begin`): the kill at once, no write, phase G gives each camera the plain open; no `camera-focus-off`."""
@@ -352,6 +354,7 @@ def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_4(monkeypatch, tmp_path):
     """T-CERT-276, step 4: a cancel 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 3 is
     30 frames). Steps 4 and 5 run, and the stop applies after `"on"` (a kill); `control:autofocus` is in `pending`, so
@@ -384,6 +387,7 @@ def test_t_cert_276_a_cancel_in_step_4(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
     """T-CERT-276, step 6: a cancel 0.5 s after `"on"`: the kill at once; `camera-not-restored` and its notice, no
     `camera-focus-off`; the second camera gets no focus set."""
@@ -519,6 +523,7 @@ class _ExitCode:
             _winapi.CloseHandle(self.handle)
 
 
+@pytest.mark.alone  # Q1584: the close limit plus 2 s of real time
 @pytest.mark.parametrize("where", ["step-4", "held-write"])
 def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     """T-CERT-277: the caller dies 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 4), or
@@ -570,6 +575,7 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
                 psutil.Process(k["pid"]).kill()
 
 
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
 @pytest.mark.parametrize("where", ["step-1", "step-6"])
 def test_t_cert_277_a_time_out_in_step_1_or_step_6(monkeypatch, tmp_path, where):
     """T-CERT-277: the end of the time limit of the session child in step 1 (1 s after the last row before the step)
@@ -686,6 +692,7 @@ def test_t_cert_284_a_thread_session(monkeypatch, tmp_path):
 # T-CERT-286 and T-CERT-287: a KeyboardInterrupt in the caller, and a kill from outside, in step 4
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
 def test_t_cert_286_a_keyboard_interrupt_in_step_4(monkeypatch, tmp_path):
     """T-CERT-286: a `KeyboardInterrupt` in the caller 1.5 s after the answer `True` to the `begin` of
     `control:autofocus` (step 4), with no handler: the next read of the causes in `_drive` raises it. `run()` raises
@@ -751,6 +758,7 @@ def test_t_cert_287_a_kill_from_outside_in_step_4(monkeypatch, tmp_path):
 # T-CERT-290 and T-CERT-291: the limit of a held stop, and a cause in the progress call of `control:autofocus`
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a window of 1 s of real time
 def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_path):
     """T-CERT-290: a cancel 0.5 s into the held write, and step 5 that does not answer (`live_set_delays`
     `((2, 2), (3, 60))`). The stop applies at 23 s plus 1 s after the cause (a kill), with the real

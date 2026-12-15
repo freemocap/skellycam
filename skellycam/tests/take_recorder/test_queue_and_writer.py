@@ -296,6 +296,7 @@ def _t_rec_36_run(tmp_path, runs):
         shutil.rmtree(run.folder, ignore_errors=True)
 
 
+@pytest.mark.alone  # Q1584: shares one run with its `pace` twin
 @pytest.mark.recorder_slow
 def test_t_rec_36_1080p60_frames_of_600_kb_for_30_s(tmp_path, runs):
     """T-REC-36 (a sanity check, not a measurement): every frame is in the CSV, with no lost frame: the rows and

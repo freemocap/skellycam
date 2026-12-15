@@ -135,6 +135,7 @@ def test_f7_no_restore_after_a_stream_error():
     assert sets == [], calls
 
 
+@pytest.mark.alone  # Q1584: a close within 0.5 s of real time
 def test_f7_no_restore_after_a_hang():
     """F7 (reviewer list): a control `Set` that does not return makes the source hung; the close then touches
     no interface: no restore set, and it returns at once."""

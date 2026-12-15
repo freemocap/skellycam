@@ -38,6 +38,7 @@ def apply_in_thread(app, configs):
     return thread, result
 
 
+@pytest.mark.alone  # Q1584: the failure comes within 0.25 s of real time
 def test_t_cap_80_first_frame_limit_without_a_hard_end(monkeypatch):
     """T-CAP-80, sections 6.4 and 9.3 [D10, agent 14]: a fake whose first frame comes 6 s after the first
     `ReadSample`. Failed, stage `first frame`, within the first-frame limit of the fake plus 0.25 s after the
