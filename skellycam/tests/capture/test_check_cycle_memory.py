@@ -1,0 +1,267 @@
+"""T-CAP-313 to T-CAP-332: the memory of failed cameras for a host check (specs/windows-capture.md 8.3, 11.3;
+specs/host-api.md 6a; ADR-GN2W).
+
+The close writes the memory at its end, also after a raise; a cut close and an ended process with no failure get an
+entry; `cut_camera_ids()` names the processes that a close ended by force.
+"""
+import asyncio
+import logging
+import multiprocessing
+import threading
+import time
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
+from skellycam.core.camera.camera_worker import CameraWorker
+from skellycam.core.camera_group.camera_group import CameraGroup
+from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
+from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
+from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
+from skellycam.core.camera_group.camera_status import CameraStatus
+from skellycam.core.ipc.process_management.managed_worker import ManagedThread, ManagedWorker
+from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
+from skellycam.core.ipc.pubsub.pubsub_manager import PubSubTopicManager
+from skellycam.core.types.type_overloads import TopicSubscriptionQueue
+
+ZOMBIE = "the camera process still runs after a kill"
+
+
+class Worker(ManagedWorker):
+    """A stand-in camera process: `ends` says when it ends ("join", "terminate", "kill" or "never")."""
+    pid, exitcode = 123, None
+
+    def __init__(self, ends="join", exitcode=0, on_join=None, join_raises=None, alive=True):
+        super().__init__(name="stand-in", shutdown_flag=multiprocessing.Value("b", False))
+        self.ends, self.end_code, self.on_join, self.join_raises = ends, exitcode, on_join, join_raises
+        self.alive, self.exitcode = alive, None if alive else exitcode
+        self.terminated = self.killed = False
+
+    def start(self):
+        pass
+
+    def is_alive(self):
+        return self.alive
+
+    def join(self, timeout=None):
+        if self.join_raises is not None:
+            raise self.join_raises
+        if self.on_join is not None:
+            self.on_join()
+        if (self.ends == "join" or (self.ends == "terminate" and self.terminated)
+                or (self.ends == "kill" and self.killed)):
+            self.alive = False
+            self.exitcode = self.end_code if self.ends == "join" else -15 if self.ends == "terminate" else -9
+
+    def terminate(self):
+        self.terminated = True
+
+    def kill(self):
+        self.killed = True
+
+
+@pytest.fixture
+def quiet(monkeypatch):
+    for name in ("trace", "success"):
+        monkeypatch.setattr(logging.Logger, name, logging.Logger.debug, raising=False)
+
+
+def ipc():
+    subscription = Mock(spec=TopicSubscriptionQueue)
+    return CameraGroupIPC(group_id="memory-test", pubsub=Mock(spec=PubSubTopicManager),
+                          extracted_config_subscription=subscription, recording_finished_subscription=subscription,
+                          diagnostics_subscription=multiprocessing.Queue(),
+                          global_kill_flag=multiprocessing.Value("b", False),
+                          heartbeat_timestamp=multiprocessing.Value("d", time.perf_counter()))
+
+
+def status(state="ready", code=None, stage="streaming"):
+    out = CameraStatus()
+    out.set_state(state)
+    if code is not None:
+        out.update_info(failure=dict(camera_id="x", stage=stage, reason=f"reason {code}", code=code))
+    return out
+
+
+def manager(statuses: dict, workers: dict, memory=None) -> CameraManager:
+    """A `CameraManager` with these statuses and stand-in workers; `memory` is the shared `closed_failures`."""
+    cameras = CameraManager(ipc=ipc(), orchestrator=CameraOrchestrator.from_statuses(statuses), camera_workers={},
+                            closed_failures={} if memory is None else memory)
+    for camera_id, worker in workers.items():
+        cameras.camera_workers[camera_id] = CameraWorker(camera_id=camera_id, worker=worker, ipc=cameras.ipc,
+                                                         orchestrator=cameras.orchestrator)
+    return cameras
+
+
+def code_of(cameras, camera_id):
+    return cameras.closed_failures[camera_id][1]["code"]
+
+
+def test_t_cap_313_a_cut_close_names_each_class_and_writes_the_memory(quiet):
+    """T-CAP-313: a worker that ends in the first join is not cut; after the terminate, `terminated`; after the kill,
+    `killed`; never, `not-killed`. An unselected worker and an old worker of a retry are named too. Each cut camera has
+    a memory entry that replaces its copied `stalled`, written before the raise."""
+    ids = ["clean", "term", "kill", "zombie"]
+    cameras = manager({camera_id: status() for camera_id in ids},
+                      {"clean": Worker("join"), "term": Worker("terminate"), "kill": Worker("kill"),
+                       "zombie": Worker("never")})
+    cameras.orchestrator.camera_statuses["term"].set_state("dead")
+    cameras.orchestrator.camera_statuses["term"].update_info(failure=dict(camera_id="term", stage="streaming",
+                                                                          reason="no frame", code="stalled"))
+    removed = CameraWorker(camera_id="unticked", worker=Worker("kill"), ipc=cameras.ipc,
+                           orchestrator=cameras.orchestrator)
+    cameras.removed_workers["unticked"] = removed
+    cameras.removed_statuses["unticked"] = status("failed")
+    cameras.lost_workers.append(CameraWorker(camera_id="clean", worker=Worker("terminate"), ipc=cameras.ipc,
+                                             orchestrator=cameras.orchestrator))
+    with pytest.raises(CamerasNotClosed) as raised:
+        cameras.close()
+    assert raised.value.failures == {"zombie": ZOMBIE}
+    assert cameras.cut == {"clean": "terminated", "term": "terminated", "kill": "killed", "unticked": "killed",
+                           "zombie": "not-killed"}
+    assert code_of(cameras, "term") == "camera-close-cut", "the cut entry replaces the copied stalled"
+    assert code_of(cameras, "kill") == "camera-close-cut" and code_of(cameras, "unticked") == "camera-close-cut"
+    assert code_of(cameras, "zombie") == "not-killed"
+    entry = cameras.closed_failures["zombie"]
+    assert entry[0] == "failed" and entry[1]["stage"] == "close" and entry[1]["reason"] == ZOMBIE
+    assert entry[1]["camera_id"] == "zombie"
+
+
+def stand_in_group(group_id, cameras, close):
+    group = Mock(spec=CameraGroup, id=group_id, camera_ids=list(cameras.orchestrator.camera_statuses),
+                 close=close, await_take_end=AsyncMock())
+    group.cameras = cameras
+    group.diagnostics.return_value = {}
+    return group
+
+
+def group_manager():
+    return CameraGroupManager(global_kill_flag=multiprocessing.Value("b", False),
+                              worker_registry=Mock(spec=WorkerRegistry))
+
+
+def test_t_cap_314_cut_camera_ids_of_the_last_close_call(quiet):
+    """T-CAP-314, host-api.md 6a: the call with no group clears it; a close that raises still names its cut cameras; a
+    second attempt of the same group keeps the cut of the first; the result is a copy."""
+    cgm = group_manager()
+    cameras = manager({"a": status(), "z": status()}, {"a": Worker("kill"), "z": Worker("never")})
+
+    async def close_group():
+        await asyncio.to_thread(cameras.close)
+
+    cgm.camera_groups["g"] = stand_in_group("g", cameras, close_group)
+    with pytest.raises(CamerasNotClosed):
+        asyncio.run(cgm.close_all_camera_groups())
+    assert cgm.cut_camera_ids() == {"a": "killed", "z": "not-killed"}
+    cameras.camera_workers["z"].worker.alive = False  # it ends at last; the second attempt cuts nothing
+    asyncio.run(cgm.close_all_camera_groups())
+    result = cgm.cut_camera_ids()
+    assert result == {"a": "killed", "z": "not-killed"}, "the cut of the first attempt stays"
+    result["a"] = "changed"
+    assert cgm.cut_camera_ids()["a"] == "killed", "a copy"
+    asyncio.run(cgm.close_all_camera_groups())  # no group now
+    assert cgm.cut_camera_ids() == {}
+
+
+def test_t_cap_314_a_cancel_still_shows_the_later_writes_of_the_close_thread(quiet):
+    """T-CAP-314, L4: a cancel of the call while the close thread runs; the thread then cuts a camera."""
+    cgm = group_manager()
+    release = threading.Event()
+    cameras = manager({"a": status()}, {"a": Worker("kill", on_join=lambda: release.wait(5))})
+    started = threading.Event()
+
+    def close_in_thread():
+        started.set()
+        cameras.close()
+
+    async def close_group():
+        await asyncio.to_thread(close_in_thread)
+
+    cgm.camera_groups["g"] = stand_in_group("g", cameras, close_group)
+
+    async def main():
+        task = asyncio.ensure_future(cgm.close_all_camera_groups())
+        await asyncio.to_thread(started.wait, 5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        release.set()
+        for _ in range(100):  # the thread ends its close
+            if "a" in cgm.cut_camera_ids():
+                break
+            await asyncio.sleep(0.05)
+
+    asyncio.run(main())
+    assert cgm.cut_camera_ids() == {"a": "killed"}
+
+
+def test_t_cap_315_a_failure_in_the_close_of_a_camera_is_in_the_memory(quiet):
+    """T-CAP-315, 11.3: the status becomes `dead` with `device-removed` while the close joins the process."""
+    camera = status()
+
+    def removed():
+        camera.update_info(failure=dict(camera_id="a", stage="close", reason="gone", code="device-removed"))
+        camera.set_state("dead")
+
+    cameras = manager({"a": camera}, {"a": Worker("join", on_join=removed)})
+    cameras.close()
+    assert cameras.closed_failures["a"][0] == "dead" and code_of(cameras, "a") == "device-removed"
+    assert cameras.cut == {}
+
+
+def test_t_cap_316_the_copy_keeps_a_blocking_entry(quiet):
+    """T-CAP-316, 11.3: a blocking entry stays over a `camera-in-use` status; a non-blocking entry is replaced."""
+    memory = {"a": ("failed", dict(camera_id="a", stage="check", reason="left off", code="stalled")),
+              "b": ("failed", dict(camera_id="b", stage="open", reason="busy", code="camera-in-use"))}
+    cameras = manager({"a": status("failed", "camera-in-use", "open"), "b": status("dead", "stalled")},
+                      {"a": Worker(), "b": Worker()}, memory)
+    cameras.close()
+    assert code_of(cameras, "a") == "stalled" and cameras.closed_failures["a"][1]["stage"] == "check"
+    assert code_of(cameras, "b") == "stalled"
+
+
+@pytest.mark.parametrize("step", ["join", "orchestrator", "save"])
+def test_t_cap_325_a_close_step_that_raises_still_writes_the_memory(quiet, monkeypatch, step):
+    """T-CAP-325, 11.3 (B1): the first error goes out; the memory holds the `stalled` camera and the live worker."""
+    error = RuntimeError(f"{step} failed")
+    live = Worker("never", join_raises=error if step == "join" else None)
+    cameras = manager({"live": status(), "dead": status("dead", "stalled")},
+                      {"live": live, "dead": Worker(alive=False)})  # its process ended before the close
+    if step == "orchestrator":
+        monkeypatch.setattr(cameras.orchestrator, "close", Mock(side_effect=error))
+    if step == "save":
+        live.wait_for_recording_save = Mock(side_effect=error)
+    with pytest.raises(RuntimeError) as raised:
+        cameras.close()
+    assert raised.value is error
+    assert code_of(cameras, "dead") == "stalled"
+    assert code_of(cameras, "live") == "not-killed" and cameras.cut["live"] == "not-killed"
+
+
+def test_t_cap_326_an_ended_process_with_no_failure_is_process_ended(quiet):
+    """T-CAP-326, 11.3 (M2): exit code 3 and no failure gives `process-ended`; 0 gives nothing; 3 with a
+    `camera-in-use` failure keeps that failure."""
+    cameras = manager({"crash": status(), "fine": status(), "busy": status("failed", "camera-in-use", "open")},
+                      {"crash": Worker(exitcode=3), "fine": Worker(exitcode=0), "busy": Worker(exitcode=3)})
+    cameras.close()
+    assert code_of(cameras, "crash") == "process-ended"
+    assert cameras.closed_failures["crash"][1]["stage"] == "close"
+    assert "fine" not in cameras.closed_failures
+    assert code_of(cameras, "busy") == "camera-in-use"
+
+
+def test_t_cap_330_a_thread_that_ends_after_its_flag_is_terminated(quiet):
+    """T-CAP-330, 11.3 (L3): a THREAD worker cannot be ended by force; one that ends only after its stop flag counts
+    as ended by force."""
+    flag = multiprocessing.Value("b", False)
+
+    def target():
+        while not flag.value:
+            time.sleep(0.01)
+
+    thread = ManagedThread(target=target, name="memory-test-thread", shutdown_flag=flag, log_queue=None)
+    thread.start()
+    cameras = manager({"a": status()}, {"a": thread})
+    cameras.close()
+    assert cameras.cut == {"a": "terminated"} and code_of(cameras, "a") == "camera-close-cut"
