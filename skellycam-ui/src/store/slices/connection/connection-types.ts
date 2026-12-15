@@ -2,6 +2,7 @@ import { CameraConfig } from '@/store/slices/cameras/cameras-types';
 import type { GroupTakeState } from '@/store/slices/recording/ended-take';
 import type { CameraFailure } from '@/store/slices/cameras/camera-state';
 import type { ControlStatus } from '@/store/slices/cameras/control-row';
+import type { CertifyState } from '@/certify-app/types';
 
 /** One camera process in a group snapshot (server CameraState; `status` is CameraStatus.serialize()). */
 export interface CameraProcessSnapshot {
@@ -31,6 +32,7 @@ export interface AppStateSnapshot {
     camera_groups: Record<string, CameraGroupSnapshot>;
     device_changes?: number;  // windows-capture.md 7.6: device notifications so far (absent on an older server)
     detected_changes?: number | null;  // device_changes at the start of the last detection; null before the first
+    certification?: CertifyState | null;  // specs/certify.md 22.3 item 6; null before the first status read
 }
 
 /** Full APP_STATE websocket message: the server's authoritative observed state,
@@ -46,4 +48,5 @@ export interface ConnectionState {
     isConnected: boolean;
     serverPid: number | null;
     cameraGroups: CameraGroupSnapshot[];
+    certification: CertifyState | null;
 }
