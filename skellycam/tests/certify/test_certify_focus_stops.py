@@ -27,7 +27,7 @@ import psutil
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
+from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
 from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, labels, paths, product, run_with
 from skellycam.tests.certify.test_certify_review import JumpingClock, _same, assert_no_new_process, descendants
@@ -60,8 +60,10 @@ def fakes(tmp_path, count=1, warm_up_frames=20, **first):
     set log of each fake. `warm_up_frames` goes to the factory (None: 90). A `live_set_*`
     script needs None: the fake counts a live change only 90 frames after the read-back."""
     logs = [tmp_path / f"sets{n}.jsonl" for n in range(count)]
-    factory = FakeSourceFactory([focus(logs[0], **first)] + [focus(log) for log in logs[1:]],
-                                warm_up_frames=warm_up_frames)
+    scripts = [focus(logs[0], **first)] + [focus(log) for log in logs[1:]]
+    assert warm_up_frames is None or warm_up_frames >= 90 or not any(
+        getattr(s, f) for s in scripts for f in LIVE_CHANGE_FIELDS), "a live change field needs the 90-frame warm-up"
+    factory = FakeSourceFactory(scripts, warm_up_frames=warm_up_frames)
     return factory, logs
 
 
@@ -419,7 +421,8 @@ def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, 
     monkeypatch.setattr(run, "CLOSE_BASE_S", 0.5)
     monkeypatch.setattr(run, "CLOSE_PER_CAMERA_S", 0.0)
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2, warm_up_frames=None, live_set_delays=HELD, close_delay_s=2.0)
+    held = dict(live_set_delays=HELD, warm_up_frames=None) if where == "held-write" else {}
+    factory, logs = fakes(tmp_path, 2, **held, close_delay_s=2.0)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel = threading.Event()

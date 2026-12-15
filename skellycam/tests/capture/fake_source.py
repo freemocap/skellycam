@@ -305,6 +305,11 @@ class VirtualClock:
 # Script and shared record of one fake camera
 # ---------------------------------------------------------------------------
 
+# the FakeScript fields that act on a live change: a set 90 frames or more after the read-back (`set_controls`)
+LIVE_CHANGE_FIELDS = ("live_set_delay_s", "live_set_delays", "live_set_faults", "rate_after_change",
+                      "hold_after_change", "hold_first_change")
+
+
 @dataclass
 class FakeScript:
     """The behaviour of one fake camera. Frame numbers are source frame numbers (from 0 at each open)."""
@@ -1150,7 +1155,11 @@ class FakeSourceFactory:
     #   stop_after_frame, removed_after_frame, cut_off_frames, discontinuity_frames, exit_at="frame:N", stop_at_s,
     #   align_ms;
     # - a YUY2 or NV12 mode (the Y range count runs over the warm-up frames);
-    # - the tests of rule 9.2 and of the rate check.
+    # - the tests of rule 9.2 and of the rate check;
+    # - a field of the live changes: live_set_delay_s, live_set_delays, live_set_faults, rate_after_change,
+    #   hold_after_change, hold_first_change, slow_period(at_next_set=True). `set_controls` counts a set as a live
+    #   change only 90 frames after the read-back, so with a shorter warm-up the count of a set can change
+    #   (ADR-29WR), unless the test shows that its sets come after frame 90.
     warm_up_frames: int | None = None
 
     def __post_init__(self):
