@@ -314,6 +314,7 @@ def test_experiment_4_a_dead_holder_of_the_last_frame_blocks_no_frame_decision()
     assert time.monotonic() - started < 0.2
 
 
+@pytest.mark.alone  # Q1584: a bound of 0.2 s of real time
 def test_t_unx_93_a_frame_decision_outside_a_take_never_touches_the_last_frame_lock():
     """T-UNX-93, unix-capture.md 4.10 [NYT6]: with no take (first is -1), a frame decision reads no last frame and takes no
     lock. A holder that keeps the lock (a camera killed inside it) makes no wait, and no stretch with no lock starts."""
@@ -381,6 +382,7 @@ def capture_timings_off():
     return {"version": 1, "log_capture_times": False, "summaries": []}
 
 
+@pytest.mark.alone  # Q1584: the lock wait plus 0.5 s of real time
 def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_frame_lock():
     """F1: a camera that ends while the group stops (no take level follows) sets the last frame under its lock. With
     a holder that keeps the lock, it waits at most FRAME_LOCK_WAIT_S, then ends its part of the take alone with a

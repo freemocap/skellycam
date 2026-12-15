@@ -912,6 +912,7 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
 # T-CERT-261: a cancel sends no signal to a child (rule 6)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.certify_slow
 def test_t_cert_261_a_cancel_sends_no_signal_to_a_child(monkeypatch, tmp_path):
     """T-CERT-261 (rule 6): a cancelled run with the child seam: no `SIGINT`, `SIGBREAK` or `SIGTERM` goes to a child,
     and no child gets `terminate`; each child ends by its own end or by `kill_tree`."""
@@ -923,7 +924,7 @@ def test_t_cert_261_a_cancel_sends_no_signal_to_a_child(monkeypatch, tmp_path):
     terminated = []
     monkeypatch.setattr(multiprocessing.process.BaseProcess, "terminate", lambda self: terminated.append(self.name))
     cancel = threading.Event()
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
 
     def progress(message):
         if (message.get("step") or {}).get("name") == "group:take:finished":
@@ -1221,6 +1222,7 @@ def test_t_cert_255_in_child_ignores_a_ctrl_break_with_no_handler(tmp_path):
         assert script.left_after(15.0) == []
 
 
+@pytest.mark.alone  # Q1620: the rate check of the fake OpenCV feed has a limit of 3 % of real time
 @pytest.mark.certify_slow
 @pytest.mark.parametrize("kind", KINDS)
 def test_t_cert_256_an_interrupt_in_the_opencv_probe(tmp_path, kind):

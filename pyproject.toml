@@ -151,6 +151,8 @@ dev = [
     "pip-tools==7.7.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
+    "pytest-xdist==3.9.0",
+    "execnet==2.1.2",
     "pyinstaller==6.22.3",
     "ruff==0.17.5",
     "poethepoet==0.49.0",
@@ -230,6 +232,7 @@ markers = [
     "certify_slow: certify tests that send a real console interrupt or run longer than 10 s (specs/certify.md 9.3.1)",
     "pace: tests whose result depends on the pace of the machine or a wall-clock limit (Q619); strict on a real machine, a non-blocking step with SKELLYCAM_PACE_MARGIN on CI (specs/windows-capture.md 16.1)",
     "recorder_bench: recorder benchmarks of section 11; they run only with SKELLYCAM_BENCH=1 (specs/recorder.md 12.1)",
+    "alone: tests that measure real time with a tight bound, hold a no-trip window, share one run with a `pace` test, or need a stale ring in /dev/shm that no other sweep removes (ADR-2RTC); the quick set keeps them, and a two-phase run runs them in phase 2 with no other test (Q1584)",
 ]
 
 # =============================================================================

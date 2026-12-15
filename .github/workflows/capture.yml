@@ -53,8 +53,13 @@ jobs:
         run: uv sync --group dev --python 3.13.18
 
       # T-CAP-46 (load the Media Foundation module) is one of these tests; it runs on Windows only.
-      - name: Run the fake-source tests and the preview tests
-        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not pace"
+      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the fake-source tests and the preview tests (phase 1)
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -n 4 --dist loadgroup -m "not camera_hardware and not capture_local and not pace and not capture_timing and not recorder_bench and not alone"
+
+      - name: Run the fake-source tests and the preview tests (phase 2)
+        if: ${{ !cancelled() }}
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not pace and (capture_timing or recorder_bench or alone)"
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
@@ -98,8 +103,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --group dev --python 3.13.18
 
-      - name: Run the fake-source tests and the preview tests
-        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not pace"
+      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the fake-source tests and the preview tests (phase 1)
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -n 4 --dist loadgroup -m "not camera_hardware and not capture_local and not pace and not capture_timing and not recorder_bench and not alone"
+
+      - name: Run the fake-source tests and the preview tests (phase 2)
+        if: ${{ !cancelled() }}
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not pace and (capture_timing or recorder_bench or alone)"
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
@@ -145,8 +155,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --group dev --python 3.13.18
 
-      - name: Run the fake-source tests and the preview tests
-        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not capture_timing and not pace"
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the fake-source tests and the preview tests (phase 1)
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -n auto --dist loadgroup -m "not camera_hardware and not capture_local and not capture_timing and not pace and not recorder_bench and not alone"
+
+      - name: Run the fake-source tests and the preview tests (phase 2)
+        if: ${{ !cancelled() }}
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local and not capture_timing and not pace and (recorder_bench or alone)"
 
       # The tests of real-time gaps of 100 ms in their own step: this runner can be slow (ADR-BM73).
       - name: Run the real-time gap tests
@@ -170,11 +185,20 @@ jobs:
           if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
           exit "$status"
 
-      - name: Run the portable ring tests
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the portable ring tests (phase 1)
         if: ${{ !cancelled() }}
         env:
           SKELLYCAM_RING_FULL: "1"
-        run: uv run pytest skellycam/tests/frame_ring -m "ring_portable and not pace" -q
+        run: uv run pytest skellycam/tests/frame_ring -n auto --dist loadgroup -m "ring_portable and not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone" -q
+
+      # No portable ring test has a phase-2 marker today: exit code 5 (no test selected) passes.
+      - name: Run the portable ring tests (phase 2)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SKELLYCAM_RING_FULL: "1"
+        run: uv run pytest skellycam/tests/frame_ring -m "ring_portable and not pace and (capture_timing or capture_local or camera_hardware or recorder_bench or alone)" -q || [ $? -eq 5 ]
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.

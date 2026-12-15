@@ -41,6 +41,8 @@ def test_t_cert_93_the_gate_no_hang_reads_each_fail_row():
         assert (no_hang["result"], no_hang["reason"]) == expected, reason
 
 
+@pytest.mark.alone  # Q1584: an arm 2 s after a message must come in a take of 3 s of real time
+@pytest.mark.certify_slow
 def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
     """T-CERT-93, 3.6.1 B1, session child: a camera that stalls after `ready` and before the settings change, one
     whose camera process ends there with `os._exit(3)`, one with a stream error in the take, one removed in the take
@@ -50,7 +52,7 @@ def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
     `<model>:gate:no-hang` is `fail` for the stall and the crash and `pass` for the others."""
     scripts = [good(on_arm="stall"), good(on_arm="exit"), good(on_arm="remove", removed_code="stream-error"),
                good(on_arm="remove"), good(on_arm="remove", removed_code="stream-error")]
-    factory = FakeSourceFactory(scripts)
+    factory = FakeSourceFactory(scripts, warm_up_frames=20)
     stall, crash, error, removed, ready_error = labels(factory.device_infos())
     log = {label: factory.logs[camera_id] for label, camera_id in zip(labels(factory.device_infos()),
                                                                       factory.camera_ids)}
@@ -236,7 +238,8 @@ def test_t_cert_91_a_check_with_no_code_has_no_row(monkeypatch, tmp_path, level)
         assert f"{last}:time-gaps" in plan["details"]["checks"]
 
 
-@pytest.mark.parametrize("session, hang", [("thread", False), ("thread", True), ("child", False)])
+@pytest.mark.parametrize("session, hang", [("thread", False), ("thread", True),
+                                           pytest.param("child", False, marks=pytest.mark.certify_slow)])
 def test_t_cert_103_the_plan_total_counts_no_session_exit(monkeypatch, tmp_path, session, hang):
     """T-CERT-103, 3.6.1 [U Q1429, C 2.6]: the plan does not count `session:exit`; with a clean exit there is no
     `session:exit` row and the last `done` equals `total`; with a hang at the exit the row is `record-only`
@@ -248,7 +251,7 @@ def test_t_cert_103_the_plan_total_counts_no_session_exit(monkeypatch, tmp_path,
         monkeypatch.setattr(run._ThreadSession, "finish", lambda self: finish(self) or True)
     messages = []
     if session == "child":
-        factory = FakeSourceFactory([good()])
+        factory = FakeSourceFactory([good()], warm_up_frames=20)
         plan = run.plan("quick", devices=factory.device_infos(), **plan_options(tmp_path))
         report = run.run("quick", messages.append, devices=factory.device_infos(), source_factory=factory,
                          **paths(tmp_path))
@@ -567,6 +570,7 @@ def test_the_default_build_file_path(installed_with_no_build_file):
 # Q646 (ADR-056Z): a camera that leaves after its take checks and at the close
 # ---------------------------------------------------------------------------
 
+@pytest.mark.certify_slow
 def test_t_cert_133_a_camera_that_leaves_after_its_take_checks_or_at_the_close(tmp_path):
     """T-CERT-133, 3.6.1, 3.6.2 [U Q646], ADR-0Z6Q item 15, session child, full: a camera process that ends after the
     take checks, a camera that stalls there, a camera that hangs at the close and a camera process that ends at the
@@ -575,7 +579,7 @@ def test_t_cert_133_a_camera_that_leaves_after_its_take_checks_or_at_the_close(t
     `<model>:gate` are not `pass`; the stalled camera gets the cleanup row and the notice `camera-not-restored`
     (ADR-0Z6Q item 14); the good camera has `live-at-close` `pass`."""
     scripts = [good(on_arm="exit"), good(on_arm="stall"), good(hang_at="close"), good(exit_at="close"), good()]
-    factory = FakeSourceFactory(scripts)
+    factory = FakeSourceFactory(scripts, warm_up_frames=20)
     exits, stalls, hangs, ends, fine = labels(factory.device_infos())
     log = {label: factory.logs[camera_id] for label, camera_id in zip(labels(factory.device_infos()),
                                                                       factory.camera_ids)}

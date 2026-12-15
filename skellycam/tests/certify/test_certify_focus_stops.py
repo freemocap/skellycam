@@ -27,7 +27,7 @@ import psutil
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
+from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
 from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, labels, paths, product, run_with
 from skellycam.tests.certify.test_certify_review import JumpingClock, _same, assert_no_new_process, descendants
@@ -55,11 +55,15 @@ def focus_sets(path):
     return [(line["t"], line["changes"]["focus"]) for line in lines if "focus" in line["changes"]]
 
 
-def fakes(tmp_path, count=1, **first):
+def fakes(tmp_path, count=1, warm_up_frames=20, **first):
     """`count` fakes of different models that get the write; `first` changes the first. Returns the factory and the
-    set log of each fake."""
+    set log of each fake. `warm_up_frames` goes to the factory (None: 90). A `live_set_*`
+    script needs None: the fake counts a live change only 90 frames after the read-back."""
     logs = [tmp_path / f"sets{n}.jsonl" for n in range(count)]
-    factory = FakeSourceFactory([focus(logs[0], **first)] + [focus(log) for log in logs[1:]])
+    scripts = [focus(logs[0], **first)] + [focus(log) for log in logs[1:]]
+    assert warm_up_frames is None or warm_up_frames >= 90 or not any(
+        getattr(s, f) for s in scripts for f in LIVE_CHANGE_FIELDS), "a live change field needs the 90-frame warm-up"
+    factory = FakeSourceFactory(scripts, warm_up_frames=warm_up_frames)
     return factory, logs
 
 
@@ -275,6 +279,7 @@ def assert_clean_close(seen, label, log):
 # T-CERT-276: the stops in the step
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: bounds of 0.5 s to 2.6 s of real time
 @pytest.mark.parametrize("cause", ["cancel", "abandon", "ctrl-c-handler", "timed-out"])
 def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, cause):
     """T-CERT-276, held write: a cause 0.5 s into the write that waits 2 s. No kill; `out.stop` stays None up to the
@@ -286,7 +291,7 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     (no real signal). The time-out case jumps the clock of run.py past the session limit (`JumpingClock`)."""
     run, command = product(RUN), product("skellycam.core.certify.command")
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2, live_set_delays=HELD)
+    factory, logs = fakes(tmp_path, 2, warm_up_frames=None, live_set_delays=HELD)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel, abandon, clock = threading.Event(), threading.Event(), JumpingClock()
@@ -323,6 +328,7 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     """T-CERT-276, step 1: a cancel 1 s after the last row before the step (in step 1, or in the wait of step 2 before
     the `begin`): the kill at once, no write, phase G gives each camera the plain open; no `camera-focus-off`."""
@@ -348,6 +354,7 @@ def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_4(monkeypatch, tmp_path):
     """T-CERT-276, step 4: a cancel 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 3 is
     30 frames). Steps 4 and 5 run, and the stop applies after `"on"` (a kill); `control:autofocus` is in `pending`, so
@@ -380,6 +387,7 @@ def test_t_cert_276_a_cancel_in_step_4(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a kill within 1 s of real time
 def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
     """T-CERT-276, step 6: a cancel 0.5 s after `"on"`: the kill at once; `camera-not-restored` and its notice, no
     `camera-focus-off`; the second camera gets no focus set."""
@@ -405,6 +413,7 @@ def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a close of 2 s inside a join of 3 s of real time
 @pytest.mark.parametrize("where", ["held-write", "step-6"])
 def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, where):
     """T-CERT-276, a close past the N3 limit: the close of the first fake takes 2 s (`close_delay_s`, inside the join
@@ -417,7 +426,8 @@ def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, 
     monkeypatch.setattr(run, "CLOSE_BASE_S", 0.5)
     monkeypatch.setattr(run, "CLOSE_PER_CAMERA_S", 0.0)
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2, live_set_delays=HELD, close_delay_s=2.0)
+    held = dict(live_set_delays=HELD, warm_up_frames=None) if where == "held-write" else {}
+    factory, logs = fakes(tmp_path, 2, **held, close_delay_s=2.0)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel = threading.Event()
@@ -514,6 +524,7 @@ class _ExitCode:
             _winapi.CloseHandle(self.handle)
 
 
+@pytest.mark.alone  # Q1584: the close limit plus 2 s of real time
 @pytest.mark.parametrize("where", ["step-4", "held-write"])
 def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     """T-CERT-277: the caller dies 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 4), or
@@ -521,7 +532,8 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     restore set `auto=True` after the death. Held write: the session makes no step 5 (the kill flag is set), so the
     restore of the close of `_watch_caller` is the one `"auto"` set, and the child ends with exit code 3 (Windows
     only: on POSIX the test process cannot read the exit code of a process that is not its child)."""
-    factory, logs = fakes(tmp_path, 1, **(dict(live_set_delays=HELD) if where == "held-write" else {}))
+    held = dict(live_set_delays=HELD, warm_up_frames=None) if where == "held-write" else {}
+    factory, logs = fakes(tmp_path, 1, **held)
     (label,) = labels(factory.device_infos())
     af, autofocus = names(label)
     # step-4: the caller waits 0.5 s more before its death (`_caller_that_dies_in_the_step`), so the death comes 1.5 s
@@ -564,6 +576,7 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
                 psutil.Process(k["pid"]).kill()
 
 
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
 @pytest.mark.parametrize("where", ["step-1", "step-6"])
 def test_t_cert_277_a_time_out_in_step_1_or_step_6(monkeypatch, tmp_path, where):
     """T-CERT-277: the end of the time limit of the session child in step 1 (1 s after the last row before the step)
@@ -680,6 +693,7 @@ def test_t_cert_284_a_thread_session(monkeypatch, tmp_path):
 # T-CERT-286 and T-CERT-287: a KeyboardInterrupt in the caller, and a kill from outside, in step 4
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
 def test_t_cert_286_a_keyboard_interrupt_in_step_4(monkeypatch, tmp_path):
     """T-CERT-286: a `KeyboardInterrupt` in the caller 1.5 s after the answer `True` to the `begin` of
     `control:autofocus` (step 4), with no handler: the next read of the causes in `_drive` raises it. `run()` raises
@@ -745,6 +759,7 @@ def test_t_cert_287_a_kill_from_outside_in_step_4(monkeypatch, tmp_path):
 # T-CERT-290 and T-CERT-291: the limit of a held stop, and a cause in the progress call of `control:autofocus`
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a window of 1 s of real time
 def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_path):
     """T-CERT-290: a cancel 0.5 s into the held write, and step 5 that does not answer (`live_set_delays`
     `((2, 2), (3, 60))`). The stop applies at 23 s plus 1 s after the cause (a kill), with the real
@@ -752,7 +767,7 @@ def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_pat
     call; `release:<label>` `camera-not-restored` with its notice, and `camera-focus-off`."""
     run = product(RUN)
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 1, live_set_delays=((2, 2), (3, 60)))
+    factory, logs = fakes(tmp_path, 1, warm_up_frames=None, live_set_delays=((2, 2), (3, 60)))
     (label,) = labels(factory.device_infos())
     af, autofocus = names(label)
     cancel = threading.Event()
@@ -814,7 +829,7 @@ def test_t_cert_293_the_opencv_block_skips_a_camera_still_in_a_window(monkeypatc
     is `focus-step-stopped`, not in `windows`. The block (a probe in a thread of the test process) does not create the
     first camera and probes the second; the first gets `camera-not-restored`, its notice and `camera-focus-off`."""
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2, live_set_delays=((3, 60),))
+    factory, logs = fakes(tmp_path, 2, warm_up_frames=None, live_set_delays=((3, 60),))
     devices = factory.device_infos()
     first, second = labels(devices)
     probes = FakeSourceFactory([good(), good()], clock=VirtualClock(), source_class=PullFakeSource)
@@ -850,7 +865,7 @@ def test_t_cert_294_a_kill_between_the_answer_true_and_the_write(monkeypatch, tm
     makes no `_recheck` call for the camera; `release:<label>` `camera-not-restored`, its notice and
     `camera-focus-off` (a false notice, on the safe side)."""
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 1, live_set_delays=HELD)
+    factory, logs = fakes(tmp_path, 1, warm_up_frames=None, live_set_delays=HELD)
     (label,) = labels(factory.device_infos())
     af, _ = names(label)
 

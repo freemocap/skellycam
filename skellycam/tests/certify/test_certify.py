@@ -453,6 +453,7 @@ def test_t_cert_01_the_plan(tmp_path):
 # Runs with fake cameras
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a bound of 0.05 s of real time
 def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
     """T-CERT-17, 9.6: with the real `PROGRESS_GAP_S`, the progress sends at most 10 messages each second; a progress
     with no callable does not wait."""
@@ -1024,13 +1025,14 @@ def test_t_cert_12_a_camera_that_hangs_at_the_open(monkeypatch, tmp_path):
     assert checks[f"{fine}:records:rows-complete"]["result"] == "pass"
 
 
+@pytest.mark.certify_slow
 @pytest.mark.parametrize("level", ["full"])  # ADR-J0T5 part 1 item 3: no `quick` case; full names a superset
 def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
     """T-CERT-32 in part, 2.1, 2.2: the session runs in a spawn child with real camera processes; the setting
     `SKELLYCAM_WINDOWS_CAPTURE=opencv` does not change the source (the factory gives the fakes); each check of
     the five groups of the level passes (full: also the six of 3.6.1, Q902); no process of the run is left."""
     monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
     before = {p.pid for p in psutil.Process().children(recursive=True)}
     report = product(RUN).run(level, devices=factory.device_infos(), source_factory=factory, **paths(tmp_path))
     assert_valid(report)
@@ -1043,12 +1045,13 @@ def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
     assert not left, left
 
 
+@pytest.mark.certify_slow
 def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
     """T-CERT-16 in part, 9.3: a cancel when the take starts kills the session child with its camera processes;
     the checks that did not end are `not-run` `cancelled`; phase G opens the touched camera again in a recheck
     child; no process of the run is left."""
     cancel = threading.Event()
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
 
     def progress(message):
         if (message.get("step") or {}).get("name") == "group:take:finished":

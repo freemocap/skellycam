@@ -131,6 +131,7 @@ async def test_t_ring_37_bgr_ring_only_when_asked(monkeypatch, caplog, cleanup):
     assert _wait_gone(name, timeout=5), f"BGR ring {name} left after the session"
 
 
+@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed at 1280x720 has a limit of 3 % of real time
 async def test_t_ring_37_bgr_ring_recreated_on_a_mode_change(monkeypatch, cleanup):
     """T-RING-37 with T-RING-26, sections 7.2, 7.4, 7.5 and 8.1 [A17, A33, A35, A39] (user,
     2026-11-19): change the resolution of a fake camera with `bgr_ring=True`. Its BGR ring is

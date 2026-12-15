@@ -64,6 +64,7 @@ def test_fake_ring_writes_frames_that_the_reader_reads(cleanup):
     assert a.arrival(0) != b.arrival(0) and a.name != b.name
 
 
+@pytest.mark.alone  # Q1584: bounds of 5 ms and 1 s of real time
 def test_paced_writer_thread_rate_stop_after_and_skip(cleanup):
     a = FakeRing(cleanup, "a1b2")
     writer = PacedWriter(a, fps=100, stop_after=9, script=lambda k: {"newer_frame_waiting": k == 4}).start_thread()

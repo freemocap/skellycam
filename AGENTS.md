@@ -90,17 +90,18 @@ Fix the failures of one root cause in one PR.
 A change must run the tests of each row that its files match
 ([ADR-SE6K](decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
 Each change also runs `uv run pytest tools/tests`. The quick set includes it.
-Before a push, run these one time: the full `uv run pytest` with no marker filter, the four UI
+Before a push, run these one time: the full run of pytest with no marker filter, the four UI
 suites and the two type checks.
 The tests of each row and the tests before a push must pass.
 The full run takes the test lock of the machine alone. A run of a test with a marker that the quick set
-leaves out also takes it alone. A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
-A quick-set run, or a run of tests with no such marker, can share the lock
+leaves out, or with the marker `alone`, also takes it alone. Each phase of the quick set takes it alone.
+A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
+A run of tests with none of these markers can share the lock
 with two other such runs (skill [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md#test-runs)).
 
 | Changed files | Tests to run |
 |---|---|
-| Only docs, `decisions/`, `specs/` or `tools/` | `uv run pytest tools/tests skellycam/tests/preview/test_interface_note.py skellycam/tests/certify/test_source_tree.py skellycam/tests/preview/test_old_format_deleted.py skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone`. These product tests read `specs/` or `skellycam-docs/`. |
+| Only docs, `decisions/`, `specs/` or `tools/` | `uv run pytest tools/tests skellycam/tests/preview/test_interface_note.py skellycam/tests/certify/test_source_tree.py skellycam/tests/certify/test_certify_check_list.py skellycam/tests/preview/test_old_format_deleted.py skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone`. These product tests read `specs/` or `skellycam-docs/`. |
 | `skellycam-ui/**` | In `skellycam-ui/`: `npm run test:cameras`, `npm run test:player:unit`, `npm run test:recording-shutdown` and `npm run test:player:browser`. They can run at the same time. The type checks `npx tsc --noEmit` and `npx tsc -p tsconfig.tests.json --noEmit`. Then `uv run pytest skellycam/tests/preview/test_camera_message_fixture.py skellycam/tests/preview/test_old_format_deleted.py` (under 1 s). |
 | `skellycam/__init__.py`, `skellycam/api/**`, `skellycam/core/**`, `skellycam/utilities/**`, `pyproject.toml`, `uv.lock`, `skellycam/tests/preview/**`, `skellycam/tests/capture/fake_source.py`, `skellycam/tests/capture_timings/summary_fixture.json` | The other rows that match, and `npm run test:player:unit` and `npm run test:player:browser`. The browser suite starts `uv run python -m skellycam.tests.preview.ui_server`. |
 | Only test files | `uv run pytest <changed test files>`, with no marker filter |
@@ -115,6 +116,23 @@ It does not match the row "Each other file"
 
 The quick set is
 `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data"`.
+
+Run the quick set and the full run in two phases, one after the other
+([ADR-QEB4](decisions/entries/QEB4-two-phase-test-runs-with-pytest-xdist.md)).
+Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local`, `camera_hardware`,
+`recorder_bench` or `alone` in one process. Thus a run with `SKELLYCAM_HARDWARE=1` opens the cameras from one
+process only.
+Set `SKELLYCAM_HARDWARE=1` only for phase 2. A phase-1 worker with it set can end its process at the end of the
+session (`skellycam/tests/capture/conftest.py`).
+Phase 1 runs each other test on 4 workers of `pytest-xdist`.
+Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
+(`one_run`) with a `pace` test.
+Run phase 2 also when phase 1 fails.
+
+- Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone"`
+- Phase 2 of the quick set: `uv run pytest -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and (camera_hardware or recorder_bench or alone)"`
+- Phase 1 of the full run: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone"`
+- Phase 2 of the full run: `uv run pytest -m "pace or capture_timing or capture_local or camera_hardware or recorder_bench or alone"`
 
 `uv run python tools/select_tests.py` prints the rows that a change matches and their commands.
 

@@ -187,7 +187,7 @@ def create_session_rings(camera_configs: dict[str, CameraConfig],
 
 
 def sweep_stale_rings() -> list[str]:
-    """Linux: unlink each /dev/shm/skc* ring whose creator process is not alive (7.7, A37).
+    """Linux: unlink each /dev/shm/skc* ring whose creator process is not alive (7.7, A37, ADR-2RTC).
 
     Return the names that it unlinked. Other OSes have nothing to sweep.
     """
@@ -197,19 +197,25 @@ def sweep_stale_rings() -> list[str]:
     for name in os.listdir(LINUX_SHM_DIR):
         if not name.startswith(NAME_PREFIX):
             continue
+        # Skip a ring that is gone, empty (a creator between shm_open and ftruncate) or of another user (0600).
         try:
             shm = shared_memory.SharedMemory(name=name, create=False, track=False)
-        except FileNotFoundError:
+        except (FileNotFoundError, ValueError, PermissionError):
             continue
         try:
             is_ring = shm.size >= RING_HEADER_SIZE and struct.unpack_from("<4s", shm.buf)[0] == MAGIC
             creator_pid = struct.unpack_from("<I", shm.buf, CREATOR_PID_OFFSET)[0] if is_ring else 0
         finally:
             shm.close()
-        if is_ring and not _pid_alive(creator_pid):
+        # creator_pid 0: a header torn in the middle of its copy; os.kill(0, 0) would test our own group.
+        if not is_ring or creator_pid == 0 or _pid_alive(creator_pid):
+            continue
+        try:
             shm.unlink()
-            removed.append(name)
-            logger.info(f"Unlinked the stale frame ring {name} of process {creator_pid}")
+        except FileNotFoundError:  # another sweep unlinked it first
+            continue
+        removed.append(name)
+        logger.info(f"Unlinked the stale frame ring {name} of process {creator_pid}")
     return removed
 
 

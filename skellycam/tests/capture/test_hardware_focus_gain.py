@@ -10,7 +10,7 @@ The cameras go one at a time: the C930e, the C922, the Kiyo Pro last (ADR-JHK0 r
 only what a row gives it (T-CAP-78 and T-CAP-287: its status only). Each test puts the camera back: the close is in
 a `finally`, and `check_restore` applies the stop rule of ADR-JHK0 rule 8 after it. Each test writes a JSON summary
 in its temporary folder and prints the path. No test saves an image.
-T-CAP-51, T-CAP-60 and T-CAP-98 are not a part of a run with nobody at the machine: they use the Kiyo Pro with no
+T-CAP-51 and T-CAP-60 are not a part of a run with nobody at the machine: they use the Kiyo Pro with no
 `kiyo_pro_rule` and no `close_and_check`.
 """
 

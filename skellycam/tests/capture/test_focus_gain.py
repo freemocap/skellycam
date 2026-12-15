@@ -1036,6 +1036,8 @@ def test_the_status_controls_of_the_record_start_check_skip_unsettable_focus(mon
 # The fix round of the review of lane 3c-B
 # ---------------------------------------------------------------------------
 
+@pytest.mark.alone  # Q1584: a no-trip window of 5 s of real time
+@pytest.mark.capture_timing
 def test_no_control_call_after_the_stop_of_the_control_thread(monkeypatch):
     """6.6, 11.5.3 item 5 [AP5N 2]: a live change of exposure and gain whose exposure set takes 3 s and gain set 4 s (real
     time); the group closes while the exposure set runs. No gain set comes after the stop: the wait of the stop covers

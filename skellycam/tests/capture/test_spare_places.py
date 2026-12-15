@@ -5,6 +5,8 @@ import itertools
 import json
 import time
 
+import pytest
+
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
 from skellycam.core.camera_group.camera_status import STATES, CameraStatus
 from skellycam.tests.capture.capture_session import CaptureApp, capture_app, ready_app_steps, take_rows
@@ -52,10 +54,11 @@ def gate_snapshot(statuses, first, second):
     raise AssertionError("no snapshot of the two gate counts in 1000 reads")
 
 
+@pytest.mark.capture_timing
 def test_t_cap_181_a_camera_never_in_the_group_joins_through_a_spare(monkeypatch, tmp_path):
     """T-CAP-181, 5.2, 11.3: in camera processes, a camera that was never in the group joins it with no reopen of the
     other camera, at the largest gate count, and a take records both."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process", warm_up_frames=20) as app:
         first, second = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(first)]).status_code == 200
@@ -111,11 +114,13 @@ def test_t_cap_183_an_unselect_and_a_select_do_not_reopen_a_dead_camera(monkeypa
         assert opens_now() == {first: opens[first], second: opens[second] + 1}
 
 
+@pytest.mark.capture_timing
 def test_t_cap_184_the_first_camera_waits_at_the_gate_for_a_joining_camera(monkeypatch):
     """T-CAP-184, 5.2, 11.3: the spare that B takes is the status that A's camera process holds. While B stalls and is
     still in the gate, A takes at most one frame in 0.5 s; after B is `dead` (2 s with no frame), A takes frames
     again."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="stall")], workers="process",
+                     warm_up_frames=20) as app:
         first, second = app.factory.camera_ids
         app.detect()
         assert app.apply([app.config(first)]).status_code == 200

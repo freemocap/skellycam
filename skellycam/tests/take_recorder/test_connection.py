@@ -1017,6 +1017,7 @@ def test_a_take_whose_cameras_died_before_its_first_frame_has_no_negative_count(
     assert all(take_rows(tmp_path, cid) == [] for cid in app.factory.camera_ids)
 
 
+@pytest.mark.alone  # Q1584: a bound of 1 s of real time
 def test_a_start_that_fails_before_its_specs_went_out_ends_no_camera(monkeypatch, tmp_path):
     """Third review, S2: the take spec of the second camera cannot be built, so no spec goes out. The record
     start fails at once; it does not wait for the cameras (none got a spec), and no camera ends as "disk
@@ -1123,6 +1124,7 @@ def test_a_write_error_while_abandon_drains_reaches_the_take_level(monkeypatch, 
     assert errors[0]["camera_key"] == camera_key_of(tmp_path, closing)
 
 
+@pytest.mark.alone  # Q1584: an answer within 1 s of real time
 @pytest.mark.parametrize("workers", ["thread", "process"])
 def test_the_shutdown_endpoint_finishes_a_running_take(monkeypatch, tmp_path, workers):
     """Third review, S4: GET /shutdown during a take. The take level stops the take (recorder.md 8.1) and the

@@ -265,6 +265,7 @@ def test_fake_disk_counts_only_rows_when_asked(disk, tmp_path):
             handle.write(b"1,row\n")
 
 
+@pytest.mark.alone  # Q1584: a no-trip window of 0.3 s of real time
 def test_fake_disk_stalls_and_holds(disk, tmp_path):
     disk.stall(".mkv", 0.3, after=1)
     with open(tmp_path / "a.mkv", "xb", buffering=0) as handle:

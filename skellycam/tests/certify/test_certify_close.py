@@ -40,7 +40,7 @@ def other_error(app, group, first):
     return None, RuntimeError("y")
 
 
-def run_close(monkeypatch, tmp_path, caplog, plant):
+def run_close(monkeypatch, tmp_path, caplog, plant, **options):
     """A quick run of two good fakes; at the close of the group, `plant` makes the close fail. Returns the report,
     the two labels and the class name of the error of the failed session (or None)."""
     with capture_app(monkeypatch, [good(), good()]) as app:
@@ -60,7 +60,7 @@ def run_close(monkeypatch, tmp_path, caplog, plant):
         monkeypatch.setattr(app.manager, "close_all_camera_groups", failing_close)
         try:
             with caplog.at_level(logging.ERROR):
-                report = run_with(app, tmp_path)
+                report = run_with(app, tmp_path, **options)
         finally:
             for teardown in teardowns:
                 if teardown is not None:

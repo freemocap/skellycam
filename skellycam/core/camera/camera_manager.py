@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import logging
 import sys
@@ -6,6 +7,7 @@ from dataclasses import dataclass, field
 from collections.abc import Callable
 
 from skellycam.core.camera.camera_worker import CameraWorker, CameraState
+from skellycam.core.camera.capture.failure_codes import blocks, memory_failure
 from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S
 from skellycam.core.camera.config.camera_config import CameraConfig, CameraConfigs
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
@@ -58,7 +60,8 @@ class CameraManager:
     # unix-capture.md 4.7 [NYT6]: camera_id -> the restore record that a closed group left; the group manager keeps it
     restore_records: dict = field(default_factory=dict)
     # windows-capture.md 11.3 [U Q1078]: camera_id -> (state, failure) of each failed or dead camera, also an unselected
-    # one, that this manager had at its close; the group manager keeps the dict until its next group is made
+    # one, and each camera whose process the close cut or that ended with no failure. The group manager owns the dict;
+    # a Connect, a create with the carry and a retry that opens a camera clear entries (11.3)
     closed_failures: dict = field(default_factory=dict)
     # unix-capture.md 4.7.1 [HQE5]: the folder of the restore files (None: no file) and the key and USB IDs of each camera
     restore_store: object = None
@@ -150,21 +153,37 @@ class CameraManager:
                 logger.error(f"The old thread of camera {camera_id} still runs; a thread cannot be killed")
             if worker.is_alive():
                 self.lost_workers.append(old)  # host-api.md 6: the close reports it
-        self.orchestrator.camera_statuses[camera_id].reset_for_start()
+                self.camera_workers.pop(camera_id, None)
+        status = self.orchestrator.camera_statuses[camera_id]
+        if any(lost.camera_id == camera_id and lost.worker.is_alive() for lost in self.lost_workers):
+            # 8.3 [ADR-GN2W], unix-capture.md A-13: two processes must never open one camera
+            logger.error(f"Camera {camera_id} does not start again: its old process still runs")
+            # the later failure blocks (11.3): a stalled camera keeps blocking also when its old process ends later
+            status.update_info(failure=dict(camera_id=camera_id, stage="open", reason=NOT_KILLED,
+                                            code="previous-process-alive"),
+                               later_failure=dict(camera_id=camera_id, stage="close", reason=NOT_KILLED,
+                                                  code="not-killed"))
+            status.set_state("failed")
+            return
+        status.reset_for_start()
         self.camera_workers[camera_id] = self._create_worker(camera_id, config)
         self.camera_workers[camera_id].start()
 
     def remove_camera(self, camera_id: CameraIdString) -> None:
         """Unselect (8.3, agent 24): close the camera and remove it from the gate and the record check."""
         status = self.orchestrator.camera_statuses[camera_id]
-        if status.state in ("failed", "dead"):
-            self.removed_failed[camera_id] = status.state
+        state = status.state if status.state in ("failed", "dead") else None
         status.should_close.value = True
         worker = self.camera_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
         if worker is not None:
             self.removed_workers[camera_id] = worker
             worker.worker.mark_stopping()
             worker.join(timeout=2 * BOUNDED_CALL_LIMIT_S)
+        # [ADR-GN2W]: a process that outlived the join, or a wedge in the join, keeps the camera failed
+        if (worker is not None and worker.is_alive()) or blocks(memory_failure(status.info_dict())):
+            state = "dead"
+        if state is not None:
+            self.removed_failed[camera_id] = state
         status.set_state("failed")  # not in the gate of the other camera processes, which keep this status
         self.removed_statuses[camera_id] = self.orchestrator.camera_statuses.pop(camera_id)
 
@@ -176,6 +195,17 @@ class CameraManager:
         worker = self.removed_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
         if worker is not None:
             self.camera_workers[camera_id] = worker
+
+    def keep_remembered(self, camera_id: CameraIdString, state: str, failure: dict | None) -> bool:
+        """windows-capture.md 11.3 [ADR-GN2W]: a camera that the memory blocks joins the group in its remembered state,
+        with no camera process: an unselected camera gets its status back as `keep_failed` does, another camera takes a
+        spare. False when no spare is left."""
+        if camera_id not in self.removed_statuses:
+            return self.carry_failed(camera_id, state, failure, selected=True)
+        self.removed_statuses[camera_id].update_info(failure=failure)
+        self.removed_failed[camera_id] = state
+        self.keep_failed(camera_id)
+        return True
 
     def take_spare(self, camera_id: CameraIdString) -> bool:
         """11.3: give a spare status to a camera that was never in the group, as the status of an unselected camera,
@@ -248,53 +278,52 @@ class CameraManager:
 
     def close(self) -> None:
         logger.info("Closing camera manager and all camera processes...")
-        # windows-capture.md 11.3 [U Q1078]: the memory of the failed cameras, also the unselected ones (8.3)
-        for camera_id, status in list(self.orchestrator.camera_statuses.items()):
-            if status.state in ("failed", "dead"):
-                self.closed_failures[camera_id] = (status.state, status.info_dict().get("failure"))
-        for camera_id, state in list(self.removed_failed.items()):  # its status says `failed` since the unselect
-            if camera_id in self.removed_statuses:
-                self.closed_failures[camera_id] = (state, self.removed_statuses[camera_id].info_dict().get("failure"))
-        self.ipc.should_continue = False
-        self.orchestrator.close()
-
         # An unselected camera whose process outlived the join of the unselect ends here too
         workers = list(self.camera_workers.values()) + list(self.removed_workers.values()) + self.lost_workers
+        terminated, killed = [], []
+        try:
+            self.ipc.should_continue = False
+            self.orchestrator.close()
 
-        # Mark all workers as intentionally terminated before shutdown
-        # so the child monitor doesn't trigger a cascade kill
-        for camera_worker in workers:
-            camera_worker.worker.mark_stopping()
+            # Mark all workers as intentionally terminated before shutdown
+            # so the child monitor doesn't trigger a cascade kill
+            for camera_worker in workers:
+                camera_worker.worker.mark_stopping()
 
-        for camera_worker in workers:
-            camera_worker.worker.wait_for_recording_save()
+            for camera_worker in workers:
+                camera_worker.worker.wait_for_recording_save()
 
-        # Phase 1: Wait for all processes to exit on their own (parallel)
-        for camera_worker in workers:
-            if camera_worker.worker.pid is not None:
-                camera_worker.worker.join(timeout=3.0)
+            # Phase 1: Wait for all processes to exit on their own (parallel)
+            for camera_worker in workers:
+                if camera_worker.worker.pid is not None:
+                    camera_worker.worker.join(timeout=3.0)
 
-        # Phase 2: SIGTERM any stragglers (parallel)
-        still_alive = [w for w in workers if w.worker.is_alive()]
-        if still_alive:
-            logger.warning(
-                f"{len(still_alive)} camera process(es) didn't exit in time, sending SIGTERM"
-            )
-            for camera_worker in still_alive:
-                camera_worker.worker.terminate()
-            for camera_worker in still_alive:
-                camera_worker.worker.join(timeout=3.0)
+            # Phase 2: SIGTERM any stragglers (parallel)
+            still_alive = [w for w in workers if w.worker.is_alive()]
+            if still_alive:
+                logger.warning(
+                    f"{len(still_alive)} camera process(es) didn't exit in time, sending SIGTERM"
+                )
+                terminated += still_alive
+                for camera_worker in still_alive:
+                    camera_worker.worker.terminate()
+                for camera_worker in still_alive:
+                    camera_worker.worker.join(timeout=3.0)
 
-        # Phase 3: SIGKILL any remaining (parallel)
-        still_alive = [w for w in workers if w.worker.is_alive()]
-        if still_alive:
-            logger.error(
-                f"{len(still_alive)} camera process(es) didn't respond to SIGTERM, sending SIGKILL"
-            )
-            for camera_worker in still_alive:
-                camera_worker.worker.kill()
-            for camera_worker in still_alive:
-                camera_worker.worker.join(timeout=2.0)
+            # Phase 3: SIGKILL any remaining (parallel)
+            still_alive = [w for w in workers if w.worker.is_alive()]
+            if still_alive:
+                logger.error(
+                    f"{len(still_alive)} camera process(es) didn't respond to SIGTERM, sending SIGKILL"
+                )
+                killed += still_alive
+                for camera_worker in still_alive:
+                    camera_worker.worker.kill()
+                for camera_worker in still_alive:
+                    camera_worker.worker.join(timeout=2.0)
+        finally:
+            # windows-capture.md 11.3: after the joins, so a failure during the close is in it; also after a raise
+            self._remember_close(workers, terminated, killed)
 
         # For the next group, also when the check below raises (unix-capture.md 4.7) [NYT6]
         for camera_id, status in list(self.orchestrator.camera_statuses.items()) + list(self.removed_statuses.items()):
@@ -317,6 +346,52 @@ class CameraManager:
         self.removed_workers.clear()
         self.lost_workers.clear()
         logger.success("Camera manager closed all camera processes successfully.")
+
+    def _remember_close(self, workers: list, terminated: list, killed: list) -> None:
+        """windows-capture.md 11.3 [ADR-GN2W]: the memory of the failed cameras, also the unselected ones (8.3), and
+        the cameras that this close cut. A blocking entry stays."""
+        def remember(camera_id, state, failure, replace=False):
+            if replace or not blocks((self.closed_failures.get(camera_id) or (None, None))[1]):
+                self.closed_failures[camera_id] = (state, failure)
+
+        for camera_id, status in list(self.orchestrator.camera_statuses.items()):
+            with contextlib.suppress(Exception):  # one bad read does not stop the others
+                if status.state in ("failed", "dead"):
+                    remember(camera_id, status.state, memory_failure(status.info_dict()))
+        for camera_id, status in list(self.removed_statuses.items()):  # its status says `failed` since the unselect
+            with contextlib.suppress(Exception):
+                failure = memory_failure(status.info_dict())
+                if camera_id in self.removed_failed or blocks(failure):
+                    remember(camera_id, self.removed_failed.get(camera_id, "failed"), failure)
+        # Weakest first, so `not-killed` wins for a camera with two workers (an old worker of a retry).
+        # A thread cannot be ended by force; one that ended only after its stop flag counts as `terminated`.
+        cut = {}
+        for camera_worker in terminated:
+            cut[camera_worker.camera_id] = "terminated"
+        for camera_worker in killed:
+            cut[camera_worker.camera_id] = "killed"
+        for camera_worker in workers:
+            with contextlib.suppress(Exception):
+                if camera_worker.worker.is_alive():
+                    cut[camera_worker.camera_id] = "not-killed"
+        for camera_worker in workers:
+            with contextlib.suppress(Exception):
+                camera_id = camera_worker.camera_id
+                exitcode = camera_worker.worker.exitcode
+                status = self.orchestrator.camera_statuses.get(camera_id) or self.removed_statuses.get(camera_id)
+                info = status.info_dict() if status is not None else None
+                if (isinstance(exitcode, int) and exitcode != 0 and camera_id not in cut and info is not None
+                        and not info.get("failure")):
+                    # a healthy camera that hung in its close: the hard end sets the flag, then exits with 1
+                    remember(camera_id, "failed", dict(camera_id=camera_id, stage="close", code="hung",
+                                                       reason="the camera process hung") if info.get("hung") else
+                             dict(camera_id=camera_id, stage="close", code="process-ended",
+                                  reason=f"the camera process ended with exit code {exitcode}"))
+        for camera_id, kind in cut.items():
+            not_killed = kind == "not-killed"
+            remember(camera_id, "failed", dict(
+                camera_id=camera_id, stage="close", code="not-killed" if not_killed else "camera-close-cut",
+                reason=NOT_KILLED if not_killed else "the close ended the camera process by force"), replace=True)
 
     def to_state(self) -> dict[CameraIdString, CameraState]:
         return {

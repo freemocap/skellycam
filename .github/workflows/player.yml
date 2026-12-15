@@ -5,6 +5,8 @@ name: Player
 # (`npm run test:cameras`) in a step of its own. The step 4b preview component tests start a Python server with
 # uv, so each job installs uv, Python and the dev group as capture.yml does (specs/preview-4b.md 7.8, ADR-S1DJ).
 # The ui-browser tests of the camera list run in the same step (specs/camera-requests.md 0, ADR-66VD).
+# A pull request into main, development or dom/native-jpeg runs it with no path filter, so that the check "Player
+# gate" always reports; a pull request into dom/native-jpeg (the quick tier) leaves out macOS [ADR-FM2D].
 on:
   push:
     branches: [dom/native-jpeg]
@@ -43,40 +45,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
   pull_request:
-    paths:
-      - "skellycam-ui/src/player/**"
-      - "skellycam-ui/src/components/playback/**"
-      - "skellycam-ui/src/store/slices/**"
-      - "skellycam-ui/src/services/server/**"
-      - "skellycam-ui/src/components/camera-views/**"
-      - "skellycam-ui/src/components/camera-config-tree-view/**"
-      - "skellycam-ui/src/components/ui-components/**"
-      - "skellycam-ui/src/components/recording-info-panel/**"
-      - "skellycam-ui/src/components/framerate-viewer/**"
-      - "skellycam-ui/src/assets/icons/**"
-      - "skellycam-ui/src/styles/**"
-      - "specs/camera-requests.md"
-      - "skellycam/tests/preview/**"
-      - "specs/preview-4b.md"
-      - "skellycam-ui/electron/**"
-      - "skellycam-ui/src/i18n/**"
-      - "skellycam-ui/src/hooks/**"
-      - "skellycam-ui/src/layout/**"
-      - "skellycam-ui/package.json"
-      - "skellycam-ui/package-lock.json"
-      - "skellycam-ui/tsconfig.json"
-      - "skellycam-ui/vite.player-harness.config.ts"
-      - "skellycam-ui/playwright.player.config.ts"
-      - "skellycam-ui/playwright.global-setup.ts"
-      - "specs/player.md"
-      - "specs/player-legacy.md"
-      - ".github/workflows/player.yml"
-      - "skellycam/__init__.py"
-      - "skellycam/api/**"
-      - "skellycam/core/**"
-      - "skellycam/utilities/**"
-      - "pyproject.toml"
-      - "uv.lock"
+    branches: [main, development, dom/native-jpeg]
   workflow_dispatch:
 
 concurrency:
@@ -126,6 +95,10 @@ jobs:
       - name: Run the unit tests of the cameras slice
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
+
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
 
       - name: Run the component and electron tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
@@ -184,16 +157,21 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
 
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
+
       - name: Run the component and electron tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: xvfb-run --auto-servernum npm run test:player:browser
 
-  # GitHub has few macOS runners: no other job waits for this job, and a newer push cancels it.
+  # GitHub has few macOS runners, and a newer push cancels this job. On a pull request into main or development
+  # the job "Player gate" waits for it, so a slow macOS queue delays that gate [ADR-FM2D].
   # On a push to dom/native-jpeg it runs only by hand, as the macOS jobs of capture.yml and recorder.yml (ADR-N14T,
-  # ADR-C47T); on a pull request it runs as before.
+  # ADR-C47T); it runs on a pull request into main or development, not into dom/native-jpeg [ADR-FM2D].
   player-macos:
     name: Player tests (Node 26.13.1, macos-15 arm64)
-    if: github.event_name == 'workflow_dispatch' || github.ref != 'refs/heads/dom/native-jpeg'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref != 'dom/native-jpeg')
     runs-on: macos-15
     timeout-minutes: 40
     concurrency:
@@ -235,6 +213,25 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
 
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
+
       - name: Run the component and electron tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:player:browser
+
+  # The one check that a branch rule requires [ADR-FM2D]. `always()`: a job that a failed `needs` skips counts as
+  # passed for a required check, so the gate must run and fail by itself. A skipped macOS job does not fail it.
+  # When a newer push cancels a run, the gate of the old commit is red. This is expected and does not block the
+  # new head. Not `!cancelled()`: a run cancelled by hand would then skip the gate, and a skipped check passes.
+  gate:
+    name: Player gate
+    if: ${{ always() }}
+    needs: [player-windows, player-linux, player-macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a player job failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1

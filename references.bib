@@ -47,3 +47,43 @@
   claim = {Manual popovers render in the browser top layer without making the page modal.},
   note = {Reviewed concepts and showPopover/hidePopover behavior for shared tooltip surfaces. Taken from the references.bib of freemocap with the shared TooltipSurface.tsx.}
 }
+
+@misc{githubActionsWorkflowSyntax,
+  author = {{GitHub}},
+  title = {Workflow syntax for GitHub Actions},
+  url = {https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions},
+  urldate = {2026-12-14},
+  review = {excerpt},
+  note = {Read the notes under on.<push|pull_request|pull_request_target>.<paths|paths-ignore> and under on.schedule.},
+  claim = {If a workflow is skipped due to path filtering, branch filtering or a commit message, its checks remain in a Pending state, and a pull request that requires them is blocked; scheduled workflows run on the latest commit on the default branch.}
+}
+
+@misc{githubActionsJobConditions,
+  author = {{GitHub}},
+  title = {Using conditions to control job execution},
+  url = {https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/using-conditions-to-control-job-execution},
+  urldate = {2026-12-14},
+  review = {excerpt},
+  note = {Read the note on skipped jobs.},
+  claim = {A job that is skipped reports its status as Success, and it does not prevent a pull request from merging, even if it is a required check.}
+}
+
+@misc{githubHostedRunners,
+  author = {{GitHub}},
+  title = {GitHub-hosted runners reference},
+  url = {https://docs.github.com/en/actions/reference/runners/github-hosted-runners},
+  urldate = {2026-12-15},
+  review = {excerpt},
+  note = {Read the tables of the standard runners for public and for private repositories.},
+  claim = {A standard runner for a public repository has 4 CPUs for ubuntu-24.04, windows-2025 and ubuntu-24.04-arm, and 3 CPUs (M1) for macos-15; for a private repository it has 2 CPUs for ubuntu-24.04, windows-2025 and ubuntu-24.04-arm, and 3 CPUs (M1) for macos-15.}
+}
+
+@misc{githubActionsEvents,
+  author = {{GitHub}},
+  title = {Events that trigger workflows},
+  url = {https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows},
+  urldate = {2026-12-14},
+  review = {excerpt},
+  note = {Read the sections on the schedule event and the pull_request event.},
+  claim = {Scheduled workflows run only on the default branch; for a pull_request event GITHUB_REF is refs/pull/PULL_REQUEST_NUMBER/merge and GITHUB_SHA is the last merge commit of the pull request merge branch; by default a pull_request workflow runs only for the activity types opened, synchronize and reopened.}
+}

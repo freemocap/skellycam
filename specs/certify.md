@@ -147,7 +147,8 @@ feature that the camera does not have [A].
 Scope:
 
 - skellycam gives the two Python functions `skellycam.certify(level, progress=None, cancel=None, *,
-  cameras=None, recording_folder=None, test_media_dir=None, abandon=None, opencv_checks=False, setups=None)` and
+  cameras=None, recording_folder=None, test_media_dir=None, abandon=None, opencv_checks=False, setups=None,
+  wedged_out=None)` (`wedged_out`: 2.4 [U Q1604]) and
   `skellycam.certify_plan(level, *, cameras=None, recording_folder=None, test_media_dir=None,
   opencv_checks=False, setups=None)` [C 2.1, C 2.8; `opencv_checks`: U Q1224, ADR-V87Y, 2.4; `setups`: C 2.2,
   C 2.6, 3.7]. The HTTP routes that start a run in the app stay in freemocap [U].
@@ -298,6 +299,7 @@ gives it the state `replug` (8.3).
 | `long_take` | `False` | `full` only: add the take of 5 minutes of 3.6.11 [U Q618]. |
 | `opencv_checks` | `False` | `full` only: add the block of the OpenCV source of 10.8, on Windows, Linux and macOS. The words of the user: "opencv checks must be opt-in, off by default. So opencv_checks=True" [U Q1224, ADR-V87Y]. No environment variable requests the block [U Q1224, ADR-V87Y]. In `quick` the option has no effect, as `long_take` is `full` only: no check of the block runs, none is in the plan, and no error is raised [A, [ADR-5PD7](../decisions/entries/5PD7-choices-of-the-opencv-checks-argument-lane.md)]. The option adds checks to `full`; the check set of `full` does not include them, and a `full` run without them is complete, not `partial-run` (10.8) [U Q1224, ADR-V87Y; C 2.2]. Only the rows of the block and `details.opencv` show the request in the report; there is no report field for the option [U Q1224, ADR-V87Y; C 2.2]. |
 | `setups` | `None` | The `id` of each setup that the person accepted [C 2.6, "Setups"]. skellycam has no setup check, so both functions accept the option and change nothing for it, and the plan has `"setups": []` (3.7). |
+| `wedged_out` | `None` | `certify()` only. A set of the caller [U Q1604, Q1616] [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md). certify adds the `camera_id` of each camera that it never opens again: each camera whose mode read hung in the detection of the run (a hang that names no camera came in the device list, which activates no camera). When that detection reads modes and still runs at the end of the run (after a cancel, an abandon, the end of the budget, the 20 s limit or a raise), certify sends `cleaning-up` and then kills the child of the detection at once, with its tree (9.3). It adds only the camera that the child read at the kill (its last `alive` link, mapped as in windows-capture.md 7.6 item 16). When the child read no camera, certify adds nothing [U Q1621]. This replaces the wait and the fallback of Q1619. A detection with no modes (a refused run) is not killed and adds nothing. Further: each camera with a cleanup row `release:<label>` `camera-wedged` (also of the OpenCV block); each camera of the session with a row `fail` `stalled`; each camera whose close did not end; after a stop that is not clean (also a cancel), each touched camera that was in its open or had a step running at the stop (8.3); and each camera of the OpenCV block whose probe ran at a cancel. When an exception leaves the run, or the stop is `crashed`, `timed-out`, `bad-output` or `abandoned`, certify also adds each camera of each selected model of its own detection, and each camera of the OpenCV block. certify adds the IDs in a `finally`, before the kill step and again after it, so that an interrupt in that step loses no ID. A camera whose restore failed (`camera-not-restored` only) is not added. An ID is never in the report, the record or a progress message. The host holds each ID (host-api.md 6b). |
 | `recording_folder` | `None` (the temporary folder of the system) | The folder where the person records. The app passes its data folder. The quick take, the disk check and the disk benchmark write in a new work folder inside it, and certify deletes it (9.5). No path is in the report. |
 
 The record of checked models (2.5) does not change which cameras `certify()` checks. Without the
@@ -312,8 +314,8 @@ The user decided [U]:
   and product id, and the product text of 3.9 [P, 3.9]. A second camera of the same model, or a camera that is
   unplugged and plugged in again, is not checked again.
 - The app checks an unchecked model when the person first asks the app to open it. freemocap then
-  shows a pop-up and runs the check (about 30 s). Plugging in a camera alone starts nothing. The SkellyCam app gets the
-  same flow when it runs alone (22.6, not built).
+  shows a pop-up and runs the check (about 30 s). Plugging in a camera alone starts nothing. The server side of this
+  rule is 2.5.1. The SkellyCam app gets the same flow when it runs alone (22.6, not built).
 - With no camera detected, the camera rows read "not checked", and nothing fails.
 - skellycam keeps the record of checked models with its other local certify records.
   `certify_plan("quick")` returns, for the detected cameras, the models that are still unchecked.
@@ -453,6 +455,49 @@ This spec owns the local record. The details [A]:
 - **No camera.** `detect` passes with `cameras` 0. Each check that needs a camera is `not-run` with
   `no-camera`. No check is `fail`. The summary has no `camera` item, so the camera part of the report
   reads `Cameras: not checked on this system.` [C 3.7, C 4.2 part 6]. Certify writes no row.
+
+### 2.5.1 The gate of an unchecked model [U Q1603, Q1604, Q1615; P]
+
+The rules of this subsection come from [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md). A detected camera is *marked* when it has a backend and USB ids
+(`camera_checks.markable`). Only a marked camera has `checked` and `evidence` (`mark_devices`). A marked camera is
+*unchecked* when `checked` is false and `evidence` is not `verified`. This is the rule of `details.unchecked` (9.1)
+for a marked camera; `details.unchecked` also lists a model with no USB id, and the gate does not. Today only the
+detection of Windows marks a camera.
+
+1. **The switch.** `CameraGroupManager.ask_unchecked` is `False` by default. With `False`, the gate does nothing.
+   The manager of the certify session child keeps `False`. A host sets `True` only when its screen shows the
+   pop-up. The SkellyCam app keeps `False` until it has the pop-up of FreeMoCap [U Q1615].
+2. **The place.** An apply request (`create_or_update_camera_group`) runs the gate after its detection, after the
+   check of `closes`, after it removes the hung cameras (windows-capture.md 7.6 item 19) and after the whole-request
+   check (windows-capture.md 8.3). The gate runs before the request opens a camera or changes the settings of a
+   camera. `create_and_start_camera_group` runs the same gate before it makes the group.
+3. **The rule.** The gate first calls `refresh_checked()` (item 7). Then it examines each camera that the request
+   selects and that is not in the group: a camera with `use_this_camera` true that is not in the configs of the
+   group and is not an unselected camera of the group. It refuses a camera when the camera is marked and unchecked,
+   and its model is not in the "Not now" set. In an apply request, a camera of `hung_camera_ids` is not examined,
+   because the request does not open it; `create_and_start_camera_group` examines it too. A selected camera that the request keeps closed (a carried camera of 11.3 of
+   windows-capture.md, a camera that the memory blocks) is examined too, so the refusal can name a camera that
+   would not open.
+4. **The refusal.** HTTP 409 with the detail `{"code": "camera-unchecked", "models": [{"device", "product", "name",
+   "camera_ids"}], "message"}`. There is one item for each refused model, in the order of the detection. `camera_ids`
+   holds the refused cameras of that model in this request. `name` is the name of the model in the shipped list of
+   9.4 (rule 1), else the product text, else the name of the detection. The refusal opens no camera and changes no
+   group. Only item 5 changes the set, also in a request that gets the refusal.
+5. **"Not now"** [U Q1603]. The request field `unchecked` takes only the value `"not-now"`. Another value gets HTTP
+   422. With `"not-now"`, the request field `not_now_models` (`[{"device", "product"}]`) names the models. The gate
+   adds each named model that it refuses in this request to the "Not now" set. It does not refuse a model of the
+   set. It refuses each other unchecked model with a new 409.
+6. **The "Not now" set.** A field of the manager, `not_now_models`. The key is the model of 2.5: the USB id and the
+   product text. The set only grows. A restart of the server empties it.
+7. **The server decides what is checked** [U Q1603]. `refresh_checked()` marks each stored detected camera again
+   from the record of 2.5 and the evidence file of 11.2. It uses the product text that the detection kept. It reads
+   no camera and no device. The gate calls it. A host calls it after each run of certify.
+8. **The read-only check.** `unchecked_refusal(configs, unchecked=None, not_now_models=())` gives the detail of
+   item 4, or `None`, by items 1 to 5. It uses the open group, if there is one. It calls `refresh_checked()`. It
+   changes no set, and it opens no camera.
+9. **Linux and macOS.** The detection does not mark a camera there, so the gate refuses no camera and
+   `unchecked_models()` is empty. When the native detection of Linux and macOS marks cameras, the gate works there
+   with no other change [NV] (23.2).
 
 ## 3. Names, results, numbers
 
@@ -3937,7 +3982,8 @@ the record of checked models (2.5) and the evidence file (11.2).
 - `details.cameras[].evidence` and `details.system_evidence` come from the known-systems file
   (section 11): `verified`, `known-bad` or `unknown`.
 - `details.cameras[].checked` and `details.unchecked` come from the record of checked models (2.5)
-  [U]. The app uses `details.unchecked` of `certify_plan("quick")` for the pop-up check.
+  [U]. The Certification dialog uses `details.unchecked` of `certify_plan("quick")`. The pop-up check of a host uses
+  the labels of `unchecked_models()` (2.5.1, host-api.md 6b), which give the same label for the same device list.
 
 ### 9.2 Seconds estimate
 
@@ -3952,7 +3998,8 @@ Quick: section 4.7. Full: section 16.
 - On a cancel, the caller stops the running check at once: it kills the child process of that check
   with its process tree (`psutil`) [C 2.4]. After a cancel no new check starts [C 2.4]. Then phase G
   re-checks the cameras that the run touched (8.3), with cleanup rows only, and phase H. A cancel
-  then returns in about 1 s plus 5 s for each touched camera. A cancel in the window of the auto focus step (5.4.1)
+  then returns in about 1 s plus 5 s for each touched camera. A cancel during the mode reads of the detection, with
+  `wedged_out`, adds the kill of 2.4: normally less than 0.1 s, at most 6 s. A cancel in the window of the auto focus step (5.4.1)
   adds at most 23 s and the close limit below (5 s + 8 s for each camera): about 52 s more for three cameras.
 - On a time-out of a session child, the caller first ends the main process of the child only. Its
   camera processes notice the dead server after 10 s [U], finish their files and release the
@@ -3978,8 +4025,9 @@ Quick: section 4.7. Full: section 16.
 - The bound of the call [U] [ADR-X8XE](../decisions/entries/X8XE-choices-of-the-certify-review-fixes-and-format-1-6-0.md). The budget of quick starts at the call, so it holds the detection: the
   detection ends at its limit of 20 s or at the end of the budget, whichever comes first. After the budget, the
   call can still take phase G (at most 5 s and about 1.5 s to start and end the child, for each touched camera
-  that is opened again) and the wait for the end of the session child (`EXIT_LIMIT_S`, 5 s). Thus `certify("quick")`
-  returns within 30 s + N x 6.5 s + 5 s, which is about 55 s for three cameras. After a crash or a time-out the
+  that is opened again), the wait for the end of the session child (`EXIT_LIMIT_S`, 5 s) and, with `wedged_out`, the
+  kill of a detection that still reads modes (2.4): at most 5 s for the kill and `DRAIN_S` (1 s), normally less than
+  0.1 s. Thus `certify("quick")` returns within 30 s + N x 6.5 s + 11 s, which is about 61 s for three cameras. After a crash or a time-out the
   wait of 12 s of the camera processes and 20 s for each camera in phase G apply: about 112 s for three cameras.
   These sums do not include the collect of an ended child (2.1.1 rule 3): at most 1 s more for each stop and for each
   phase G child, only when the exit code does not come.
@@ -5830,11 +5878,21 @@ same strength or makes it stronger, or is an answer of the owner in
 - `GRACE_S` is 0.5 in review2 N4 and in T-CERT-218; `test_review_9` keeps the real 12 s. T-CERT-15 keeps the real
   heartbeat limit of 10 s in its camera processes (the owner refused a shorter limit, Q1282).
 - T-CERT-12 and T-CERT-92 use `hang_s=1.0`. T-CERT-164 uses a stand-in session, as T-CERT-172 does.
+- T-CERT-272 `[hang]` and T-CERT-274 `[hang]` use `hang_s=1.5`. The certify tests that start real camera processes
+  use the 20-frame warm-up (`warm_up_frames=20`). T-CERT-151, T-CERT-12, T-CERT-92, T-CERT-293, review2 N1 and each
+  script with a field of the live changes keep 90 frames
+  [[ADR-29WR](../decisions/entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md), proposed].
 - Events start the stops in place of fixed timers: review2 N2 cancels when the fake hang starts
   (`hang_started_ns`); review2 N3 cancels 0.2 s after the fake close starts (`closes`); in `test_review_9` the
   clock of `run.py` (`JumpingClock`) jumps past the session limit at the first step after the result of
   `<label>:opens`. review2 N6 is a part of N3.
 - `test_session_child_runs_the_product_path` has only the `full` case.
+- A certify test that runs longer than 10 s on the Windows development machine has the marker `certify_slow`, so that
+  the quick set leaves it out and the full run runs it (Q1587, [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)). These got it on 2026-12-14: T-CERT-01/18/33,
+  T-CERT-15 (each case), T-CERT-93 B1, T-CERT-103 `[child]`, T-CERT-133, T-CERT-165 `[limits0]`, the
+  `test_t_cert_209_the_killed_tree_is_gone` half of T-CERT-209, T-CERT-261, T-CERT-278,
+  `test_t_cert_283_each_wait_just_under_its_limit`, T-CERT-305 `[limit]`, review 3, review 9, review2 N3,
+  `test_session_child_runs_the_product_path` and `test_session_child_a_cancel_kills_the_session_tree`.
 - The two session-child tests that stop the run during the open (a kill in review2 N4, a cancel in
   `test_review_2_and_5`) stop it when the fake open has begun: the helper `AtOpen` of `test_certify_review.py` polls
   `FakeLog.opens`, not a timer. When the open does not begin before the run returns, no stop comes, and the test
@@ -6184,6 +6242,17 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-353 | 3 OS, no camera [P, 22.3 item 7]. `end_check()` and `/shutdown` while `shutdown()` of the check manager raises. | `end_check()` does not raise. `/shutdown` closes the cameras and sets the kill flag. |
 | T-CERT-354 | 3 OS, no camera [P, 22.3 item 6]. `certification_state()` while `shared_state()` raises. | It gives `null`. |
 | T-CERT-351 | UI unit, Node [P, 22.4 item 2]. `certificationAfter` of `skellycam-ui/src/store/slices/connection/certification.ts`, which the connection slice uses: a snapshot with `certification`, a second snapshot, a snapshot with no field, a disconnect. | The state holds the field, then the new value, then `null`, then `null`. |
+| T-CERT-360 | 3 OS, fakes [U Q1615; 2.5.1 item 1]. A marked fake of an unchecked model; the switch at its default, then `True`. | `ask_unchecked` is `False` by default; with the default, the apply opens the camera; with `True`, the same apply of a second unchecked fake gets 409. |
+| T-CERT-361 | 3 OS, fakes [U Q1603; 2.5.1 items 3 to 6]. Marked fakes of a checked model A and an unchecked model B; the switch on. An apply of A and B; the same with `unchecked` `"not-now"` and `not_now_models` [B]; a close of all groups and the apply with no field. | The first apply gets 409 with exactly the detail of item 4, one model B with `camera_ids` [B]; no group, no camera process, `opening_camera_ids` empty, `creating` false. The second apply opens A and B. The third apply opens them with no 409 (the set stays). |
+| T-CERT-362 | 3 OS, fakes [U Q1603; 2.5.1 items 5, 6]. Models A (checked), B and C; two fakes of one USB id with other product texts (D1, D2). | "Not now" for B in a request of B and C gives 409 that names only C, and the set holds only B; a named model that is not in the request is not added; "Not now" for D1 does not admit D2; `unchecked` `"checked"` gets 422. |
+| T-CERT-363 | 3 OS, fakes [2.5.1 item 3]. Fakes with no backend, with no USB id, of a `verified` model, a hung fake, an open camera whose record row then goes, and an unselected camera of the group; each with a marked unchecked control fake in the same request. | Each 409 names only the control fake: the unmarked, `verified`, hung, open and unselected cameras are not examined; the hung fake gets `camera_hung`. |
+| T-CERT-364 | 3 OS, fakes [U Q1603; 2.5.1 item 7]. A 409 for B; then the record holds B, with no detection between; then a record that does not parse. | The next apply opens B; after `refresh_checked()`, `unchecked_models()` has no B; with the bad record each marked model is refused. |
+| T-CERT-365 | 3 OS, fakes [2.5.1 item 8]. The configs of T-CERT-361. | `unchecked_refusal` gives the detail of the 409; with `"not-now"` for B it gives `None` and the set stays empty; with the switch off it gives `None`; it starts no detection and no camera process. |
+| T-CERT-366 | 3 OS, fakes [host-api.md 6b]. Devices marked with their product text, then a firmware read that raises. | The items and keys of 6b; each `label` equals the label of `details.unchecked` of the plan for the same devices; a virtual camera is left out; `not_now` after a "Not now"; no firmware read. |
+| T-CERT-367 | 3 OS, fakes [U Q1604; host-api.md 6b]. A stored detection with one camera of model M and two of model N, a fresh device list with a second camera of M, a label of a model in neither list, a `nousb` label and a virtual camera. | A label of M gives both cameras of M; a label of N both of N; the absent model each camera of its USB id; `nousb` each camera with no USB id; `None` each camera that is not virtual. |
+| T-CERT-368 | 3 OS, no camera [U Q1604, Q1616; 2.4]. `run()` with a stand-in session: a `camera-wedged` unit, a `stalled` unit, a unit whose close did not end, a unit whose restore failed, a healthy unit; a cancel with one unit in its open and one with a step running; a stop `timed-out`; a raise during the session; an OpenCV probe that a cancel stops. | `wedged_out` holds exactly the cameras that 2.4 names: not the healthy unit and not the unit whose restore failed; after the time-out and after the raise, each camera of each selected model; the raise goes on to the caller; no `camera_id` in the report, the record or a progress message. |
+| T-CERT-369 | 3 OS, fakes [2.5.1 item 2]. `create_and_start_camera_group` with a marked unchecked fake and the switch on. | It raises the 409 of item 4 and makes no group. |
+| T-CERT-370 | 3 OS, no camera [U Q1621; 2.4, 9.3]. `run()` with a stand-in detection child that reads the modes of one camera, or reads none, at a cancel, an abandon or the end of the budget; a child that the kill ends and one that it does not end; the same with `wedged_out` None; a refused run whose device list still runs; a `KeyboardInterrupt` in the kill step after a hang that names a camera; a child still in its start at the cancel; an `alive` link that comes only after the kill; an answer with devices at the kill. | The child is killed once, after `cleaning-up`; `wedged_out` holds only the camera of the read (none with no read), also when the kill does not end the child; the run returns within 5 s; no ID in the report. With `wedged_out` None and in the refused run, no kill and no ID. After the interrupt, `wedged_out` holds the named camera. The child in its start dies there and reads no camera; the late `alive` link is held; the answer at the kill holds nothing. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
@@ -6952,6 +7021,8 @@ Each item is word for word. An item that names another source came from that sou
 - The certify screens of the SkellyCam app (22.6): the pop-up, the gate of an unchecked camera and "Not now"; a
   `cameras` field of the shared start route; the marks of the detection on Linux and macOS (`mark_devices` runs only
   on Windows).
+- The gate of 2.5.1 in the SkellyCam app: its switch, the pop-up of FreeMoCap, the hook that calls `refresh_checked`,
+  `camera_ids_for_labels` and `hold_hung` after a run, and the screen for the 409 ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md), Q1615).
 
 ### 23.2 Not verified
 
@@ -6964,6 +7035,9 @@ Each item is word for word. An item that names another source came from that sou
   ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
 - The certify screens of the SkellyCam app (22): the hidden import `skellycam.certify_values` in a built installer;
   the answer of the relay to a report of the app `skellycam`.
+- The gate of 2.5.1 on Linux and macOS when their native detection marks cameras; the order of the devices of the
+  server detection and of the certify child, which gives the labels of `unchecked_models()` (host-api.md 6b)
+  ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)).
 
 ### 23.3 Weak points
 
@@ -6975,6 +7049,13 @@ Each item is word for word. An item that names another source came from that sou
   read of the copy raises, a Connect gets 409 "still starting" with no lock dialog, because `certification` is `null`
   (the shared rule of the copy). On a platform with no record, the app locks at each start until the first Detect,
   also on a system with no camera; there the lock ends at the first status read after that Detect (at most 5 s).
+- **The gate of 2.5.1 and the held cameras** ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)). A replug during a check, before `hold_hung`, is lost: a healthy
+  camera that was replugged then stays held until a second replug. A host that does not feed `device_changed`
+  ends a hold only at a Detect while the camera is unplugged, or at a restart (host-api.md 6b). Each apply with the
+  switch on reads the record and the evidence file (two small JSON files) on the event loop (`refresh_checked`).
+  A detection child that the kill of 2.4 [U Q1621] cannot end goes on after the run, as a process of the caller;
+  certify holds its camera and returns within 6 s (the kill and `DRAIN_S`). A healthy camera that the child read at the kill
+  stays held until a replug or a restart.
 
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.

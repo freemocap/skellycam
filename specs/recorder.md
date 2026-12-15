@@ -1507,7 +1507,8 @@ plan test T-REC-MF-DEFER needs a camera. It is not in R11 and waits for the conn
     `9.9 <= took <= 14.0`.
   - The tests of `test_connection.py` that start cameras in real time use `warm_up_frames=20`, except the camera
     that loses the heartbeat at its start and the THREAD tests on the virtual clock. T-REC-44 uses
-    `FakeScript(hang_s=0.5)`.
+    `FakeScript(hang_s=0.5)`. The real server of `server_take_child.py` also uses `warm_up_frames=20`
+    [[ADR-29WR](../decisions/entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md), proposed].
   - The two slow-stop tests check one take of each `(fps, delay)` through `one_run` (`skellycam/tests/pace.py`).
   - `jpeg_tools.pattern` keeps the gradient of each size as a read-only array; `synthetic_jpeg` has an
     `lru_cache`. The bytes do not change: `test_pattern_equals_its_first_formula` and the repeat check of

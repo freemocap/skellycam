@@ -307,6 +307,7 @@ def snapshot_in_thread(group):
     return thread, result
 
 
+@pytest.mark.alone  # Q1584: a no-trip window of 0.2 s of real time
 def test_t_cap_215_the_snapshot_waits_for_a_change_that_runs(monkeypatch):
     """T-CAP-215, host-api.md 3: while `_close_rings([B])` holds the ring lock (the reader close of B waits on an
     event), a snapshot waits; then it gives the generation plus 1 and the names without B. No sleep decides it."""
@@ -603,6 +604,7 @@ def test_t_cap_231_a_ring_at_minus_1_ends_closed(monkeypatch):
             thread.join(60)
 
 
+@pytest.mark.alone  # Q1584: a no-trip window of 0.2 s of real time
 def test_t_cap_232_a_mode_change_keeps_the_key_and_adds_2(monkeypatch):
     """T-CAP-232, host-api.md 3: during a resolution change of B, `_open_rings` waits on an event after the close of
     the old ring; a snapshot waits too, then gives the generation plus 2 and the new name of B: no snapshot sees B

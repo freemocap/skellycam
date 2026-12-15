@@ -16,7 +16,7 @@ from skellycam.tests.capture.fake_source import FakeScript
 def test_t_tim_07_the_switch_with_process_workers(monkeypatch):
     """With PROCESS workers: on gives a summary of each camera in about 1 s, with `seq` + 1 for each new summary;
     off gives `summaries` [] at once and the camera processes send no summary after their next publish."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process") as app:
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers="process", warm_up_frames=20) as app:
         ready_app_steps(app)
         manager = app.manager
         manager.set_log_capture_times(True)

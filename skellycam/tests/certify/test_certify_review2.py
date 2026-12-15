@@ -87,7 +87,7 @@ def when(condition, then, delay_s=0.0, limit_s=30.0):
 def test_review2_n2_a_camera_with_a_running_step_at_a_cancel_is_not_reopened(tmp_path):
     """8.3: a cancel when a control call hung (the product needs 5 s to declare it): the camera had a step running,
     so it is never opened again, and it gets `camera-not-restored`."""
-    factory = FakeSourceFactory([good(hang_at="set_controls")])
+    factory = FakeSourceFactory([good(hang_at="set_controls")], warm_up_frames=20)
     (label,) = labels(factory.device_infos())
     log = factory.logs[factory.camera_ids[0]]
     cancel = threading.Event()
@@ -106,6 +106,7 @@ def test_review2_n2_a_camera_with_a_running_step_at_a_cancel_is_not_reopened(tmp
     assert_no_new_process(before)
 
 
+@pytest.mark.certify_slow
 def test_review2_n3_a_cancel_during_the_close_does_not_kill_the_restore(monkeypatch, tmp_path):
     """8.3, 9.3: a cancel that comes while the session closes its group (each close restores a camera) waits for the
     close: the source is closed one time, no camera is opened again, and no row of phase G comes. N6 (9.5), in the
@@ -114,7 +115,7 @@ def test_review2_n3_a_cancel_during_the_close_does_not_kill_the_restore(monkeypa
     monkeypatch.delenv("SKELLYLOGS_LOG_DIR", raising=False)
     # 2 s: within the join of 3 s of the product. A close that the product must end is a hang (live-at-close `hung`
     # and `camera-wedged`, ADR-0Z6Q item 15), which is not the case of this test.
-    factory = FakeSourceFactory([good(close_delay_s=2.0)])
+    factory = FakeSourceFactory([good(close_delay_s=2.0)], warm_up_frames=20)
     (label,) = labels(factory.device_infos())
     log = factory.logs[factory.camera_ids[0]]
     cancel = threading.Event()

@@ -1,15 +1,19 @@
-"""Frame ring lifecycle: T-RING-25 to T-RING-30 (specs/frame-ring.md, sections 7, 9 and 12).
+"""Frame ring lifecycle: T-RING-25 to T-RING-30 and T-RING-58 to T-RING-60 (specs/frame-ring.md,
+sections 7, 9 and 12).
 
 T-RING-25 to 27 start a `CameraGroup` with fake cameras (ring_session.fake_session).
 """
 
+import importlib
 import logging
 import os
 import re
 import signal
+import struct
 import subprocess
 import sys
 import time
+import types
 import warnings
 import zlib
 
@@ -142,6 +146,7 @@ async def test_t_ring_27_normal_cleanup(monkeypatch):
 
 @pytest.mark.ring_portable
 @pytest.mark.ring_slow
+@pytest.mark.alone  # the sweep of another worker would unlink the stale ring first [ADR-2RTC]
 @pytest.mark.parametrize("kill", ["main", "group"])
 def test_t_ring_28_crash_cleanup(cleanup, kill, record_property):
     """T-RING-28, section 7.7 [A37]: kill the main process (Linux, Windows, macOS); on Linux also
@@ -182,6 +187,102 @@ def test_t_ring_28_crash_cleanup(cleanup, kill, record_property):
         removed = fr.sweep_stale_rings()
         assert name in removed
         assert not os.path.exists(f"/dev/shm/{name}")
+
+
+def test_t_ring_58_sweep_skips_an_empty_ring_file():
+    """T-RING-58, section 7.7 [ADR-2RTC]: an empty `/dev/shm/skc*` file, as between the
+    `shm_open` and the `ftruncate` of a creator. The sweep raises nothing and unlinks nothing."""
+    fr = ring()
+    if not LINUX:
+        pytest.skip("spec 7.7 and T-RING-58: the sweep is Linux only; the next test covers each OS")
+    path = f"/dev/shm/skc{os.getpid():x}_t58_empty"
+    os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
+    try:  # not the `cleanup` fixture: its attach of an empty file raises
+        removed = fr.sweep_stale_rings()
+        assert os.path.basename(path) not in removed
+        assert os.path.exists(path), "the sweep unlinked a ring that is being created"
+    finally:
+        if os.path.exists(path):
+            os.unlink(path)
+
+
+class _StandInRing:
+    """The attach of a ring with `magic` and `creator_pid`. `unlink` raises `unlink_error` when it is set."""
+
+    def __init__(self, lifecycle, creator_pid, unlink_error=None):
+        self.buf = bytearray(lifecycle.RING_HEADER_SIZE)
+        struct.pack_into("<4s", self.buf, 0, lifecycle.MAGIC)
+        struct.pack_into("<I", self.buf, lifecycle.CREATOR_PID_OFFSET, creator_pid)
+        self.size = len(self.buf)
+        self.unlink_error = unlink_error
+
+    def close(self):
+        pass
+
+    def unlink(self):
+        if self.unlink_error:
+            raise self.unlink_error
+
+
+def _stand_in_sweep(monkeypatch, tmp_path, attach, pid_alive=lambda pid: True):
+    """Run the Linux sweep on each OS over two names in a stand-in folder (T-RING-58 to 60).
+
+    `attach(lifecycle, name)` gives the attach of each name, the same for both names, so the
+    check that the sweep tries both does not depend on the order of `os.listdir`."""
+    lifecycle = importlib.import_module("skellycam.core.ipc.frame_ring.lifecycle")
+    names = ["skc1_0_J0", "skc2_0_J0"]
+    for name in names:
+        (tmp_path / name).touch()
+    attached = []
+
+    def fake_attach(name, create, track):
+        attached.append(name)
+        return attach(lifecycle, name)
+
+    monkeypatch.setattr(lifecycle, "sys", types.SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(lifecycle, "LINUX_SHM_DIR", str(tmp_path))
+    monkeypatch.setattr(lifecycle, "shared_memory", types.SimpleNamespace(SharedMemory=fake_attach))
+    monkeypatch.setattr(lifecycle, "_pid_alive", pid_alive)
+    removed = lifecycle.sweep_stale_rings()
+    assert sorted(attached) == names, "the sweep stopped at the first name"
+    assert all((tmp_path / name).exists() for name in names), "the sweep deleted a file by its path"
+    return removed
+
+
+def _raise(error):
+    def attach(lifecycle, name):
+        raise error
+    return attach
+
+
+def test_t_ring_58_sweep_skips_a_ring_that_is_being_created(monkeypatch, tmp_path):
+    """T-RING-58, section 7.7 [ADR-2RTC], on each OS: the attach raises `ValueError` ("cannot mmap
+    an empty file"). The sweep raises nothing, unlinks nothing and tries each name."""
+    assert _stand_in_sweep(monkeypatch, tmp_path, _raise(ValueError("cannot mmap an empty file"))) == []
+
+
+def test_t_ring_58_sweep_skips_a_torn_header(monkeypatch, tmp_path):
+    """T-RING-58, section 7.7 [ADR-2RTC]: a header with `magic` and `creator_pid` 0, torn in the
+    middle of its copy. The sweep skips it also when each pid reads as not alive."""
+    removed = _stand_in_sweep(monkeypatch, tmp_path, lambda lifecycle, name: _StandInRing(lifecycle, 0),
+                              pid_alive=lambda pid: False)
+    assert removed == []
+
+
+def test_t_ring_59_sweep_skips_the_ring_of_another_user(monkeypatch, tmp_path):
+    """T-RING-59, section 7.7 [ADR-2RTC]: the attach of a 0600 ring of another user raises
+    `PermissionError`. The sweep raises nothing, unlinks nothing and tries each name."""
+    assert _stand_in_sweep(monkeypatch, tmp_path, _raise(PermissionError(13, "Permission denied"))) == []
+
+
+def test_t_ring_60_two_sweeps_at_one_time(monkeypatch, tmp_path):
+    """T-RING-60, section 7.7 [ADR-2RTC]: a stale ring that another sweep unlinks first (`unlink`
+    raises `FileNotFoundError`). The sweep raises nothing, does not return the name and tries each name."""
+    removed = _stand_in_sweep(
+        monkeypatch, tmp_path,
+        lambda lifecycle, name: _StandInRing(lifecycle, 4_000_000, FileNotFoundError(2, "No such file", name)),
+        pid_alive=lambda pid: False)
+    assert removed == []
 
 
 def test_t_ring_29_too_large_request():

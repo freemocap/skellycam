@@ -1870,7 +1870,7 @@ Counts: 64 unit, 19 component, 18 electron, 7 benchmark: 108 tests.
 A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workflows/capture.yml` and
 `.github/workflows/ring-arm64.yml`:
 
-- Trigger: each push to the product branch `dom/native-jpeg`, and each pull request, that changes
+- Trigger: each push to the product branch `dom/native-jpeg` that changes
   `skellycam-ui/src/player/**`, `skellycam-ui/src/components/playback/**`, `skellycam-ui/electron/**`,
   `skellycam-ui/package.json`, `skellycam-ui/package-lock.json`, `skellycam-ui/tsconfig.json`,
   `specs/player.md` or the workflow; and by hand
@@ -1881,15 +1881,21 @@ A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workfl
   `dom/native-jpeg`, `player-macos` runs only by hand, as the macOS jobs of `capture.yml` and `recorder.yml`
   ([ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md), Q952 of
   [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md)).
-  The push and the pull request triggers also hold the product paths `skellycam/__init__.py`, `skellycam/api/**`,
+  The push trigger also holds the product paths `skellycam/__init__.py`, `skellycam/api/**`,
   `skellycam/core/**`, `skellycam/utilities/**`, `pyproject.toml` and `uv.lock`, because the browser suite starts
   the product server ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
+  Each pull request into `main`, `development` or `dom/native-jpeg` runs the workflow with no path filter, so that
+  the check `Player gate` always reports. A pull request into `dom/native-jpeg` (the quick tier) does not run
+  `player-macos` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md).
 - `permissions: contents: read`; a concurrency group for each ref with `cancel-in-progress`.
 - The same pinned actions as the existing workflows: `actions/checkout` at
   `3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1); `actions/setup-node` at
   `949feb2413d6458794dcd2491c4babbbce0c15c1` (v7.1.0) with Node `26.13.1`, as
   `build-installers-pyinstaller.yml` [NV: no test ran on Node 26.13.1].
-- Steps in `skellycam-ui/`: `npm ci`, `npm run test:player:unit`, `npm run test:player:browser`.
+- Steps in `skellycam-ui/`: `npm ci`, `npm run test:player:unit`, `npm run test:cameras`,
+  `npm run test:recording-shutdown` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md), `npm run test:player:browser`.
+- The last job, `Player gate`, runs always. It needs the three player jobs and fails when one of them failed or was
+  cancelled. A skipped macOS job does not fail it. A branch rule requires this one check [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md).
 - Job `player-windows` on `windows-2025`; job `player-linux` on `ubuntu-24.04`, with the `xvfb` of the runner
   image: a step prints its version and checks `xvfb-run`; the image label is the pin, because an apt pin goes
   away at the next update of the archive (5FBS 11 of [ADR-4D94](../decisions/entries/4D94-step-6a-choices-of-the-canvas-player.md)); job `player-macos` on `macos-15`, with its own concurrency group and a

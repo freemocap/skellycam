@@ -671,7 +671,8 @@ def test_t_cert_164_a_camera_wedged_in_the_session_is_not_opened(monkeypatch, tm
 # T-CERT-165: the silence limit and the total cap
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("limits, timed_out", [(dict(limit_s=5.0), False), (dict(limit_s=5.0, total_s=5.0), True)])
+@pytest.mark.parametrize("limits, timed_out", [pytest.param(dict(limit_s=5.0), False, marks=pytest.mark.certify_slow),
+                                               (dict(limit_s=5.0, total_s=5.0), True)])
 def test_t_cert_165_a_camera_that_keeps_sending_frames(tmp_path, backend, limits, timed_out):
     """T-CERT-165: a probe that runs for longer than the silence limit but sends a message at least each 10 frames
     is not killed; the total cap still ends it."""

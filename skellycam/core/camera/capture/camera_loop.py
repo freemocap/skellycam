@@ -1325,6 +1325,9 @@ class CameraLoop:
         A camera that fails at start is `failed` after its close (8.2), when `at_end`."""
         with self._failure_lock:
             if self.failed:
+                if failure.code in WEDGE_CODES:  # windows-capture.md 11.3 [ADR-GN2W]: the memory blocks on it
+                    self.status.update_info(later_failure=dict(camera_id=self.camera_id, stage=failure.stage,
+                                                               reason=failure.reason[:2048], code=failure.code))
                 return
             self.failed = True
         stage = failure.stage

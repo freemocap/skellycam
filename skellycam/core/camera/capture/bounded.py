@@ -113,6 +113,8 @@ def in_child(stage: str, what: str, target, args=(), *, limit_s: float, name: st
     exit code in `exit_code`, and `silent` True when no message at all came (certify.md 9.3.1 rule 5). With
     `ignore_ctrl_c` (only a certify run) the child ignores Ctrl-C (`_child_entry`). The call joins the child at its end, and kills a child that is still alive.
     `times["answer"]` gets the `time.perf_counter()` of the answer, the kill or the end, before that join (22.7 item 2).
+    `times["child"]` gets the started child, so that a certify run can kill it at its end; a `times["kill"]` that the
+    caller set before that kills the child at its start (certify.md 2.4 [U Q1621]).
     """
     times = {} if times is None else times
     context = multiprocessing.get_context("spawn")
@@ -124,6 +126,9 @@ def in_child(stage: str, what: str, target, args=(), *, limit_s: float, name: st
             child.start()
         finally:
             sender.close()
+        times["child"] = child
+        if times.get("kill"):  # the caller ended the run while this child started
+            child.kill()
         while True:
             if not _poll(receiver, limit_s):
                 times["answer"] = time.perf_counter()

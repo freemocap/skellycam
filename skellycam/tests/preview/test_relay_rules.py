@@ -113,6 +113,7 @@ def four_cameras(cleanup):
     return rings, spies, manager
 
 
+@pytest.mark.alone  # Q1584: waits of 0.3 s and 0.9 s of real time
 @pytest.mark.parametrize("case", ["send_bytes", "send_json"])
 async def test_t_prv_20_changes_while_a_send_waits(cleanup, case):
     """T-PRV-20, sections 4.4 and 5.1 [agent 14, agent 16]. (1) Slow send. Cameras A, B, C in group 1;
@@ -176,6 +177,7 @@ INVALID_TEXTS = {
 }
 
 
+@pytest.mark.alone  # Q1584: waits of 0.3 s and 0.9 s of real time
 @pytest.mark.parametrize("case", ["valid", *INVALID_TEXTS])
 async def test_t_prv_21_handle_text(cleanup, caplog, case):
     """T-PRV-21, section 4.1 [agent 9, agent 21]: `handle_text` with: a valid ready message; `camera_id`
