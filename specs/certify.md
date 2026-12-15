@@ -5805,7 +5805,7 @@ their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 
 after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The camera
 model of 3.9 adds T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322 (built). The collect of an ended child (2.1.1)
 adds T-CERT-305 to T-CERT-310 (built). The certify screens of the SkellyCam app (section 22) add T-CERT-330
-to T-CERT-351 (not built). Each
+to T-CERT-351 (built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -6757,7 +6757,7 @@ and of the phase G child. It is a separate camera-safety lane, and this lane mer
 
 ## 22. The certify screens of the SkellyCam app [U Q1569, P]
 
-Status: proposed, not built. The copy is a decision of the user
+Status: proposed. Build 1 (22.1 to 22.5) is built; 22.6 is not built. The copy is a decision of the user
 ([ADR-VE43](../decisions/entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md)). The other rules of
 this section are choices of the agent
 ([ADR-728X](../decisions/entries/728X-choices-of-the-certify-ui-lane.md)). The tests are T-CERT-330 to T-CERT-351
@@ -6932,6 +6932,9 @@ Each item is word for word. An item that names another source came from that sou
 - `long_take` (spec 2.4, 3.6.11; U Q618, Q627): `certify()` and `certify_plan()` do not take it, and no code makes
   `group:take-300:*`. The code is behind the spec; 2.4 does not mark it not built (2026-12-08). This list marks it.
 - After 2.0.0 pre: the native control tests of `full` (5.4).
+- The certify screens of the SkellyCam app (22.6): the pop-up, the gate of an unchecked camera and "Not now"; a
+  `cameras` field of the shared start route; the close, the check and the reopen of the cameras around a check
+  [U Q1558]; the marks of the detection on Linux and macOS (`mark_devices` runs only on Windows).
 
 ### 23.2 Not verified
 
@@ -6942,8 +6945,16 @@ Each item is word for word. An item that names another source came from that sou
   `/etc/os-release`, the major version of `platform.mac_ver()`, and `platform.machine()` of a Python under Rosetta 2
   or under the x64 emulation of Windows on Arm, until `host.os.key` of a certify report of that system gives it
   ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
+- The certify screens of the SkellyCam app (22): the hidden import `skellycam.certify_values` in a built installer;
+  the answer of the relay to a report of the app `skellycam`.
 
 ### 23.3 Weak points
+
+- **The certify screens of the SkellyCam app (22).** `wedged_cameras` reads `closed_failures` and the state of the
+  open groups until a function `wedged_camera_ids()` exists. The holds see only the groups of this server: a camera
+  that another app or another server has open is not a hold, and the check opens it too. A cancelled Detect whose
+  thread still runs after the lock is free is not a hold. On Linux and macOS the quick check of the server has no
+  camera row that passes, so the full benchmark stays refused there (the shared rule of the copy).
 
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
