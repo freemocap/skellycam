@@ -155,9 +155,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --group dev --python 3.13.18
 
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
       - name: Run the fake-source tests and the preview tests (phase 1)
-        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -n 4 --dist loadgroup -m "not camera_hardware and not capture_local and not capture_timing and not pace and not recorder_bench and not alone"
+        run: uv run pytest skellycam/tests/capture skellycam/tests/preview -n auto --dist loadgroup -m "not camera_hardware and not capture_local and not capture_timing and not pace and not recorder_bench and not alone"
 
       - name: Run the fake-source tests and the preview tests (phase 2)
         if: ${{ !cancelled() }}
@@ -185,12 +185,12 @@ jobs:
           if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
           exit "$status"
 
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
       - name: Run the portable ring tests (phase 1)
         if: ${{ !cancelled() }}
         env:
           SKELLYCAM_RING_FULL: "1"
-        run: uv run pytest skellycam/tests/frame_ring -n 4 --dist loadgroup -m "ring_portable and not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone" -q
+        run: uv run pytest skellycam/tests/frame_ring -n auto --dist loadgroup -m "ring_portable and not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone" -q
 
       # No portable ring test has a phase-2 marker today: exit code 5 (no test selected) passes.
       - name: Run the portable ring tests (phase 2)

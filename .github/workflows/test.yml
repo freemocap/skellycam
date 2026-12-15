@@ -62,10 +62,10 @@ jobs:
 
       # The tests with the marker capture_local need the Windows development machine (windows-capture.md 15). The tests with the
       # marker sample_data (the 1108-frame sample recording) run only in the full local run before a push (ADR-J0T5).
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers (on macOS one for each CPU), then the tests with a phase-2 marker in one process, also when phase 1 fails.
       - name: Run tests (phase 1)
         if: github.base_ref != 'dom/native-jpeg'
-        run: uv run pytest skellycam/tests/ -n 4 --dist loadgroup -m "not pace and not capture_local and not sample_data and not capture_timing and not camera_hardware and not recorder_bench and not alone" -v --tb=short
+        run: uv run pytest skellycam/tests/ -n ${{ matrix.os == 'macos-15' && 'auto' || '4' }} --dist loadgroup -m "not pace and not capture_local and not sample_data and not capture_timing and not camera_hardware and not recorder_bench and not alone" -v --tb=short
 
       - name: Run tests (phase 2)
         if: ${{ !cancelled() && github.base_ref != 'dom/native-jpeg' }}
@@ -73,7 +73,7 @@ jobs:
 
       - name: Run the quick tests (phase 1)
         if: github.base_ref == 'dom/native-jpeg'
-        run: uv run pytest skellycam/tests/ -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone" -v --tb=short
+        run: uv run pytest skellycam/tests/ -n ${{ matrix.os == 'macos-15' && 'auto' || '4' }} --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone" -v --tb=short
 
       - name: Run the quick tests (phase 2)
         if: ${{ !cancelled() && github.base_ref == 'dom/native-jpeg' }}

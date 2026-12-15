@@ -194,9 +194,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --group dev --python 3.13.18
 
-      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
       - name: Run the recorder tests (phase 1)
-        run: uv run pytest skellycam/tests/take_recorder -n 4 --dist loadgroup -m "not recorder_bench and not capture_timing and not pace and not capture_local and not camera_hardware and not alone"
+        run: uv run pytest skellycam/tests/take_recorder -n auto --dist loadgroup -m "not recorder_bench and not capture_timing and not pace and not capture_local and not camera_hardware and not alone"
 
       - name: Run the recorder tests (phase 2)
         if: ${{ !cancelled() }}
