@@ -1188,7 +1188,7 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   A-13), and the close of the group reports the old process.
   The old process is then no longer the process of the camera. Each later "apply again" of that camera is refused in
   the same way while the old process runs
-  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed).
+  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed).
 - The main process first checks a request as a whole: the config values, the one-rate rule (7.5) and
   the states of this table. A camera of the group that the request does not name counts with its
   current config [agent 87]. A refused request gets 422 or 409 by the rule above. It changes
@@ -1609,7 +1609,7 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   `failed` or `dead` camera (8.3): only `retry_camera_ids` starts it, in its place. The live state lists it with
   its status. The field and this form (one flag; the server memory) are [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)].
 - The memory of failed cameras
-  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed;
+  ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed;
   [`host-api.md`](host-api.md) 6a). Each entry is `camera_id -> (state, failure)`. Each failure that skellycam writes
   has `camera_id`, `stage`, `reason` and `code`.
   - A failure blocks when its `code` is in `CUT_CODES` (`camera-close-cut`, `not-killed`) or in `WEDGE_CODES`
@@ -2738,7 +2738,7 @@ route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellyca
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
 T-CAP-313 to T-CAP-334, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
-2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md)); their step
+2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md)); their step
 is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.

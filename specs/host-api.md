@@ -223,7 +223,7 @@ package folder ([`certify.md`](certify.md) 3.8 item 3,
 ## 6a. The failed cameras after a close
 
 A host can ask which cameras must not open again by themselves, also the cameras that a close ended by force
-([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed). Call each
+([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed). Call each
 one on the event loop of the server. None of them opens a camera.
 
 - **The close ended.** The close ended when `close_all_camera_groups()` returned or raised and `camera_groups` is

@@ -363,7 +363,7 @@ def test_t_cap_317_wedged_camera_ids_reads_each_source(quiet):
         "m1": remembered("m1", "stalled"),
         "m2": ("failed", dict(camera_id="m2", stage="open", reason="busy", code="camera-in-use")),
         "g1": remembered("g1", "state-unknown"),  # no blocking code: the status of g1 in the group decides
-        "m3": ("failed", dict(camera_id="m3", stage="check", reason="left off", code="a-new-code"))})
+        "m3": ("failed", dict(camera_id="m3", stage="close", reason="reason a-new-code", code="a-new-code"))})
     later = status("dead", "stream-error")
     later.update_info(later_failure=dict(camera_id="g3", stage="close", reason="gone", code="device-removed"))
     hung = status("dead", "stream-error")

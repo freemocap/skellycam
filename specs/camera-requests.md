@@ -1963,7 +1963,7 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    such a group listed with its flag set, [`windows-capture.md`](windows-capture.md) 11.3), gets HTTP 409 with the
    reason `The close of the cameras runs now or failed. Close the cameras, then send the request again.` This check
    comes before the check of the flag
-   ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
+   ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
    request that would make a group sets it with no wait after it found no group, and clears it at its
    end. A second apply request that finds no group while the flag is set gets the same HTTP 409 with the
    same reason. A close of all groups adds one to the count `closes` of the manager; a request that makes

@@ -1,4 +1,4 @@
-# GN2W — Choices of the camera dependencies of the check cycle of FreeMoCap
+# GN2W — Choices of the memory of failed cameras
 
 **Status:** proposed, 2026-12-15 (agent; item 10 is a decision of the user, Q1601). FreeMoCap planned to close the
 cameras, run a check, and open the same cameras again. FreeMoCap and the supervisor agreed eight dependencies and the
@@ -56,6 +56,7 @@ of the agent for the parts that stay.
 ## Alternatives rejected
 
 - Keep `cgm:263` to `cgm:267` free of a raise with a guard test: the guard reads source lines and breaks on each edit.
-- Count each memory entry as a wedge: a camera that another program held at a Connect would then block each Run.
-- Carry only blocking entries at a reopen: 11.3 carries each failed camera, and the check keeps a camera that failed
-  before it closed.
+- Count each memory entry as a wedge: a camera that another program held at a Connect would then stay closed on each
+  automatic path.
+- Carry only blocking entries at a reopen: 11.3 carries each failed camera, so the reopen also keeps a camera closed
+  that failed before the close.
