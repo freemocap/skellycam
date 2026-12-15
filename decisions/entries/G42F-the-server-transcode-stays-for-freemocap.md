@@ -11,7 +11,7 @@ are choices of the agent.
    not remove it. Q1574 changes this part of Q685 ([ADR-8EBK](8EBK-answers-of-the-owner-q685-q688-q697-q698-q700.md)).
 2. SkellyCam tests the two behaviours that FreeMoCap uses, as T-LEG-82 and T-LEG-83 of
    [`specs/player-legacy.md` 13.3](../../specs/player-legacy.md#133-test-list):
-   - T-LEG-82 (pytest): a B-frame H.264 source, streamed from 0 s and from 0.3 s, gives each frame in display order
+   - T-LEG-82 (pytest): a B-frame H.264 source, streamed from 0 s and from 0.25 s, gives each frame in display order
      from frame `round(start * 30)`, with the first time stamp 0.
    - T-LEG-83 (Playwright, in `npm run test:player:browser`): the fragments play through Media Source Extensions in the
      Electron of the player harness.
@@ -24,8 +24,8 @@ are choices of the agent.
 ## Reason
 
 - FreeMoCap's route `/{recording_id}/videos/{video_id}/browser` in `freemocap/api/http/playback/playback_router.py`
-  imports `browser_stream.py` (FreeMoCap commit 54c044aa68e653a12935b80eb4d9206647f00420, on no default branch on
-  2026-12-14). The old row said "only tests use it". That was true only for SkellyCam.
+  imports `browser_stream.py` ([playback_router.py line 18](https://github.com/freemocap/freemocap/blob/c4b0f86734b90c3b5500dc4f47a77fd586d338ec/freemocap/api/http/playback/playback_router.py#L18), on FreeMoCap `development`, not yet on its default branch
+  `main`). The old row said "only tests use it". That was true only for SkellyCam.
 - Before this entry, only FreeMoCap's `freemocap-ui/e2e/browser-stream.spec.ts` tested these two behaviours. A change
   in SkellyCam could break FreeMoCap with no failed SkellyCam test.
 - The writer in the server module lets the browser test make the video with one `python -c` call. The command line of
