@@ -2423,6 +2423,9 @@ Limits produced by the fake source:
   tests with `OpenCVFakeFactory` (virtual clock). `test_hangs.py` has one `HANG_S = 1.5`. F9 runs the camera loop
   and the watch of the group on the virtual clock (`watch_on_the_clock`). `test_capture_reads.py` compares with
   `np.array_equal` first, and calls `np.testing.assert_array_equal` only on a fault.
+- These capture tests also use the 20-frame warm-up [[ADR-29WR](../decisions/entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md), proposed]: T-CAP-181, T-CAP-184,
+  T-UNX-70 with PROCESS workers, F4, T-UNX-101 with the kill, T-CAP-49 and the PROCESS start after a video decode
+  (4.12). F10 keeps 90: `exit_at="frame:300"` sets its time.
 
 Switches of the hardware tests [agent 73]:
 
