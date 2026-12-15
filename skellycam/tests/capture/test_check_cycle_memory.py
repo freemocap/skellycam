@@ -32,6 +32,7 @@ from skellycam.tests.capture.fake_source import FakeScript
 from skellycam.tests.capture.test_spare_places import CLOSE, dead_group
 
 ZOMBIE = "the camera process still runs after a kill"
+CLOSING = "The close of the cameras runs now or failed. Close the cameras, then send the request again."
 
 
 class Worker(ManagedWorker):
@@ -517,6 +518,27 @@ def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monk
         asyncio.run(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
     assert cgm.camera_groups == {"g": group}
     assert "a" in cgm.held_camera_ids()
+
+
+def test_t_cap_334_an_apply_to_a_group_whose_close_failed_gets_a_true_409(monkeypatch):
+    """T-CAP-334, camera-requests.md 2.4a item 7: the start of a new group fails and its teardown close raises, so the
+    group stays listed (T-CAP-332). An apply to it gets 409 with the text of a close that runs or failed, not the text
+    of a change that runs; a close that succeeds then removes the group, and a Connect works."""
+    with capture_app(monkeypatch, [FakeScript()]) as app:
+        camera_id = app.factory.camera_ids[0]
+        app.detect()
+        with monkeypatch.context() as patch:
+            patch.setattr(CameraGroup, "start", AsyncMock(side_effect=RuntimeError("start failed")))
+            patch.setattr(CameraGroup, "_close_cameras", Mock(side_effect=CamerasNotClosed({camera_id: ZOMBIE})))
+            response = app.apply([app.config(camera_id)])
+            assert response.status_code == 500 and "start failed" in response.text, response.text
+            group = app.group
+            response = app.apply([app.config(camera_id, exposure=-6)])
+            assert response.status_code == 409 and response.json()["detail"] == CLOSING, response.text
+        assert app.client.delete(CLOSE).status_code == 200 and app.group_or_none() is None
+        assert group not in app.manager.camera_groups.values()
+        assert app.apply([app.config(camera_id)]).status_code == 200
+        app.wait_state(camera_id, "ready")
 
 
 def test_t_cap_324_the_close_ended_each_process_of_the_manager(monkeypatch):

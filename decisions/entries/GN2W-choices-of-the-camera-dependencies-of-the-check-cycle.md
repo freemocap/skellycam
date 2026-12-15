@@ -30,7 +30,9 @@ of the agent for the parts that stay.
 7. **L-1.** The create clears the memory after the carry, not before. It clears only the entries that it saw before
    its start (the same object). It keeps the entry of a camera that `retry_camera_ids` names and the request does
    not select, because the create does not open it. `flagged.append` comes before the carry.
-8. **A failed start.** The teardown of a failed start keeps a group whose close raised in `camera_groups`.
+8. **A failed start.** The teardown of a failed start keeps a group whose close raised in `camera_groups`. Its flag
+   `request_runs` stays set, so an apply to a group whose close runs or failed (`_closing`) gets its own 409 text,
+   checked before the flag (camera-requests.md 2.4a item 7).
 9. **The entry form.** Each entry that skellycam writes has `camera_id`, `stage`, `reason` and `code`, because the UI
    shows `stage` and `reason`.
 10. **Q1601 (decision of the user, 2026-12-15).** FreeMoCap dropped its check cycle. skellycam keeps the fixes of the

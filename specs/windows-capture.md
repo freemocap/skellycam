@@ -2726,6 +2726,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `previous-process-alive`, stage `open`; the close names the old process and the memory holds `not-killed` (8.3). |
 | T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups`; `held_camera_ids()` holds its cameras; the start error goes to the caller (11.3). |
 | T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name. Then a tick of that camera with no retry. | The create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open (11.3). |
+| T-CAP-334 | 3a | fake | A start that fails, whose teardown close raises (the group stays listed, T-CAP-332); then an apply to the group; then a close and a Connect. | The apply gets 409 with the text of a close that runs or failed ([`camera-requests.md`](camera-requests.md) 2.4a item 7), not the text of a change that runs; the close removes the group; the Connect works. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2736,7 +2737,7 @@ so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
-T-CAP-313 to T-CAP-333, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
+T-CAP-313 to T-CAP-334, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
 2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md)); their step
 is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
@@ -2882,10 +2883,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 188 (188 / 161 / 161) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 203 (203 / 162 / 162) |
+| 3a | 189 (189 / 162 / 162) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 204 (204 / 163 / 163) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 248 (247 / 220 / 220) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 283 (282 / 233 / 233) |
+| All | 249 (248 / 221 / 221) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 284 (283 / 234 / 234) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3237,8 +3238,9 @@ Reasons:
 | T-CAP-331 | runs | runs | runs |
 | T-CAP-332 | runs | runs | runs |
 | T-CAP-333 | runs | runs | runs |
+| T-CAP-334 | runs | runs | runs |
 
-Short form: Windows runs 282 tests, Linux 233 and macOS 233 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 283 tests, Linux 234 and macOS 234 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 

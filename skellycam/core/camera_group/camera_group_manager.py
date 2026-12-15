@@ -27,7 +27,7 @@ from skellycam.core.camera.capture import restore_store as restore_files
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
-from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
+from skellycam.core.camera_group.camera_group import CLOSING, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -663,6 +663,8 @@ _CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
 def _check_busy(camera_group: CameraGroup) -> None:
     """The 409 checks of an apply request to a group before its flag and its wait (2.4a item 7, D36; windows-capture.md
     7.6 item 19 [K9S3 6]): another change runs, a recording runs, or a take runs or starts."""
+    if camera_group._closing:  # 2.4a item 7 [ADR-GN2W]: a group whose close failed stays listed with its flag set
+        raise RequestRefused(409, CLOSING)
     if camera_group.request_runs:  # camera-requests.md 2.4a item 7 [ADR-1T0S]
         raise RequestRefused(409, REQUEST_RUNS)
     recording = [camera_id for camera_id, status in list(camera_group.cameras.orchestrator.camera_statuses.items())
