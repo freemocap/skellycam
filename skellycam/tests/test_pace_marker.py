@@ -193,7 +193,7 @@ def test_the_margin_is_1_on_a_real_machine(monkeypatch):
     assert pace.margin() == 1.0
 
 
-PHASE_2 = {"pace", "capture_timing", "capture_local", "alone"}  # the markers of phase 2 of AGENTS.md (ADR-QEB4)
+PHASE_2 = {"pace", "capture_timing", "capture_local", "camera_hardware", "recorder_bench", "alone"}  # the markers of phase 2 of AGENTS.md (ADR-QEB4)
 
 
 def mark_names(node):
@@ -204,7 +204,9 @@ def mark_names(node):
 
 def test_the_tests_of_one_shared_run_are_in_one_phase():
     """ADR-QEB4: the tests that share one run (`one_run`) are in one process. Phase 2 of a two-phase run holds each
-    test with a marker of `PHASE_2`, so the tests of one key have such a marker all or none."""
+    test with a marker of `PHASE_2`, so the tests of one key have such a marker all or none. Limits: the check reads
+    only top-level `def test_*` functions, takes a `pytest.param(..., marks=...)` mark as a mark of the whole function,
+    finds only a bare `one_run(...)` call, and compares the source text of the key. No test uses another form today."""
     split = []
     for path in sorted((REPO / "skellycam" / "tests").rglob("test_*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))

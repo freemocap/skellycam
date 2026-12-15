@@ -1124,6 +1124,7 @@ def test_a_write_error_while_abandon_drains_reaches_the_take_level(monkeypatch, 
     assert errors[0]["camera_key"] == camera_key_of(tmp_path, closing)
 
 
+@pytest.mark.alone  # Q1584: an answer within 1 s of real time
 @pytest.mark.parametrize("workers", ["thread", "process"])
 def test_the_shutdown_endpoint_finishes_a_running_take(monkeypatch, tmp_path, workers):
     """Third review, S4: GET /shutdown during a take. The take level stops the take (recorder.md 8.1) and the
