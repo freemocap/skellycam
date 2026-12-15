@@ -183,6 +183,70 @@ def test_each_workflow_runs_the_pace_tests_in_a_step_that_does_not_fail_the_run(
             assert step.get("if") == "${{ !cancelled() }}", f"{workflow} {job_name}: {step.get('name')}"
 
 
+# The workers of phase 1 (ADR-766Q): 4 on Linux and Windows, one for each CPU on macOS (Q1613). A matrix job picks
+# the value with this expression.
+MATRIX_WORKERS = "${{ matrix.os == 'macos-15' && 'auto' || '4' }}"
+EMPTY_PASSES = " || [ $? -eq 5 ]"  # a phase 2 that selects no test passes; no other `||` may hide a failure
+
+
+@pytest.mark.parametrize("workflow", sorted(p.name for p in (REPO / ".github" / "workflows").glob("*.yml")))
+def test_each_workflow_runs_its_blocking_tests_in_two_phases(workflow):
+    """ADR-QEB4 in CI (Q1606, ADR-766Q): a blocking step with the filter `F` becomes phase 1 `F and not X1 and not X2
+    ...` with the worker options, then phase 2 `F and (X1 or X2 ...)` in one process, with the same paths and env. X
+    are the phase-2 markers that `F` does not leave out. Phase 1 has `-n 4` on Linux and Windows and `-n auto` on macOS
+    (Q1613). Phase 2 runs also when phase 1 fails. No blocking step has `continue-on-error` or a `||` after pytest,
+    except `|| [ $? -eq 5 ]` on a step in one process. A step with no worker option must select only tests with a
+    phase-2 marker (the phase-2 steps, the pace steps and the real-time gap steps); a step with no `-m` selects each
+    test. The check runs each expression on each set of the markers of pyproject.toml."""
+    from _pytest.mark.expression import Expression
+
+    names = [m.split(":")[0].strip() for m in
+             tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]["markers"]]
+    sets = [{name for index, name in enumerate(names) if bits >> index & 1} for bits in range(2 ** len(names))]
+
+    def selects(expression):
+        if not expression:
+            return [True] * len(sets)
+        compiled = Expression.compile(expression)
+        return [compiled.evaluate(lambda name, **_: name in marks) for marks in sets]
+
+    in_phase_2 = [bool(marks & PHASE_2) for marks in sets]
+    jobs = yaml.safe_load((REPO / ".github" / "workflows" / workflow).read_text(encoding="utf-8")).get("jobs", {})
+    for job_name, job in jobs.items():
+        runner = job.get("runs-on", "")
+        workers = "MATRIX_WORKERS" if runner == "${{ matrix.os }}" else "auto" if runner.startswith("macos") else "4"
+        steps = pytest_steps(job)
+        for index, (step, paths, expression) in enumerate(steps):
+            where = f"{workflow} {job_name}: {step.get('name')}"
+            run = step["run"].replace(MATRIX_WORKERS, "MATRIX_WORKERS")
+            words = shlex.split(run.replace("\n", " "))
+            words = words[words.index("pytest"):]
+            # only the pytest command: a pace step pipes its log through `tail -n 20`
+            words = words[:next((i for i, w in enumerate(words) if w in {">", "|", "||", "&&"} or w.endswith(";")), len(words))]
+            if not is_pace_step(step, expression):
+                assert step.get("continue-on-error") is not True, where
+                assert "||" not in run.rstrip().removesuffix(EMPTY_PASSES if "-n" not in words else ""), f"{where} can pass on a failure"
+            if "-n" not in words:
+                assert not {"--numprocesses", "--dist", "-d"} & set(words), where
+                assert all(two or not one for one, two in zip(selects(expression), in_phase_2)), \
+                    f"{where} runs a test with no phase-2 marker in one process"
+                continue
+            start = words.index("-n")
+            assert words[start:start + 4] == ["-n", workers, "--dist", "loadgroup"], where
+            partners = [(other, found) for other, other_paths, found in steps[index + 1:]
+                        if other_paths == paths and re.fullmatch(r".+ and \([^()]+\)", found) and not is_pace_step(other, found)]
+            assert partners, f"{where} has no phase 2"
+            other, found = partners[0]
+            base, markers = re.fullmatch(r"(.+) and \(([^()]+)\)", found).groups()
+            markers = markers.split(" or ")
+            assert set(markers) <= PHASE_2, where
+            assert expression == base + "".join(f" and not {m}" for m in markers), where
+            assert all(one == (whole and not two) for one, whole, two in zip(selects(expression), selects(base), in_phase_2)), \
+                f"{where}: phase 1 selects a test with a phase-2 marker"
+            assert "!cancelled()" in (other.get("if") or ""), f"{where}: phase 2 must run when phase 1 fails"
+            assert other.get("env") == step.get("env"), where
+
+
 def test_the_margin_is_1_on_a_real_machine(monkeypatch):
     pace = importlib.import_module("skellycam.tests.pace")
     monkeypatch.delenv("SKELLYCAM_PACE_MARGIN", raising=False)

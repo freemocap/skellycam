@@ -45,7 +45,8 @@ skipped, loosened or dropped, and no limit, window or bound changes.
 6. **Lock modes.** Each phase of the quick set and of the full run takes the test lock alone. Phase 1 of the quick
    set takes about 3 min, so a lane loses little. No trial ran phase 1 beside other runs; after such a trial, phase 1
    of the quick set can share the lock again.
-7. **CI.** This lane does not change the workflows. CI runs the same sets in one process, as before.
+7. **CI.** This lane does not change the workflows. The CI steps get the two phases in
+   [ADR-766Q](766Q-two-phase-test-steps-in-ci.md) (Q1606).
 
 ## Reason
 
