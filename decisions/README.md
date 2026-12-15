@@ -65,6 +65,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [9K4F](entries/9K4F-a-reopen-ends-the-rate-check.md) | A reopen ends the rate check after a live change: each open clears the old check and drops an unread live change result | `skellycam.core.camera.capture` | proposed |
 | [EZA2](entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md) | Q1587, Q1588: slow and real-time tests leave the quick set; server tests use the real app; docs row; dead file deleted; T-RING-38, 44 `pace` | none | proposed |
 | [FM2D](entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md) | CI tiers: the quick tier on a PR into `dom/native-jpeg`, no PR path filter, gates `Tests gate` and `Player gate`, no nightly run | `ci` | proposed |
+| [G42F](entries/G42F-the-server-transcode-stays-for-freemocap.md) | `browser_stream.py` stays, because FreeMoCap's route uses it (Q1574); T-LEG-82 (B-frame start) and T-LEG-83 (MSE play in Electron) | `skellycam.core.recorders` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

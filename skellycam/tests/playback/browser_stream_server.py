@@ -5,7 +5,42 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import av
+import numpy as np
+
 from skellycam.core.recorders.videos.browser_stream import BrowserStreamRequest, browser_video_chunks
+
+NUMBERED_FPS = 30
+NUMBERED_FRAMES = 48
+BAR_WIDTH = 80
+
+
+def write_numbered_bframes(path: Path) -> None:
+    """48 frames of 640x480 H.264 at 30 fps with B-frames (GOP 12). Bar b is bright when bit b of the frame number is 1.
+
+    The same picture as freemocap-ui/e2e/fixtures/create_decoder_fixture.py of FreeMoCap.
+    """
+    with av.open(str(path), mode="w") as output:
+        stream = output.add_stream("libx264", rate=NUMBERED_FPS)
+        stream.width = 8 * BAR_WIDTH
+        stream.height = 480
+        stream.pix_fmt = "yuv420p"
+        stream.options = {"crf": "12", "x264-params": "bframes=2:b-adapt=0:keyint=12:scenecut=0"}
+        for number in range(NUMBERED_FRAMES):
+            pixels = np.full((480, 8 * BAR_WIDTH, 3), 30, dtype=np.uint8)
+            for bit in range(8):
+                if number & (1 << bit):
+                    pixels[:, bit * BAR_WIDTH:(bit + 1) * BAR_WIDTH] = 220
+            for packet in stream.encode(av.VideoFrame.from_ndarray(pixels, format="rgb24")):
+                output.mux(packet)
+        for packet in stream.encode():
+            output.mux(packet)
+
+
+def frame_number(pixels: np.ndarray, bar_width: int = BAR_WIDTH) -> int:
+    """The number that write_numbered_bframes drew, read from an RGB frame at the centre row of each bar."""
+    row = pixels[pixels.shape[0] // 2]
+    return sum(1 << bit for bit in range(8) if row[bit * bar_width + bar_width // 2, 0] > 125)
 
 
 class BrowserStreamServer(ThreadingHTTPServer):

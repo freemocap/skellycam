@@ -656,7 +656,8 @@ outside the v1 player. It is owed ([open-work.md](../decisions/open-work.md)).
 
 The owner accepted: "v1 plays in the canvas player, and a later PR removes the old `<video>` player
 and the server transcode code" [Q685 yes]. He then moved the old routes and the `<video>` branch into
-step 6c part 1 [Q800 A]. The reasons from the evidence:
+step 6c part 1 [Q800 A]. The server transcode stays, because FreeMoCap uses it (5.2) [ADR-G42F](../decisions/entries/G42F-the-server-transcode-stays-for-freemocap.md). The
+reasons from the evidence:
 
 - Chromium has no decoder for MPEG-4 Part 2. The `<video>` element does not play a v1 camera file
   (`DEMUXER_ERROR_NO_SUPPORTED_STREAMS`) [S 11.2]. Thus the player of today plays no file that v1
@@ -672,7 +673,7 @@ The list is a code reading of 2026-11-24 [C]. Each item needs a check at the tim
 - **In step 6c part 1** [Q800 A]: the PR that lands the v1 player removes the three old routes, their
   URLs in `server-urls.ts` and the `<video>` player branch. It also removes the code that only these
   parts use, so that no caller of a removed URL stays [agent 53].
-- **In a later "code" PR** [Q685 yes]: the server transcode and the sync warning.
+- **In a later "code" PR** [Q685 yes]: the sync warning. The server transcode stays [ADR-G42F](../decisions/entries/G42F-the-server-transcode-stays-for-freemocap.md).
 
 | Item | File | When |
 |---|---|---|
@@ -681,7 +682,7 @@ The list is a code reading of 2026-11-24 [C]. Each item needs a check at the tim
 | The `video` result of the route | `skellycam-ui/src/components/playback/take-route.ts` (`routeTake`, `chooseTakePlayer`), and the `SyncedVideoPlayer` branch of `skellycam-ui/src/pages/PlaybackPage.tsx` | step 6c part 1 [Q800 A] |
 | The `<video>` player | `skellycam-ui/src/components/playback/SyncedVideoPlayer.tsx` (the type `PlaybackSettings` moves to `PlaybackControls.tsx`) | step 6c part 1: only the removed branch uses it [agent 53] |
 | The video loading of the context | `LoadedVideo` and the timestamp fetch of `skellycam-ui/src/contexts/PlaybackContext.tsx`; the `stream_url` use in `RecordingBrowser.tsx` | step 6c part 1: they call the removed URLs [agent 53] |
-| The server transcode | `skellycam/core/recorders/videos/browser_stream.py` (H.264 fragments from the server), with `skellycam/tests/playback/test_browser_stream.py` and `skellycam/tests/playback/browser_stream_server.py`; only tests use it [C] | the later PR |
+| The server transcode | `skellycam/core/recorders/videos/browser_stream.py` (H.264 fragments from the server), with `skellycam/tests/playback/test_browser_stream.py` and `skellycam/tests/playback/browser_stream_server.py`; no product code of SkellyCam uses it, but the route `/{recording_id}/videos/{video_id}/browser` of FreeMoCap imports it ([playback_router.py line 18](https://github.com/freemocap/freemocap/blob/c4b0f86734b90c3b5500dc4f47a77fd586d338ec/freemocap/api/http/playback/playback_router.py#L18), on FreeMoCap `development`, not yet on its default branch `main`) [C]. FreeMoCap's `freemocap-ui/e2e/browser-stream.spec.ts` starts the test server with `python -m` ([line 19](https://github.com/freemocap/freemocap/blob/c4b0f86734b90c3b5500dc4f47a77fd586d338ec/freemocap-ui/e2e/browser-stream.spec.ts#L19), there still with the old module path `skellycam.tests.browser_stream_server`), so the command line of `browser_stream_server.py` stays. T-LEG-82 and T-LEG-83 test it | stays [ADR-G42F](../decisions/entries/G42F-the-server-transcode-stays-for-freemocap.md) |
 | The sync warning | F16 of `PlaybackControls.tsx` and its prop `hideSyncInfo` (6a 10, U3), because no player shows it | the later PR |
 
 `video_file_metadata.probe_video_files` and `recording_statistics` stay if another caller uses them
@@ -1463,7 +1464,7 @@ the time map and the faults.
   test double, except in T-LEG-24 to T-LEG-26, which run the real decoder in Node.
 - **component**: Electron 45.3.4 with Playwright 1.65.1, as 6a 12.1, with the real decoder in module
   workers.
-- **server**: `pytest` of the Python package (`skellycam/tests/`), with files of random bytes.
+- **server**: `pytest` of the Python package (`skellycam/tests/`), with files of random bytes or media that the test writes.
 - **build**: the `decoder-build` job (Linux, Docker).
 - **tool**: `uv run pytest tools/tests` (the doc checks), for the CI and Dependabot files.
 - **benchmark**: the Windows test machine, by hand, as 6a 12.1. Not in CI.
@@ -1478,7 +1479,8 @@ a runner with no device, and the certify check (`AGENTS.md` section 4).
 
 ### 13.3 Test list
 
-"Gen" in the Media column means media from `tools/make_legacy_media.py` at test time. "None" means
+"Gen" in the Media column means media from `tools/make_legacy_media.py` at test time. "Own" means media
+that the test writes itself at test time. "None" means
 bytes that the test builds with no codec data (box structures, NPY headers, file lists).
 
 | ID | Kind | Systems | Media | What it does | Pass criterion |
@@ -1552,6 +1554,8 @@ bytes that the test builds with no codec data (box structures, NPY headers, file
 | T-LEG-79 | unit | W, L, M | none | The report of the certify check `player-legacy-decode` (10.5), built from fake tile states: an `mp4v` tile, a WebCodecs tile, a tile switched by F6, a tile that the core rule stopped, a tile with no full window. | The report has, for each tile, the route and its reason, the `decoderInfo`, the seek, step and play times, the `lateShare` at 12 s and 22 s (null where no full window), and the switch with its reason and `switchAt` (or none); the blocked tile has its `lateShare`; a report with a field missing fails the format check. Runs in CI, with no certify run [Q766 yes]. |
 | T-LEG-81 | unit | W, L, M | none | `fpsText` with the rates of an old recording: 29.97002997 (a time map), 30.5 and 29.97 (header rates of T-LEG-04), 25, 59.94005994, and 29.973812 (the list value (frames - 1) / duration of `read_recording_statistics`). | `29.97 fps`, `30.5 fps`, `29.97 fps`, `25 fps`, `59.94 fps`, `29.97 fps` (6.4 "Rec: fps") [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-LEG-80 | unit | W, L, M | none | The call of `list_recordings` by the recording browser, with a fake fetch and a fake bridge. | The request carries `X-Skellycam-Key` with the value of the bridge; the URL holds no secret. |
+| T-LEG-82 | server | W, L, M | own | `write_numbered_bframes` of `skellycam/tests/playback/browser_stream_server.py` writes 48 frames of 640x480 H.264 at 30 fps with B-frames (GOP 12) in a temporary folder, each frame with its number in 8 bars. `browser_video_chunks` streams 1.2 s from 0 s and from 0.25 s (frame 8, a B-frame). | The source has B-frames; the output decodes to 36 frames; the first time stamp is 0; the frame numbers are `round(start * 30)` to `round(start * 30) + 35` in order. |
+| T-LEG-83 | component | W, L, M [NV on L and M until CI runs it] | own | The video of T-LEG-82 through `browser_stream_server.py` on a port that the system chose: the harness page fetches the stream from 0 s and from 0.25 s and appends each fragment to a Media Source Extensions `SourceBuffer` (`avc1.42E01F`), then plays it. | No append error; `buffered.length > 0`; `play()` resolves; no `video.error`; `currentTime` reaches 0.7 s within 5 s; the close of the app finds no request outside the harness. |
 | T-LEG-50 | benchmark | W (test machine) | gen and real | 200 seeks, 48 steps and 60 s of play at 1, 3 and 6 tiles of 720x1280 `mp4v`; and the treadmill session. | The targets of 12.2; p50, p95 and maximum recorded. |
 | T-LEG-51 | benchmark | W (test machine) | gen | 16 tiles of 720x1280 `mp4v`, 60 s of play; CPU and working set. | The target of 12.2; results recorded. |
 | T-LEG-52 | benchmark | W (test machine) | gen and real | T-LEG-50 through the HTTP route with the link limited to 100 Mbit/s. | Results recorded for the owner. |
@@ -1561,8 +1565,8 @@ bytes that the test builds with no codec data (box structures, NPY headers, file
 | T-LEG-62 | tool (later) | W, L, M | none | The logic of `decoder-upstream.yml` on stored text samples (a tag list with 9.0.3 and 9.1.0, a part of the security page, a libav.js tag list), a fake tarball and a fake GitHub API; and a run where the fake API refuses to create a PR. | For 9.0.3: one branch and one bump PR with a new `ffmpeg.json` (version and the SHA-256 of the fake tarball), made with `GITHUB_TOKEN` and the permissions of 10.3 only, and no other changed file (no file in `.github/workflows/`); a second run updates the same PR; for 9.1.0 and for the CVE: one issue, updated on a second run; the job uses no secret; when the API refuses the PR: the job fails with the text of 10.3 [Q725 yes]. |
 | T-LEG-63 | rehearsal (once, later) | CI | none | A PR that changes only the libav.js pin (a real bump or a rehearsal on a branch). It needs the approval of the owner, because a PR is visible outside the machine. | Each job of 10.4 runs; the PR is mergeable with no other commit. |
 
-Counts: 28 unit, 29 component, 7 server, 4 build, 3 tool, 3 benchmark, 1 certify, 1 rehearsal:
-76 tests. Three of them are later (T-LEG-60, T-LEG-62, T-LEG-63): step 6c part 1 does not write them
+Counts: 29 unit, 30 component, 8 server, 4 build, 3 tool, 3 benchmark, 1 certify, 1 rehearsal:
+79 tests. Three of them are later (T-LEG-60, T-LEG-62, T-LEG-63): step 6c part 1 does not write them
 [Q767 yes]. T-LEG-78 was dropped by Q800 A.
 
 ### 13.4 Rules to tests
@@ -1603,6 +1607,7 @@ Counts: 28 unit, 29 component, 7 server, 4 build, 3 tool, 3 benchmark, 1 certify
 | Q766 yes | T-LEG-53, T-LEG-79 |
 | Q725 yes, Q726 yes, Q767 yes | later: T-LEG-60, T-LEG-62, T-LEG-63 |
 | Q800 A | T-LEG-77 |
+| [ADR-G42F](../decisions/entries/G42F-the-server-transcode-stays-for-freemocap.md) | T-LEG-82, T-LEG-83 |
 | Q801 yes, Q802 yes | No test: the acceptance, and a later part. |
 | Q803 yes | T-LEG-53, T-LEG-79, T-CERT-150 of `specs/certify.md` |
 | Q727 yes | No test here: a separate spec change (4.4). |
