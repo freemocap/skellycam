@@ -80,7 +80,6 @@ STALL_HEAD_START_S = 0.5
 STALL_REASON = f"no loop pass for {STALL_WATCH_S + STALL_HEAD_START_S:g} s"
 KILL_AFTER_S = 1.0
 STALL_WATCH_SETTING = "SKELLYCAM_STALL_WATCH"  # "0" turns the watch off; read when a group is made
-CLOSE_FAILED = "The close of the cameras failed: close the cameras again"  # windows-capture.md 8.3 [ADR-GN2W]
 REQUEST_RUNS = "Another change of the cameras runs now. Send the request again when the cameras are ready."  # 2.4a 7
 MICROPHONE_REFUSED = "audio recording returns in step 5b; start again with no microphone"  # recorder.md 10 item 13
 WRITER = f"skellycam {__version__.lstrip('v')}"  # SFF-712
@@ -129,7 +128,6 @@ class CameraGroupState(BaseModel):
     take_state: str = "none"  # "none", "recording" or "ended_with_error" (recorder.md 8.4)
     ended_take_summary: dict | None = None  # take_error, camera_id and summary while "ended_with_error"
     ring_generation: int = 0  # host-api.md 3: one more at each change of the ring infos
-    close_failed: bool = False  # host-api.md 6a [ADR-GN2W]: a close of the group raised; it stays listed
 
 
 def failure_keys(group) -> list:
@@ -151,7 +149,6 @@ class CameraGroup:
     ring_readers: dict[CameraIdString, FrameRingReader] = field(default_factory=dict)  # not for hosts (host-api.md 2)
     ring_generation: int = 0  # host-api.md 3: one more at each call that changes `ring_infos`
     close_failures: dict = field(default_factory=dict)  # host-api.md 6: camera_id -> text of a ring that did not close
-    close_failed: bool = False  # host-api.md 6a [ADR-GN2W]: a close raised, also a cancel; an apply gets 409
     started: bool = False
     recording_ids: list = field(default_factory=list)
     finished: list = field(default_factory=list)  # the result messages that the watch took from their queue
@@ -1209,5 +1206,4 @@ class CameraGroup:
             take_state=take_state,
             ended_take_summary=self.ended_take_summary if take_state == "ended_with_error" else None,
             ring_generation=self.ring_generation,
-            close_failed=self.close_failed,
         )

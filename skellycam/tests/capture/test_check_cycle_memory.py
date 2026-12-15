@@ -1,11 +1,10 @@
-"""T-CAP-313 to T-CAP-332: the memory of failed cameras for a host check (specs/windows-capture.md 8.3, 11.3;
-specs/host-api.md 6a; ADR-GN2W).
+"""T-CAP-313 to T-CAP-332 (with no T-CAP-319, 322 and 323): the memory of failed cameras (specs/windows-capture.md
+8.3, 11.3; specs/host-api.md 6a; ADR-GN2W).
 
 The close writes the memory at its end, also after a raise; a cut close and an ended process with no failure get an
 entry; `cut_camera_ids()` names the processes that a close ended by force.
 """
 import asyncio
-import contextlib
 import logging
 import multiprocessing
 import threading
@@ -17,7 +16,7 @@ import pytest
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
 from skellycam.core.camera.camera_worker import CameraWorker
-from skellycam.core.camera.capture.failure_codes import LEFT_OUT_REASONS, blocks
+from skellycam.core.camera.capture.failure_codes import blocks
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
@@ -99,6 +98,11 @@ def manager(statuses: dict, workers: dict, memory=None) -> CameraManager:
         cameras.camera_workers[camera_id] = CameraWorker(camera_id=camera_id, worker=worker, ipc=cameras.ipc,
                                                          orchestrator=cameras.orchestrator)
     return cameras
+
+
+def remembered(camera_id, code):
+    """A blocking memory entry, as a close writes it."""
+    return "failed", dict(camera_id=camera_id, stage="close", reason=f"reason {code}", code=code)
 
 
 def code_of(cameras, camera_id):
@@ -219,12 +223,12 @@ def test_t_cap_315_a_failure_in_the_close_of_a_camera_is_in_the_memory(quiet):
 
 def test_t_cap_316_the_copy_keeps_a_blocking_entry(quiet):
     """T-CAP-316, 11.3: a blocking entry stays over a `camera-in-use` status; a non-blocking entry is replaced."""
-    memory = {"a": ("failed", dict(camera_id="a", stage="check", reason="left off", code="stalled")),
+    memory = {"a": remembered("a", "stalled"),
               "b": ("failed", dict(camera_id="b", stage="open", reason="busy", code="camera-in-use"))}
     cameras = manager({"a": status("failed", "camera-in-use", "open"), "b": status("dead", "stalled")},
                       {"a": Worker(), "b": Worker()}, memory)
     cameras.close()
-    assert code_of(cameras, "a") == "stalled" and cameras.closed_failures["a"][1]["stage"] == "check"
+    assert cameras.closed_failures["a"] == remembered("a", "stalled")
     assert code_of(cameras, "b") == "stalled"
 
 
@@ -346,12 +350,13 @@ def group_of(cameras, configs=None):
 
 def test_t_cap_317_wedged_camera_ids_reads_each_source(quiet):
     """T-CAP-317, host-api.md 6a: the memory, the failed and dead cameras of an open group (a later failure and the
-    hang flag too) and an unselected camera; only a failure that blocks; the memory first; the name rule."""
+    hang flag too) and an unselected camera; only a failure that blocks (a code of `CUT_CODES` or `WEDGE_CODES`); the
+    memory first; the name rule."""
     cgm = group_manager()
     cgm.closed_failures.update({
-        "m1": ("failed", dict(camera_id="m1", stage="check", reason="left off", code="stalled")),
+        "m1": remembered("m1", "stalled"),
         "m2": ("failed", dict(camera_id="m2", stage="open", reason="busy", code="camera-in-use")),
-        "g1": ("failed", dict(camera_id="g1", stage="check", reason="left off", code="state-unknown")),
+        "g1": remembered("g1", "state-unknown"),  # no blocking code: the status of g1 in the group decides
         "m3": ("failed", dict(camera_id="m3", stage="check", reason="left off", code="a-new-code"))})
     later = status("dead", "stream-error")
     later.update_info(later_failure=dict(camera_id="g3", stage="close", reason="gone", code="device-removed"))
@@ -365,8 +370,8 @@ def test_t_cap_317_wedged_camera_ids_reads_each_source(quiet):
                                                 "g5": CameraConfig(camera_id="g5", camera_name="Left camera")})
     cgm.detected_cameras = {"g3": SimpleNamespace(name="Fake camera 3")}
     assert cgm.wedged_camera_ids() == {
-        "m1": {"code": "stalled", "name": ""}, "g1": {"code": "state-unknown", "name": ""},
-        "m3": {"code": "a-new-code", "name": ""}, "c1": {"code": "camera-close-cut", "name": ""},
+        "m1": {"code": "stalled", "name": ""}, "g1": {"code": "stalled", "name": ""},
+        "c1": {"code": "camera-close-cut", "name": ""},
         "g3": {"code": "device-removed", "name": "Fake camera 3"}, "g5": {"code": "hung", "name": "Left camera"},
         "r1": {"code": "not-killed", "name": ""}}
 
@@ -393,60 +398,9 @@ def test_t_cap_318_a_wedged_camera_stays_listed_until_a_connect(monkeypatch):
         app.wait_state(second, "ready")
         assert app.manager.wedged_camera_ids() == {}
         assert app.client.delete(CLOSE).status_code == 200
-        app.manager.remember_left_out({second: "stalled"})
+        app.manager.closed_failures[second] = remembered(second, "stalled")
         assert app.apply([app.config(first)]).status_code == 200
         assert app.manager.wedged_camera_ids() == {} and not app.manager.closed_failures
-
-
-def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
-    """T-CAP-319, host-api.md 6a: with no group; it replaces each entry, also a blocking one; the entry has a reason
-    (the UI reads it); the camera is held and listed."""
-    cgm = group_manager()
-    cgm.closed_failures["a"] = ("dead", dict(camera_id="a", stage="streaming", reason="gone", code="device-removed"))
-    cgm.remember_left_out({"a": "stalled", "b": "not-closed"})
-    assert cgm.closed_failures["a"] == ("failed", dict(camera_id="a", stage="check", code="stalled",
-                                                       reason="the last check left it off (stalled)"))
-    assert cgm.closed_failures["b"][1]["code"] == "not-closed" and blocks(cgm.closed_failures["b"][1])
-    assert {"a", "b"} <= cgm.held_camera_ids()
-    assert set(cgm.wedged_camera_ids()) == {"a", "b"}
-
-
-def test_t_cap_319_a_reopen_carries_each_remembered_camera(monkeypatch):
-    """T-CAP-319, host-api.md 6a: `remember_left_out` with no group over a `camera-in-use` entry; a create that raises
-    keeps the entries; then a reopen with `carry_failures` carries each remembered camera, also one with no config,
-    and no fake of them opens."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript()]) as app:
-        first, second, third = app.factory.camera_ids
-        app.detect()
-        app.manager.closed_failures[second] = ("failed", dict(camera_id=second, stage="open", reason="busy",
-                                                               code="camera-in-use"))
-        app.manager.remember_left_out({second: "stalled", third: "not-closed"})
-        with monkeypatch.context() as patch:
-            patch.setattr(type(app.manager), "_create_and_start", AsyncMock(side_effect=RuntimeError("start failed")))
-            response = app.apply([app.config(first), app.config(second)], carry=True)
-        assert response.status_code == 500 and "start failed" in response.text, response.text
-        assert set(app.manager.closed_failures) == {second, third}
-        opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)}
-        response = app.apply([app.config(first), app.config(second)], carry=True)
-        assert response.status_code == 200, response.text
-        app.wait_state(first, "ready")
-        assert app.state(second) == "failed" and app.status(second)["failure"]["code"] == "stalled"
-        assert app.status(second)["failure"]["stage"] == "check"
-        cameras = app.group.cameras
-        assert third in cameras.removed_statuses and cameras.removed_failed[third] == "failed", "no config: unselected"
-        assert {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)} == opens
-
-
-def test_t_cap_319_the_codes_of_a_host_check_block_and_are_listed_unchanged(quiet):
-    """T-CAP-319, host-api.md 6a: `check-ended-badly` and `check-process-alive` (written by a host after its check) are
-    left-out reasons and block also with no stage; `remember_left_out` takes them and any other code, and
-    `wedged_camera_ids` gives each code unchanged."""
-    for code in ("check-ended-badly", "check-process-alive"):
-        assert code in LEFT_OUT_REASONS and blocks(dict(code=code))
-    cgm = group_manager()
-    cgm.remember_left_out({"a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"})
-    assert {camera_id: item["code"] for camera_id, item in cgm.wedged_camera_ids().items()} == {
-        "a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"}
 
 
 def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(monkeypatch):
@@ -459,7 +413,7 @@ def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(
         for camera_id in (first, third):
             app.wait_state(camera_id, "ready")
         assert app.apply([app.config(third, use_this_camera=False)]).status_code == 200
-        app.manager.remember_left_out({second: "stalled", third: "hung"})
+        app.manager.closed_failures.update({second: remembered(second, "stalled"), third: remembered(third, "hung")})
         spares = len(app.group.cameras.spare_statuses)
         opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)}
         response = app.apply([app.config(first), app.config(second), app.config(third)])
@@ -500,8 +454,8 @@ def test_t_cap_321_a_carry_that_raises_keeps_the_memory(monkeypatch):
 
 
 def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
-    """T-CAP-329, 11.3 (Q12): the create clears only the entries that it saw. `remember_left_out` during the start
-    replaces one entry and adds one: both stay; the entry that the create carried is gone."""
+    """T-CAP-329, 11.3 (Q12): the create clears only the entries that it saw. A write during the start replaces one
+    entry and adds one: both stay; the entry that the create carried is gone."""
     with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript(on_arm="remove")]) as app:
         first, second, third = app.factory.camera_ids
         dead_group(app, [first, second, third], [third])
@@ -512,7 +466,7 @@ def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
 
         async def start_then_remember(self, *args, **kwargs):
             result = await start(self, *args, **kwargs)
-            self.remember_left_out({second: "stalled", "other": "not-closed"})
+            self.closed_failures.update({second: remembered(second, "stalled"), "other": remembered("other", "not-killed")})
             return result
 
         monkeypatch.setattr(type(app.manager), "_create_and_start", start_then_remember)
@@ -523,84 +477,17 @@ def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
         assert app.manager.closed_failures[second][1]["code"] == "stalled"
 
 
-def test_t_cap_323_reopen_configs_copies_the_selected_configs(monkeypatch):
-    """T-CAP-323, host-api.md 6a: copies of the configs of the selected cameras (a dead one too), with a held exposure
-    search result; no unselected camera; one dict for two groups; `{}` with no group."""
-    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove"), FakeScript()]) as app:
-        first, second, third = app.factory.camera_ids
-        dead_group(app, [first, second, third], [second])
-        response = app.apply([app.config(first), app.config(second), app.config(third, use_this_camera=False)])
-        assert response.status_code == 200, response.text
-        app.group.cameras.orchestrator.camera_statuses[first].update_info(held=dict(count=99, exposure=-5))
-        other = Mock(spec=CameraGroup, id="other", camera_ids=["x"])
-        other.configs = {"x": CameraConfig(camera_id="x"), "y": CameraConfig(camera_id="y", use_this_camera=False)}
-        app.manager.camera_groups["other"] = other
-        try:
-            configs = app.manager.reopen_configs()
-        finally:
-            del app.manager.camera_groups["other"]
-        other.adopt_search_results.assert_called_once()
-        assert set(configs) == {first, second, "x"}
-        assert configs[first].exposure == -5 and app.group.configs[first].exposure == -5
-        assert configs[second] == app.group.configs[second] and configs["x"] == other.configs["x"]
-        assert all(configs[camera_id] is not app.group.configs[camera_id] for camera_id in (first, second))
-        assert app.client.delete(CLOSE).status_code == 200
-        assert app.manager.reopen_configs() == {}
-
-
-@pytest.mark.parametrize("error", ["not-ended", "no-camera", "take-end", "cancel"])
-def test_t_cap_322_a_close_that_raised_or_was_cancelled_sets_close_failed(monkeypatch, error):
-    """T-CAP-322, host-api.md 6a, 8.3: a close whose process does not end, whose error names no camera, whose
-    `await_take_end` raises, or whose call is cancelled, sets `close_failed` (also in the state); an apply to the group
-    gets 409; a close that succeeds then removes the group, and a Connect works."""
-    with capture_app(monkeypatch, [FakeScript()]) as app:
-        camera_id = app.factory.camera_ids[0]
-        ready_app_steps(app)
-        group = app.group
-        assert not group.close_failed and app.manager.to_state_dict()["camera_groups"][group.id]["close_failed"] is False
-        release = threading.Event()
-        with monkeypatch.context() as patch:
-            if error == "not-ended":
-                patch.setattr(CameraGroup, "_close_cameras", Mock(side_effect=CamerasNotClosed({camera_id: ZOMBIE})))
-            elif error == "no-camera":
-                patch.setattr(CameraGroup, "_close_cameras", Mock(side_effect=RuntimeError("join failed")))
-            elif error == "take-end":
-                patch.setattr(CameraGroup, "await_take_end", AsyncMock(side_effect=RuntimeError("take end failed")))
-            else:
-                patch.setattr(CameraGroup, "_close_cameras", lambda self: release.wait(10))
-            if error == "cancel":
-                async def cancel_close():
-                    task = asyncio.ensure_future(app.manager.close_all_camera_groups())
-                    await asyncio.sleep(0.2)
-                    task.cancel()
-                    with contextlib.suppress(asyncio.CancelledError):
-                        await task
-
-                app.client.portal.call(cancel_close)
-                release.set()
-            else:
-                app.client.delete(CLOSE)
-        assert app.group is group and group.close_failed
-        assert app.manager.to_state_dict()["camera_groups"][group.id]["close_failed"] is True
-        response = app.apply([app.config(camera_id, exposure=-6)])
-        assert response.status_code == 409 and "close the cameras again" in response.text, response.text
-        assert app.client.delete(CLOSE).status_code == 200
-        assert app.group_or_none() is None
-        assert app.apply([app.config(camera_id)]).status_code == 200
-        app.wait_state(camera_id, "ready")
-
-
 def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):
-    """T-CAP-332, host-api.md 6a: the start of a new group raises and its close raises too. The group stays listed
-    with `close_failed`, so its cameras stay held and a later close tries again; the start error goes to the caller."""
+    """T-CAP-332, 11.3: the start of a new group raises and its close raises too. The group stays listed, so its
+    cameras stay held and a later close tries again; the start error goes to the caller."""
     cgm = group_manager()
     group = Mock(spec=CameraGroup, id="g", camera_ids=["a"], start=AsyncMock(side_effect=RuntimeError("start failed")),
                  close=AsyncMock(side_effect=CamerasNotClosed({"a": ZOMBIE})))
-    group.cameras, group.ipc, group.close_failed = manager({"a": status()}, {}), Mock(), False
+    group.cameras, group.ipc = manager({"a": status()}, {}), Mock()
     monkeypatch.setattr(CameraGroup, "create", Mock(return_value=group))
     with pytest.raises(RuntimeError, match="start failed"):
         asyncio.run(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
-    assert cgm.camera_groups == {"g": group} and group.close_failed
+    assert cgm.camera_groups == {"g": group}
     assert "a" in cgm.held_camera_ids()
 
 

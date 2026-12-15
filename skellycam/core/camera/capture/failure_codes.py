@@ -16,18 +16,12 @@ WEDGE_CODES = ("stalled", "hung", "device-removed", "process-ended")
 
 # host-api.md 6a [ADR-GN2W]: the close ended the camera process by force, or could not end it
 CUT_CODES = ("camera-close-cut", "not-killed")
-LEFT_OUT_STAGE = "check"  # the stage of an entry that `remember_left_out` writes (host-api.md 6a)
-# certify.md: the reasons of `do_not_open` (the WEDGE_CODES keep their code); then the two codes that a host writes
-# after its check (host-api.md 6a)
-LEFT_OUT_REASONS = ("hung", "process-ended", "device-removed", "stalled", "camera-wedged", "state-unknown",
-                    "not-closed", "control-write-timed-out", "check-ended-badly", "check-process-alive")
 
 
 def blocks(failure: dict | None) -> bool:
-    """windows-capture.md 11.3: a failure that keeps a camera closed on the automatic paths (the Run admission of a host,
-    a carry, the auto-apply of the UI)."""
-    failure = failure or {}
-    return failure.get("stage") == LEFT_OUT_STAGE or failure.get("code") in (*CUT_CODES, *LEFT_OUT_REASONS)
+    """windows-capture.md 11.3: a failure that keeps a camera closed on the automatic paths (a carry, a tick, the
+    auto-apply of the UI) and that `wedged_camera_ids` lists."""
+    return (failure or {}).get("code") in (*CUT_CODES, *WEDGE_CODES)
 
 
 def memory_failure(info: dict) -> dict | None:

@@ -24,10 +24,10 @@ from skellycam.core.camera.capture.modes import (
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
-from skellycam.core.camera.capture.failure_codes import LEFT_OUT_STAGE, WEDGE_CODES, blocks, memory_failure
+from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
-from skellycam.core.camera_group.camera_group import CLOSE_FAILED, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
+from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -159,9 +159,8 @@ class CameraGroupManager:
             try:
                 await camera_group.close()
             except BaseException as close_err:
-                # host-api.md 6a [ADR-GN2W]: a camera process can still run; the group stays listed and held, and a
-                # later close tries again
-                camera_group.close_failed = True
+                # [ADR-GN2W]: a camera process can still run; the group stays listed and held, and a later close tries
+                # again
                 logger.error(f"Error closing failed camera group {camera_group.id}: {close_err}")
                 if not isinstance(close_err, Exception):
                     raise
@@ -273,7 +272,7 @@ class CameraGroupManager:
                 camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
                 failures.update(camera_group.carry_failed(carried))
             # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
-            # this create saw, so an entry that `remember_left_out` wrote during the start stays
+            # this create saw, so an entry that a close wrote during the start stays
             for camera_id, entry in seen.items():
                 if self.closed_failures.get(camera_id) is entry:
                     del self.closed_failures[camera_id]
@@ -485,10 +484,7 @@ class CameraGroupManager:
                 try:
                     await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
                     rings = await group.close()
-                except BaseException as error:
-                    group.close_failed = True  # host-api.md 6a: also a cancel; the group stays listed
-                    if not isinstance(error, Exception):
-                        raise
+                except Exception as error:
                     texts.append(f"camera group {camera_group_id}: {error}")
                     logger.error(f"Camera group {camera_group_id} did not close: {error}")
                     named = error.failures if isinstance(error, CamerasNotClosed) else {
@@ -613,16 +609,6 @@ class CameraGroupManager:
                         if status.state not in ("failed", "dead")}
         return cameras
 
-    def reopen_configs(self) -> dict:
-        """host-api.md 6a [ADR-GN2W]: a copy of the config of each selected camera of each open group, after the group
-        takes its search results, so that a host opens the same cameras with the same settings after a check."""
-        configs = {}
-        for group in list(self.camera_groups.values()):
-            group.adopt_search_results()
-            configs.update({camera_id: config.model_copy(deep=True) for camera_id, config in group.configs.items()
-                            if config.use_this_camera})
-        return configs
-
     def cut_camera_ids(self) -> dict:
         """host-api.md 6a [ADR-GN2W]: {camera_id: "terminated" | "killed" | "not-killed"} of each camera process that
         the last `close_all_camera_groups` call ended by force or could not end. Read at the call, so a close thread that
@@ -656,14 +642,6 @@ class CameraGroupManager:
                 add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
         return found
 
-    def remember_left_out(self, left_out: dict) -> None:
-        """host-api.md 6a [ADR-GN2W]: a host check left these cameras off ({camera_id: reason}, a reason of
-        `LEFT_OUT_REASONS`). Each gets a blocking memory entry, which replaces the entry that it had; a Connect or a
-        retry that names the camera clears it (windows-capture.md 11.3). Call it before the reopen."""
-        for camera_id, reason in left_out.items():
-            self.closed_failures[camera_id] = ("failed", dict(
-                camera_id=camera_id, stage=LEFT_OUT_STAGE, reason=f"the last check left it off ({reason})", code=reason))
-
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed
         or dead camera that the session keeps, each camera whose mode read hung or that was released (16, 18), and each
@@ -696,8 +674,6 @@ _CAMERA_GROUP_MANAGER: CameraGroupManager | None = None
 def _check_busy(camera_group: CameraGroup) -> None:
     """The 409 checks of an apply request to a group before its flag and its wait (2.4a item 7, D36; windows-capture.md
     7.6 item 19 [K9S3 6]): another change runs, a recording runs, or a take runs or starts."""
-    if camera_group.close_failed:  # windows-capture.md 8.3 [ADR-GN2W]: a camera process can still run
-        raise RequestRefused(409, CLOSE_FAILED)
     if camera_group.request_runs:  # camera-requests.md 2.4a item 7 [ADR-1T0S]
         raise RequestRefused(409, REQUEST_RUNS)
     recording = [camera_id for camera_id, status in list(camera_group.cameras.orchestrator.camera_statuses.items())
