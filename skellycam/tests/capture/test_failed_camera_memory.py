@@ -311,9 +311,9 @@ def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_
 
 def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(quiet):
     """T-CAP-331, 8.3: two processes never open one camera. The old process outlives its kill: no new worker, the
-    camera is `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13); a second retry refuses too;
-    the close names the old process and writes `not-killed` into the memory; when the old process ended, a retry
-    starts."""
+    camera is `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13), and its later failure is
+    `not-killed`, so it blocks and `wedged_camera_ids()` lists it; a second retry refuses too; the close names the old
+    process and writes `not-killed` into the memory; when the old process ended, a retry starts."""
     old = Worker("never")
     cameras = manager({"a": status("dead", "stalled")}, {"a": old})
     cameras._create_worker = Mock(side_effect=lambda camera_id, config: CameraWorker(
@@ -323,8 +323,12 @@ def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(qui
         cameras._create_worker.assert_not_called()
         camera = cameras.orchestrator.camera_statuses["a"]
         assert camera.state == "failed"
-        failure = camera.info_dict()["failure"]
-        assert failure["code"] == "previous-process-alive" and failure["stage"] == "open"
+        info = camera.info_dict()
+        assert info["failure"] == dict(camera_id="a", stage="open", reason=ZOMBIE, code="previous-process-alive")
+        assert info["later_failure"] == dict(camera_id="a", stage="close", reason=ZOMBIE, code="not-killed")
+        cgm = group_manager()
+        cgm.camera_groups["g"] = group_of(cameras)
+        assert cgm.wedged_camera_ids()["a"]["code"] == "not-killed"
     with pytest.raises(CamerasNotClosed) as raised:
         cameras.close()
     assert raised.value.failures == {"a": ZOMBIE}, "the close names the old process"
@@ -332,6 +336,22 @@ def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(qui
     old.alive = False
     cameras.restart_camera("a", CameraConfig(camera_id="a"))
     cameras._create_worker.assert_called_once()
+
+
+def test_t_cap_331_the_memory_blocks_when_the_old_process_ends_in_the_close(quiet):
+    """T-CAP-331, 8.3, 11.3: a `stalled` camera whose restart was refused; its old process ends in the first join of
+    the next close. The memory entry still blocks, so a tick does not open the camera."""
+    old = Worker("never")
+    cameras = manager({"a": status("dead", "stalled")}, {"a": old})
+    cameras._create_worker = Mock(side_effect=lambda camera_id, config: CameraWorker(
+        camera_id=camera_id, worker=Worker(), ipc=cameras.ipc, orchestrator=cameras.orchestrator))
+    cameras.restart_camera("a", CameraConfig(camera_id="a"))
+    cameras._create_worker.assert_not_called()
+    old.ends, old.end_code = "join", -9  # the stuck driver call returns: the old process ends in the first join
+    cameras.close()
+    assert cameras.closed_failures["a"] == ("failed", dict(camera_id="a", stage="close", reason=ZOMBIE,
+                                                           code="not-killed"))
+    assert blocks(cameras.closed_failures["a"][1])
 
 
 def test_t_cap_328_a_wedge_after_a_first_failure_reaches_the_memory(monkeypatch):

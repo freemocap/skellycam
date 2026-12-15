@@ -23,7 +23,9 @@ of the agent for the parts that stay.
    whose status has no failure gets the entry `process-ended`, or `hung` when its status has the hang flag.
 5. **The unselect.** `remove_camera` records the camera as failed also when its failure blocks after the join or its
    worker is still alive. It stores `failed` or `dead` only. `restart_camera` starts no new worker while the old one
-   is alive: the camera becomes `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13).
+   is alive: the camera becomes `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13), and its
+   `later_failure` is `not-killed`, which blocks. The earlier failure (for example `stalled`) is not kept: `not-killed`
+   is true at that time and blocks in the same way, and the status has one later failure.
 6. **A tick.** A remembered camera with a blocking entry joins a running group failed, with no
    process, when the request does not name it in `retry_camera_ids`: an unselected camera gets its old status back,
    and another camera takes a spare place. The apply clears the entry of each camera that it restarted.

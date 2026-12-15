@@ -158,8 +158,11 @@ class CameraManager:
         if any(lost.camera_id == camera_id and lost.worker.is_alive() for lost in self.lost_workers):
             # 8.3 [ADR-GN2W], unix-capture.md A-13: two processes must never open one camera
             logger.error(f"Camera {camera_id} does not start again: its old process still runs")
+            # the later failure blocks (11.3): a stalled camera keeps blocking also when its old process ends later
             status.update_info(failure=dict(camera_id=camera_id, stage="open", reason=NOT_KILLED,
-                                            code="previous-process-alive"))
+                                            code="previous-process-alive"),
+                               later_failure=dict(camera_id=camera_id, stage="close", reason=NOT_KILLED,
+                                                  code="not-killed"))
             status.set_state("failed")
             return
         status.reset_for_start()

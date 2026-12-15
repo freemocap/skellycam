@@ -1185,7 +1185,9 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   join of its process, its failure blocks (11.3) or its process still runs. It stores `dead` then. "Apply again"
   never starts a second camera process while the old process of that camera still runs after its kill: the camera
   becomes `failed` with the code `previous-process-alive` and stage `open` (as [`unix-capture.md`](unix-capture.md)
-  A-13), and the close of the group reports the old process.
+  A-13). Its `later_failure` is `not-killed`, stage `close`, which blocks (11.3): the camera stays listed as wedged,
+  also when its first failure blocked and when the old process ends before the next close. The close of the group
+  reports the old process.
   The old process is then no longer the process of the camera. Each later "apply again" of that camera is refused in
   the same way while the old process runs
   ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md), proposed).
@@ -2723,7 +2725,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-328 | 3a | fake | A fake that fails with `stream-error` and then hangs in its close. | The status keeps `stream-error` as its failure and has `later_failure` `hung`; the memory holds `hung` (11.3). |
 | T-CAP-329 | 3a | fake | An entry that a write replaces while a create with `carry_failures` waits for its start; another entry that existed at its start. | The replaced entry stays after the create; the other is cleared (11.3). |
 | T-CAP-330 | 3a | fake | THREAD workers: a thread that ends only after its stop flag at a close. | It is `terminated`, with `camera-close-cut` (11.3). |
-| T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `previous-process-alive`, stage `open`; the close names the old process and the memory holds `not-killed` (8.3). |
+| T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `previous-process-alive`, stage `open`, and `later_failure` `not-killed`; `wedged_camera_ids()` lists it; the close names the old process and the memory holds `not-killed`, also when the old process ends in the first join of the close (8.3, 11.3). |
 | T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups`; `held_camera_ids()` holds its cameras; the start error goes to the caller (11.3). |
 | T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name. Then a tick of that camera with no retry. | The create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open (11.3). |
 | T-CAP-334 | 3a | fake | A start that fails, whose teardown close raises (the group stays listed, T-CAP-332); then an apply to the group; then a close and a Connect. | The apply gets 409 with the text of a close that runs or failed ([`camera-requests.md`](camera-requests.md) 2.4a item 7), not the text of a change that runs; the close removes the group; the Connect works. |
