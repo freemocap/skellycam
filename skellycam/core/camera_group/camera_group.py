@@ -18,7 +18,7 @@ from skellycam import __version__
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
 from skellycam.core.camera.camera_worker import CameraState
-from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
+from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks
 from skellycam.core.camera.capture.source import COUNTER_KEYS
 from skellycam.core.camera.capture.camera_loop import SEARCH_WARNINGS, needs_reopen
 from skellycam.core.camera.capture.exposure_search import GAIN_LIMIT_NS
@@ -283,7 +283,15 @@ class CameraGroup:
             if camera_id not in self.configs:
                 if not config.use_this_camera:
                     continue
-                if camera_id in self.cameras.removed_failed and camera_id not in retry:
+                memory = self.cameras.closed_failures.get(camera_id)
+                if camera_id not in retry and memory is not None and blocks(memory[1]):
+                    # windows-capture.md 11.3 [ADR-GN2W]: a tick never opens a camera that the memory blocks
+                    if self.cameras.keep_remembered(camera_id, *memory):
+                        self.configs[camera_id] = no_auto_focus(config)
+                        left.append(camera_id)
+                    else:
+                        left_out.append(camera_id)
+                elif camera_id in self.cameras.removed_failed and camera_id not in retry:
                     self.cameras.keep_failed(camera_id)  # an unselect and a select never reopen it [ADR-6YX0]
                     self.configs[camera_id] = no_auto_focus(config)
                     left.append(camera_id)
@@ -315,6 +323,7 @@ class CameraGroup:
                 failed_rings.update(self._close_rings([camera_id]))
             del self.configs[camera_id]
         for camera_id in restart:
+            self.cameras.closed_failures.pop(camera_id, None)  # 11.3 [ADR-GN2W]: a retry that opens it clears it
             with self._ring_lock:
                 failed_rings.update(self._close_rings([camera_id]))
             await asyncio.to_thread(self._spawn, self.cameras.restart_camera, camera_id, requested[camera_id])

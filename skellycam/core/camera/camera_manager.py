@@ -193,6 +193,17 @@ class CameraManager:
         if worker is not None:
             self.camera_workers[camera_id] = worker
 
+    def keep_remembered(self, camera_id: CameraIdString, state: str, failure: dict | None) -> bool:
+        """windows-capture.md 11.3 [ADR-GN2W]: a camera that the memory blocks joins the group in its remembered state,
+        with no camera process: an unselected camera gets its status back as `keep_failed` does, another camera takes a
+        spare. False when no spare is left."""
+        if camera_id not in self.removed_statuses:
+            return self.carry_failed(camera_id, state, failure, selected=True)
+        self.removed_statuses[camera_id].update_info(failure=failure)
+        self.removed_failed[camera_id] = state
+        self.keep_failed(camera_id)
+        return True
+
     def take_spare(self, camera_id: CameraIdString) -> bool:
         """11.3: give a spare status to a camera that was never in the group, as the status of an unselected camera,
         so that `restart_camera` starts it. False when no spare is left. With its restore record, as at the creation

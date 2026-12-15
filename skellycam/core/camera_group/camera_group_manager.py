@@ -24,7 +24,7 @@ from skellycam.core.camera.capture.modes import (
 from skellycam.core import capture_timings
 from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
-from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
+from skellycam.core.camera.capture.failure_codes import LEFT_OUT_STAGE, WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
 from skellycam.core.camera_group.camera_group import REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
@@ -631,6 +631,14 @@ class CameraGroupManager:
             for camera_id, status in list(cameras.removed_statuses.items()):
                 add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
         return found
+
+    def remember_left_out(self, left_out: dict) -> None:
+        """host-api.md 6a [ADR-GN2W]: a host check left these cameras off ({camera_id: reason}, a reason of
+        `LEFT_OUT_REASONS`). Each gets a blocking memory entry, which replaces the entry that it had; a Connect or a
+        retry that names the camera clears it (windows-capture.md 11.3). Call it before the reopen."""
+        for camera_id, reason in left_out.items():
+            self.closed_failures[camera_id] = ("failed", dict(
+                camera_id=camera_id, stage=LEFT_OUT_STAGE, reason=f"the last check left it off ({reason})", code=reason))
 
     def held_camera_ids(self) -> set:
         """7.6 item 13: the cameras that a rescan does not activate: each camera of a group (open ones too), each failed

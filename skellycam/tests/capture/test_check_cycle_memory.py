@@ -374,3 +374,44 @@ def test_t_cap_318_a_wedged_camera_stays_listed_until_a_connect(monkeypatch):
         assert app.apply([app.config(first)]).status_code == 200
         assert app.manager.wedged_camera_ids() == {}
 
+
+def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
+    """T-CAP-319, host-api.md 6a: with no group; it replaces each entry, also a blocking one; the entry has a reason
+    (the UI reads it); the camera is held and listed."""
+    cgm = group_manager()
+    cgm.closed_failures["a"] = ("dead", dict(camera_id="a", stage="streaming", reason="gone", code="device-removed"))
+    cgm.remember_left_out({"a": "stalled", "b": "not-closed"})
+    assert cgm.closed_failures["a"] == ("failed", dict(camera_id="a", stage="check", code="stalled",
+                                                       reason="the last check left it off (stalled)"))
+    assert cgm.closed_failures["b"][1]["code"] == "not-closed" and blocks(cgm.closed_failures["b"][1])
+    assert {"a", "b"} <= cgm.held_camera_ids()
+    assert set(cgm.wedged_camera_ids()) == {"a", "b"}
+
+
+def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(monkeypatch):
+    """T-CAP-320, 8.3, 11.3: a remembered camera that a request ticks joins failed with no open: a camera never in the
+    group takes a spare, an unselected one gets its status back with no spare. Only a retry opens it and clears it."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript()]) as app:
+        first, second, third = app.factory.camera_ids
+        app.detect()
+        assert app.apply([app.config(first), app.config(third)]).status_code == 200
+        for camera_id in (first, third):
+            app.wait_state(camera_id, "ready")
+        assert app.apply([app.config(third, use_this_camera=False)]).status_code == 200
+        app.manager.remember_left_out({second: "stalled", third: "hung"})
+        spares = len(app.group.cameras.spare_statuses)
+        opens = {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)}
+        response = app.apply([app.config(first), app.config(second), app.config(third)])
+        assert response.status_code == 200, response.text
+        assert [item["camera_ids"] for item in response.json()["warnings"]
+                if item["kind"] == "camera_not_retried"] == [[second, third]]
+        for camera_id, code in ((second, "stalled"), (third, "hung")):
+            assert app.state(camera_id) == "failed" and app.status(camera_id)["failure"]["code"] == code
+            assert app.factory.logs[camera_id].opens.value == opens[camera_id]
+            assert camera_id in app.manager.closed_failures
+        assert len(app.group.cameras.spare_statuses) == spares - 1, "only the camera never in the group takes a spare"
+        response = app.apply([app.config(first), app.config(second), app.config(third)], retry=[second])
+        assert response.status_code == 200, response.text
+        app.wait_state(second, "ready")
+        assert second not in app.manager.closed_failures and third in app.manager.closed_failures
+
