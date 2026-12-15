@@ -140,7 +140,8 @@ def test_t_cert_338_the_values_of_skellycam(monkeypatch, tmp_path):
     assert app.lock_condition is values._camera_detected
     assert set(app.jobs) == {"quick", "full"}
     assert app.relay_url_env_var == "SKELLYCAM_CERTIFY_RELAY_URL"
-    assert shared.INTERFACE_VERSION == 2
+    assert list(app.unchecked_cameras()) == [] and app.cameras_checked is None  # the gate is off [U Q1615]
+    assert shared.INTERFACE_VERSION == 3
 
 
 def test_t_cert_339_hung_and_wedged_cameras(monkeypatch, tmp_path):
@@ -168,12 +169,21 @@ def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
         return {"id": "r1", "package": {"name": "skellycam"}, "kind": level,
                 "checks": [{"name": "detect", "result": "pass"}], "evidence": {"reasons": []}}
 
-    kind, rows = values.start_check_job(lambda message: None, threading.Event(), lambda certify, cameras=False: certify,
-                                        camera_certify=camera_certify, ui_remote=False, blender_exe_path=None)
+    kind, rows, _ = values.start_check_job(lambda message: None, threading.Event(),
+                                           lambda certify, cameras=False: certify, camera_certify=camera_certify,
+                                           ui_remote=False, blender_exe_path=None)
     assert kind == "start" and rows[0][:2] == ("skellycam", "pass")
-    assert calls == [("quick", {"recording_folder": str(tmp_path / "certify")})]
+    assert calls == [("quick", {"recording_folder": str(tmp_path / "certify"), "cameras": None})]
     assert (tmp_path / "certify" / "reports" / "r1.json").is_file()
     assert json.loads(start_check.record_path().read_text(encoding="utf-8"))["platform"] == skellycam.platform_key()
+
+    start_check.record_path().unlink()  # "Check now" of the pop-up: the labels go to certify, and no record is written
+    calls.clear()
+    values.start_check_job(lambda message: None, threading.Event(), lambda certify, cameras=False: certify,
+                           camera_certify=camera_certify, ui_remote=False, blender_exe_path=None,
+                           cameras=["cam-a"], only_cameras=True)
+    assert calls == [("quick", {"recording_folder": str(tmp_path / "certify"), "cameras": ["cam-a"]})]
+    assert not start_check.record_path().exists()
 
 
 def test_t_cert_348_the_identity_is_the_package_block_of_the_report(monkeypatch, tmp_path):
