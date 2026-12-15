@@ -15,11 +15,10 @@ of the agent for the parts that stay.
 2. **The close writes the memory at its end.** `CameraManager.close` copies the statuses in a `finally` after the
    joins, also when a close step raises. A copy does not replace an entry that blocks. A status keeps a blocking
    failure that came after a first failure that does not block (`later_failure`), and the hang flag counts as `hung`.
-3. **A cut close.** A worker that is alive at the end of the close is `not-killed`; else a worker that the close killed
-   is `killed`; else one that it terminated is `terminated`. A thread worker that ends after its flag is `terminated`.
-   Each cut camera gets the entry `camera-close-cut` or `not-killed`, which replaces the copied status.
-   `cut_camera_ids()` reads the cut of each manager of the last `close_all_camera_groups` call at call time, so the
-   writes after a cancel also show. The cut of one manager merges across its close attempts.
+3. **A cut close.** A worker that is alive at the end of the close gets the entry `not-killed`; a worker that the
+   close killed or terminated gets `camera-close-cut`. A thread worker that ends after its flag counts as terminated.
+   The entry replaces the copied status. The close thread writes it also after a cancel of the call. A later close
+   attempt does not replace a `not-killed` entry, because the entry blocks.
 4. **An ended process with no failure.** A worker that ended with an exit code that is not 0, that was not cut and
    whose status has no failure gets the entry `process-ended`.
 5. **The unselect.** `remove_camera` records the camera as failed also when its failure blocks after the join or its
@@ -29,15 +28,18 @@ of the agent for the parts that stay.
    process, when the request does not name it in `retry_camera_ids`: an unselected camera gets its old status back,
    and another camera takes a spare place. The apply clears the entry of each camera that it restarted.
 7. **L-1.** The create clears the memory after the carry, not before. It clears only the entries that it saw before
-   its start (the same object). `flagged.append` comes before the carry.
+   its start (the same object). It keeps the entry of a camera that `retry_camera_ids` names and the request does
+   not select, because the create does not open it. `flagged.append` comes before the carry.
 8. **A failed start.** The teardown of a failed start keeps a group whose close raised in `camera_groups`.
 9. **The entry form.** Each entry that skellycam writes has `camera_id`, `stage`, `reason` and `code`, because the UI
    shows `stage` and `reason`.
-10. **Q1601 (decision of the user, 2026-12-15).** FreeMoCap dropped its check cycle. skellycam keeps the close memory
-    (items 2 to 5), the cut (`cut_camera_ids()`), items 6 to 8 and `wedged_camera_ids()`, which FreeMoCap still uses.
-    skellycam drops each call that only the check cycle used: `reopen_configs()`, `close_failed` and its 409,
-    `remember_left_out()` with the stage `check` and the list `LEFT_OUT_REASONS`, the two check codes of FreeMoCap,
-    the `after_run` result of certify and the check `<label>:release-gap`.
+10. **Q1601 (decision of the user, 2026-12-15).** FreeMoCap dropped its check cycle. skellycam keeps the fixes of the
+    close memory and of the restart (items 2 to 8) and `wedged_camera_ids()`, which FreeMoCap still uses. It keeps
+    the cut reader `cut_camera_ids()` only if a kept path needs it. No product code and no host calls it, so it is
+    dropped; the cut entries of the memory (item 3) stay. skellycam also drops each call that only the check cycle
+    used: `reopen_configs()`, `close_failed` and its 409, `remember_left_out()` with the stage `check` and the list
+    `LEFT_OUT_REASONS`, the two check codes of FreeMoCap, the `after_run` result of certify and the check
+    `<label>:release-gap`.
 
 ## Reason
 

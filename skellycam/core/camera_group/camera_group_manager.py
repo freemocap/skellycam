@@ -22,7 +22,7 @@ from skellycam.core.camera.capture.modes import (
     small_request_text,
 )
 from skellycam.core import capture_timings
-from skellycam.core.camera.camera_manager import CameraManager, CamerasNotClosed, add_failure
+from skellycam.core.camera.camera_manager import CamerasNotClosed, add_failure
 from skellycam.core.camera.capture import restore_store as restore_files
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES, blocks, memory_failure
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
@@ -67,7 +67,6 @@ class CameraGroupManager:
     camera_group_framerate_subscriptions: dict[CameraGroupIdString, TopicSubscriptionQueue] = field(
         default_factory=dict
     )
-    _cut_sources: list = field(default_factory=list)  # host-api.md 6a: the camera managers of the last close call
     _log_capture_times: bool = False  # capture-timings.md 2: the one switch of the app
     device_changes: int = 0  # windows-capture.md 7.6 item 5: the device notifications so far
     detected_changes: int | None = None  # 7.6 item 5: device_changes at the start of the last detection
@@ -467,7 +466,6 @@ class CameraGroupManager:
     async def close_all_camera_groups(self) -> None:
         """Close all camera groups."""
         self.closes += 1
-        self._cut_sources = []  # host-api.md 6a: `cut_camera_ids` names the cut of this call only
         if not self.camera_groups:
             logger.warning("No camera groups to close.")
             return  # `closing` stays False: else the payloads stay empty after a close with no group (sfn26)
@@ -481,8 +479,6 @@ class CameraGroupManager:
                 group = self.camera_groups.get(camera_group_id)
                 if group is None:  # a second close, or the teardown of a failed start, removed it first
                     continue
-                if isinstance(getattr(group, "cameras", None), CameraManager):
-                    self._cut_sources.append(group.cameras)  # before the close: a cancel still shows its later cut
                 try:
                     await group.await_take_end()  # recorder.md 9.1 item 3: a shielded start or stop ends first
                     rings = await group.close()
@@ -610,15 +606,6 @@ class CameraGroupManager:
             cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
                         if status.state not in ("failed", "dead")}
         return cameras
-
-    def cut_camera_ids(self) -> dict:
-        """host-api.md 6a [ADR-GN2W]: {camera_id: "terminated" | "killed" | "not-killed"} of each camera process that
-        the last `close_all_camera_groups` call ended by force or could not end. Read at the call, so a close thread that
-        goes on after a cancel still shows its cut."""
-        result = {}
-        for cameras in list(self._cut_sources):
-            result.update(cameras.cut)
-        return result
 
     def wedged_camera_ids(self) -> dict:
         """host-api.md 6a [ADR-GN2W]: {camera_id: {"code", "name"}} of each camera whose failure blocks (windows-capture.md

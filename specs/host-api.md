@@ -37,7 +37,7 @@ lists the later lanes (Q1133).
 | `FrameRingWriter.set_first_group_frame(value)` | 5 |
 | `close_camera_groups` (`skellycam.core.camera_group.camera_group_manager`) | 6 |
 | `CamerasNotClosed` (`skellycam.core.camera.camera_manager`), the exception of a close that did not close each camera | 6 |
-| `CameraGroupManager.cut_camera_ids()`, `wedged_camera_ids()` | 6a |
+| `CameraGroupManager.wedged_camera_ids()` | 6a |
 | `blocks(failure)`, `CUT_CODES`, `WEDGE_CODES` (`skellycam.core.camera.capture.failure_codes`) | 6a |
 
 `CameraGroup.ring_readers` is not for hosts: skellycam closes those readers on its event loop [P12].
@@ -222,25 +222,20 @@ package folder ([`certify.md`](certify.md) 3.8 item 3,
 
 ## 6a. The failed cameras after a close
 
-A host can ask which cameras a close ended by force and which cameras must not open again by themselves
+A host can ask which cameras must not open again by themselves, also the cameras that a close ended by force
 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed). Call each
 one on the event loop of the server. None of them opens a camera.
 
 - **The close ended.** The close ended when `close_all_camera_groups()` returned or raised and `camera_groups` is
   empty. Then each camera process and camera thread of this manager ended: the processes of the group, of each
-  unselected camera and each old process that a retry left. "Ended" is not "closed cleanly": `cut_camera_ids()` names
-  each process that the close ended by force. This contract does not cover a detection thread of the main process
-  that hung in a mode read (windows-capture.md 7.6 item 16): `hung_camera_ids` names its camera.
-- **`cut_camera_ids() -> dict[str, str]`.** `{camera_id: "terminated" | "killed" | "not-killed"}` of the last call of
-  `close_all_camera_groups()`. Each call clears it first, also a call with no group. A process that ended after the
-  terminate is `terminated`; after the kill, `killed`; a process that still runs at the end of the close is
-  `not-killed`, also after a close that raised before its joins. A thread worker that ends after its stop flag is
-  `terminated`. The result holds also the writes that the close thread makes after a cancel of the call, and each
-  cut of earlier close attempts of the same group. Each cut camera is also in the memory (windows-capture.md 11.3).
+  unselected camera and each old process that a retry left. "Ended" is not "closed cleanly": the memory holds each
+  camera whose process the close ended by force (`camera-close-cut`) or could not end (`not-killed`), and
+  `wedged_camera_ids()` lists it (windows-capture.md 11.3). This contract does not cover a detection thread of the
+  main process that hung in a mode read (windows-capture.md 7.6 item 16): `hung_camera_ids` names its camera.
 - **`wedged_camera_ids() -> dict[str, dict]`.** `{camera_id: {"code": str, "name": str}}` of each camera with a failure
   that blocks (`blocks(failure)`: a code of `CUT_CODES` or `WEDGE_CODES`): in the memory, as a `failed` or `dead`
-  camera of an open group (a carried camera too), or as an unselected camera. It lists an entry also after a close. A Detect and a replug do not clear it; a
-  Connect does, and a retry that opens the camera does. `name` is the `camera_name` of the config when it is not the
+  camera of an open group (a carried camera too), or as an unselected camera. It lists an entry also after a close.
+  A Detect and a replug do not clear it; a Connect does, and a retry that opens the camera does. `name` is the `camera_name` of the config when it is not the
   default `Camera-<camera_id>`, else the name of the detection, else `""`. It never gives the id as the name.
 - **What the memory blocks.** A blocking entry keeps the camera closed on the automatic paths: the carry of a reopen
   (`carry_failures`), a tick and the auto-apply. A server exit forgets the memory.

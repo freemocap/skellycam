@@ -67,8 +67,6 @@ class CameraManager:
     restore_identities: dict = field(default_factory=dict)
     # host-api.md 6: the old workers that a restart could not end; the close checks them
     lost_workers: list[CameraWorker] = field(default_factory=list)
-    # host-api.md 6a [ADR-GN2W]: camera_id -> "terminated", "killed" or "not-killed" of each camera that a close cut
-    cut: dict[CameraIdString, str] = field(default_factory=dict)
 
     @property
     def all_ready(self) -> bool:
@@ -346,8 +344,8 @@ class CameraManager:
         logger.success("Camera manager closed all camera processes successfully.")
 
     def _remember_close(self, workers: list, terminated: list, killed: list) -> None:
-        """windows-capture.md 11.3, host-api.md 6a [ADR-GN2W]: the memory of the failed cameras, also the unselected
-        ones (8.3), and the cameras that this close cut. A blocking entry stays."""
+        """windows-capture.md 11.3 [ADR-GN2W]: the memory of the failed cameras, also the unselected ones (8.3), and
+        the cameras that this close cut. A blocking entry stays."""
         def remember(camera_id, state, failure, replace=False):
             if replace or not blocks((self.closed_failures.get(camera_id) or (None, None))[1]):
                 self.closed_failures[camera_id] = (state, failure)
@@ -361,7 +359,7 @@ class CameraManager:
                 failure = memory_failure(status.info_dict())
                 if camera_id in self.removed_failed or blocks(failure):
                     remember(camera_id, self.removed_failed.get(camera_id, "failed"), failure)
-        # Weakest first, so the strongest class wins for a camera with two workers (an old worker of a retry).
+        # Weakest first, so `not-killed` wins for a camera with two workers (an old worker of a retry).
         # A thread cannot be ended by force; one that ended only after its stop flag counts as `terminated`.
         cut = {}
         for camera_worker in terminated:
@@ -381,11 +379,8 @@ class CameraManager:
                         and not status.info_dict().get("failure")):
                     remember(camera_id, "failed", dict(camera_id=camera_id, stage="close", code="process-ended",
                                                        reason=f"the camera process ended with exit code {exitcode}"))
-        strength = ("terminated", "killed", "not-killed")
         for camera_id, kind in cut.items():
-            if strength.index(kind) >= strength.index(self.cut.get(camera_id, "terminated")):
-                self.cut[camera_id] = kind  # one manager closes one group: the attempts of a close merge
-            not_killed = self.cut[camera_id] == "not-killed"
+            not_killed = kind == "not-killed"
             remember(camera_id, "failed", dict(
                 camera_id=camera_id, stage="close", code="not-killed" if not_killed else "camera-close-cut",
                 reason=NOT_KILLED if not_killed else "the close ended the camera process by force"), replace=True)

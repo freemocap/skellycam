@@ -2,7 +2,7 @@
 8.3, 11.3; specs/host-api.md 6a; ADR-GN2W).
 
 The close writes the memory at its end, also after a raise; a cut close and an ended process with no failure get an
-entry; `cut_camera_ids()` names the processes that a close ended by force.
+entry.
 """
 import asyncio
 import logging
@@ -16,7 +16,7 @@ import pytest
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
 from skellycam.core.camera.camera_worker import CameraWorker
-from skellycam.core.camera.capture.failure_codes import blocks
+from skellycam.core.camera.capture.failure_codes import CUT_CODES, blocks
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
@@ -110,9 +110,9 @@ def code_of(cameras, camera_id):
 
 
 def test_t_cap_313_a_cut_close_names_each_class_and_writes_the_memory(quiet):
-    """T-CAP-313: a worker that ends in the first join is not cut; after the terminate, `terminated`; after the kill,
-    `killed`; never, `not-killed`. An unselected worker and an old worker of a retry are named too. Each cut camera has
-    a memory entry that replaces its copied `stalled`, written before the raise."""
+    """T-CAP-313: a worker that ends after the terminate or after the kill is cut (`camera-close-cut`); one that never
+    ends is `not-killed`. An unselected worker and an old worker of a retry are cut too. Each cut camera has a memory
+    entry that replaces its copied `stalled`, written before the raise."""
     ids = ["clean", "term", "kill", "zombie"]
     cameras = manager({camera_id: status() for camera_id in ids},
                       {"clean": Worker("join"), "term": Worker("terminate"), "kill": Worker("kill"),
@@ -129,10 +129,9 @@ def test_t_cap_313_a_cut_close_names_each_class_and_writes_the_memory(quiet):
     with pytest.raises(CamerasNotClosed) as raised:
         cameras.close()
     assert raised.value.failures == {"zombie": ZOMBIE}
-    assert cameras.cut == {"clean": "terminated", "term": "terminated", "kill": "killed", "unticked": "killed",
-                           "zombie": "not-killed"}
-    assert code_of(cameras, "term") == "camera-close-cut", "the cut entry replaces the copied stalled"
-    assert code_of(cameras, "kill") == "camera-close-cut" and code_of(cameras, "unticked") == "camera-close-cut"
+    assert {camera_id: code_of(cameras, camera_id) for camera_id in cameras.closed_failures} == {
+        "clean": "camera-close-cut", "term": "camera-close-cut", "kill": "camera-close-cut",
+        "unticked": "camera-close-cut", "zombie": "not-killed"}, "the cut entry replaces the copied stalled"
     assert code_of(cameras, "zombie") == "not-killed"
     entry = cameras.closed_failures["zombie"]
     assert entry[0] == "failed" and entry[1]["stage"] == "close" and entry[1]["reason"] == ZOMBIE
@@ -152,9 +151,9 @@ def group_manager():
                               worker_registry=Mock(spec=WorkerRegistry))
 
 
-def test_t_cap_314_cut_camera_ids_of_the_last_close_call(quiet):
-    """T-CAP-314, host-api.md 6a: the call with no group clears it; a close that raises still names its cut cameras; a
-    second attempt of the same group keeps the cut of the first; the result is a copy."""
+def test_t_cap_314_a_second_close_attempt_keeps_the_cut_entry_of_the_first(quiet):
+    """T-CAP-314, 11.3: a close that raises writes the cut entries; the process ends before the second attempt of the
+    same group, which cuts nothing; the `not-killed` entry of the first attempt stays."""
     cgm = group_manager()
     cameras = manager({"a": status(), "z": status()}, {"a": Worker("kill"), "z": Worker("never")})
 
@@ -164,19 +163,15 @@ def test_t_cap_314_cut_camera_ids_of_the_last_close_call(quiet):
     cgm.camera_groups["g"] = stand_in_group("g", cameras, close_group)
     with pytest.raises(CamerasNotClosed):
         asyncio.run(cgm.close_all_camera_groups())
-    assert cgm.cut_camera_ids() == {"a": "killed", "z": "not-killed"}
+    assert code_of(cameras, "a") == "camera-close-cut" and code_of(cameras, "z") == "not-killed"
     cameras.camera_workers["z"].worker.alive = False  # it ends at last; the second attempt cuts nothing
     asyncio.run(cgm.close_all_camera_groups())
-    result = cgm.cut_camera_ids()
-    assert result == {"a": "killed", "z": "not-killed"}, "the cut of the first attempt stays"
-    result["a"] = "changed"
-    assert cgm.cut_camera_ids()["a"] == "killed", "a copy"
-    asyncio.run(cgm.close_all_camera_groups())  # no group now
-    assert cgm.cut_camera_ids() == {}
+    assert code_of(cameras, "a") == "camera-close-cut" and code_of(cameras, "z") == "not-killed"
 
 
-def test_t_cap_314_a_cancel_still_shows_the_later_writes_of_the_close_thread(quiet):
-    """T-CAP-314, L4: a cancel of the call while the close thread runs; the thread then cuts a camera."""
+def test_t_cap_314_a_cancel_still_gets_the_later_writes_of_the_close_thread(quiet):
+    """T-CAP-314, 11.3: a cancel of the call while the close thread runs; the thread then cuts a camera and writes its
+    memory entry."""
     cgm = group_manager()
     release = threading.Event()
     cameras = manager({"a": status()}, {"a": Worker("kill", on_join=lambda: release.wait(5))})
@@ -197,14 +192,15 @@ def test_t_cap_314_a_cancel_still_shows_the_later_writes_of_the_close_thread(qui
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+        assert "a" not in cameras.closed_failures
         release.set()
         for _ in range(100):  # the thread ends its close
-            if "a" in cgm.cut_camera_ids():
+            if "a" in cameras.closed_failures:
                 break
             await asyncio.sleep(0.05)
 
     asyncio.run(main())
-    assert cgm.cut_camera_ids() == {"a": "killed"}
+    assert code_of(cameras, "a") == "camera-close-cut"
 
 
 def test_t_cap_315_a_failure_in_the_close_of_a_camera_is_in_the_memory(quiet):
@@ -218,7 +214,6 @@ def test_t_cap_315_a_failure_in_the_close_of_a_camera_is_in_the_memory(quiet):
     cameras = manager({"a": camera}, {"a": Worker("join", on_join=removed)})
     cameras.close()
     assert cameras.closed_failures["a"][0] == "dead" and code_of(cameras, "a") == "device-removed"
-    assert cameras.cut == {}
 
 
 def test_t_cap_316_the_copy_keeps_a_blocking_entry(quiet):
@@ -247,7 +242,7 @@ def test_t_cap_325_a_close_step_that_raises_still_writes_the_memory(quiet, monke
         cameras.close()
     assert raised.value is error
     assert code_of(cameras, "dead") == "stalled"
-    assert code_of(cameras, "live") == "not-killed" and cameras.cut["live"] == "not-killed"
+    assert code_of(cameras, "live") == "not-killed"
 
 
 def test_t_cap_326_an_ended_process_with_no_failure_is_process_ended(quiet):
@@ -275,7 +270,7 @@ def test_t_cap_330_a_thread_that_ends_after_its_flag_is_terminated(quiet):
     thread.start()
     cameras = manager({"a": status()}, {"a": thread})
     cameras.close()
-    assert cameras.cut == {"a": "terminated"} and code_of(cameras, "a") == "camera-close-cut"
+    assert code_of(cameras, "a") == "camera-close-cut"
 
 
 def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_its_join(quiet):
@@ -544,4 +539,4 @@ def test_t_cap_324_the_close_ended_each_process_of_the_manager(monkeypatch):
         assert app.client.delete(CLOSE).status_code == 200
         assert not app.manager.camera_groups
         assert not [worker for worker in workers if worker.is_alive()]
-        assert app.manager.cut_camera_ids() == {}
+        assert not [entry for entry in app.manager.closed_failures.values() if entry[1].get("code") in CUT_CODES]
