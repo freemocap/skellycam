@@ -29,10 +29,12 @@ skipped, loosened or dropped, and no limit, window or bound changes.
    phase 1 can select a `camera_hardware` or `recorder_bench` test, and that only phase 1 has `-n`.
 3. **The marker `alone`.** A new marker, so that the quick set keeps its tests (`pace` or `capture_timing` would
    take them out of the quick set, and change the CI steps). It goes to a test that measures real time with a tight
-   bound, holds a no-trip window, or shares one run (`one_run`) with a `pace` test. 62 test functions (95 cases)
+   bound, holds a no-trip window, or shares one run (`one_run`) with a `pace` test. 67 test functions (92 cases)
    get it. Each has the comment `# Q1584: <reason>`. The review of the lane added T-PRV-06, 07, 08, 11, 12, 20, 21
    and the shutdown endpoint test. A scan for waits with a timeout under 1 s added five no-trip windows: the pubsub
-   order test, T-CAP-200, T-CAP-215, T-CAP-232 and the fake disk self-test.
+   order test, T-CAP-200, T-CAP-215, T-CAP-232 and the fake disk self-test. The second review added D1, the scaled
+   stall test, T-REC-KILL (a benchmark with `SKELLYCAM_BENCH=1`), and from a scan of the slow markers T-CERT-276
+   (close past its limit) and T-CERT-93 B1.
 4. **Shared runs.** Each `one_run` key has a `pace` test. Thus its other tests get `alone`, and each test of a
    shared run is in phase 2, in one process. No `xdist_group` is necessary. `skellycam/tests/test_pace_marker.py`
    checks that the tests of one key are all in phase 2 or all in phase 1. Its docstring gives the forms that it does
@@ -63,10 +65,9 @@ other test process ran. CPU: the mean of `\Processor(_Total)\% Processor Time` e
 | Full run (f9779b338) | 7:33, 3310 passed, CPU 16 % (max 46 %) | 19:14, 197 passed, CPU 11 % | 26:47 | 47:43 |
 | Quick set 3 (55f65512b) | 3:05, 3182 passed, CPU 16 % (max 32 %) | 1:19, 53 passed, 65 skipped, CPU 7 % | 4:24 | 12:51 |
 
-- No test failed or flaked. The quick-set totals spread over 22 s. The full run is one run, before the fix round.
-- `--collect-only -q` on 55f65512b: quick set 3305 (phase 1 3187, phase 2 118), all tests 3578 (phase 1 3295,
-  phase 2 283). Before this change: 3301 and 3574; the four new tests are the phase checks and the link test of
-  this entry. The node IDs of the two phases are the set, with no overlap.
+- No test failed or flaked. The quick-set totals spread over 22 s. The full run is one run, before the review rounds.
+- `--collect-only -q`: quick set 3305 (phase 1 3187, phase 2 118), all tests 3578 (phase 1 3288, phase 2 290).
+  Before: 3301 and 3574 (four new tests of this lane). The node IDs of the two phases are the set, with no overlap.
 - In phase 2 of the full run, the `alone` tests of the certify focus files take about 7 of the 19 min.
 
 ## Alternatives rejected

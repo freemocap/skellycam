@@ -41,6 +41,7 @@ def test_t_cert_93_the_gate_no_hang_reads_each_fail_row():
         assert (no_hang["result"], no_hang["reason"]) == expected, reason
 
 
+@pytest.mark.alone  # Q1584: an arm 2 s after a message must come in a take of 3 s of real time
 @pytest.mark.certify_slow
 def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
     """T-CERT-93, 3.6.1 B1, session child: a camera that stalls after `ready` and before the settings change, one

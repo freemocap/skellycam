@@ -121,6 +121,8 @@ Run the quick set and the full run in two phases, one after the other
 Phase 2 runs the tests with the marker `pace`, `capture_timing`, `capture_local`, `camera_hardware`,
 `recorder_bench` or `alone` in one process. Thus a run with `SKELLYCAM_HARDWARE=1` opens the cameras from one
 process only.
+Set `SKELLYCAM_HARDWARE=1` only for phase 2. A phase-1 worker with it set can end its process at the end of the
+session (`skellycam/tests/capture/conftest.py`).
 Phase 1 runs each other test on 4 workers of `pytest-xdist`.
 Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
 (`one_run`) with a `pace` test.

@@ -413,6 +413,7 @@ def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
     assert_no_new_process(before)
 
 
+@pytest.mark.alone  # Q1584: a close of 2 s inside a join of 3 s of real time
 @pytest.mark.parametrize("where", ["held-write", "step-6"])
 def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, where):
     """T-CERT-276, a close past the N3 limit: the close of the first fake takes 2 s (`close_delay_s`, inside the join

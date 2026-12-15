@@ -72,6 +72,7 @@ def test_d1_a_stopped_disk_gives_disk_stall_at_the_limit(tmp_path, runs, disk):
     assert time.monotonic() - started <= 1.5 * LIMIT_S
 
 
+@pytest.mark.alone  # Q1584: a stall of 1.0 s against a queue of 0.3 s and a limit of 1.0 s of real time
 @pytest.mark.recorder_slow
 def test_d1_the_scaled_10_s_stall_case(tmp_path, runs, children):
     """D1 with T-REC-STALL: the 10 s case scaled by 10 (a stall of 1.0 s, a queue of 0.3 s, a limit of

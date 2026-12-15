@@ -174,7 +174,8 @@ def test_the_two_phases_of_each_run_are_its_whole_set_with_no_overlap() -> None:
         if line.startswith("- Phase 1 "):
             assert " -n 4 " in line, line
         else:
-            assert " -n" not in line, f"phase 2 runs in one process: {line}"
+            for flag in (" -n", "--numprocesses", "--dist", " -d "):
+                assert flag not in line, f"phase 2 runs in one process: {line}"
     quick = Expression.compile(st.QUICK_SET)
     pyproject = tomllib.loads((AGENTS.parent / "pyproject.toml").read_text(encoding="utf-8"))
     names = [m.split(":")[0].strip() for m in pyproject["tool"]["pytest"]["ini_options"]["markers"]]
