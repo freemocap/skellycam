@@ -202,6 +202,7 @@ def _caller_that_dies(factory, folder, pids_path):
             evidence_path=folder / "camera_evidence.json", os_key="11 26H2", abi="lp64")
 
 
+@pytest.mark.certify_slow
 def test_review_3_the_session_child_ends_when_its_caller_dies(tmp_path):
     """2.1: when the caller dies, the session child closes the camera group (the close restores each camera) and
     ends, with its camera processes, within the limit."""
@@ -275,6 +276,7 @@ class JumpingClock:
         return time.monotonic() + self.offset
 
 
+@pytest.mark.certify_slow
 def test_review_9_a_time_out_lets_the_camera_processes_restore(monkeypatch, tmp_path):
     """9.3: at a time-out, the caller ends the main process of the session child only; each camera process sees
     the dead server, closes its source (with the restore) and ends; then the rest of the tree is killed. The time-out

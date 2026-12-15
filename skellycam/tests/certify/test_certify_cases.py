@@ -303,6 +303,7 @@ def _std_caller(out_path: str) -> None:
     Path(out_path).write_text(json.dumps(findings), encoding="utf-8")
 
 
+@pytest.mark.certify_slow
 def test_t_cert_01_18_33_a_caller_with_no_streams_no_comtypes_and_no_socket(tmp_path):
     """T-CERT-01, 18, 33, 2.1, C 2.5: the caller is a spawn child with `sys.stdout` and `sys.stderr` `None` and
     `sys.frozen` true. The plan and quick and full runs with fakes give complete reports; the caller never loads
@@ -500,6 +501,7 @@ class ChildFault(FakeSourceFactory):
         child_run.run_session = faulty
 
 
+@pytest.mark.certify_slow
 @pytest.mark.parametrize("fault", ["exit", "no-exit", "bad-output"])
 def test_t_cert_15_the_session_child_ends_badly(tmp_path, fault):
     """T-CERT-15, C 2.5, 19.2 items 8 and 13: the session child ends with `os._exit(5)`: the running check is

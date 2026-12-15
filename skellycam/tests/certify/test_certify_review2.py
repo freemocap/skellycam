@@ -106,6 +106,7 @@ def test_review2_n2_a_camera_with_a_running_step_at_a_cancel_is_not_reopened(tmp
     assert_no_new_process(before)
 
 
+@pytest.mark.certify_slow
 def test_review2_n3_a_cancel_during_the_close_does_not_kill_the_restore(monkeypatch, tmp_path):
     """8.3, 9.3: a cancel that comes while the session closes its group (each close restores a camera) waits for the
     close: the source is closed one time, no camera is opened again, and no row of phase G comes. N6 (9.5), in the

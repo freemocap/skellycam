@@ -58,7 +58,7 @@ class ExitingFactory:
     ("answer", None, 60.0, "restored"),
     ("no-answer", ExitingFactory(), 60.0, "replug"),
     ("interrupt", None, 60.0, None),
-    ("limit", BlockingFactory(), 20.0, "replug"),
+    pytest.param("limit", BlockingFactory(), 20.0, "replug", marks=pytest.mark.certify_slow),
 ])
 def test_t_cert_305_a_phase_g_child_is_collected(monkeypatch, case, factory, limit_s, state):
     """T-CERT-305: `_recheck` with a real child leaves no ended child behind: after an answer, after an end with no

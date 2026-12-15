@@ -415,6 +415,7 @@ def test_f4_the_close_dict_reaches_the_main_process(monkeypatch):
         assert isinstance(data["t_close_ms"], float), (camera_id, data["t_close_ms"])
 
 
+@pytest.mark.capture_timing
 def test_f10_a_failure_of_the_main_process_sets_fail_code(monkeypatch):
     """F10: a camera process that ends with no final state (`_mark_ended`): the dict that the main process keeps
     and the counter subset of the status get `fail_code` `process-ended`."""

@@ -240,7 +240,7 @@ def test_t_cap_302_the_control_thread_ends_a_hung_process(monkeypatch):
             "hung", "streaming", f"set_controls did not return in {HANG_S:g} s"), failure
 
 
-@pytest.mark.parametrize("state", ["starting", "recording"])
+@pytest.mark.parametrize("state", ["starting", pytest.param("recording", marks=pytest.mark.capture_timing)])
 def test_t_cap_109_a_camera_process_that_ends_without_unwinding(monkeypatch, tmp_path, state):
     """T-CAP-109, sections 6.6 and 8.2 [D10, ADR-PDD3]: the process of one camera ends with `os._exit(3)`, as
     after a native crash: (1) in `starting`, at the open; (2) in `recording`, at frame 300. The camera
@@ -325,6 +325,7 @@ def test_t_cap_110_files_after_a_hang(monkeypatch, tmp_path):
     assert [w["camera_key"] for w in take_warnings(tmp_path, "camera_file_short")] == [key]
 
 
+@pytest.mark.capture_timing
 def test_record_stop_after_a_hang_then_close(monkeypatch, tmp_path):
     """Open work of phase 3, found after the 3a hardware run: after a hang during a recording and a record
     stop, the close of the group gave "Record requested before video_recorder was created" in the other
@@ -348,6 +349,7 @@ def test_record_stop_after_a_hang_then_close(monkeypatch, tmp_path):
         assert not app.group_or_none() or app.group.take is None
 
 
+@pytest.mark.capture_timing
 @pytest.mark.parametrize("end", ["hang", "crash"])
 def test_apply_and_a_new_take_after_a_hard_end_during_a_take(monkeypatch, tmp_path, end):
     """Review fault 1 of the connection (2026-11-20): a camera process that ends hard during a take (a hang,

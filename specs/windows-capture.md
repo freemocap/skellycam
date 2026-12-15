@@ -2423,6 +2423,10 @@ Limits produced by the fake source:
   tests with `OpenCVFakeFactory` (virtual clock). `test_hangs.py` has one `HANG_S = 1.5`. F9 runs the camera loop
   and the watch of the group on the virtual clock (`watch_on_the_clock`). `test_capture_reads.py` compares with
   `np.array_equal` first, and calls `np.testing.assert_array_equal` only on a fault.
+- These real-time tests (camera processes or a real clock) have the marker `capture_timing`, so that the quick set
+  leaves them out (Q1587, [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)): T-CAP-109 `[recording]`, T-CAP-181, T-CAP-184,
+  `test_apply_and_a_new_take_after_a_hard_end_during_a_take` (both cases), `test_record_stop_after_a_hang_then_close`,
+  `test_f10_a_failure_of_the_main_process_sets_fail_code` and `test_no_control_call_after_the_stop_of_the_control_thread`.
 
 Switches of the hardware tests [agent 73]:
 
