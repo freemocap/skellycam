@@ -11,7 +11,6 @@ import { setTakeHandler } from './api';
 import { SAVING_NOTICE_DELAY_MS, noticeWhileWaiting } from './services/server-messages.ts';
 import { showSavingNotice } from './services/server-dialogs';
 import path from 'node:path';
-// import os from 'node:os'; // Uncomment if needed for platform-specific checks
 
 // Export environment configuration
 export const APP_ENVIRONMENT = {

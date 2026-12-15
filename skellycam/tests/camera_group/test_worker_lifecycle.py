@@ -38,10 +38,6 @@ def _worker_that_respects_kill_flag(
         time.sleep(0.01)
 
 
-# ---------------------------------------------------------------------------
-# ManagedThread
-# ---------------------------------------------------------------------------
-
 class TestManagedThread:
     def test_join_of_a_thread_never_started_returns_at_once(self) -> None:
         """Q972 [ADR-F7BK], recorder.md 9.1 item 8: as `ManagedProcess.join` for a process never started."""
@@ -120,10 +116,6 @@ class TestManagedThread:
         assert thread.name == "my-thread-name"
 
 
-# ---------------------------------------------------------------------------
-# ManagedWorker.terminate_gracefully
-# ---------------------------------------------------------------------------
-
 class TestTerminateGracefully:
     def test_already_dead_worker(self) -> None:
         kill_flag = multiprocessing.Value("b", False)
@@ -155,10 +147,6 @@ class TestTerminateGracefully:
         thread.terminate_gracefully(wait_timeout=2.0, sigterm_timeout=1.0)
         assert not thread.is_alive()
 
-
-# ---------------------------------------------------------------------------
-# WorkerRegistry
-# ---------------------------------------------------------------------------
 
 class TestWorkerRegistry:
     def test_create_thread_worker(self) -> None:

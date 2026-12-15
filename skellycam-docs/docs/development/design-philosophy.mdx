@@ -50,7 +50,7 @@ SkellyCam's architecture classifies operations into three categories that drive 
 - **Hard loops** — Correctness-critical operations where the math must be right, but timing is flexible. Timestamp computation, recording finalization, inter-camera statistics. Performance is obviously important for general usability, but we're happy trade speed for accuracy and robustness here.
 - **Soft loops** — Best-effort operations where some squish and slop is acceptable (in the short term). UI rendering, WebSocket streaming, log forwarding are all examples of soft-loops. If the frontend lags, frames are dropped from the stream — but recordings are never affected.
 
-This classification also drives development governance: contributions touching hot/hard loops receive much higher scrutiny than those only touching soft loops. See the [Architecture](/docs/technical/architecture#hot-hard-and-soft-loops) page for the full technical treatment.
+This classification also drives development governance: contributions touching hot/hard loops receive much higher scrutiny than those only touching soft loops. See the [Architecture](../technical/architecture.mdx#hot-hard-and-soft-loops) page for the full technical treatment.
 
 ## Type Safety
 

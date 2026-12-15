@@ -35,7 +35,6 @@ def find_optimal_chunk_size(data_size: int) -> Tuple[int, float]:
     chunk_size = 2 ** 10  # Start with 1 KB
 
     while chunk_size <= data_size:
-        # print(f"Measuring time for to send {data_size/1024/1024} MB with chunk size {chunk_size/1024/1024} MB...")
         elapsed_time = measure_time(chunk_size, data_size)
 
         if elapsed_time == float('inf'):  # Stop if pipe fails

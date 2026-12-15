@@ -12,10 +12,6 @@ def _make_orchestrator(camera_ids: list[str]) -> CameraOrchestrator:
     return CameraOrchestrator.from_statuses(camera_statuses=statuses)
 
 
-# ---------------------------------------------------------------------------
-# CameraStatus
-# ---------------------------------------------------------------------------
-
 class TestCameraStatus:
     def test_default_is_not_ready(self) -> None:
         """A fresh CameraStatus is not ready (not connected)."""
@@ -67,10 +63,6 @@ class TestCameraStatus:
         assert bool(result["connected"]) is True
         assert bool(result["closed"]) is False
 
-
-# ---------------------------------------------------------------------------
-# CameraOrchestrator — Frame Synchronization
-# ---------------------------------------------------------------------------
 
 class TestCameraOrchestratorSync:
     def test_not_ready_until_all_ready(self) -> None:
@@ -128,10 +120,6 @@ class TestCameraOrchestratorSync:
         assert counts["cam1"] == 102
 
 
-# ---------------------------------------------------------------------------
-# CameraOrchestrator — Recording Flags
-# ---------------------------------------------------------------------------
-
 class TestCameraOrchestratorRecording:
     def test_no_recording_by_default(self) -> None:
         orch = _make_orchestrator(["cam0"])
@@ -179,10 +167,6 @@ class TestCameraOrchestratorRecording:
         assert should_record is False
         assert should_finish is True
 
-
-# ---------------------------------------------------------------------------
-# CameraOrchestrator — Pause/Unpause
-# ---------------------------------------------------------------------------
 
 class TestCameraOrchestratorPause:
     @pytest.mark.asyncio

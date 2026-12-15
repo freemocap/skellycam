@@ -50,10 +50,6 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
-# ---------------------------------------------------------------------------
-# Core mocks
-# ---------------------------------------------------------------------------
-
 @pytest.fixture()
 def mock_global_kill_flag():
     """A real multiprocessing.Value used as the global kill flag."""
@@ -110,10 +106,6 @@ def mock_camera_group_manager():
     mgr.capture_timings = MagicMock(return_value={"version": 1, "log_capture_times": False, "summaries": []})
     return mgr
 
-
-# ---------------------------------------------------------------------------
-# FastAPI app + TestClient (lightweight — no lifespan)
-# ---------------------------------------------------------------------------
 
 @pytest.fixture()
 def app(mock_global_kill_flag, mock_worker_registry, mock_camera_group_manager, logging_runtime):

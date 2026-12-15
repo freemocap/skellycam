@@ -36,10 +36,6 @@ NEEDS_NEW_PLAYER = "needs the new player"  # a take of the new format (recorder.
 TIMESTAMP_EXTENSIONS = {".csv"}
 
 
-# ---------------------------------------------------------------------------
-# Response models
-# ---------------------------------------------------------------------------
-
 class VideoInfo(BaseModel):
     video_id: str
     filename: str
@@ -58,10 +54,6 @@ class RecordingListEntry(BaseModel):
     fps: Optional[float] = None
     needs_new_player: bool = False
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def _new_take_manifest(recording_path: Path) -> dict | None:
     """The manifest of a take of the new format, or None for an old recording."""

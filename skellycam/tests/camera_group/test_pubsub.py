@@ -37,12 +37,6 @@ def take_spec(camera_id: str) -> CameraTakeSpec:
     return CameraTakeSpec(camera_id=camera_id, mkv_path=Path(f"{camera_id}.mkv"), csv_path=Path(f"{camera_id}.csv"),
                           header=(), take_start_host_ns=0, num=30, den=1, width=640, height=480, layout=None,
                           queue_size=90, stall_limit_s=10.0)
-
-
-# ---------------------------------------------------------------------------
-# PubSubTopicManager
-# ---------------------------------------------------------------------------
-
 class TestPubSubTopicManager:
     def test_has_all_topic_types(self, manager) -> None:
         for topic_type in TopicTypes:
@@ -63,10 +57,6 @@ class TestPubSubTopicManager:
         manager.close()
         assert len(manager.topics) == 0
 
-
-# ---------------------------------------------------------------------------
-# Publish / Subscribe Integration
-# ---------------------------------------------------------------------------
 
 class TestPubSubPublishSubscribe:
     def test_publish_delivers_to_subscriber(self, manager) -> None:
@@ -118,10 +108,6 @@ class TestPubSubPublishSubscribe:
                 subscriber.get(timeout=0.1)
 
 
-# ---------------------------------------------------------------------------
-# FramerateMessage
-# ---------------------------------------------------------------------------
-
 class TestFramerateMessage:
     def test_framerate_message_roundtrip(self) -> None:
         durations = np.array([33.0, 34.0, 33.5, 32.5, 33.0])
@@ -133,10 +119,6 @@ class TestFramerateMessage:
         assert msg.current_framerate.mean_frames_per_second > 0
         assert msg.current_framerate.framerate_source == "test"
 
-
-# ---------------------------------------------------------------------------
-# RecordingInfoMessage
-# ---------------------------------------------------------------------------
 
 class TestRecordingInfoMessage:
     def test_recording_info_message(self) -> None:

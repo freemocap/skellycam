@@ -17,10 +17,6 @@ import SubactionHeader from "../ui-components/SubactionHeader";
 import NameDropdownSelector from "../ui-components/NameDropdownSelector";
 import { fpsText } from "@/components/playback/fps-text";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 /** Shape returned by GET /skellycam/playback/recordings */
 interface RecordingEntry {
   name: string;
@@ -54,10 +50,6 @@ interface RecordingBrowserProps {
 
 type SortField = "date" | "name" | "size" | "cameras" | "frames" | "duration";
 type SortDirection = "asc" | "desc";
-
-// ---------------------------------------------------------------------------
-// Formatting helpers
-// ---------------------------------------------------------------------------
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
@@ -122,10 +114,6 @@ function formatRelativeTime(date: Date): string {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Sort helpers
-// ---------------------------------------------------------------------------
-
 function getSortValue(rec: RecordingEntry, field: SortField): number | string {
   switch (field) {
     case "date": {
@@ -162,10 +150,6 @@ function compareRecordings(
   return direction === "desc" ? -cmp : cmp;
 }
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const SORT_OPTIONS: { value: SortField; labelKey: string }[] = [
   { value: "date", labelKey: "date" },
   { value: "name", labelKey: "name" },
@@ -174,10 +158,6 @@ const SORT_OPTIONS: { value: SortField; labelKey: string }[] = [
   { value: "frames", labelKey: "frames" },
   { value: "duration", labelKey: "duration" },
 ];
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   onRecordingLoaded,
@@ -214,9 +194,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   const [sortField, setSortField] = useState<SortField>("date");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
 
-  // -----------------------------------------------------------------------
-  // Fetch the list of recordings from the server
-  // -----------------------------------------------------------------------
   const fetchRecordings = useCallback(async () => {
     setIsLoadingList(true);
     setError(null);
@@ -240,9 +217,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     fetchRecordings();
   }, [fetchRecordings]);
 
-  // -----------------------------------------------------------------------
-  // Apply filter + sort
-  // -----------------------------------------------------------------------
   const filteredSorted = useMemo(() => {
     let result = recordings;
 
@@ -256,9 +230,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         return [...result].sort((a, b) => compareRecordings(a, b, sortField, sortDir));
     }, [recordings, filterText, sortField, sortDir]);
 
-  // -----------------------------------------------------------------------
-  // Load a specific recording
-  // -----------------------------------------------------------------------
   // The open of a pick of the player dialog ended: the main process saves the pick when a take opened, and ends it
   // when the open failed (5.10, Q988)
   const reportPlayed = useCallback((folder: string, opened: boolean) => {
@@ -404,9 +375,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     focusFolderButton();
   }, [readRecent]);
 
-  // -----------------------------------------------------------------------
-  // Sort controls
-  // -----------------------------------------------------------------------
   // the drop-down gives the label of the choice; the field is the option with that label
   const handleSortFieldChange = (label: string) => {
     const option = SORT_OPTIONS.find((opt) => t(opt.labelKey) === label);
@@ -417,9 +385,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     setSortDir((d) => (d === "desc" ? "asc" : "desc"));
   };
 
-  // -----------------------------------------------------------------------
-  // Render
-  // -----------------------------------------------------------------------
   return (
     <div className="flex playback-page-content pos-rel has-videos flex flex-col gap-1 h-full overflow-hidden">
       {/* Manual path row */}
@@ -546,10 +511,6 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     </div>
   );
 };
-
-// ---------------------------------------------------------------------------
-// RecordingRow — a single recording in the list
-// ---------------------------------------------------------------------------
 
 interface RecordingRowProps {
   rec: RecordingEntry;

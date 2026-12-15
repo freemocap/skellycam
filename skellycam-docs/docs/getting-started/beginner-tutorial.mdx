@@ -20,7 +20,7 @@ After detection, you'll see a list of available cameras. Select the ones you wan
 
 
 :::info API
-Detect cameras: `POST /skellycam/camera/detect` — Create or update a camera group: `POST /skellycam/camera/group/apply`. See the [API Reference](/docs/technical/api-reference#camera-endpoints) for details.
+Detect cameras: `POST /skellycam/camera/detect` — Create or update a camera group: `POST /skellycam/camera/group/apply`. See the [API Reference](../technical/api-reference.mdx#camera-endpoints) for details.
 :::
 
 ## Configuring Cameras
@@ -44,7 +44,7 @@ The `RECOMMENDED` mode does not simply set a default value. It cycles through mu
 :::
 
 :::info API
-Camera configuration is sent as part of the camera group: `POST /skellycam/camera/group/apply`. See the [API Reference](/docs/technical/api-reference#camera-endpoints) for the full request schema.
+Camera configuration is sent as part of the camera group: `POST /skellycam/camera/group/apply`. See the [API Reference](../technical/api-reference.mdx#camera-endpoints) for the full request schema.
 :::
 
 ## Recording with Audio
@@ -52,7 +52,7 @@ Camera configuration is sent as part of the camera group: `POST /skellycam/camer
 Before starting a recording, you can optionally select a microphone to capture audio alongside video. The UI shows available audio input devices — select one to include audio in your recording.
 
 :::info API
-Detect microphones: `GET /skellycam/camera/microphone/detect`. See the [API Reference](/docs/technical/api-reference#camera-endpoints) for details.
+Detect microphones: `GET /skellycam/camera/microphone/detect`. See the [API Reference](../technical/api-reference.mdx#camera-endpoints) for details.
 :::
 
 Click **Record** to begin. All cameras capture synchronized frames while audio is recorded in parallel. Click **Stop** to finish.

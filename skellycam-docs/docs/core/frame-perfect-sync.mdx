@@ -60,7 +60,7 @@ The capture loop for each camera, on every iteration:
 
 The key insight: no camera ever gets more than **one frame ahead** of any other. This maintains lock-step progression without requiring an explicit centralized barrier.
 
-*This is a simplified view of the capture sequence. For the full architecture diagram including all process boundaries and data flows, see [Architecture](/docs/technical/architecture).*
+*This is a simplified view of the capture sequence. For the full architecture diagram including all process boundaries and data flows, see [Architecture](../technical/architecture.mdx).*
 
 ```mermaid
 sequenceDiagram
@@ -100,4 +100,4 @@ Videos always save completely, even if the frontend is lagging, running at a dif
 
 If you're building on top of SkellyCam — whether for motion capture, multi-view stereo, or any other multi-camera application — you can treat the frame index as a reliable temporal identifier across all cameras. Frame 500 from Camera A and frame 500 from Camera B were captured at approximately the same instant. No post-hoc synchronization is necessary (but its always worth checking! Try turing a light on/off in view of all cameras, load the recording into the 'playback' tab, and check that light shows up on the same frame for all cameras) .
 
-For a deep technical dive into the capture loop internals, see the [Frame Synchronization](/docs/technical/frame-synchronization) reference.
+For a deep technical dive into the capture loop internals, see the [Frame Synchronization](../technical/frame-synchronization.mdx) reference.
