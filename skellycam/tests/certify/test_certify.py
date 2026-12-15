@@ -260,9 +260,112 @@ def test_t_cert_41_the_record_rule_and_a_damaged_file(tmp_path):
     assert data["format"] == 1 and len(data["rows"]) == 3
     assert [r["item"] for r in data["rows"] if r["device"] == "feed:0001"] == ["fail"]
     assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", OS_KEY, ABI)
-    assert not checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", "11 27H2", ABI)
+    # 2.5 [U Q1566]: a new Windows feature version keeps the model checked
+    assert checks.checked(checks.read_rows(path), "feed:0002", "media-foundation", "11 27H2", ABI)
     text = path.read_text(encoding="utf-8")
     assert "camera_id" not in text and "serial" not in text and "\\" not in text
+
+
+def test_t_cert_41_a_model_is_unchecked_again_only_on_a_new_platform():
+    """T-CERT-41, 2.5 [U Q1566, Q1560], ADR-99EA: a row with `platform` counts on each OS key of that platform, and
+    not on another main version, another processor type or a system with no platform key; a row with no `platform`
+    counts by the text of its `os_key` before the first space; the local pass keeps the exact OS key (J83M 6)."""
+    catalog = product(CATALOG)
+    checks = product("skellycam.core.camera.capture.camera_checks")
+    new = catalog.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "full", "pass", "2.0.0", "2026-12-14",
+                             {"opens": "pass"}, {}, platform="windows-11-x86_64")
+    assert new["platform"] == "windows-11-x86_64" and new["os_key"] == "11 25H2"
+    assert "platform" not in catalog.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "quick", "pass",
+                                                "2.0.0", "2026-12-14", None, {})
+    old = [dict(device=device, backend=backend, os_key=os_key, abi=ABI, level="quick", item="pass", skellycam="2.0.0",
+                date="2026-11-21") for device, backend, os_key in (("feed:0002", "v4l2", "7.0"),
+                                                                    ("feed:0003", "avfoundation", "15"),
+                                                                    ("feed:0004", "media-foundation", "11 26H2"),
+                                                                    ("feed:0005", "media-foundation", "2025Server 24H2"))]
+    rows = [new, *old]
+
+    def checked(device, backend, os_key, platform):
+        return checks.checked(rows, device, backend, os_key, ABI, platform=platform)
+
+    assert checked("feed:0001", "media-foundation", "11 26H2", "windows-11-x86_64")  # a feature update
+    assert not checked("feed:0001", "media-foundation", "12 27H2", "windows-12-x86_64")  # a new main version
+    assert not checked("feed:0001", "media-foundation", "11 26H2", "windows-11-arm64")  # a new processor type
+    assert not checked("feed:0001", "media-foundation", "11 26H2", None)  # no platform key on this system
+    assert checked("feed:0002", "v4l2", "7.0", "ubuntu-26.04-x86_64")  # an old row of the same kernel
+    assert not checked("feed:0002", "v4l2", "7.1", "ubuntu-26.04-x86_64")  # an old row has no distribution
+    assert checked("feed:0003", "avfoundation", "15", "macos-15-arm64")
+    assert not checked("feed:0003", "avfoundation", "16", "macos-16-arm64")
+    assert checked("feed:0004", "media-foundation", "11 27H2", "windows-11-arm64")  # no processor type in an old row
+    assert checked("feed:0004", "media-foundation", "11 27H2", None)
+    assert not checked("feed:0004", "media-foundation", "12 27H2", "windows-12-x86_64")
+    assert not checked("feed:0005", "media-foundation", "11 24H2", "windows-11-x86_64")
+    assert checks.local_pass(rows, "feed:0001", "media-foundation", "11 25H2", ABI)
+    assert not checks.local_pass(rows, "feed:0001", "media-foundation", "11 26H2", ABI)
+
+
+@pytest.mark.parametrize("system, values, expected", [
+    ("Windows", dict(version="10.0.26300", machine="AMD64"), "windows-11-x86_64"),
+    ("Windows", dict(version="10.0.22000", machine="ARM64"), "windows-11-arm64"),
+    ("Windows", dict(version="10.0.19045", machine="x64"), "windows-10-x86_64"),
+    ("Windows", dict(version="", machine="AMD64"), None),
+    ("Darwin", dict(mac_ver=("15.2", ("", "", ""), "arm64"), machine="arm64"), "macos-15-arm64"),
+    ("Darwin", dict(mac_ver=("", ("", "", ""), ""), machine="x86_64"), None),
+    ("Linux", dict(os_release={"ID": "ubuntu", "VERSION_ID": "24.04"}, machine="x86_64"), "ubuntu-24.04-x86_64"),
+    ("Linux", dict(os_release={"ID": "Fedora", "VERSION_ID": "41"}, machine="aarch64"), "fedora-41-arm64"),
+    ("Linux", dict(os_release={"ID": "arch"}, machine="x86_64"), "arch-rolling-x86_64"),
+    ("Linux", dict(os_release={"ID": "rhel", "VERSION_ID": "9-beta"}, machine="x86_64"), "rhel-9_beta-x86_64"),
+    ("Linux", dict(os_release={"ID": "ubuntu", "VERSION_ID": "24.04"}, machine="riscv64"), None),
+    ("Linux", dict(os_release=OSError("no /etc/os-release"), machine="x86_64"), None),
+    ("Linux", dict(os_release={"ID": "no space allowed", "VERSION_ID": "1"}, machine="x86_64"), None),
+], ids=["w11", "w11-arm", "w10", "no-build", "macos", "no-macos-version", "ubuntu", "fedora-arm", "rolling", "dash",
+        "riscv", "no-os-release", "bad-id"])
+def test_t_cert_41_the_platform_key(monkeypatch, system, values, expected):
+    """T-CERT-41, 2.5, ADR-99EA: the platform is the OS key of the contract (report-format 3.10): `<id>-<version>-<arch>`;
+    Windows `11` from build 22000; macOS the major version; Linux `ID` and `VERSION_ID` (`-` to `_`, `rolling` with
+    none); `x86_64` or `arm64`, else no key; a part that cannot be read gives no key."""
+    from types import SimpleNamespace
+
+    checks = product("skellycam.core.camera.capture.camera_checks")
+
+    def os_release():
+        if isinstance(values.get("os_release"), Exception):
+            raise values["os_release"]
+        return values.get("os_release", {})
+
+    monkeypatch.setattr(checks, "platform", SimpleNamespace(
+        system=lambda: system, version=lambda: values.get("version", ""), machine=lambda: values["machine"],
+        mac_ver=lambda: values.get("mac_ver", ("", ("", "", ""), "")), freedesktop_os_release=os_release))
+    assert checks.current_platform() == expected
+
+
+def test_t_cert_41_the_platform_of_this_system_and_the_report():
+    """2.5, ADR-99EA item 9: the key of this system has the form of the contract or is null, and the report gives it
+    in `host.os.key`."""
+    import re
+
+    checks = product("skellycam.core.camera.capture.camera_checks")
+    key = checks.current_platform()
+    assert key is None or re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,31}-[a-z0-9][a-z0-9._]{0,31}-(x86_64|arm64)", key), key
+    if sys.platform == "win32":
+        assert key in ("windows-10-x86_64", "windows-11-x86_64", "windows-10-arm64", "windows-11-arm64"), key
+    assert product(RUN)._host()["os"]["key"] == key
+
+
+def test_t_cert_41_the_plan_after_an_update_and_on_a_new_platform(monkeypatch, tmp_path):
+    """T-CERT-41, 2.5 [U Q1566]: after a new OS key of the same platform no model is in
+    `details.unchecked`; on a new platform each model is in it."""
+    catalog = product(CATALOG)
+    checks = product("skellycam.core.camera.capture.camera_checks")
+    options = {k: v for k, v in paths(tmp_path).items() if k != "recording_folder"}
+    monkeypatch.setattr(checks, "current_platform", lambda: "windows-11-x86_64")
+    devices = FakeSourceFactory([good(), good()]).device_infos()
+    catalog.write_record(options["checks_path"], [
+        catalog.record_row(device, catalog.system_backend(), OS_KEY, ABI, "quick", "pass", "2.0.0", "2026-12-14",
+                           None, {}, platform="windows-11-x86_64") for device in ("feed:0000", "feed:0001")])
+    assert product(RUN).plan("quick", devices=devices, **{**options, "os_key": "11 27H2"})["details"]["unchecked"] == []
+    monkeypatch.setattr(checks, "current_platform", lambda: "windows-12-x86_64")
+    unchecked = product(RUN).plan("quick", devices=devices, **{**options, "os_key": "12 27H2"})["details"]["unchecked"]
+    assert [u["device"] for u in unchecked] == ["feed:0000", "feed:0001"]
 
 
 def test_t_cert_30_each_code_is_in_the_reason_codes_file():
@@ -388,6 +491,8 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
     record = json.loads((tmp_path / "camera_checks.json").read_text(encoding="utf-8"))["rows"]
     assert sorted(r["device"] for r in record) == ["feed:0000", "feed:0002"]
     assert all(r["level"] == "quick" and r["os_key"] == OS_KEY and r["abi"] == ABI for r in record)
+    platform = product("skellycam.core.camera.capture.camera_checks").current_platform()  # 2.5, ADR-99EA
+    assert all(r.get("platform") == platform for r in record)
     plan = product(RUN).plan("quick", devices=devices, **{k: v for k, v in paths(tmp_path).items()
                                                          if k != "recording_folder"})
     assert plan["details"]["unchecked"] == []
