@@ -73,6 +73,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [GN2W](entries/GN2W-choices-of-the-memory-of-failed-cameras.md) | The memory of failed cameras: the close copies at its end, cut entries, `blocks`, the clear after the carry, `wedged_camera_ids` (Q1601) | `skellycam.core.camera_group` | proposed |
 | [2RTC](entries/2RTC-the-ring-sweep-skips-a-ring-that-is-being-created.md) | Q1612: the ring sweep skips a ring being created, a torn header, a ring of another user or one unlinked first; T-RING-58 to 60; T-RING-28 `alone` | `skellycam.core.ipc.frame_ring` | proposed |
 | [6M27](entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md) | The gate of an unchecked model, "Not now", `wedged_out` of certify, `hold_hung` and the Detect hold (Q1603, Q1604, Q1614 to Q1617) | `certify` | proposed |
+| [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

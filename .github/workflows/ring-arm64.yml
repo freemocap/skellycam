@@ -62,7 +62,7 @@ jobs:
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
       - name: Run the pace tests of the ring
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'push' }}  # ADR-JV30
         continue-on-error: true
         shell: bash
         env:

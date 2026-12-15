@@ -978,7 +978,8 @@ of 7.2), **Set-up** (the fakes, and the server parts that are real), **Steps**, 
 (the marker or the selection, and the CI job on Windows, Linux and macOS) and **Must not** (in
 addition to 7.3).
 
-The CI jobs: `capture-windows`, `capture-linux` and `capture-macos` of `capture.yml` run
+The CI jobs: the shard `capture` of `test.yml` on Windows and Linux, and `capture-macos` of `capture.yml` by hand
+[ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md), run
 `uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware and not capture_local"`.
 `player-windows`, `player-linux` and `player-macos` of `player.yml` run `npm run test:player:unit`
 and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` runs
@@ -996,7 +997,7 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
   the independent parser.
 - Pass: exit code 0; the tracked file equals the new output, byte for byte; it has each case of 7.2;
   each parsed field equals the input field of its case.
-- Runs: no marker. `capture-windows`, `capture-linux`, `capture-macos`: their selection has
+- Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`: their selection has
   `skellycam/tests/preview`. `test.yml` also runs it: its selection is `skellycam/tests/`. Not in
   `doc-checks.yml`: it syncs no project package, and it runs only `tools/tests` [Q964].
 - Must not: write the tracked file in `--check` mode.
@@ -1014,7 +1015,7 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
   equals the ring payload; one
   `app_state` message arrives; each `framerate_update` has `cameras` with both ids and no
   `backend_framerate` key; `pong` arrives.
-- Runs: no marker. `capture-windows`, `capture-linux`, `capture-macos`.
+- Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`.
 - Must not: replace `PreviewRelay` or `WebsocketServer` with a mock; use the 4a test route.
 
 **T-PRV-27** (ws). Old and bad client texts.
@@ -1049,7 +1050,7 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
   fake source exits), so that the watch thread acts. Wait until the camera status of B changes. Restart B. Run 2 s more.
 - Pass: each `close` of a ring reader runs on the thread of the event loop; A and C get camera
   messages during the whole test; B's camera messages come from the new ring after the restart.
-- Runs: no marker. `capture-windows`, `capture-linux`, `capture-macos`. It can pass before the 4b
+- Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`. It can pass before the 4b
   code (4.3).
 - Must not: patch the watch thread or `_close_ended_ring`; add a lock to the sender; skip on a
   system.
@@ -1062,7 +1063,7 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
   `skellycam/tests/preview/`. Check that each deleted file of 3.1 does not exist, and that
   `WebsocketServer` has no `_send_json` (7.7).
 - Pass: no hit; no deleted file exists; no `_send_json`. The rule is the deletion itself [P5].
-- Runs: no marker. `capture-windows`, `capture-linux`, `capture-macos`.
+- Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`.
 - Must not: search `node_modules`, build output or `.venv`.
 
 **T-PRV-31** (doc). The interface note.
@@ -1072,7 +1073,7 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
 - Steps: read `specs/preview-interface-note.md` and table 3.2 of [`preview.md`](preview.md).
 - Pass: the note exists; it has a heading for each item of section 8; its camera message table
   equals table 3.2 of [4a].
-- Runs: no marker. `capture-windows`, `capture-linux`, `capture-macos`.
+- Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`.
 - Must not: check the prose.
 
 #### UI unit tests
@@ -1608,6 +1609,8 @@ The test writer checks each name and path on `dom/integration` first [S].
   jobs, as `capture.yml` has. `capture.yml` adds `dom/integration` to its branches [S],
   and `specs/preview-4b.md` to its paths. Its path `skellycam/tests/**` and its selection
   `skellycam/tests/preview` cover T-PRV-25 and its tool, so T-PRV-25 runs on the three systems [Q964].
+  Since 2026-12-15 `capture.yml` has no push trigger, and `test.yml` runs these tests on Windows and Linux
+  [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md).
 - Later, `player.yml` adds the product paths `skellycam/__init__.py`, `skellycam/api/**`, `skellycam/core/**`,
   `skellycam/utilities/**`, `pyproject.toml` and `uv.lock` to its push and pull request triggers
   ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).

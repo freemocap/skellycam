@@ -3,8 +3,8 @@ should mean a real fault").
 
 A test whose result depends on the pace of the machine or on a wall-clock limit has the marker `pace`. On a real
 machine it runs strict. Each workflow runs it in a step of its own with `continue-on-error: true` and
-`SKELLYCAM_PACE_MARGIN: "3"`, and leaves it out of its blocking step with `not pace`. This test checks the
-registration, the marked tests and each workflow of `.github/workflows/`.
+`SKELLYCAM_PACE_MARGIN: "3"`, and leaves it out of its blocking step with `not pace`. No push runs it
+(ADR-JV30). This test checks the registration, the marked tests and each workflow of `.github/workflows/`.
 """
 
 import ast
@@ -152,7 +152,8 @@ def pytest_steps(job):
     """(step, paths, marker expression) of each step of `job` that runs pytest on `skellycam/tests`."""
     found = []
     for step in job.get("steps", []):
-        run = step.get("run") or ""
+        # tools/tests/test_workflows.py checks that the shards of test.yml hold each test file one time
+        run = (step.get("run") or "").replace("${{ env.SHARD_PATHS }}", "skellycam/tests/")
         if "pytest" not in run or "skellycam/tests" not in run:
             continue
         words = shlex.split(run.replace("\n", " "))
@@ -164,6 +165,13 @@ def pytest_steps(job):
 
 def is_pace_step(step, expression):
     return re.search(r"(?<!not )\bpace\b", expression) is not None and "not pace" not in expression
+
+
+# No pace step runs on a push (ADR-JV30). The workflows with no entry have no push trigger.
+PACE_IF = {
+    "test.yml": "${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' }}",
+    "ring-arm64.yml": "${{ !cancelled() && github.event_name != 'push' }}",
+}
 
 
 @pytest.mark.parametrize("workflow", sorted(p.name for p in (REPO / ".github" / "workflows").glob("*.yml")))
@@ -180,7 +188,7 @@ def test_each_workflow_runs_the_pace_tests_in_a_step_that_does_not_fail_the_run(
         for step, _, _ in pace:
             assert step.get("continue-on-error") is True, f"{workflow} {job_name}: {step.get('name')}"
             assert (step.get("env") or {}).get("SKELLYCAM_PACE_MARGIN") == "3", f"{workflow} {job_name}"
-            assert step.get("if") == "${{ !cancelled() }}", f"{workflow} {job_name}: {step.get('name')}"
+            assert step.get("if") == PACE_IF.get(workflow, "${{ !cancelled() }}"), f"{workflow} {job_name}: {step.get('name')}"
 
 
 # The workers of phase 1 (ADR-766Q): 4 on Linux and Windows, one for each CPU on macOS (Q1613). A matrix job picks

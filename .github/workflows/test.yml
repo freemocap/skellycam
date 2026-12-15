@@ -5,6 +5,8 @@ name: Tests
 # push, the macOS job runs only by hand, as in capture.yml (ADR-N14T) [ADR-QF7V].
 # A pull request into dom/native-jpeg runs the quick tier: the quick set of AGENTS.md section 3 on Windows and
 # Linux, no pace tests. The job "Tests gate" is the one check that a branch rule requires [ADR-FM2D].
+# The full tier splits the tests into shards, one job for each shard and system: an `alone` test needs a machine with
+# no other test, and each job has its own machine. No push runs the pace tests [ADR-JV30].
 on:
   pull_request:
     branches: [main, development, dom/native-jpeg]
@@ -24,9 +26,16 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # unix-capture.md 4.11 [ADR-HQE5]: a skipped connection test fails the run (a module skip hid them on Linux).
+  SKELLYCAM_NO_SKIP: skellycam/tests/take_recorder/test_connection.py
+  # T-REC-37 exports the conformance tests of this commit (specs/recorder.md section 12.3).
+  SKELLYSPECS_DIR: ${{ github.workspace }}/.skellyspecs
+  SKELLYSPECS_COMMIT: cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd
+
 jobs:
   backend-tests:
-    name: Backend Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    name: Backend Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -34,9 +43,31 @@ jobs:
       matrix:
         os: ${{ fromJSON((github.event_name == 'push' || github.base_ref == 'dom/native-jpeg') && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
         python-version: ["3.13.18"]
+        shard: ${{ fromJSON(github.base_ref == 'dom/native-jpeg' && '["all"]' || '["certify-focus", "certify", "capture", "rest"]') }}
+    env:
+      # The shard `rest` takes each file that no other shard names, so a new test folder always runs. The quick tier
+      # (shard `all`) does not use these paths. tools/tests/test_workflows.py checks that no file is in two shards.
+      SHARD_PATHS: >-
+        ${{ fromJSON('{
+        "certify-focus": "skellycam/tests/certify/test_certify_focus_stops.py skellycam/tests/certify/test_certify_focus_faults.py",
+        "certify": "skellycam/tests/certify --ignore=skellycam/tests/certify/test_certify_focus_stops.py --ignore=skellycam/tests/certify/test_certify_focus_faults.py",
+        "capture": "skellycam/tests/capture skellycam/tests/preview",
+        "rest": "skellycam/tests/ --ignore=skellycam/tests/certify --ignore=skellycam/tests/capture --ignore=skellycam/tests/preview"
+        }')[matrix.shard] }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
+      - name: Check out skellyspecs for T-REC-37
+        if: matrix.shard == 'rest'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -60,16 +91,32 @@ jobs:
       - name: Run linter (ruff)
         run: uv run ruff check skellycam/
 
+      # Q922 [ADR-D2YZ, ADR-C47T]: T-REC-36 waited on the C: disk of the runner. The temp folder goes to the D:
+      # drive when the runner has one; else it stays the default.
+      - name: Put the temp folder on the D drive
+        if: runner.os == 'Windows' && matrix.shard == 'rest'
+        shell: pwsh
+        run: |
+          try {
+            if (-not (Test-Path 'D:\')) { throw 'the runner has no D: drive' }
+            $temp = (New-Item -ItemType Directory -Force -Path 'D:\tmp').FullName
+            "TEMP=$temp" >> $env:GITHUB_ENV
+            "TMP=$temp" >> $env:GITHUB_ENV
+            "The temp folder is $temp"
+          } catch {
+            "The temp folder stays $env:TEMP ($_)"
+          }
+
       # The tests with the marker capture_local need the Windows development machine (windows-capture.md 15). The tests with the
-      # marker sample_data (the 1108-frame sample recording) run only in the full local run before a push (ADR-J0T5).
+      # marker sample_data (the 1108-frame sample recording) run only locally, before a pull request into upstream (ADR-J0T5, ADR-JV30).
       # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers (on macOS one for each CPU), then the tests with a phase-2 marker in one process, also when phase 1 fails.
       - name: Run tests (phase 1)
         if: github.base_ref != 'dom/native-jpeg'
-        run: uv run pytest skellycam/tests/ -n ${{ matrix.os == 'macos-15' && 'auto' || '4' }} --dist loadgroup -m "not pace and not capture_local and not sample_data and not capture_timing and not camera_hardware and not recorder_bench and not alone" -v --tb=short
+        run: uv run pytest ${{ env.SHARD_PATHS }} -n ${{ matrix.os == 'macos-15' && 'auto' || '4' }} --dist loadgroup -m "not pace and not capture_local and not sample_data and not capture_timing and not camera_hardware and not recorder_bench and not alone" -v --tb=short
 
       - name: Run tests (phase 2)
         if: ${{ !cancelled() && github.base_ref != 'dom/native-jpeg' }}
-        run: uv run pytest skellycam/tests/ -m "not pace and not capture_local and not sample_data and (capture_timing or camera_hardware or recorder_bench or alone)" -v --tb=short
+        run: uv run pytest ${{ env.SHARD_PATHS }} -m "not pace and not capture_local and not sample_data and (capture_timing or camera_hardware or recorder_bench or alone)" -v --tb=short
 
       - name: Run the quick tests (phase 1)
         if: github.base_ref == 'dom/native-jpeg'
@@ -81,17 +128,16 @@ jobs:
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
+      # Not on a push: the development machine runs these tests with the strict bounds [ADR-JV30].
       - name: Run the pace tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' }}
         continue-on-error: true
         shell: bash
         env:
           SKELLYCAM_PACE_MARGIN: "3"
-        # A shell guard, not a step condition: test_pace_marker.py requires `if: ${{ !cancelled() }}` on each pace step.
         run: |
-          if [ "$GITHUB_BASE_REF" = "dom/native-jpeg" ]; then echo "The quick tier leaves out the pace tests [ADR-FM2D]."; exit 0; fi
           status=0
-          uv run pytest skellycam/tests/ -m "pace and not capture_local" -rfE > pace.log 2>&1 || status=$?
+          uv run pytest ${{ env.SHARD_PATHS }} -m "pace and not capture_local" -rfE > pace.log 2>&1 || status=$?
           cat pace.log
           if [ "$status" -eq 5 ]; then status=0; fi
           { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -3,9 +3,13 @@
 - One uv version (Q854): each `astral-sh/setup-uv` step of each workflow pins the uv version of
   `doc-checks.yml`. That file is kit text ("The same uv in each repo"), so it is the one source. The
   specs and the Active entries of the decision log name no other uv version.
-- The push runs (Q915 item 4; ADR-PA3A for `test.yml`): `test.yml`, `capture.yml`, `recorder.yml`,
-  `player.yml` and `ring-arm64.yml` run on each push to the product branch `dom/native-jpeg`. No workflow
-  names the retired name `dom/integration` (ADR-V7TV: Q1097, Q1134).
+- The push runs (Q915 item 4; ADR-PA3A for `test.yml`): `test.yml`, `player.yml` and `ring-arm64.yml` run on each
+  push to the product branch `dom/native-jpeg`. `capture.yml` and `recorder.yml` run only by hand and have only a
+  macOS job: `test.yml` runs their tests on Windows and Linux (ADR-JV30). No workflow names the retired name
+  `dom/integration` (ADR-V7TV: Q1097, Q1134).
+- The shards (ADR-JV30): the full tier of `test.yml` splits `skellycam/tests/` into the shards of `SHARD_PATHS`, one
+  job for each shard and system. Each test file is in exactly one shard. The last shard takes each file that no other
+  shard names, so a new folder runs. The quick tier has one job for each system.
 - macOS by hand on the product branch (ADR-N14T, ADR-C47T, ADR-QF7V): on a push, `capture-macos` and
   `recorder-macos` do not run; `player-macos` does not run on a push to `dom/native-jpeg` but runs on a pull
   request into `main` or `development`; `test.yml` runs on Windows and Linux on a push and also on macOS on a pull
@@ -71,12 +75,19 @@ def test_the_specs_and_the_active_entries_name_only_that_uv() -> None:
     assert not named
 
 
-@pytest.mark.parametrize("workflow", ["test.yml", "frontend-typecheck.yml", "capture.yml", "recorder.yml", "player.yml", "ring-arm64.yml"])
+@pytest.mark.parametrize("workflow", ["test.yml", "frontend-typecheck.yml", "player.yml", "ring-arm64.yml"])
 def test_the_workflow_runs_on_each_push_to_dom_native_jpeg(workflow: str) -> None:
     text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
     branches = re.search(r"^  push:\n    branches: \[([^\]]*)\]", text, re.MULTILINE)
     assert branches, f"{workflow}: no push branches"
     assert "dom/native-jpeg" in [b.strip() for b in branches.group(1).split(",")]
+
+
+@pytest.mark.parametrize(("workflow", "job"), [("capture.yml", "capture-macos"), ("recorder.yml", "recorder-macos")])
+def test_the_capture_and_recorder_workflows_run_only_macos_and_only_by_hand(workflow: str, job: str) -> None:
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    assert "\non:\n  workflow_dispatch:\n\n" in text
+    assert re.findall(r"^  ([\w-]+):\n", text.split("\njobs:\n", 1)[1], re.MULTILINE) == [job]
 
 
 @pytest.mark.parametrize("workflow", sorted(p.name for p in WORKFLOWS.glob("*.yml")))
@@ -96,11 +107,7 @@ BY_HAND = "github.event_name == 'workflow_dispatch'"
 @pytest.mark.parametrize(
     ("workflow", "job", "condition"),
     [
-        ("capture.yml", "capture-windows", None),
-        ("capture.yml", "capture-linux", None),
         ("capture.yml", "capture-macos", BY_HAND),
-        ("recorder.yml", "recorder-windows", None),
-        ("recorder.yml", "recorder-linux", None),
         ("recorder.yml", "recorder-macos", BY_HAND),
         ("player.yml", "player-windows", None),
         ("player.yml", "player-linux", None),
@@ -158,23 +165,51 @@ FULL_PHASES = ["not pace and not capture_local and not sample_data and not captu
                " or alone)"]
 # Phase 1 workers: 4 on Linux and Windows, one for each CPU on macOS (Q1613).
 WORKERS = "-n ${{ matrix.os == 'macos-15' && 'auto' || '4' }}"
+WHOLE, SHARD = "skellycam/tests/", "${{ env.SHARD_PATHS }}"  # the paths of the quick steps and of the full steps
+PATHS = r"pytest (skellycam/tests/|\$\{\{ env\.SHARD_PATHS \}\}) "
+
+
+def check_shards(text: str) -> None:
+    """Each test file is in exactly one shard of the full tier, and the quick tier has the one job `all`."""
+    quick, full = re.search(r"^        shard: \$\{\{ fromJSON\(github\.base_ref == 'dom/native-jpeg' && '(.+?)' \|\| '(.+?)'\) \}\}$",
+                            text, re.MULTILINE).groups()
+    shards = json.loads(re.search(r"SHARD_PATHS: >-\s+\$\{\{ fromJSON\('(.+?)'\)\[matrix\.shard\] \}\}", text, re.DOTALL).group(1))
+    assert json.loads(quick) == ["all"]
+    assert json.loads(full) == list(shards)
+
+    def holds(path: str, file: str) -> bool:
+        return file == path or file.startswith(path.rstrip("/") + "/")
+
+    for test in (REPO / "skellycam" / "tests").rglob("test_*.py"):
+        file = test.relative_to(REPO).as_posix()
+        found = []
+        for name, words in shards.items():
+            ignored = [w.removeprefix("--ignore=") for w in words.split() if w.startswith("--ignore=")]
+            named = [w for w in words.split() if not w.startswith("--")]
+            if any(holds(p, file) for p in named) and not any(holds(p, file) for p in ignored):
+                found.append(name)
+        assert len(found) == 1, f"{file}: shards {found}"
+        if file.startswith("skellycam/tests/take_recorder/"):  # the shard with the checkout of T-REC-37 and the D: temp folder
+            assert set(re.findall(r"matrix\.shard == '([^']+)'", text)) == set(found), file
+    assert text.count(f"pytest {WHOLE}") == 2, "only the two quick steps name the whole folder"
+    assert list(shards.values())[-1].split()[0] == WHOLE, "the last shard takes each file that no other shard names"
 
 
 def check_quick_tier(text: str) -> None:
     """The blocking pytest steps of `test.yml`: the full run and the quick set, each in two phases, with opposite
     conditions. Phase 2 adds `!cancelled()` to the condition of its phase 1 and has no worker option."""
     steps = [step for step in text.split("\n      - ")[1:]
-             if re.search(r'pytest skellycam/tests/ (-n .+? --dist loadgroup )?-m "not pace', step)]
-    found: dict[str, list[tuple[str, str, str | None]]] = {}
+             if re.search(PATHS + r'(-n .+? --dist loadgroup )?-m "not pace', step)]
+    found: dict[str, list[tuple[str, str, str, str | None]]] = {}
     for step in steps:
         condition = re.search(r"^        if: (.*)$", step, re.MULTILINE).group(1)
         found.setdefault(condition.removeprefix("${{ !cancelled() && ").removesuffix(" }}"), []).append(
-            (condition, re.search(r'-m "([^"]+)"', step).group(1),
-             re.search(r"pytest skellycam/tests/ (?:(-n .+?) --dist loadgroup )?-m", step).group(1)))
+            (condition, re.search(PATHS, step).group(1), re.search(r'-m "([^"]+)"', step).group(1),
+             re.search(PATHS + r"(?:(-n .+?) --dist loadgroup )?-m", step).group(2)))
     assert set(found) == {QUICK_IF, FULL_IF}
-    for tier, expressions in ((QUICK_IF, quick_phases()), (FULL_IF, FULL_PHASES)):
-        assert found[tier] == [(tier, expressions[0], WORKERS),
-                               (f"${{{{ !cancelled() && {tier} }}}}", expressions[1], None)], tier
+    for tier, paths, expressions in ((QUICK_IF, WHOLE, quick_phases()), (FULL_IF, SHARD, FULL_PHASES)):
+        assert found[tier] == [(tier, paths, expressions[0], WORKERS),
+                               (f"${{{{ !cancelled() && {tier} }}}}", paths, expressions[1], None)], tier
 
 
 @pytest.mark.parametrize("workflow", ["test.yml", "player.yml"])
@@ -184,6 +219,10 @@ def test_the_gate_runs_always_needs_each_other_job_and_fails_on_a_bad_result(wor
 
 def test_a_pull_request_into_the_product_branch_runs_the_quick_set_of_agents_md() -> None:
     check_quick_tier((WORKFLOWS / "test.yml").read_text(encoding="utf-8"))
+
+
+def test_each_test_file_is_in_one_shard() -> None:
+    check_shards((WORKFLOWS / "test.yml").read_text(encoding="utf-8"))
 
 
 # Each broken copy of test.yml must fail its check, so that a broken gate or quick tier cannot pass.
@@ -196,7 +235,13 @@ BROKEN = [
     (check_gate, "needs: [backend-tests]", "needs: []"),
     (check_quick_tier, "not real_data and (camera_hardware", "(camera_hardware"),
     (check_quick_tier, "not sample_data and not capture_timing and not camera_hardware", "not sample_data and not capture_timing"),
-    (check_quick_tier, "pytest skellycam/tests/ -m \"not pace and not capture_local", "pytest skellycam/tests/ -n 4 --dist loadgroup -m \"not pace and not capture_local"),
+    (check_quick_tier, f"pytest {SHARD} -m \"not pace and not capture_local", f"pytest {SHARD} -n 4 --dist loadgroup -m \"not pace and not capture_local"),
+    (check_quick_tier, f"pytest {SHARD} -m \"not pace and not capture_local", "pytest skellycam/tests/ -m \"not pace and not capture_local"),
+    (check_shards, "skellycam/tests/capture skellycam/tests/preview", "skellycam/tests/capture"),
+    (check_shards, " --ignore=skellycam/tests/preview", ""),
+    (check_shards, "if: matrix.shard == 'rest'\n", "if: matrix.shard == 'capture'\n"),
+    (check_shards, f'pytest {SHARD} -m "pace', 'pytest skellycam/tests/ -m "pace'),
+    (check_shards, '"certify", "capture", "rest"]', '"certify", "rest"]'),
     (check_quick_tier, f"if: ${{{{ !cancelled() && {QUICK_IF} }}}}", f"if: {QUICK_IF}"),
     (check_quick_tier, f"if: {FULL_IF}", f"if: {QUICK_IF}"),
     (check_quick_tier, f"if: {QUICK_IF}", "if: always()"),

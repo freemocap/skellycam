@@ -684,10 +684,9 @@ reason to skip. The rings use `multiprocessing.shared_memory` on each system [ri
 
 ### 9.4 CI [P7] [agent 24]
 
-- The three jobs of `.github/workflows/capture.yml` (`capture-windows`, `capture-linux`,
-  `capture-macos`) add `skellycam/tests/preview` to their test selection.
-- The trigger paths add `specs/preview.md`. `skellycam/api/**` and `skellycam/tests/**` are already
-  in them.
+- The shard `capture` of `.github/workflows/test.yml` (Windows and Linux) and the job `capture-macos` of
+  `.github/workflows/capture.yml` (by hand) have `skellycam/tests/preview` in their test selection
+  [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md).
 - This change is a CI change. It goes in its own PR ([AGENTS.md](../AGENTS.md#6-git-rules)).
 
 ## 10. What 4b must do

@@ -1,6 +1,6 @@
 """The margin of the tests with the marker `pace` (specs/windows-capture.md 16.1; Q619 of the user, 2026-11-23).
 
-A workflow runs the `pace` tests in a step of its own with `SKELLYCAM_PACE_MARGIN` (3 on the hosted runners). A
+A workflow runs the `pace` tests in a step of its own with `SKELLYCAM_PACE_MARGIN` (3 on the hosted runners), but not on a push (ADR-JV30). A
 test multiplies the tolerance of each bound by `margin()`: the part of the bound past its nominal value. The nominal
 value does not move. On a real machine the setting is not there, and the margin is 1 (strict).
 

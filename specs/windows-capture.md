@@ -2274,17 +2274,12 @@ and each set forces auto exposure.
 - A new workflow `.github/workflows/capture.yml` [agent 39], made on the pattern of
   `.github/workflows/ring-arm64.yml`: the same pinned actions (by full SHA), uv `0.13.7`, Python
   `3.13.18`, `permissions: contents: read`, a concurrency group.
-- Trigger: each push to `dom/native-jpeg` that changes `skellycam/core/camera/**`,
-  `skellycam/core/camera_group/**`, `skellycam/core/device_detection/**`,
-  `skellycam/core/recorders/**`, `skellycam/core/timestamps/**`, `skellycam/core/ipc/frame_ring/**`,
-  `skellycam/api/**`, `skellycam/tests/**`, `specs/windows-capture.md`, `specs/frame-ring.md`,
-  `pyproject.toml`, `uv.lock` or `.github/workflows/capture.yml`; and by hand [D47] [agent 39].
-- The three jobs run the same selection: `uv run pytest skellycam/tests/capture -m "not camera_hardware
+- Trigger: only by hand. The workflow has one job, `capture-macos`. `test.yml` runs the same tests on Windows and
+  Linux, in its shard `capture` [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md).
+- The selection is `uv run pytest skellycam/tests/capture skellycam/tests/preview -m "not camera_hardware
   and not capture_local"`. It holds the fake-source tests and the OpenCV-source tests [D47, U20].
-- Job `capture-windows` on the runner label `windows-2025` [agent 39]. It also loads the Media
-  Foundation module (T-CAP-46). The Windows-only tests of 16.1 run only in this job [U18].
-- Job `capture-linux` on the runner label `ubuntu-24.04` [agent 39]: install PortAudio as the arm64
-  job does, then run the selection [D47].
+- The Windows job of the shard `capture` of `test.yml` also loads the Media Foundation module (T-CAP-46). The
+  Windows-only tests of 16.1 run only in the Windows jobs of `test.yml` [U18].
 - Job `capture-macos` on the runner label `macos-15` (Apple Silicon) [U20] [agent 74]:
   `opencv-contrib-python` 5.1.0.95 has macOS wheels for macOS 15 and later only. The `sounddevice`
   wheel for macOS holds PortAudio, so the job has no install step for it. The job also runs the
@@ -2301,15 +2296,20 @@ and each set forces auto exposure.
   ([ADR-PA3A](../decisions/entries/PA3A-decision-of-the-user-on-the-test-workflow-on-dom-integration.md)). A push
   that changes only files under `decisions/`, `specs/`, `skellycam-docs/` or `skellycam-ui/` does not run it
   (`paths-ignore`). It also runs by hand. On a push, its test job runs on `ubuntu-24.04` and `windows-2025`; a pull
-  request and a run by hand add `macos-15`. The Linux job installs `libportaudio2=19.6.0-1.2build3`. Both pytest
-  steps leave out the marker `capture_local`. The main pytest step also leaves out the marker `sample_data`. The
-  full local run before a push runs these tests
-  ([ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md)). The job has
+  request and a run by hand add `macos-15`. The Linux job installs `libportaudio2=19.6.0-1.2build3`. All pytest
+  steps leave out the marker `capture_local`. The main pytest steps also leave out the marker `sample_data`
+  ([ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md)). The local set of
+  `AGENTS.md` section 3 runs these tests [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). The job has
   `fail-fast: false` and a time limit of 60 minutes
   ([ADR-QF7V](../decisions/entries/QF7V-choices-of-the-test-workflow-on-dom-integration.md)).
+- The shards [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md): the full tier of `test.yml` has one job for each shard and system. The shards are
+  `certify-focus` (the two files of the focus step), `certify`, `capture` (with `skellycam/tests/preview`) and
+  `rest`. The shard `rest` takes each test file that no other shard names. Each test file is in exactly one shard
+  (`tools/tests/test_workflows.py`). The pace step runs on a pull request into `main` or `development` and by hand.
+  It does not run on a push. The shard `rest` checks out skellyspecs for T-REC-37.
 - The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
   `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
-  and its pace step runs no test. A pull request into `main` or `development` runs the full selection as above. The
+  and its pace step does not run. A pull request into `main` or `development` runs the full selection as above. The
   last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails when that job failed or was
   cancelled. A branch rule requires this one check, not the names of the matrix jobs.
 - The workflow `.github/workflows/frontend-typecheck.yml` runs the typecheck of the UI and of its test code. It
@@ -2343,11 +2343,11 @@ and each set forces auto exposure.
 - **pace**: a test whose result depends on the pace of the machine or on a wall-clock limit. It has
   the marker `pace` (a decision of the user of 2026-11-23, Q619: "A red workflow should mean a real
   fault") [ADR-81RE](../decisions/entries/81RE-decisions-of-the-user-on-the-restore-file-the-take-rate-and-pace-tests.md).
-  On a real machine it runs strict, in the normal run. Each workflow of `.github/workflows/` runs the
+  On a real machine it runs strict, in the local set of `AGENTS.md` section 3 [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). Each workflow of `.github/workflows/` runs the
   tests of its paths with `-m "not pace"` in its blocking step. The tests with the markers `ring_slow` and
   `capture_timing` stay in that blocking step on the hosted runners (Q884) [ADR-N2VE](../decisions/entries/N2VE-decisions-of-the-user-on-the-ci-triage-and-the-stall-watch-code.md). Then it runs `-m pace` in a step of its
   own with `continue-on-error: true` and `SKELLYCAM_PACE_MARGIN: "3"`: a failure there shows as a
-  failed step, and the workflow stays green. `skellycam/tests/pace.py` gives the margin (`margin()`,
+  failed step, and the workflow stays green. No push runs that step [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). `skellycam/tests/pace.py` gives the margin (`margin()`,
   1 when the setting is not there). In a `pace` test, the tolerance of each bound (the part of the bound
   past its nominal value, for example 0.5 s of a bound of 5.5 s for a limit of 5 s) is the strict
   tolerance times the margin. The nominal value does not move: a limit of 5 s that ends at 4 s still
