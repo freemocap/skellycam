@@ -38,7 +38,7 @@ app_module.get_default_skellycam_base_folder_path = lambda: base_folder
 default_paths.get_default_skellycam_base_folder_path = lambda: base_folder
 default_paths.get_log_file_path = lambda: log_file
 
-FACTORY = FakeSourceFactory([FakeScript(), FakeScript()])
+FACTORY = FakeSourceFactory([FakeScript(), FakeScript()], warm_up_frames=20)
 camera_router.detect_available_cameras = lambda *args, **kwargs: FACTORY.device_infos()
 manager_module.detect_available_cameras = lambda *args, **kwargs: FACTORY.device_infos()
 _get_manager = manager_module.get_or_create_camera_group_manager

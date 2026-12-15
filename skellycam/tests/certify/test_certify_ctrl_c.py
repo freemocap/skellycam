@@ -924,7 +924,7 @@ def test_t_cert_261_a_cancel_sends_no_signal_to_a_child(monkeypatch, tmp_path):
     terminated = []
     monkeypatch.setattr(multiprocessing.process.BaseProcess, "terminate", lambda self: terminated.append(self.name))
     cancel = threading.Event()
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
 
     def progress(message):
         if (message.get("step") or {}).get("name") == "group:take:finished":

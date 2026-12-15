@@ -118,7 +118,8 @@ class Watch:
 
 
 def full_run(monkeypatch, tmp_path, scripts, devices=None, workers="thread", prepare=None):
-    with capture_app(monkeypatch, scripts, workers=workers) as app:
+    with capture_app(monkeypatch, scripts, workers=workers,
+                     warm_up_frames=20 if workers == "process" else None) as app:
         found = devices(app.factory.device_infos()) if devices else app.factory.device_infos()
         out = SimpleNamespace(labels=labels(found), ids=app.factory.camera_ids, app=app,
                               watch=Watch(monkeypatch, app.manager))

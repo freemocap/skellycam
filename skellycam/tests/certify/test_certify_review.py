@@ -93,7 +93,7 @@ def test_review_4_two_models_with_one_name_write_their_own_rows(monkeypatch, tmp
 def test_review_1_a_hang_after_the_open_gives_camera_wedged(monkeypatch, tmp_path):
     """2.3, 8.3: a camera that hangs at the live change: the running check `fail` `hung`, the later checks
     `not-run` `prior-failure`, `gate:no-hang` `fail`, the cleanup row and the notice `camera-wedged`."""
-    with capture_app(monkeypatch, [good(hang_at="set_controls"), good()], workers="process") as app:
+    with capture_app(monkeypatch, [good(hang_at="set_controls"), good()], workers="process", warm_up_frames=20) as app:
         hung, fine = labels(app.factory.device_infos())
         log = app.factory.logs[app.factory.camera_ids[0]]
 
@@ -206,7 +206,7 @@ def _caller_that_dies(factory, folder, pids_path):
 def test_review_3_the_session_child_ends_when_its_caller_dies(tmp_path):
     """2.1: when the caller dies, the session child closes the camera group (the close restores each camera) and
     ends, with its camera processes, within the limit."""
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
     pids_path = tmp_path / "pids.json"
     caller = multiprocessing.get_context("spawn").Process(target=_caller_that_dies,
                                                           args=(factory, str(tmp_path), str(pids_path)))
@@ -284,7 +284,7 @@ def test_review_9_a_time_out_lets_the_camera_processes_restore(monkeypatch, tmp_
     jumps past the session limit, so the limit ends while a step of the open camera runs."""
     run, clock, limit_s = product(RUN), JumpingClock(), 600.0
     monkeypatch.setattr(run, "time", clock)
-    factory = FakeSourceFactory([good()])
+    factory = FakeSourceFactory([good()], warm_up_frames=20)
     (label,) = labels(factory.device_infos())
 
     def progress(message):

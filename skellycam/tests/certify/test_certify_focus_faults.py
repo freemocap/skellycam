@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.capture.fake_source import FakeSource
+from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSource
 from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import CATALOG, by_name, good, labels, run_with
 
@@ -126,13 +126,18 @@ class Spy:
         return [(t, asked[camera_id]) for t, asked in self.requests if camera_id in asked]
 
 
-def focus_run(monkeypatch, tmp_path, first, second=True, workers="thread", prepare=None):
+def focus_run(monkeypatch, tmp_path, first, second=True, workers="thread", prepare=None, warm_up_frames=20):
     """A full run: `first(set_log)` gives the script of the first camera, which gets the write; with `second`, a
     second model with focus auto on too. `prepare(app, out)` runs before the run. Gives `out` with `report`,
-    `checks`, `spy`, `first` and `second` (labels), `paths` (set logs), `ids` and `logs`."""
+    `checks`, `spy`, `first` and `second` (labels), `paths` (set logs), `ids` and `logs`. `warm_up_frames` is for
+    PROCESS workers; a `live_set_*` script needs None (90), because the fake counts a live change only 90 frames after
+    the read-back."""
     paths = [tmp_path / "sets0.jsonl", tmp_path / "sets1.jsonl"][:1 + second]
     scripts = [first(paths[0])] + ([focus(paths[1])] if second else [])
-    with capture_app(monkeypatch, scripts, workers=workers) as app:
+    warm_up_frames = warm_up_frames if workers == "process" else None
+    assert warm_up_frames is None or warm_up_frames >= 90 or not any(
+        getattr(s, f) for s in scripts for f in LIVE_CHANGE_FIELDS), "a live change field needs the 90-frame warm-up"
+    with capture_app(monkeypatch, scripts, workers=workers, warm_up_frames=warm_up_frames) as app:
         names = labels(app.factory.device_infos())
         out = SimpleNamespace(spy=Spy(monkeypatch, app, paths[0]), first=names[0], second=names[1] if second else None,
                               paths=paths, ids=app.factory.camera_ids,
@@ -491,6 +496,7 @@ def test_t_cert_275_a_and_f_the_product_gives_up_on_the_write(monkeypatch, tmp_p
     prepare = patch_close_dict(monkeypatch, dict(t_close_ms=12.0, restore_ok=True, focus_auto=True)) if case == "f" \
         else None
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((2, 60),)), workers="process",
+                    warm_up_frames=None,
                     prepare=prepare)
     assert result(out, AF) == ("fail", "open-failed")
     took = out.spy.done_at(f"{out.first}:{AF}") - out.spy.begun_at(f"{out.first}:{AF}")
@@ -522,6 +528,7 @@ def test_t_cert_275_a2_the_product_gives_up_on_step_5(monkeypatch, tmp_path):
     30 s: `control:autofocus` `fail` `open-failed`; the status still gives the `controls` of the periodic read, but no
     `"on"`; `camera-not-restored` with its notice, and `camera-focus-off`."""
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((3, 60),)), workers="process",
+                    warm_up_frames=None,
                     second=False)
     assert result(out, AF) == ("pass", None)
     assert result(out, AUTOFOCUS) == ("fail", "open-failed")
@@ -563,15 +570,15 @@ def event(out):
 @pytest.mark.certify_slow
 @pytest.mark.parametrize("case", ["hang", "exit", "removal"])
 def test_t_cert_272_the_camera_hangs_ends_or_is_removed_at_the_write(monkeypatch, tmp_path, case):
-    """T-CERT-272: two models; the first hangs at the write (`hang_on_control` `focus`, armed at the `begin` of
-    `auto-off:af`), ends at the write (`exit_on_control` `focus`), or is removed after the write (armed at the `begin`
-    of `control:autofocus`). The last dict before the fault gives `focus_auto` true. Hang and exit: `auto-off:af`
-    `fail` `hung` (with its failure facts) or `crashed` (`exit_code` 3); `control:autofocus` `not-run`
-    `prior-failure`; no call to that camera after the fault; no `"on"`; `camera-wedged` with its notice, and
-    `camera-focus-off` also with the stale `focus_auto` true; `<model>:gate:no-hang` `fail`. Removal:
+    """T-CERT-272: two models; the first hangs at the write (`hang_on_control` `focus` with `hang_s` 1.5, armed at
+    the `begin` of `auto-off:af`), ends at the write (`exit_on_control` `focus`), or is removed after the write
+    (armed at the `begin` of `control:autofocus`). The last dict before the fault gives `focus_auto` true. Hang and
+    exit: `auto-off:af` `fail` `hung` (with its failure facts) or `crashed` (`exit_code` 3); `control:autofocus`
+    `not-run` `prior-failure`; no call to that camera after the fault; no `"on"`; `camera-wedged` with its notice,
+    and `camera-focus-off` also with the stale `focus_auto` true; `<model>:gate:no-hang` `fail`. Removal:
     `control:autofocus` `fail` `device-removed`, `camera-wedged`, `camera-focus-off`, `gate:no-hang` `pass`. Each:
     the second model is stopped with no focus set."""
-    script = dict(hang=dict(hang_on_control="focus"), exit=dict(exit_on_control="focus"),
+    script = dict(hang=dict(hang_on_control="focus", hang_s=1.5), exit=dict(exit_on_control="focus"),
                   removal=dict(on_arm="remove"))[case]
     prepare = dict(hang=arm_at(begin_of(AF), hang), exit=None, removal=arm_at(begin_of(AUTOFOCUS), event))[case]
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, **script), workers="process", prepare=prepare)
@@ -602,11 +609,13 @@ def test_t_cert_272_the_camera_hangs_ends_or_is_removed_at_the_write(monkeypatch
 @pytest.mark.parametrize("case", ["hang", "stall"])
 def test_t_cert_274_the_camera_hangs_in_step_5_or_stalls_in_step_3(monkeypatch, tmp_path, case):
     """T-CERT-274: armed after the write (at the `begin` of `control:autofocus`): `hang_on_control` `focus` with
-    `FakeLog.arm_hang()`, so the `"auto"` change of step 5 hangs; `on_arm` `stall` with `FakeLog.arm()`, so the camera
-    stalls in step 3 or 4. Hang: `control:autofocus` `fail` `hung`; no `"on"`; `camera-wedged` with its notice, and
-    `camera-focus-off`. Stall: `fail` `stalled`; step 5 sends no `"auto"` change and no `"on"`; `camera-not-restored`
-    with its notice, and `camera-focus-off`. Both: no later call to that camera; the next model is stopped."""
-    script, action = (dict(hang_on_control="focus"), hang) if case == "hang" else (dict(on_arm="stall"), event)
+    `hang_s` 1.5 and `FakeLog.arm_hang()`, so the `"auto"` change of step 5 hangs; `on_arm` `stall` with
+    `FakeLog.arm()`, so the camera stalls in step 3 or 4. Hang: `control:autofocus` `fail` `hung`; no `"on"`;
+    `camera-wedged` with its notice, and `camera-focus-off`. Stall: `fail` `stalled`; step 5 sends no `"auto"`
+    change and no `"on"`; `camera-not-restored` with its notice, and `camera-focus-off`. Both: no later call to that
+    camera; the next model is stopped."""
+    script, action = ((dict(hang_on_control="focus", hang_s=1.5), hang) if case == "hang"
+                      else (dict(on_arm="stall"), event))
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, **script), workers="process",
                     prepare=arm_at(begin_of(AUTOFOCUS), action))
     assert result(out, AF) == ("pass", None)
