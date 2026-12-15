@@ -1,9 +1,8 @@
 """Camera states, start-up, live changes, recordings with warnings and dead cameras, and the group
 rules (specs/windows-capture.md, sections 5.2, 5.7, 5.8, 7.5, 8 to 12).
 
-T-CAP-13, 14, 19 to 21, 29 to 38, 42, 81, 83, 84, 86, 90, 91, 105, 107, 108, 112, 113 and 310 to 312. Each test runs
-fake cameras
-through the HTTP endpoints with THREAD workers and a virtual clock (`capture_session`). A
+T-CAP-13, 14, 19 to 21, 29 to 38, 42, 81, 83, 84, 86, 90, 91, 105, 107, 108, 112, 113 and 310 to 312. Each test
+runs fake cameras through the HTTP endpoints with THREAD workers and a virtual clock (`capture_session`). A
 `StateTracker` keeps the state of each camera at each read of a fake, with the virtual time.
 """
 
@@ -270,8 +269,9 @@ def test_t_cap_30_live_exposure_change_and_resolution_reopen(monkeypatch):
             "the other camera had no preview while the camera reopened"
 
 
-def reopen_in_a_check(monkeypatch, scripts, change, after_s):
-    """T-CAP-310 to T-CAP-312: a live exposure change of the first camera, then `change` (a reopen) in its check. The
+def reopen_in_a_check(monkeypatch, scripts, change, after_s, first=None):
+    """T-CAP-310 to T-CAP-312: a live change of the first camera (`first`; by default an exposure change), then `change`
+    (a reopen, with the values of `first`) in its check. The
     loop waits for the second request from `after_s` after the set (None: from when the result of the exposure change
     waits for the loop), so the moment does not depend on the real time of a request. The main-process stall watch runs
     on the virtual clock. Gives (the states of the first camera from the reopen to 4 s after `ready`, its `measured_fps`
@@ -317,11 +317,12 @@ def reopen_in_a_check(monkeypatch, scripts, change, after_s):
 
         monkeypatch.setattr(CameraLoop, "_check_updates", wait_for_the_change)
         rest = [app.config(camera_id) for camera_id in others]
-        assert app.apply([app.config(changed, exposure=-6), *rest]).status_code == 200
+        first = first or dict(exposure=-6)
+        assert app.apply([app.config(changed, **first), *rest]).status_code == 200
         app.wait(lambda: held, "the moment of the second change")
         monkeypatch.setattr(CameraStatus, "set_state", spy_state)
         monkeypatch.setattr(CameraStatus, "update_info", spy_info)
-        response = app.apply([app.config(changed, exposure=-6, **change), *rest])
+        response = app.apply([app.config(changed, **first, **change), *rest])
         assert response.status_code == 200, response.text
         at_response = [value for kind, value, _ in list(events) if kind == "state"]
         app.wait_state(changed, "ready", "dead", "failed")
@@ -364,8 +365,9 @@ def test_t_cap_310_a_resolution_change_in_the_window_of_a_check(monkeypatch):
                          ids=["no window yet", "result not read", "result in the stop"])
 def test_t_cap_311_a_resolution_change_before_the_window_of_a_check(monkeypatch, after_s, late_result):
     """T-CAP-311, 10.2 [ADR-9K4F]: the check has no window yet, the loop did not read the result of the exposure
-    change, or a result comes while the reopen stops the control thread. After the reopen, no check of the old open runs, and the old config does not come back. The set takes 0.1 s,
-    so that its result never comes in the loop pass that asked for it."""
+    change, or a result comes while the reopen stops the control thread. After the reopen, no check of the old open
+    runs, and the old config does not come back. The set takes 0.1 s, so that its result never comes in the loop pass
+    that asked for it."""
     if late_result:
         loop_class = product("skellycam.core.camera.capture.camera_loop").CameraLoop
         stop_control = loop_class._stop_control
@@ -383,12 +385,15 @@ def test_t_cap_311_a_resolution_change_before_the_window_of_a_check(monkeypatch,
     assert (config.resolution.width, config.resolution.height) == (1280, 720)
 
 
-@pytest.mark.parametrize("change, rate", [(dict(framerate=60.0), 60), (dict(capture_fourcc="YUY2"), 30)],
-                         ids=["rate", "format"])
-def test_t_cap_312_each_other_reopen_in_the_window_of_a_check(monkeypatch, change, rate):
-    """T-CAP-312, 8.2 and 10.2 [ADR-9K4F]: as T-CAP-310, for a change of the rate and a change of the format."""
+@pytest.mark.parametrize("change, rate, first", [
+    (dict(framerate=60.0), 60, None), (dict(capture_fourcc="YUY2"), 30, None),
+    (dict(width=1280, height=720), 30, dict(gain=10))], ids=["rate", "format", "after a gain change"])
+def test_t_cap_312_each_other_reopen_in_the_window_of_a_check(monkeypatch, change, rate, first):
+    """T-CAP-312, 8.2, 10.2 and 11.5.5 [ADR-9K4F]: as T-CAP-310, for a change of the rate, a change of the format, and a
+    change of the resolution in the check of a live change of the gain only (a camera in `MANUAL`: a camera in `AUTO`
+    ignores the gain of a request)."""
     script = FakeScript(modes=(*MODES_30_60, (640, 480, 30, 1, "YUY2")), **REAL_TIMES)
-    states, measured, check, trips, _, _ = reopen_in_a_check(monkeypatch, [script], change, 1.8)
+    states, measured, check, trips, _, _ = reopen_in_a_check(monkeypatch, [script], change, 1.8, first)
     assert check["deadline"] is not None, "the window of the check was not open"
     only_the_start_up_judges(states, measured, trips, rate)
 

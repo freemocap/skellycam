@@ -1389,7 +1389,9 @@ Reason: on the C930e the gain read 6 before the stream started and 0 after it st
 - A reopen (a change of resolution, rate or format) ends the check. Each open clears the check of the open before it,
   also a check that has no window yet. It also drops the result of a live change that the loop did not read yet, so
   that this result starts no check. Thus no check counts frames of two opens, and no old deadline ends a read of the
-  warm-up. The checks of the new open (10.1, 9.4) judge the camera [ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md).
+  warm-up. The checks of the new open judge the camera: the start-up check of 10.1 for a camera in `MANUAL`, and for
+  a camera in `AUTO` the exposure search of [`camera-requests.md`](camera-requests.md) 1.3b with the check of this
+  section after it [ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md).
 - A change can lower the frame rate for a moment while the camera adjusts [D31]. A frame that a camera
   drops after a change is normal, with no warning [D34]. It shows only in the `DISCONTINUITY` flag
   (4.2). `source_frame_number` counts delivered samples, so it has no gap for such a frame.
@@ -2644,7 +2646,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-302 | 3a | fake | One fake camera in a PROCESS worker with `hang_at="set_controls"`, `hang_s` 1.5 s and `hold_first_change`. The main-process stall watch is off. A live exposure change holds the next read of the loop thread for 60 s. Then the periodic control read hangs on the control thread (6.6, 11.4) [ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md) section 5, Q1288. | The control thread ends the process: the exit code is 1 within 15 s, and the loop thread makes no pass from the arm of the hang to the exit. The status has `hung` true and a failure with stage `streaming` and code `hung`. |
 | T-CAP-310 | 3a | fake | Two fakes are `ready`, with the full warm-up of 90 frames. A close takes 0.34 s and an open takes 0.35 s. The main-process stall watch runs on the virtual clock. A live exposure change of the first, then a change of its resolution 1.8 s after the set, while the window of the check is open (8.2, 10.2). | The states of the first are `starting`, then `waiting`, then `ready`, with no state between. `measured_fps` is empty, then the rate of the start-up check. The apply returns after `waiting`. The watch does not trip. The second camera keeps its frames during the reopen. |
 | T-CAP-311 | 3a | fake | One fake. A change of resolution comes (1) 0.2 s after the set of an exposure change, when the check has no window yet; (2) before the loop read the result of the exposure change; (3) as (1), and a result comes while the reopen stops the control thread (10.2). | As T-CAP-310 for the states and `measured_fps`, also in the 4 s after `ready`: no check of the old open decides. The config of the loop holds the new resolution. |
-| T-CAP-312 | 3a | fake | As T-CAP-310 with one fake and (1) a change of the rate from 30 to 60 fps; (2) a change of the format from MJPG to YUY2. | As T-CAP-310 for the states, `measured_fps`, the apply and the watch. |
+| T-CAP-312 | 3a | fake | As T-CAP-310 with one fake and (1) a change of the rate from 30 to 60 fps; (2) a change of the format from MJPG to YUY2; (3) a change of the resolution in the check of a live change of the gain only (11.5.5). | As T-CAP-310 for the states, `measured_fps`, the apply and the watch. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.

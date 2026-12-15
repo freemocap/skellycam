@@ -181,3 +181,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).
   Own lane; then the skip in `test_certify_focus_stops.py` goes.
+- **A reopen and a live change result that the loop did not read** ([ADR-9K4F](entries/9K4F-a-reopen-ends-the-rate-check.md)):
+  `_check_updates` reads the settings request before `signals`, and each open drops `signals`. A request with `focus:
+  None` or `gain: None` then keeps the focus or gain from before the dropped result, and a later live change result can
+  put back the rotation of an earlier request. Read `signals` first; a test must fail first.
