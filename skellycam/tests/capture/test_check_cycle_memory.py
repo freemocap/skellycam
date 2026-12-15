@@ -397,6 +397,7 @@ def test_t_cap_318_a_wedged_camera_stays_listed_until_a_connect(monkeypatch):
         assert app.apply([app.config(first)]).status_code == 200
         assert app.manager.wedged_camera_ids() == {} and not app.manager.closed_failures
 
+
 def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
     """T-CAP-319, host-api.md 6a: with no group; it replaces each entry, also a blocking one; the entry has a reason
     (the UI reads it); the camera is held and listed."""
@@ -408,8 +409,6 @@ def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
     assert cgm.closed_failures["b"][1]["code"] == "not-closed" and blocks(cgm.closed_failures["b"][1])
     assert {"a", "b"} <= cgm.held_camera_ids()
     assert set(cgm.wedged_camera_ids()) == {"a", "b"}
-
-
 
 
 def test_t_cap_319_a_reopen_carries_each_remembered_camera(monkeypatch):
@@ -436,6 +435,7 @@ def test_t_cap_319_a_reopen_carries_each_remembered_camera(monkeypatch):
         cameras = app.group.cameras
         assert third in cameras.removed_statuses and cameras.removed_failed[third] == "failed", "no config: unselected"
         assert {camera_id: app.factory.logs[camera_id].opens.value for camera_id in (second, third)} == opens
+
 
 def test_t_cap_319_the_codes_of_a_host_check_block_and_are_listed_unchanged(quiet):
     """T-CAP-319, host-api.md 6a: `check-ended-badly` and `check-process-alive` (written by a host after its check) are
