@@ -2305,11 +2305,11 @@ and each set forces auto exposure.
 - The shards [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md): the full tier of `test.yml` has one job for each shard and system. The shards are
   `certify-focus` (the two files of the focus step), `certify`, `capture` (with `skellycam/tests/preview`) and
   `rest`. The shard `rest` takes each test file that no other shard names. Each test file is in exactly one shard
-  (`tools/tests/test_workflows.py`). The pace step runs on a pull request into `main` or `development` and by hand,
-  on Linux and macOS only. It does not run on a push. The shard `rest` checks out skellyspecs for T-REC-37.
+  (`tools/tests/test_workflows.py`). The pace step runs on a pull request into `main` or `development` and by hand.
+  It does not run on a push. The shard `rest` checks out skellyspecs for T-REC-37.
 - The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
   `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
-  and its pace step runs no test. A pull request into `main` or `development` runs the full selection as above. The
+  and its pace step does not run. A pull request into `main` or `development` runs the full selection as above. The
   last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails when that job failed or was
   cancelled. A branch rule requires this one check, not the names of the matrix jobs.
 - The workflow `.github/workflows/frontend-typecheck.yml` runs the typecheck of the UI and of its test code. It
@@ -2347,7 +2347,7 @@ and each set forces auto exposure.
   tests of its paths with `-m "not pace"` in its blocking step. The tests with the markers `ring_slow` and
   `capture_timing` stay in that blocking step on the hosted runners (Q884) [ADR-N2VE](../decisions/entries/N2VE-decisions-of-the-user-on-the-ci-triage-and-the-stall-watch-code.md). Then it runs `-m pace` in a step of its
   own with `continue-on-error: true` and `SKELLYCAM_PACE_MARGIN: "3"`: a failure there shows as a
-  failed step, and the workflow stays green. No push runs that step, and no Windows runner runs it [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). `skellycam/tests/pace.py` gives the margin (`margin()`,
+  failed step, and the workflow stays green. No push runs that step [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). `skellycam/tests/pace.py` gives the margin (`margin()`,
   1 when the setting is not there). In a `pace` test, the tolerance of each bound (the part of the bound
   past its nominal value, for example 0.5 s of a bound of 5.5 s for a limit of 5 s) is the strict
   tolerance times the margin. The nominal value does not move: a limit of 5 s that ends at 4 s still

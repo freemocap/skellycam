@@ -65,10 +65,10 @@ and worktrees. This skill adds the rules of this repository.
   rule 2). There is no PR. There is never a force-push. There is no full run after each merge.
 - Two rules add to this rule while they apply. Rule 6 of
   [ADR-4RBJ](../../../decisions/entries/4RBJ-decisions-of-the-user-on-step-3c-focus-gain-and-the-opencv-stage.md):
-  the supervisor does the full run and the push only when items 1 and 2 of step 3c (focus and gain) are complete.
+  the supervisor does the tests before a push and the push only when items 1 and 2 of step 3c (focus and gain) are complete.
   This rule ends with that push. Rule 7 of
   [ADR-JHK0](../../../decisions/entries/JHK0-decisions-of-the-user-of-2026-12-08-q1243-q1252-and-q1261.md): while
-  the user is away, there is no push and no move into the main folder (Q1324). The full run can run when the lanes
+  the user is away, there is no push and no move into the main folder (Q1324). These tests can run when the lanes
   of step 3c and the 60 fps lane are merged (Q1325).
 - J83M rule 2 replaces the push with no question of Q1213 (ADR-S1RR rule 1). That rule replaced the push after each
   yes of the user of item 15 (Q856) of

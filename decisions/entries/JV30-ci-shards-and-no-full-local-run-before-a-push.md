@@ -17,7 +17,7 @@ word: "yes, make all three changes on a new local branch".
 | Before a push | Local | The commands of `tools/select_tests.py` for the merged head |
 | After a push | CI | The full set, in shards. Nobody waits for it. A red run is fixed before the next push |
 | Before a pull request into upstream or a release | Local | The local set: `pace` (strict), `capture_local`, `sample_data`, and the camera tests |
-| Before a pull request into upstream or a release | CI | `test.yml` by hand: adds macOS and the `pace` tests on Linux and macOS |
+| Before a pull request into upstream or a release | CI | `test.yml` by hand: adds macOS and the `pace` tests |
 
 This changes rule 2 of ADR-J83M and rules 1 and 2 of ADR-5Q8B, which the skill `supervise-lanes` states. It also
 changes two parts of [ADR-FM2D](FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): the row "Before a
@@ -32,7 +32,8 @@ push", and item 4 for `capture.yml` and `recorder.yml`. No test is dropped, and 
 3. **`capture.yml` and `recorder.yml`** keep only their macOS job and run only by hand. The shard `rest` of
    `test.yml` gets the skellyspecs checkout of T-REC-37 and the temp folder on the D: drive. `test.yml` sets
    `SKELLYCAM_NO_SKIP`. `test_t_rec_37_workflow_pin` checks the pin of both workflows.
-4. **The pace steps** run on no push and on no Windows runner. `ring-arm64.yml` runs its pace step by hand only.
+4. **The pace steps** run on no push. `test.yml` runs its pace step on a pull request into `main` or `development`
+   and by hand. `ring-arm64.yml` runs its pace step by hand only.
 5. **The base of the selector** before a push is `origin/dom/native-jpeg`. The default base is the integration
    branch, and a merged head has no difference from it.
 
@@ -66,7 +67,7 @@ time stamps.
   in the four shards. The union is the same set, with no test in two shards.
 - In 24 finished runs of `test.yml`, the log gives the name of the pace step for 8 Windows and 8 Linux steps. All 8
   Windows steps failed, with margin 3. All 8 Linux steps passed.
-- The time of a sharded run is not measured [NV]. The estimate is about 10 min.
+- The time of a sharded run is not measured [NV]. The estimate is 10 to 13 min.
 
 ## Alternatives rejected
 

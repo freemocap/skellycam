@@ -1486,7 +1486,7 @@ plan test T-REC-MF-DEFER needs a camera. It is not in R11 and waits for the conn
   Before its test steps, the Windows job of that shard puts its temp folder (`TEMP` and `TMP`) on the D: drive of
   the runner, when the runner has one; else the temp folder stays the default
   [U Q922] [ADR-D2YZ](../decisions/entries/D2YZ-decisions-of-the-user-on-t-rec-36-t-prv-17-and-the-slow-holder-reading.md),
-  [ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md) [NV: not run on a runner].
+  [ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md). CI run 49664426900 of 2026-12-15 used `D:\tmp`.
 - **Where each test runs**:
 
   | Tests | Windows | Linux | macOS |

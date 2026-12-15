@@ -99,7 +99,7 @@ The development machine runs the tests of a change. CI runs the full set: it has
 - **After a push**, go on with the work while CI runs. When a CI run of the push fails, fix it before the next push.
   A new push cancels a test run of CI that has not ended. This is allowed: the new run tests the newer head.
 - **Before a pull request into upstream or a release**, the CI runs of the head must pass. Also run the local set,
-  and start `test.yml` by hand: that run adds macOS and the `pace` tests on Linux and macOS.
+  and start `test.yml` by hand: that run adds macOS and the `pace` tests.
 
 The local set holds the tests that no push runs in CI. It runs in one process:
 `uv run pytest -m "pace or capture_local or sample_data"`. For the camera tests, run
