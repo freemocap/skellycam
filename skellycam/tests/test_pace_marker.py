@@ -3,8 +3,8 @@ should mean a real fault").
 
 A test whose result depends on the pace of the machine or on a wall-clock limit has the marker `pace`. On a real
 machine it runs strict. Each workflow runs it in a step of its own with `continue-on-error: true` and
-`SKELLYCAM_PACE_MARGIN: "3"`, and leaves it out of its blocking step with `not pace`. No push runs it, and no hosted
-Windows runner runs it (ADR-JV30). This test checks the registration, the marked tests and each workflow of `.github/workflows/`.
+`SKELLYCAM_PACE_MARGIN: "3"`, and leaves it out of its blocking step with `not pace`. No push runs it
+(ADR-JV30). This test checks the registration, the marked tests and each workflow of `.github/workflows/`.
 """
 
 import ast
@@ -167,10 +167,9 @@ def is_pace_step(step, expression):
     return re.search(r"(?<!not )\bpace\b", expression) is not None and "not pace" not in expression
 
 
-# No pace step runs on a push, and none runs on a hosted Windows runner (ADR-JV30). The workflows with no entry have
-# no push trigger and only a macOS job.
+# No pace step runs on a push (ADR-JV30). The workflows with no entry have no push trigger.
 PACE_IF = {
-    "test.yml": "${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' && runner.os != 'Windows' }}",
+    "test.yml": "${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' }}",
     "ring-arm64.yml": "${{ !cancelled() && github.event_name != 'push' }}",
 }
 

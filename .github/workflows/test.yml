@@ -128,10 +128,9 @@ jobs:
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
-      # Not on a push and not on Windows: the hosted Windows runners are too slow for the bounds, and the Windows
-      # development machine runs these tests with the strict bounds [ADR-JV30].
+      # Not on a push: the development machine runs these tests with the strict bounds [ADR-JV30].
       - name: Run the pace tests
-        if: ${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' && runner.os != 'Windows' }}
+        if: ${{ !cancelled() && github.event_name != 'push' && github.base_ref != 'dom/native-jpeg' }}
         continue-on-error: true
         shell: bash
         env:

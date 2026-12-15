@@ -189,6 +189,9 @@ def check_shards(text: str) -> None:
             if any(holds(p, file) for p in named) and not any(holds(p, file) for p in ignored):
                 found.append(name)
         assert len(found) == 1, f"{file}: shards {found}"
+        if file.startswith("skellycam/tests/take_recorder/"):  # the shard with the checkout of T-REC-37 and the D: temp folder
+            assert set(re.findall(r"matrix\.shard == '([^']+)'", text)) == set(found), file
+    assert text.count(f"pytest {WHOLE}") == 2, "only the two quick steps name the whole folder"
     assert list(shards.values())[-1].split()[0] == WHOLE, "the last shard takes each file that no other shard names"
 
 
@@ -236,6 +239,8 @@ BROKEN = [
     (check_quick_tier, f"pytest {SHARD} -m \"not pace and not capture_local", "pytest skellycam/tests/ -m \"not pace and not capture_local"),
     (check_shards, "skellycam/tests/capture skellycam/tests/preview", "skellycam/tests/capture"),
     (check_shards, " --ignore=skellycam/tests/preview", ""),
+    (check_shards, "if: matrix.shard == 'rest'\n", "if: matrix.shard == 'capture'\n"),
+    (check_shards, f'pytest {SHARD} -m "pace', 'pytest skellycam/tests/ -m "pace'),
     (check_shards, '"certify", "capture", "rest"]', '"certify", "rest"]'),
     (check_quick_tier, f"if: ${{{{ !cancelled() && {QUICK_IF} }}}}", f"if: {QUICK_IF}"),
     (check_quick_tier, f"if: {FULL_IF}", f"if: {QUICK_IF}"),
