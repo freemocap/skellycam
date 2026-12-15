@@ -487,8 +487,8 @@ class CheckManager:
         return text[0].upper() + text[1:]  # not str.capitalize(): it lowercases the labels
 
     def held_text(self, held: tuple[PipelineHold, ...]) -> str:
-        """The running work in a refusal, each by the app's words (`hold_text`)."""
-        return ", ".join(self.hold_text(hold) for hold in held)
+        """The running work in a refusal, each by the app's words (`hold_text`), each text once (two open groups)."""
+        return ", ".join(dict.fromkeys(self.hold_text(hold) for hold in held))
 
     def describe_run(self, run: CertificationRun) -> str:
         return "The full benchmark" if run.level == "full" else self.describe(run.items[0] if run.items else None)
