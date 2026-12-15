@@ -2254,9 +2254,14 @@ and each set forces auto exposure.
   ([ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md)). The job has
   `fail-fast: false` and a time limit of 60 minutes
   ([ADR-QF7V](../decisions/entries/QF7V-choices-of-the-test-workflow-on-dom-integration.md)).
+- The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
+  `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
+  and its pace step runs no test. A pull request into `main` or `development` runs the full selection as above. The
+  last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails when that job failed or was
+  cancelled. A branch rule requires this one check, not the names of the matrix jobs.
 - The workflow `.github/workflows/frontend-typecheck.yml` runs the typecheck of the UI and of its test code. It
-  runs on each pull request to `main` or `development`, on each push to `dom/native-jpeg` that changes
-  `skellycam-ui/` or its own file, and by hand ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
+  runs on each pull request to `main`, `development` or `dom/native-jpeg` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md), on each push to `dom/native-jpeg` that
+  changes `skellycam-ui/` or its own file, and by hand ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
   Its second step, `npx tsc -p tsconfig.tests.json --noEmit`, runs also when the first type check fails, when
   `npm ci` passed. The root `tsconfig.json` and its excludes do not change
   ([ADR-C47T](../decisions/entries/C47T-choices-of-the-ci-lane.md) item 3).

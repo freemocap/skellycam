@@ -3,9 +3,11 @@ name: Tests
 # The whole test suite of the package and ruff. The typecheck of the UI is in frontend-typecheck.yml. A pull request to main or development
 # runs them on Windows, Linux and macOS. A push to dom/native-jpeg runs them on Windows and Linux [ADR-PA3A]: on a
 # push, the macOS job runs only by hand, as in capture.yml (ADR-N14T) [ADR-QF7V].
+# A pull request into dom/native-jpeg runs the quick tier: the quick set of AGENTS.md section 3 on Windows and
+# Linux, no pace tests. The job "Tests gate" is the one check that a branch rule requires [ADR-FM2D].
 on:
   pull_request:
-    branches: [main, development]
+    branches: [main, development, dom/native-jpeg]
   push:
     branches: [dom/native-jpeg]
     paths-ignore:
@@ -30,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        os: ${{ fromJSON((github.event_name == 'push' || github.base_ref == 'dom/native-jpeg') && '["ubuntu-24.04", "windows-2025"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
         python-version: ["3.13.18"]
 
     steps:
@@ -61,7 +63,12 @@ jobs:
       # The tests with the marker capture_local need the Windows development machine (windows-capture.md 15). The tests with the
       # marker sample_data (the 1108-frame sample recording) run only in the full local run before a push (ADR-J0T5).
       - name: Run tests
+        if: github.base_ref != 'dom/native-jpeg'
         run: uv run pytest skellycam/tests/ -m "not pace and not capture_local and not sample_data" -v --tb=short
+
+      - name: Run the quick tests
+        if: github.base_ref == 'dom/native-jpeg'
+        run: uv run pytest skellycam/tests/ -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data" -v --tb=short
 
       # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
       # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
@@ -71,7 +78,9 @@ jobs:
         shell: bash
         env:
           SKELLYCAM_PACE_MARGIN: "3"
+        # A shell guard, not a step condition: test_pace_marker.py requires `if: ${{ !cancelled() }}` on each pace step.
         run: |
+          if [ "$GITHUB_BASE_REF" = "dom/native-jpeg" ]; then echo "The quick tier leaves out the pace tests [ADR-FM2D]."; exit 0; fi
           status=0
           uv run pytest skellycam/tests/ -m "pace and not capture_local" -rfE > pace.log 2>&1 || status=$?
           cat pace.log
@@ -79,3 +88,18 @@ jobs:
           { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
           exit "$status"
+
+  # The one check that a branch rule requires [ADR-FM2D]. `always()`: a job that a failed `needs` skips counts as
+  # passed for a required check, so the gate must run and fail by itself.
+  # When a newer push cancels a run, the gate of the old commit is red. This is expected and does not block the
+  # new head. Not `!cancelled()`: a run cancelled by hand would then skip the gate, and a skipped check passes.
+  gate:
+    name: Tests gate
+    if: ${{ always() }}
+    needs: [backend-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a test job failed or was cancelled
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1

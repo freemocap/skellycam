@@ -1,11 +1,11 @@
 name: Frontend Typecheck
 
 # The typecheck of the UI, in a workflow of its own so that test.yml can ignore a push that changes only skellycam-ui/**.
-# It runs on each pull request (no path filter, so the required check never stays pending) and on each push to
-# dom/native-jpeg that changes skellycam-ui/**.
+# It runs on each pull request into main, development or dom/native-jpeg (no path filter, so the required check never
+# stays pending [ADR-FM2D]) and on each push to dom/native-jpeg that changes skellycam-ui/**.
 on:
   pull_request:
-    branches: [main, development]
+    branches: [main, development, dom/native-jpeg]
   push:
     branches: [dom/native-jpeg]
     paths:
