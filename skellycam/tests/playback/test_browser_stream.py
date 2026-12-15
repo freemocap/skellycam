@@ -43,7 +43,7 @@ def test_fragments_decode_with_rebased_timestamps(video_path: Path, start: float
         assert output.streams.video[0].codec_context.name == "h264"
 
 
-@pytest.mark.parametrize("start", [0.0, 0.3])
+@pytest.mark.parametrize("start", [0.0, 0.25])
 def test_bframe_source_starts_at_the_requested_frame(tmp_path: Path, start: float) -> None:
     """T-LEG-82: decode order differs from display order in a B-frame source; output must follow display order."""
     path = tmp_path / "numbered_bframes.mp4"

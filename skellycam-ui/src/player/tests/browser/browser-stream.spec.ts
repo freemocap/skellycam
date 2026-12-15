@@ -21,23 +21,27 @@ function writeVideo(folder: string): {python: string; video: string} {
     return {python: r.stdout.trim().split(/\r?\n/).pop()!, video};
 }
 
-test('T-LEG-83 the fragments of a B-frame video play from 0 s and from 0.3 s', async ({harness: h}) => {
+test('T-LEG-83 the fragments of a B-frame video play from 0 s and from 0.25 s (a B-frame)', async ({harness: h}) => {
     test.setTimeout(120_000);
     const {python, video} = writeVideo(h.root);
     const portFile = path.join(h.root, 'port.txt');
     const server = spawn(python, ['-m', 'skellycam.tests.playback.browser_stream_server', portFile, video], {cwd: REPO, windowsHide: true});
     let errors = '';
+    let spawnError: Error | null = null;
+    server.on('error', e => {spawnError = e;});
     server.stderr.on('data', chunk => {errors += String(chunk);});
+    const ended = () => spawnError !== null || server.exitCode !== null || server.signalCode !== null;
+    const failure = () => new Error(spawnError ? `the test server failed: ${(spawnError as Error).message}` : `the test server ended:\n${errors}`);
     server.stdout.resume();
     try {
         await expect.poll(() => {
-            if (server.exitCode !== null) throw new Error(errors);
+            if (ended()) throw failure();
             return existsSync(portFile) ? readFileSync(portFile, 'utf8') : '';
         }, {timeout: 20_000}).not.toBe('');
         const port = Number(readFileSync(portFile, 'utf8'));
         await h.app.evaluate((_e, p) => (globalThis as never as {__harness: {allowServerPort(p: number): void}}).__harness.allowServerPort(p), port);
         await h.page.evaluate(p => window.harness.allowServerOrigin(`http://127.0.0.1:${p}`), port);
-        for (const start of [0, 0.3]) {
+        for (const start of [0, 0.25]) {
             const bytes = await h.page.evaluate(async ({port, start}) => {
                 const mime = 'video/mp4; codecs="avc1.42E01F"';
                 if (!MediaSource.isTypeSupported(mime)) throw new Error(`Unsupported MSE type: ${mime}`);
@@ -90,9 +94,10 @@ test('T-LEG-83 the fragments of a B-frame video play from 0 s and from 0.3 s', a
             }, {port, start});
             expect(bytes, `the stream from ${start} s`).toBeGreaterThan(0);
         }
+        if (spawnError) throw failure();
     } finally {
         // the harness removes the folder of the video after the test: the server must have closed it
-        const exited = server.exitCode === null ? new Promise(resolve => server.once('exit', resolve)) : null;
+        const exited = ended() ? null : new Promise(resolve => server.once('exit', resolve));
         server.kill();
         await exited;
     }
