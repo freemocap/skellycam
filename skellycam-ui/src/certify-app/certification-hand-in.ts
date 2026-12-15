@@ -81,6 +81,9 @@ export function reportFooterAction(list: HandInList | null, file: ReportFile, me
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+/** The button mark while a detected camera model is not checked (`certifyTexts(appName).uncheckedCamera.buttonMark`). */
+export const CAMERA_NOT_CHECKED = '· camera not checked';
+
 /** Whether the backend runs on this machine; a remote one is named on the button (decision 25). */
 export const isLocalHost = (host: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase());
 
@@ -93,7 +96,9 @@ export function certificationButtonSuffix(certification: CertifyState | null, re
     const {run, pending_reports: pending, host} = certification;
     const failures = pending.filter(report => report.has_failure).length;
     const parts = [run ? `· ${run.level === 'full' ? 'full benchmark' : 'quick check'}${run.total === undefined ? '' : ` ${run.done} of ${run.total}`}`
-        : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : ''];
+        : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : '',
+        // The mark of an unchecked camera model; it stays after "Not now" (ADR-E9BT).
+        certification.unchecked_cameras?.length ? CAMERA_NOT_CHECKED : ''];
     if (remote) parts.push(`@ ${host.name}`);
     return parts.filter(Boolean).join(' ');
 }

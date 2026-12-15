@@ -51,7 +51,7 @@ _CAMERA_STARTS = {"/camera/group/apply": "cameras", "/camera/group/all/record/st
                   "/camera/detect": "detect"}
 
 
-def _refuse_hung_cameras() -> None:
+def _refuse_hung_cameras(what: str) -> None:
     """ADR-D5NG: refuse the start check and the full benchmark while skellycam keeps a camera whose mode read hung. The only
     read of `hung_camera_ids` (`CertifyApp.hung_cameras`), a plain field of skellycam's manager and not a decided host
     API field: read, never set."""
@@ -59,22 +59,33 @@ def _refuse_hung_cameras() -> None:
     if hung:
         raise HTTPException(status_code=409, detail={
             "code": "camera-not-responding", "camera_ids": hung,
-            "message": f"A camera stopped responding ({', '.join(hung)}). Replug it. If the check is still refused, "
-                       f"start {current().display_name} again."})
+            "message": f"The {what} cannot start: a camera stopped responding ({', '.join(hung)}). Replug it. If the "
+                       f"{what} is still refused, start {current().display_name} again."})
 
 
-def _refuse_wedged_cameras() -> None:
+# skellycam's CUT_CODES (failure_codes.py): the camera's process could not be closed or killed, so only a restart of the
+# computer frees it. A copy, so that the shared folder imports no app; freemocap's test checks it against skellycam.
+CLOSE_FAILED_CODES = ("camera-close-cut", "not-killed")
+
+
+def _refuse_wedged_cameras(what: str) -> None:
     """Refuse the start check and the full benchmark while a camera is wedged (`CertifyApp.wedged_cameras`): the
-    check's detection would open it again. Read only. The answer names each camera by its name, never by its id."""
+    check's detection would open it again. Read only. The answer names each camera by its name, never by its id, and
+    says first which check (`what`) cannot start: the dialog shows the server's sentence alone."""
     wedged = sorted((str(camera_id), name, code) for camera_id, (name, code) in current().wedged_cameras().items())
     if wedged:
-        labels = [f"{f'camera {name}' if name else 'a camera'} ({code})" for _, name, code in wedged]
+        # A camera whose process could not be closed needs a restart of the computer, which also frees the others:
+        # then the answer names only those cameras.
+        cut = [camera for camera in wedged if camera[2] in CLOSE_FAILED_CODES]
+        labels = [f"{f'camera {name}' if name else 'a camera'} ({code})" for _, name, code in cut or wedged]
         one = len(labels) == 1
         named = labels[0] if one else ", ".join(labels[:-1]) + " and " + labels[-1]
+        message = (f"The {what} cannot start: {named} could not be closed. Restart the computer, then start the {what} "
+                   f"again.") if cut else (
+            f"The {what} cannot start: {named} stopped sending images. Replug {'it' if one else 'them'}, "
+            f"turn {'it' if one else 'them'} on again, then start the {what} again.")
         raise HTTPException(status_code=409, detail={
-            "code": "camera-wedged", "camera_ids": [camera_id for camera_id, _, _ in wedged],
-            "message": f"{named[0].upper()}{named[1:]} stopped sending images. Replug {'it' if one else 'them'}, turn "
-                       f"{'it' if one else 'them'} on again, then start the check."})
+            "code": "camera-wedged", "camera_ids": [camera_id for camera_id, _, _ in wedged], "message": message})
 camera_starts_admitted = _admission(lambda request: next(
     (kind for path, kind in _CAMERA_STARTS.items() if request.url.path.endswith(path)), None))
 
@@ -104,13 +115,14 @@ class QuickCheckRunState(BaseModel):
     total: int | None
     seconds_estimate: int | None
     rows: list[QuickCheckRunRow] = Field(default_factory=list, description="Level full only: one row per EP and GPU.")
+    cameras_only: bool = Field(default=False, description="Only the camera part runs (\"Check now\").")
 
     @classmethod
     def of(cls, run: CertificationRun) -> "QuickCheckRunState":
         return cls(level=run.level, items=[QuickCheckPairState(execution_provider=item.execution_provider,
                                                                device_key=item.device_key) for item in run.items],
                    state=run.state, done=run.done, total=run.total, seconds_estimate=run.seconds_estimate,
-                   rows=[QuickCheckRunRow(**asdict(row)) for row in run.rows])
+                   rows=[QuickCheckRunRow(**asdict(row)) for row in run.rows], cameras_only=run.cameras_only)
 
 
 class QuickCheckCancel(BaseModel):
@@ -125,6 +137,12 @@ def cancel_quick_check() -> QuickCheckCancel:
     return QuickCheckCancel(run=None if run is None else QuickCheckRunState.of(run))
 
 
+class UncheckedPlanCamera(BaseModel):
+    """A camera model that the plan checks because no certify row covers it on this system."""
+    label: str = Field(description="The certify label of one camera of the model: the `cameras` field of a start takes it.")
+    name: str
+
+
 class PackagePlan(BaseModel):
     """One package's `certify_plan(level)`, as the start check (quick) or the full benchmark (full) runs it. A download
     item has `name`, `bytes`, and where the package gives them `source` and `sha256`."""
@@ -136,22 +154,26 @@ class PackagePlan(BaseModel):
     system_changes: list[str]
     checks: list[str] = Field(description="The checks it runs: skellycam's camera check names, freemocap's check names, "
                               "skellytracker's EP check names.")
+    unchecked: list[UncheckedPlanCamera] = Field(default_factory=list, description="skellycam: each detected camera model "
+                                                 "with no certify row on this system (`details.unchecked`).")
 
 
 class StartCheckPlan(BaseModel):
     packages: list[PackagePlan] = Field(description="Each package's plan in its run order.")
 
 
-def _raw_plans(level: str, blender_exe_path: str | None = None) -> tuple[dict, ...]:
-    """Each package's plan in its run order (`CertifyApp.plans`)."""
-    return current().plans(level, blender_exe_path=blender_exe_path)
+def _raw_plans(level: str, blender_exe_path: str | None = None, cameras: list[str] | None = None) -> tuple[dict, ...]:
+    """Each package's plan in its run order (`CertifyApp.plans`); `cameras`: the camera labels of the run."""
+    return current().plans(level, blender_exe_path=blender_exe_path, cameras=cameras)
 
 
-def _plans(level: str = "quick", blender_exe_path: str | None = None) -> list[PackagePlan]:
+def _plans(level: str = "quick", blender_exe_path: str | None = None, cameras: list[str] | None = None) -> list[PackagePlan]:
     return [PackagePlan(package=plan["package"], seconds_estimate=plan["seconds_estimate"], total=plan["total"],
                         risks=plan.get("risks", []), downloads=plan["downloads"], system_changes=plan.get("system_changes", []),
-                        checks=(plan.get("details") or {}).get("checks", []))
-            for plan in _raw_plans(level, blender_exe_path)]
+                        checks=(plan.get("details") or {}).get("checks", []),
+                        unchecked=[UncheckedPlanCamera(label=item["label"], name=item["name"])
+                                   for item in (plan.get("details") or {}).get("unchecked") or ()])
+            for plan in _raw_plans(level, blender_exe_path, cameras)]
 
 
 @quick_check_router.get("/start_check/plan")
@@ -163,6 +185,10 @@ def get_start_check_plan() -> StartCheckPlan:
 class StartCheckRequest(BaseModel):
     blender_exe_path: str | None = Field(alias="blenderExePath", default=None, description="The Blender path chosen in "
                                          "Blender settings; null uses freemocap's best guess.")
+    cameras: list[str] | None = Field(default=None, description="The certify labels of the cameras to check; null: each "
+                                      "camera; empty: no camera.")
+    only_cameras: bool = Field(default=False, description="Run only the camera part, for \"Check now\" of an unchecked "
+                               "camera model: its result is `camera_results`, and it writes no start check record.")
 
 
 @quick_check_router.post("/start_check", status_code=202, responses={
@@ -173,14 +199,18 @@ def start_start_check(request: Request, body: StartCheckRequest | None = None) -
     quick check of every GPU EP with no reviewed row (field-test EPs included), in a child process. Refused like a quick check; stop it with
     `DELETE /certify/quick_check`. Follow it in `app_state.certification.run` (no `items`); `start_results` says how it
     ended, and `start_required` turns false once it ended other than by a cancel."""
-    seconds = sum(plan.seconds_estimate for plan in _plans())
+    body = body or StartCheckRequest()
+    plans = _plans(cameras=body.cameras)
+    # the camera part runs first (`CheckJob.cameras`), so a camera-only run takes the first plan's estimate
+    seconds = plans[0].seconds_estimate if body.only_cameras and plans else sum(plan.seconds_estimate for plan in plans)
     client = request.client.host if request.client else None
     app = current()
-    _refuse_hung_cameras()
-    _refuse_wedged_cameras()
+    _refuse_hung_cameras("quick check")
+    _refuse_wedged_cameras("quick check")
     try:
         run = app.manager().start(pair=None, seconds_estimate=seconds, holds=app.holds,
-                                  blender_exe_path=body.blender_exe_path if body else None,
+                                  blender_exe_path=body.blender_exe_path, cameras=body.cameras,
+                                  only_cameras=body.only_cameras,
                                   ui_remote=None if client is None else client not in ("127.0.0.1", "::1", "localhost"))
     except StartRefused as error:
         raise HTTPException(status_code=error.status, detail=error.detail) from None
@@ -221,8 +251,8 @@ def start_full_benchmark(body: FullBenchmarkRequest) -> QuickCheckRunState:
         raise HTTPException(status_code=409, detail={
             "code": "downloads-changed", "message": f"The full benchmark now needs a download you did not agree to "
                                                    f"({', '.join(unlisted)}); check the downloads and start again."})
-    _refuse_hung_cameras()
-    _refuse_wedged_cameras()
+    _refuse_hung_cameras("full benchmark")
+    _refuse_wedged_cameras("full benchmark")
     try:
         run = app.manager().start(pair=None, seconds_estimate=sum(plan["seconds_estimate"] for plan in plans),
                                   holds=app.holds, level="full", remove_data=body.remove_data,

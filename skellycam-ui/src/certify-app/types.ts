@@ -5,7 +5,8 @@
  * (`src/components/certification/certify-app-values.tsx`), so a change of the server fails `tsc` there.
  */
 
-export interface StartCheckCamera {name: string; reason?: string}
+/** `label`: the certify label of a camera that the check left wedged. */
+export interface StartCheckCamera {name: string; reason?: string; label?: string}
 
 /** How one package's part of the last start check or full benchmark ended. */
 export interface StartCheckResult {
@@ -41,7 +42,23 @@ export interface CertificationRun {
     package?: string;
     rows?: FullRunRow[];
     heartbeat?: number;
+    /** Only the camera part runs ("Check now" of an unchecked camera model). */
+    cameras_only?: boolean;
 }
+
+/** A detected camera model that no certify row covers on this system (skellycam's `unchecked_models()`). */
+export interface UncheckedCamera {
+    device: string;
+    product?: string;
+    name: string;
+    label: string;
+    camera_ids: string[];
+    /** The person answered "Not now" for it in this server session. */
+    not_now: boolean;
+}
+
+/** A model of the 409 `camera-unchecked`, and the item of `not_now_models` (with `device` and `product` only). */
+export interface UncheckedModel {device: string; product?: string | null; name?: string; camera_ids?: string[]}
 
 export interface PendingReport {report_id: string; has_failure: boolean}
 
@@ -53,6 +70,9 @@ export interface CertifyState {
     start_results?: StartCheckResult[];
     full_results?: StartCheckResult[];
     full_rows?: FullRunRow[];
+    unchecked_cameras?: UncheckedCamera[];
+    /** How the last camera-only check ("Check now") of this server session ended. */
+    camera_results?: StartCheckResult[];
     gpu_held_by: {kind: string; id: string}[];
     pending_reports: PendingReport[];
 }
@@ -66,6 +86,8 @@ export interface PackagePlan {
     checks: string[];
     total: number;
     risks: string[];
+    /** skellycam: each detected camera model with no certify row on this system. */
+    unchecked?: {label: string; name: string}[];
 }
 
 export interface RelayError {status: number | null; error: string; retry: boolean; detail: string | null}

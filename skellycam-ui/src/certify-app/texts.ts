@@ -2,7 +2,7 @@
  * The texts of the certify screens, English only. `certifyTexts(appName)` is the one object of every text, with the
  * app's name where a text names the app. The tables that name no app stay beside their code and are part of it too.
  */
-import {CERTIFICATION_TEXT} from './certification-hand-in';
+import {CAMERA_NOT_CHECKED, CERTIFICATION_TEXT} from './certification-hand-in';
 import {CAMERA_REASON_TEXT, START_CHECK_TEXT, STATUS_TEXT} from './start-check';
 import {FULL_BENCHMARK_TEXT} from './full-benchmark';
 import type {CertificationPair, CertificationRun, PendingReport} from './types';
@@ -51,6 +51,22 @@ export function certifyTexts(appName: string, startCheckOptional?: string) {
         footerActionText: (action: 'submit' | 'issue-form', pendingCount: number) => action === 'submit'
             ? `${sendAndOpenLabel(pendingCount)} sends this report to the ${appName} team as a public issue on GitHub.`
             : `${CERTIFICATION_TEXT.issueForm} saves this report and opens the GitHub form to attach it to.`,
+        /** The pop-up of an unchecked camera model (ADR-E9BT). */
+        uncheckedCamera: {
+            title: 'New camera model',
+            body: (names: string) => `${appName} has not checked ${names} on this system yet. The check takes about 30 seconds. Then the cameras turn on.`,
+            checkNow: 'Check now',
+            notNow: 'Not now',
+            notNowNote: `"Not now" turns the cameras on at once. ${appName} does not ask about this model again until ${appName} restarts.`,
+            hung: (name: string) => `Camera ${name} stopped responding in the check. Unplug it and plug it in again, then turn it on. The other cameras are on.`,
+            hungModel: (model: string) => `A ${model} camera stopped responding in the check. ${appName} keeps each ${model} camera off. Unplug them and plug them in again, then turn them on.`,
+            stoppedBadly: (models: string) => `The check stopped before it ended. ${appName} keeps the ${models} cameras off. Unplug them and plug them in again, then turn them on.`,
+            cancelled: 'The check was cancelled. The cameras are still off.',
+            turnOnNow: 'Turn cameras on',
+            close: 'Close',
+            buttonMark: CAMERA_NOT_CHECKED,
+            checkAllAgain: 'Check all cameras again',
+        },
         /** "Share N reports with <app>, F with a failure". */
         pendingSummary: (pending: readonly PendingReport[]) => {
             const failures = pending.filter(report => report.has_failure).length;

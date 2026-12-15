@@ -108,6 +108,8 @@ export const CAMERA_REASON_TEXT: Readonly<Record<string, string>> = {
     'device-removed': 'was unplugged during the check',
     'stalled': 'stopped sending images',
     'previous-process-alive': 'an earlier camera process still holds the camera',
+    'not-killed': 'an earlier camera process could not be stopped; restart the computer',
+    'camera-close-cut': 'the camera process could not be closed; restart the computer',
     'start-method-fork': 'the camera process could not start',
     'stream-error': 'the video stream gave an error',
     'format-changed': 'the video format changed during the check',
@@ -149,10 +151,16 @@ export function startCheckRowStatus(packages: readonly string[], run: Certificat
                                     results: readonly StartCheckResult[], texts: CertifyTexts, required = true): RowStatus[] {
     if (run && !run.items.length) {
         const running = Math.max(0, run.package ? packages.indexOf(run.package) : 0);
+        const runningStatus: RowStatus = {kind: 'running', text: run.total === undefined ? 'Starting' : `Running, ${run.done} of ${run.total}`};
+        // A camera-only run ("Check now") shows in the camera row only; the other rows keep their result.
+        if (run.cameras_only) return endedRowStatus(packages, results, texts, required).map((status, index) => index === running ? runningStatus : status);
         return packages.map((_, index) => index < running ? {kind: 'done', text: 'Done'}
-            : index > running ? {kind: 'waiting', text: 'Waiting'}
-                : {kind: 'running', text: run.total === undefined ? 'Starting' : `Running, ${run.done} of ${run.total}`});
+            : index > running ? {kind: 'waiting', text: 'Waiting'} : runningStatus);
     }
+    return endedRowStatus(packages, results, texts, required);
+}
+
+function endedRowStatus(packages: readonly string[], results: readonly StartCheckResult[], texts: CertifyTexts, required: boolean): RowStatus[] {
     return packages.map(name => {
         const ended = results.find(result => result.package === name) ?? results.find(result => result.package === undefined);
         // Results last only for the server session; a check passed before a restart is not shown as waiting.
@@ -187,11 +195,14 @@ export async function requestStartCheckPlan(baseUrl: string, signal?: AbortSigna
 }
 
 /** Start the start check, with the app's extra fields (freemocap: the Blender path chosen in Blender settings, null:
- * the server's best guess). Null when accepted, else the server's reason (other work runs, a check runs) with its code
- * (`quick-check-running`: a check or the full benchmark runs). */
-export async function requestStartCheck(baseUrl: string, request: typeof fetch = fetch, options: Readonly<Record<string, string | null>> = {}):
+ * the server's best guess). `cameras`: the certify labels of the cameras to check (absent: each camera); `onlyCameras`:
+ * only the camera part runs ("Check now"). Null when accepted, else the server's reason (other work runs, a check runs)
+ * with its code (`quick-check-running`: a check or the full benchmark runs). */
+export async function requestStartCheck(baseUrl: string, request: typeof fetch = fetch, options: Readonly<Record<string, string | null>> = {},
+                                        {cameras, onlyCameras = false}: {cameras?: readonly string[]; onlyCameras?: boolean} = {}):
     Promise<{code?: string; text: string} | null> {
-    const response = await certifyRequest(baseUrl, 'start_check', request, {method: 'POST', body: options});
+    const response = await certifyRequest(baseUrl, 'start_check', request, {method: 'POST',
+        body: {...options, ...(cameras ? {cameras} : {}), ...(onlyCameras ? {only_cameras: true} : {})}});
     if (response.ok) return null;
     const body: unknown = await response.json().catch(() => null);
     const code = (body as {detail?: {code?: unknown}} | null)?.detail?.code;

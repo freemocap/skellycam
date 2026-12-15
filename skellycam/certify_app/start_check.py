@@ -19,7 +19,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .app import certify_folder, current
@@ -37,13 +37,16 @@ OS_KEY = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}-[a-z0-9][a-z0-9._]{0,31}-(x86_6
 class PackageRun:
     """One package of a run, in the run order. `certify(level, progress, cancel, earlier)` runs its level with its
     options bound (`earlier`: the rows of the packages before it). `keep_report`: the app's store keeps its reports (a
-    package with no store of its own). `cameras`: the dialog shows its cameras (`camera_presentation`). `skip()`: at
-    level full, the package does not run (its full plan has no check)."""
+    package with no store of its own). `cameras`: the dialog shows its cameras (`camera_presentation`), and it is the
+    camera part of the run. `skip()`: at level full, the package does not run (its full plan has no check).
+    `wedged_out`: the set that the package's `certify` fills with the camera id of each camera that it leaves wedged
+    (skellycam's `wedged_out`, also after a raise or a cancel); the run's result gives them back (`camera_end`)."""
     name: str
     certify: Callable
     keep_report: bool = False
     cameras: bool = False
     skip: Callable[[], bool] | None = None
+    wedged_out: set | None = None
 
 
 def platform_key() -> str | None:
@@ -141,6 +144,63 @@ INFO_CODES = frozenset({"not-built", "same-model", "no-native-jpeg", "no-sequenc
 
 
 def camera_presentation(report: dict) -> tuple:
+    """`_camera_presentation`, with each camera that the check left wedged (a `release:<label>` row of `camera-wedged`)
+    given its `label`; a wedged camera that is not listed yet is added with the reason `camera-wedged`. A pass with a
+    wedged camera is a warning."""
+    shown = _camera_presentation(report)
+    wedged = wedged_labels(report)
+    if not wedged:
+        return shown
+    if not shown:
+        result = module_result(report)[0]
+        if result not in ("pass", "fail"):
+            return ()
+        shown = ("fail" if result == "fail" else "warning", ())
+    outcome, cameras = shown[0], list(shown[1])
+    for name, label in wedged:
+        index = next((index for index, camera in enumerate(cameras) if camera.name == name and camera.label is None), None)
+        if index is None:
+            cameras.append(StartCheckCamera(name, "camera-wedged", label))
+        else:
+            cameras[index] = replace(cameras[index], label=label)
+    return "warning" if outcome == "pass" else outcome, tuple(cameras)
+
+
+def wedged_labels(report: dict) -> list[tuple[str, str]]:
+    """`(camera name, label)` of each `release:<label>` cleanup row of `camera-wedged` (not `camera-not-restored`)."""
+    return [(str(row.get("module")), str(row["name"]).split(":", 1)[1]) for row in report.get("cleanup") or ()
+            if isinstance(row, dict) and str(row.get("name")).startswith("release:")
+            and row.get("reason") == "camera-wedged"]
+
+
+# A run of skellycam that stopped before its end (its report's reasons): the hold of the cameras falls back to each
+# camera of the checked models (ADR-E9BT).
+STOPPED_BADLY = frozenset({"crashed", "timed-out", "bad-output", "abandoned"})
+
+
+def _run_camera_part(package: PackageRun, level: str, progress, cancel, earlier: tuple, camera_end: dict) -> dict:
+    """The package's report; for the camera part also its wedged cameras in `camera_end` (`wedged_ids`, from
+    `wedged_out` also after a raise; `wedged_labels`; `stopped_badly`, also for a raise)."""
+    if not package.cameras:
+        return package.certify(level, progress, cancel, earlier)
+    try:
+        report = package.certify(level, progress, cancel, earlier)
+    except BaseException:
+        camera_end["stopped_badly"] = True
+        raise
+    finally:
+        if package.wedged_out is not None:
+            camera_end["wedged_ids"] = sorted(str(camera_id) for camera_id in package.wedged_out)
+    camera_end["wedged_labels"] += [label for _, label in wedged_labels(report)]
+    camera_end["stopped_badly"] |= bool(STOPPED_BADLY & set((report.get("evidence") or {}).get("reasons") or ()))
+    return report
+
+
+def _camera_end() -> dict:
+    return {"wedged_ids": None, "wedged_labels": [], "stopped_badly": False}
+
+
+def _camera_presentation(report: dict) -> tuple:
     """How the dialog shows skellycam's cameras (owner, Q312, Q313, Q316, Q318; ADR-3BJ7): `(outcome, cameras)`, or
     `()` when the row shows its result as before. A camera is not usable when its summary item is `fail` or `partial`
     with a reason that is not in `INFO_CODES` (its first failed check, else its first not-run check with a reason), or
@@ -176,18 +236,21 @@ def camera_presentation(report: dict) -> tuple:
     return outcome, tuple(StartCheckCamera(name, reason) for name, (reason, _) in unusable.items())
 
 
-def run_start_check(progress, cancel, packages: Sequence[PackageRun]) -> tuple:
-    """Each package's quick check in turn; `("start", ((package, result, reason), ...))`, and a row of a package with
-    `cameras` also has `((), outcome, cameras)` when the dialog shows its cameras (`camera_presentation`). A module that
-    raises is `error` with the exception class name; after a cancel each later module is `not-run` with `cancelled`. A
-    run with no `cancelled` row is recorded at its end (`record_finished`), whatever its results."""
-    results = []
+def run_start_check(progress, cancel, packages: Sequence[PackageRun], only_cameras: bool = False) -> tuple:
+    """Each package's quick check in turn; `("start", ((package, result, reason), ...), camera_end)`, and a row of a
+    package with `cameras` also has `((), outcome, cameras)` when the dialog shows its cameras (`camera_presentation`).
+    `camera_end`: the wedged cameras of the camera part (`_run_camera_part`). A module that raises is `error` with the
+    exception class name; after a cancel each later module is `not-run` with `cancelled`. A run with no `cancelled` row
+    is recorded at its end (`record_finished`), whatever its results. `only_cameras` ("Check now" of an unchecked camera
+    model): only the camera part runs, and the run writes no record, because a record replaces the one before it."""
+    results, camera_end = [], _camera_end()
+    packages = [package for package in packages if package.cameras or not only_cameras]
     for index, package in enumerate(packages):
         if index and cancel.is_set():
             results.append((package.name, "not-run", "cancelled"))
             continue
         try:
-            report = package.certify("quick", progress, cancel, tuple(results))
+            report = _run_camera_part(package, "quick", progress, cancel, tuple(results), camera_end)
             if package.keep_report:
                 keep_report(report)
             shown = camera_presentation(report) if package.cameras else ()
@@ -195,9 +258,9 @@ def run_start_check(progress, cancel, packages: Sequence[PackageRun]) -> tuple:
         except Exception as error:  # noqa: BLE001 - the class name only: an error text can hold a path
             logger.exception("%s's quick check raised", package.name)
             results.append((package.name, "error", type(error).__name__))
-    if all(row[2] != "cancelled" for row in results):  # a finished run, whatever its results
+    if not only_cameras and all(row[2] != "cancelled" for row in results):  # a finished run, whatever its results
         record_finished(results)
-    return "start", tuple(results)
+    return "start", tuple(results), camera_end
 
 
 # Owner, Q62: a full benchmark's failed JPEG checks and timings are reported only. They are known by the shape of their
@@ -219,10 +282,11 @@ def full_result(report: dict) -> tuple[str, str | None, tuple[str, ...]]:
 
 def run_full_check(progress, cancel, packages: Sequence[PackageRun]) -> tuple:
     """Each package's level full in the run order (fifth grilling; freemocap: skellycam, skellytracker, then freemocap);
-    `("full", ((package, result, reason, reported_only), ...))` (`full_result`), and a row of a package with `cameras`
-    also has `outcome, cameras` when the dialog shows its cameras (`camera_presentation`). A package whose `skip()` is
-    true (its full plan has no check) does not run; after a cancel each later package is `not-run` with `cancelled`."""
-    results = []
+    `("full", ((package, result, reason, reported_only), ...), camera_end)` (`full_result`, `_run_camera_part`), and a
+    row of a package with `cameras` also has `outcome, cameras` when the dialog shows its cameras
+    (`camera_presentation`). A package whose `skip()` is true (its full plan has no check) does not run; after a cancel
+    each later package is `not-run` with `cancelled`."""
+    results, camera_end = [], _camera_end()
     for package in packages:
         if cancel.is_set():
             results.append((package.name, "not-run", "cancelled"))
@@ -230,7 +294,7 @@ def run_full_check(progress, cancel, packages: Sequence[PackageRun]) -> tuple:
         if package.skip is not None and package.skip():
             continue
         try:
-            report = package.certify("full", progress, cancel, tuple(results))
+            report = _run_camera_part(package, "full", progress, cancel, tuple(results), camera_end)
             if package.keep_report:
                 keep_report(report)
             shown = camera_presentation(report) if package.cameras else ()
@@ -238,4 +302,4 @@ def run_full_check(progress, cancel, packages: Sequence[PackageRun]) -> tuple:
         except Exception as error:  # noqa: BLE001 - the class name only: an error text can hold a path
             logger.exception("%s's full level raised", package.name)
             results.append((package.name, "error", type(error).__name__))
-    return "full", tuple(results)
+    return "full", tuple(results), camera_end

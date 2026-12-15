@@ -20,7 +20,8 @@ import './certification-sections.css';
  * window's start request waits for its answer, the start button reads "Running..." and is disabled and grey. With no run it reads "Run quick checks": teal while the server sends
  * no start result of this session (or a cancelled one), else grey and still clickable (ADR-2CC2). No refusal or other
  * client history changes it. Cancel is hidden (its space kept) while nothing runs. `frozen`: the check is hung or the server stopped, and the moving
- * icon stops (ADR-3YWF).
+ * icon stops (ADR-3YWF). "Run quick checks" checks only the unchecked camera models of the plan (none when it lists
+ * none; each camera while the plan is not read); the less prominent "Check all cameras again" checks each camera.
  */
 export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
     const {appName, connected: isConnected, certification, httpBase: endpoint, serverKey, packages: given, startOptions, pairLabel} = useCertifyApp();
@@ -47,20 +48,24 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
     const [inFlight, setInFlight] = useState(false);
     const fullRun = useRef(false);
     fullRun.current = certification?.run?.level === 'full';
-    const run = useCallback(async () => {
+    const unchecked = mine.plans ? mine.plans.flatMap(plan => plan.unchecked ?? []).map(camera => camera.label) : undefined;
+    const uncheckedKey = JSON.stringify(unchecked ?? null);
+    const run = useCallback(async (allCameras = false) => {
         if (starting.current) return;
         starting.current = true;
         setInFlight(true);
         const key = serverKey;
         setLocal(previous => ({...(previous.key === key ? previous : {key}), refusal: undefined}));
-        const answer = await requestStartCheck(endpoint, fetch, JSON.parse(optionsKey)).catch(error => ({code: undefined, text: QUICK_CHECK_TEXT.couldNotStart + String(error)}));
+        const cameras: string[] | null = allCameras ? null : JSON.parse(uncheckedKey);
+        const answer = await requestStartCheck(endpoint, fetch, JSON.parse(optionsKey), cameras ? {cameras} : {})
+            .catch(error => ({code: undefined, text: QUICK_CHECK_TEXT.couldNotStart + String(error)}));
         starting.current = false;
         setInFlight(false);
         // A refusal because a quick-level check already runs (a click before its run showed) is not shown: the run shows.
         // The refusal of a running full benchmark (the same code) shows.
         const refusal = answer && !(answer.code === 'quick-check-running' && !fullRun.current) ? answer.text : undefined;
         if (current.current === key) setLocal(previous => ({...(previous.key === key ? previous : {key}), refusal}));
-    }, [endpoint, serverKey, optionsKey]);
+    }, [endpoint, serverKey, optionsKey, uncheckedKey]);
 
     const running = certification?.run?.level === 'quick' ? certification.run : undefined;  // the full benchmark has its own section
     const results = certification?.start_results ?? [];
@@ -105,8 +110,12 @@ export function StartCheckSection({frozen = false}: {frozen?: boolean}) {
             {/* Grey (the secondary style of "Cancel checks") and disabled while a quick run is reported or this window's start
                 request is in flight; grey and clickable once a quick check ended in this server session; teal before. */}
             {running || inFlight ? <ButtonSm text={CERTIFICATION_TEXT.runningQuickChecks} buttonType="secondary" disabled/>
-                : ran ? <ButtonSm text={CERTIFICATION_TEXT.runQuickChecks} buttonType="secondary" onClick={run}/>
-                    : <ButtonSm text={CERTIFICATION_TEXT.runQuickChecks} textColor="text-white" className="primary accent" onClick={run}/>}
+                : ran ? <ButtonSm text={CERTIFICATION_TEXT.runQuickChecks} buttonType="secondary" onClick={() => void run()}/>
+                    : <ButtonSm text={CERTIFICATION_TEXT.runQuickChecks} textColor="text-white" className="primary accent" onClick={() => void run()}/>}
+            {/* Hidden, its space kept, while a check runs, so the buttons do not move. */}
+            <span className={running || inFlight ? 'keep-space-hidden' : undefined}>
+                <ButtonSm text={certifyTexts(appName).uncheckedCamera.checkAllAgain} buttonType="quaternary" onClick={() => void run(true)}/>
+            </span>
             <span className={running ? undefined : 'keep-space-hidden'}>
                 <ButtonSm text={CERTIFICATION_TEXT.cancelChecks} buttonType="secondary" onClick={() =>
                     requestQuickCheckCancel(endpoint).catch(error => console.warn("Could not cancel the quick check:", error))}/>

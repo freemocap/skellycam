@@ -48,6 +48,7 @@ from .state import (
     PendingReport,
     PipelineHold,
     StartCheckResult,
+    UncheckedCamera,
 )
 
 logger = logging.getLogger(__name__)
@@ -207,6 +208,8 @@ class CheckJob:
     packages: dict = field(default_factory=dict)  # level full: each package's newest progress message
     cancelled: dict = field(default_factory=dict)  # level full: each package's checks that had not ended at the cancel
     package: str | None = None  # the package of the newest progress message taken
+    selected_cameras: list | None = None  # the camera labels of the run (`cameras`); None: each camera
+    cameras_only: bool = False  # only the camera part runs ("Check now"); its result goes to `camera_results`
 
     @classmethod
     def create(cls, *, pair: CertificationPair | None, level: str, target: Callable, options: dict,
@@ -344,6 +347,14 @@ class CheckJob:
         self.shutdown()
 
 
+def unchecked_cameras() -> tuple[UncheckedCamera, ...]:
+    """Each unchecked camera model of the last detection (`CertifyApp.unchecked_cameras`), read at each snapshot."""
+    return tuple(UncheckedCamera(device=str(item["device"]), product=item.get("product"), name=str(item["name"]),
+                                 label=str(item["label"]), camera_ids=tuple(str(camera_id) for camera_id in item["camera_ids"]),
+                                 not_now=bool(item["not_now"]))
+                 for item in current().unchecked_cameras())
+
+
 def read_shared_status() -> tuple:
     """`(host, items, auto, pending reports)` with no item of the app's own: this host and the hand-in list."""
     import socket
@@ -371,6 +382,7 @@ class CheckManager:
     start_released: bool = False  # a start check ended other than by a cancel in this server session (decision 14)
     full_results: tuple[StartCheckResult, ...] = ()  # how the last full benchmark of this server session ended
     full_rows: tuple[CertificationRunRow, ...] = ()  # its rows as it ended, until the next one starts
+    camera_results: tuple[StartCheckResult, ...] = ()  # how the last camera-only check of this server session ended
     read_start_needed: object = None  # tests: a stand-in for `start_check.start_check_needed`
     read_full_needed: object = None  # tests: a stand-in for it with `full=True`; else `read_start_needed`'s answer
     _start_needed: bool | None = None  # None until the first status read: the gated starts are refused until then
@@ -548,7 +560,8 @@ class CheckManager:
                                    "first.",
                         "gpu_held_by": [{"kind": hold.kind, "id": hold.id} for hold in held]})
                 self._required_run = pair is None and level == "quick" and self.start_required
-                self.run = CertificationRun(level=level, items=(pair,) if pair else (), seconds_estimate=seconds_estimate)
+                self.run = CertificationRun(level=level, items=(pair,) if pair else (), seconds_estimate=seconds_estimate,
+                                            cameras_only=bool(options.get("only_cameras")))
                 if level == "full":
                     self.full_rows = ()
             try:  # the spawn is outside the admission lock; the run set above refuses other starts meanwhile
@@ -558,6 +571,7 @@ class CheckManager:
             except BaseException:
                 self.run = None
                 raise
+            job.selected_cameras, job.cameras_only = options.get("cameras"), self.run.cameras_only
             job.record = {"level": level, "pair": asdict(pair) if pair else None,
                           "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "message": None}
             crash_record.write(job.record)
@@ -580,7 +594,12 @@ class CheckManager:
         return _full_rows(message, self.items, self.row_group, self.row_pair)
 
     def refresh(self) -> None:
-        """Take the newest progress, reap an ended check, and re-read the store after a check and every few seconds."""
+        """Take the newest progress, reap an ended check, and re-read the store after a check and every few seconds.
+
+        An ended check is reaped in the order of `shutdown()` (ADR-E9BT): under the lock its results are set and
+        `job` cleared (no second reap), then `job.end()`, the crash record and the app's `cameras_checked` run, and
+        only then is `run` cleared. While `run` is set each camera apply and each Detect is refused, so the hold of a
+        wedged camera is in place before a camera can open again; a raise there still clears `run`."""
         ended = False
         with self.lock:
             job = self.job
@@ -613,17 +632,27 @@ class CheckManager:
                         self.full_rows = tuple(row for name, package in job.packages.items() for row in self._rows(
                             _ended(package, crashed, () if crashed else job.cancelled.get(name, ()))))
                     else:  # ("start", per-package results), or a crash or error of the whole child
-                        self.start_results = tuple(StartCheckResult(*row) for row in result[1]) if result[0] == "start" \
-                            else (StartCheckResult(None, *result),)
-                        self.start_released |= all(row.reason != "cancelled" for row in self.start_results)
-                    self.job, self.run, ended = None, None, True
+                        results = tuple(StartCheckResult(*row) for row in result[1]) if result[0] == "start" \
+                            else (StartCheckResult(None, *result[:2]),)
+                        if job.cameras_only:  # "Check now": no start check result, and the lock does not change
+                            self.camera_results = results
+                        else:
+                            self.start_results = results
+                            self.start_released |= all(row.reason != "cancelled" for row in self.start_results)
+                    self.job, ended = None, True
                     logger.info("%s ended: %s (%d progress messages)", "The full benchmark" if job.level == "full"
                                 else self.describe(job.pair), result, job.progress_received)
         if ended:
-            job.end()
-            if result[0] == "crashed":  # the child died: the same record as after a crash of the app
-                crash_record.recover(job.record, job.worker.exitcode)
-            crash_record.remove()
+            try:
+                job.end()
+                if result[0] == "crashed":  # the child died: the same record as after a crash of the app
+                    crash_record.recover(job.record, job.worker.exitcode)
+                crash_record.remove()
+                if job.pair is None:  # the start check and the full benchmark have a camera part
+                    self._cameras_checked(job.selected_cameras, result)
+            finally:
+                with self.lock:
+                    self.run = None
         if ended or self._parts is None or time.monotonic() - self._parts_read_at >= STATUS_REFRESH_SECONDS:
             try:
                 parts = self.read_status()
@@ -638,6 +667,22 @@ class CheckManager:
             else:
                 self._parts, self._parts_read_at = parts, time.monotonic()
 
+    @staticmethod
+    def _cameras_checked(selected: list[str] | None, result: tuple) -> None:
+        """The app's `cameras_checked(end)` after a run with a camera part (ADR-E9BT). A crash or an error of the whole
+        child stopped the run badly and gave no wedged ids. `selected`: the camera labels of the run (None: each camera)."""
+        hook = current().cameras_checked
+        if hook is None:
+            return
+        camera_end = result[2] if result[0] in ("start", "full") and len(result) > 2 else {}
+        end = {"wedged_ids": camera_end.get("wedged_ids"), "wedged_labels": list(camera_end.get("wedged_labels") or ()),
+               "selected": selected,
+               "stopped_badly": result[0] not in ("start", "full") or bool(camera_end.get("stopped_badly"))}
+        try:
+            hook(end)
+        except Exception:  # noqa: BLE001 - the run must still end; nothing is held, and the log names it
+            logger.exception("The cameras of the ended check could not be marked or held")
+
     def shared_state(self, holds: tuple[PipelineHold, ...]) -> CertifyState | None:
         """The shared part of the `certification` object, or None before the first status read."""
         parts = self._parts
@@ -645,7 +690,8 @@ class CheckManager:
             return None
         return CertifyState(host=parts[0], run=self.run, gpu_held_by=holds, pending_reports=parts[3],
                             start_required=self.start_required, start_results=self.start_results,
-                            full_results=self.full_results, full_rows=self.full_rows)
+                            full_results=self.full_results, full_rows=self.full_rows,
+                            unchecked_cameras=unchecked_cameras(), camera_results=self.camera_results)
 
     def shutdown(self) -> None:
         with self.lock:

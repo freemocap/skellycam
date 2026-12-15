@@ -57,15 +57,20 @@ class CertificationRun:
     heartbeat: int = 0
     """Counts up every 30 s while the check's process is alive: each new value is a "still running" signal, also while
     no progress comes (ADR-X57J)."""
+    cameras_only: bool = False
+    """A start check of the camera part only ("Check now" of the pop-up of an unchecked camera model): its result goes
+    to `camera_results`, and it writes no start check record."""
 
 
 @dataclass(frozen=True, slots=True)
 class StartCheckCamera:
     """A camera of skellycam that is not usable, as the start check's skellycam row shows it (ADR-3BJ7): its model name
     from skellycam's summary item and its reason code (`start_check.camera_presentation`; None when it has none). The
-    UI words the code."""
+    UI words the code. `label` is the certify label of a camera that the check left wedged (its `release:<label>` row),
+    else None."""
     name: str = ""
     reason: str | None = None
+    label: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +89,23 @@ class StartCheckResult:
     reported_only: tuple[str, ...] = ()
     camera_outcome: str | None = None
     cameras: tuple[StartCheckCamera, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class UncheckedCamera:
+    """A detected camera model with no certify row on this platform and no `verified` evidence (skellycam's
+    `unchecked_models()`): the pop-up of an unchecked camera model and the mark of the Certification button."""
+    device: str = ""
+    """The USB id, for example "046d:085c"."""
+    product: str | None = None
+    """The product text of the model."""
+    name: str = ""
+    """The model name for the person."""
+    label: str = ""
+    """The certify label of one camera of the model: "Check now" sends it."""
+    camera_ids: tuple[str, ...] = ()
+    not_now: bool = False
+    """The person answered "Not now" for this model in this server session."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +140,10 @@ class CertifyState:
     """How each package's part of the last full benchmark of this server session ended."""
     full_rows: tuple[CertificationRunRow, ...] = ()
     """The rows of the last full benchmark of this server session as it ended (each done), until the next one starts."""
+    unchecked_cameras: tuple[UncheckedCamera, ...] = ()
+    """Each unchecked camera model of the last detection (`CertifyApp.unchecked_cameras`)."""
+    camera_results: tuple[StartCheckResult, ...] = ()
+    """How the last camera-only check ("Check now") of this server session ended."""
 
 
 def to_plain(value):
