@@ -1,4 +1,5 @@
-"""The certify screens of the SkellyCam app (T-CERT-338 to T-CERT-350, `specs/certify.md` 22.2 to 22.5).
+"""The certify screens of the SkellyCam app (T-CERT-338 to T-CERT-350 and T-CERT-352 to T-CERT-354, `specs/certify.md`
+22.2 to 22.5).
 
 No test opens a camera, calls the real `skellycam.certify` or sends a request to the relay. The data folder of the
 copy is a temporary folder. The modules of the copy and of the app are imported inside each test, so that each test
@@ -134,8 +135,9 @@ def test_t_cert_338_the_values_of_skellycam(monkeypatch, tmp_path):
     assert str(app.data_folder()) == str(tmp_path)
     assert shared.certify_folder() == tmp_path / "certify"
     assert app.platform_key() == skellycam.platform_key()
-    assert app.lock_on_new_platform is False
-    assert dict(app.gated_kinds) == {}
+    assert app.lock_on_new_platform is True
+    assert dict(app.gated_kinds) == {"cameras": "cameras", "realtime": "processing", "posthoc": "processing"}
+    assert app.lock_condition is values._camera_detected
     assert set(app.jobs) == {"quick", "full"}
     assert app.relay_url_env_var == "SKELLYCAM_CERTIFY_RELAY_URL"
     assert shared.INTERFACE_VERSION == 2
@@ -242,6 +244,7 @@ def test_t_cert_343_camera_starts_are_refused_while_a_check_runs(monkeypatch, tm
     from skellycam.api.http.cameras.camera_router import camera_router
     cameras = stand_in_cameras()
     with installed(make_manager(cameras)) as manager, skellycam_app(cameras) as client:
+        manager.refresh()  # the first good status read: no start check needed
         manager.run = a_running_check()
         for response in (apply(client), client.post(RECORD_START, json={}), client.post(DETECT)):
             assert response.status_code == 409, response.text
@@ -374,16 +377,24 @@ def test_t_cert_346_the_lifespan_with_the_real_flag_type_under_beartype(monkeypa
         certify_checks.check_manager()
 
 
-def test_t_cert_347_a_connect_is_admitted_before_and_without_a_good_status_read(monkeypatch, tmp_path, logging_runtime):
+def test_t_cert_347_a_connect_waits_for_the_first_good_status_read(monkeypatch, tmp_path, logging_runtime):
     values_env(monkeypatch, tmp_path)
     cameras = stand_in_cameras()
+    reads = []
 
-    def broken():
-        raise OSError("the store cannot be read")
+    def status():
+        reads.append(1)
+        if len(reads) == 1:
+            raise OSError("the store cannot be read")
+        from skellycam.certify_app.state import CertificationHost
+        return CertificationHost(), (), None, ()
 
-    with installed(make_manager(cameras, read_status=broken)) as manager, skellycam_app(cameras) as client:
-        assert apply(client).status_code == 200
-        manager.refresh()
+    with installed(make_manager(cameras, read_status=status)) as manager, skellycam_app(cameras) as client:
+        for _ in range(2):  # before the first read, and after a read that raised
+            refused = apply(client)
+            assert refused.status_code == 409 and refused.json()["detail"]["code"] == "start-check-required"
+            assert "still starting" in refused.json()["detail"]["message"]
+            manager.refresh()
         assert apply(client).status_code == 200
 
 
@@ -407,3 +418,87 @@ def test_t_cert_349_the_refresh_loop_logs_an_error_and_goes_on(monkeypatch, tmp_
     assert passes == [False, False, False]  # the failed pass did not set the kill flag, and the loop went on
     assert any("one bad pass" in record.getMessage() or (record.exc_info and "one bad pass" in str(record.exc_info[1]))
                for record in caplog.records)
+
+
+# - 22.5 item 2: the lock on an unseen platform [U Q1597] -
+
+
+def test_t_cert_352_the_lock_on_an_unseen_platform(monkeypatch, tmp_path, logging_runtime):
+    values_env(monkeypatch, tmp_path)
+    from skellycam.api import certify_checks
+    from skellycam.certify_app import start_check
+    cameras = stand_in_cameras()
+    one_camera = {DEFAULT_CAMERA_ID: SimpleNamespace(name="Cam Zero")}
+
+    def connect(detected_changes, detected, job=None) -> tuple[int, bool]:
+        """A new manager (the copy reads the store only each 5 s) with the real `start_check_needed`: the code of an
+        apply, and `start_required` of the state, after one status read (and the end of `job`)."""
+        cameras.detected_changes, cameras.detected_cameras = detected_changes, detected
+        with installed(make_manager(cameras, read_start_needed=None)) as manager, skellycam_app(cameras) as client:
+            manager.refresh()
+            if job is not None:
+                manager.job, manager.run = job, a_running_check()
+                manager.refresh()
+            response = apply(client)
+            if response.status_code == 409:
+                assert response.json()["detail"]["code"] == "start-check-required"
+                assert "must finish its system checks before cameras can start" in response.json()["detail"]["message"]
+                assert client.post(DETECT).status_code != 409  # a Detect is not locked: it finds the cameras
+            return response.status_code, certify_checks.certification_state()["start_required"]
+
+    assert connect(None, {}) == (409, True)  # no Detect yet
+    assert connect(1, one_camera) == (409, True)  # a camera is detected
+    assert connect(1, {}) == (200, False)  # a Detect found no camera: no lock
+    ended = SimpleNamespace(cancel=threading.Event(), packages={}, cancelled={}, drain_progress=lambda: None,
+                            poll_result=lambda: ("start", (("skellycam", "pass", None),)), is_alive=False,
+                            cameras=True, end=lambda: None, record={}, pair=None, level="quick", progress_received=0,
+                            worker=SimpleNamespace(exitcode=0))
+    assert connect(1, one_camera, job=ended) == (200, False)  # the start check ended: the app opens
+    start_check.record_finished((("skellycam", "pass", None),))
+    assert connect(1, one_camera) == (200, False)  # a seen platform: no lock
+
+
+# - 22.3 items 6 and 7: a certify fault does not stop the camera app -
+
+
+def test_t_cert_353_end_check_never_raises_and_the_camera_close_still_runs(monkeypatch, tmp_path, client,
+                                                                          mock_global_kill_flag):
+    values_env(monkeypatch, tmp_path)
+    import skellycam.api.http.app.shutdown as shutdown_module
+    from skellycam.api import certify_checks
+    events = []
+
+    async def close():
+        events.append("close")
+        return {}
+
+    def broken():
+        raise RuntimeError("the check child could not be reaped")
+
+    monkeypatch.setattr(shutdown_module, "close_camera_groups_before_exit", close)
+    monkeypatch.setattr(logging.Logger, "api", logging.Logger.info, raising=False)
+    manager = make_manager(stand_in_cameras())
+    monkeypatch.setattr(manager, "shutdown", broken)
+    with installed(manager):
+        asyncio.run(certify_checks.end_check())  # no exception
+        assert client.get("/shutdown").status_code == 200
+        deadline = time.monotonic() + 5
+        while not mock_global_kill_flag.value and time.monotonic() < deadline:
+            time.sleep(0.01)
+    assert events == ["close"]
+    assert mock_global_kill_flag.value
+
+
+def test_t_cert_354_a_certify_read_fault_gives_null(monkeypatch, tmp_path):
+    values_env(monkeypatch, tmp_path)
+    from skellycam.api import certify_checks
+    manager = make_manager(stand_in_cameras())
+    manager.refresh()
+
+    def broken(holds):
+        raise RuntimeError("the certify state cannot be read")
+
+    with installed(manager):
+        assert certify_checks.certification_state() is not None
+        monkeypatch.setattr(manager, "shared_state", broken)
+        assert certify_checks.certification_state() is None
