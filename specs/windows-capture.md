@@ -1184,7 +1184,8 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   The unselect counts the camera as `failed` or `dead` at its unselect (the exception above) also when, after the
   join of its process, its failure blocks (11.3) or its process still runs. It stores `dead` then. "Apply again"
   never starts a second camera process while the old process of that camera still runs after its kill: the camera
-  becomes `failed` with the code `not-killed` and stage `close`, and the close of the group reports the old process.
+  becomes `failed` with the code `previous-process-alive` and stage `open` (as [`unix-capture.md`](unix-capture.md)
+  A-13), and the close of the group reports the old process.
   The old process is then no longer the process of the camera. Each later "apply again" of that camera is refused in
   the same way while the old process runs
   ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-camera-dependencies-of-the-check-cycle.md), proposed).
@@ -1612,7 +1613,10 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   [`host-api.md`](host-api.md) 6a). Each entry is `camera_id -> (state, failure)`. Each failure that skellycam writes
   has `camera_id`, `stage`, `reason` and `code`.
   - A failure blocks when its `code` is in `CUT_CODES` (`camera-close-cut`, `not-killed`) or in `WEDGE_CODES`
-    (`stalled`, `hung`, `device-removed`, `process-ended`; `failure_codes.py`).
+    (`stalled`, `hung`, `device-removed`, `process-ended`; `failure_codes.py`). The two codes of `CUT_CODES` are
+    codes of the memory, not codes of `CaptureFailure` ([`unix-capture.md`](unix-capture.md) 4.6.3): only the close
+    writes them, and only the carry and a tick put them into a status. Certify never carries, so no certify row
+    gets them.
   - The close of the cameras writes the memory at its end, after the joins, also when a step of the close raises.
     Thus a failure that a camera gets in its own close (a removed device, a hang in the restore) is in the memory.
     This is also true for a failure that does not block, for example a restore error: a reopen with the carry then
@@ -2718,7 +2722,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-328 | 3a | fake | A fake that fails with `stream-error` and then hangs in its close. | The status keeps `stream-error` as its failure and has `later_failure` `hung`; the memory holds `hung` (11.3). |
 | T-CAP-329 | 3a | fake | An entry that a write replaces while a create with `carry_failures` waits for its start; another entry that existed at its start. | The replaced entry stays after the create; the other is cleared (11.3). |
 | T-CAP-330 | 3a | fake | THREAD workers: a thread that ends only after its stop flag at a close. | It is `terminated`, with `camera-close-cut` (11.3). |
-| T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `not-killed`; the close names the old process (8.3). |
+| T-CAP-331 | 3a | fake | "Apply again" of a camera whose old process still runs after its kill. | No new worker starts; the camera is `failed` with `previous-process-alive`, stage `open`; the close names the old process and the memory holds `not-killed` (8.3). |
 | T-CAP-332 | 3a | fake | A start that fails, whose teardown close raises with a process that does not end. | The group stays in `camera_groups`; `held_camera_ids()` holds its cameras; the start error goes to the caller (11.3). |
 | T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name. Then a tick of that camera with no retry. | The create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open (11.3). |
 

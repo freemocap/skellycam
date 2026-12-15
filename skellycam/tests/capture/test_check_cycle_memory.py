@@ -308,7 +308,9 @@ def test_t_cap_327_an_unselect_remembers_a_camera_that_did_not_end_or_failed_in_
 
 def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(quiet):
     """T-CAP-331, 8.3: two processes never open one camera. The old process outlives its kill: no new worker, the
-    camera is `failed` with `not-killed`; a second retry refuses too; when the old process ended, a retry starts."""
+    camera is `failed` with `previous-process-alive`, stage `open` (unix-capture.md A-13); a second retry refuses too;
+    the close names the old process and writes `not-killed` into the memory; when the old process ended, a retry
+    starts."""
     old = Worker("never")
     cameras = manager({"a": status("dead", "stalled")}, {"a": old})
     cameras._create_worker = Mock(side_effect=lambda camera_id, config: CameraWorker(
@@ -319,10 +321,11 @@ def test_t_cap_331_a_restart_starts_no_second_process_while_the_old_one_runs(qui
         camera = cameras.orchestrator.camera_statuses["a"]
         assert camera.state == "failed"
         failure = camera.info_dict()["failure"]
-        assert failure["code"] == "not-killed" and failure["stage"] == "close" and failure["reason"] == ZOMBIE
+        assert failure["code"] == "previous-process-alive" and failure["stage"] == "open"
     with pytest.raises(CamerasNotClosed) as raised:
         cameras.close()
     assert raised.value.failures == {"a": ZOMBIE}, "the close names the old process"
+    assert cameras.closed_failures["a"][1]["code"] == "not-killed"
     old.alive = False
     cameras.restart_camera("a", CameraConfig(camera_id="a"))
     cameras._create_worker.assert_called_once()

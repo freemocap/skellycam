@@ -157,9 +157,10 @@ class CameraManager:
                 self.camera_workers.pop(camera_id, None)
         status = self.orchestrator.camera_statuses[camera_id]
         if any(lost.camera_id == camera_id and lost.worker.is_alive() for lost in self.lost_workers):
-            # 8.3 [ADR-GN2W]: two processes must never open one camera
+            # 8.3 [ADR-GN2W], unix-capture.md A-13: two processes must never open one camera
             logger.error(f"Camera {camera_id} does not start again: its old process still runs")
-            status.update_info(failure=dict(camera_id=camera_id, stage="close", reason=NOT_KILLED, code="not-killed"))
+            status.update_info(failure=dict(camera_id=camera_id, stage="open", reason=NOT_KILLED,
+                                            code="previous-process-alive"))
             status.set_state("failed")
             return
         status.reset_for_start()
