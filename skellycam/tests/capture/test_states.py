@@ -360,11 +360,21 @@ def test_t_cap_310_a_resolution_change_in_the_window_of_a_check(monkeypatch):
     assert gap <= 0.2, f"the second camera got no frame for {gap:.2f} s while the first reopened"
 
 
-@pytest.mark.parametrize("after_s", [0.2, None], ids=["no window yet", "result not read"])
-def test_t_cap_311_a_resolution_change_before_the_window_of_a_check(monkeypatch, after_s):
-    """T-CAP-311, 10.2 [ADR-9K4F]: the check has no window yet, or the loop did not read the result of the exposure
-    change. After the reopen, no check of the old open runs, and the old config does not come back. The set takes 0.1 s,
+@pytest.mark.parametrize("after_s, late_result", [(0.2, False), (None, False), (0.2, True)],
+                         ids=["no window yet", "result not read", "result in the stop"])
+def test_t_cap_311_a_resolution_change_before_the_window_of_a_check(monkeypatch, after_s, late_result):
+    """T-CAP-311, 10.2 [ADR-9K4F]: the check has no window yet, the loop did not read the result of the exposure
+    change, or a result comes while the reopen stops the control thread. After the reopen, no check of the old open runs, and the old config does not come back. The set takes 0.1 s,
     so that its result never comes in the loop pass that asked for it."""
+    if late_result:
+        loop_class = product("skellycam.core.camera.capture.camera_loop").CameraLoop
+        stop_control = loop_class._stop_control
+
+        def stop_with_a_late_result(loop):
+            stop_control(loop)
+            loop.signals.put(("check", 0, loop.config))
+
+        monkeypatch.setattr(loop_class, "_stop_control", stop_with_a_late_result)
     script = FakeScript(modes=MODES_30_60, live_set_delay_s=0.1)
     states, measured, check, trips, _, config = reopen_in_a_check(
         monkeypatch, [script], dict(width=1280, height=720), after_s)
