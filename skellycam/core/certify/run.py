@@ -1199,9 +1199,11 @@ def _group_open() -> bool:
     return bool(manager is not None and manager.camera_groups)
 
 
-def _detect(backend, stops, deadline, over, modes=True):
+def _detect(backend, stops, deadline, over, modes=True, held=None):
     """(the `detect` row or None, the devices). Windows: the product detection, which has its own child (cap 7.1). It
-    ends at its limit of 20 s, at the end of the budget or at a stop of the caller."""
+    ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `held` (a set) gets the camera of a
+    mode read that hung (2.4 `wedged_out`, Q1604); a hang that names no camera came in the device list, which
+    activates no camera."""
     if backend != "media-foundation":
         return dict(name="detect", result="not-run", reason="not-built"), []
     from skellycam.core.camera.capture.media_foundation import detect
@@ -1213,6 +1215,8 @@ def _detect(backend, stops, deadline, over, modes=True):
             box["devices"] = detect.detect_media_foundation_cameras(modes=modes, ignore_ctrl_c=True)  # 9.3.1 rule 2
         except BaseException as error:
             box["error"] = error
+            if held is not None and getattr(error, "hung_camera_id", None):
+                held.add(error.hung_camera_id)
     t0 = time.monotonic()
     limit = min(DETECT_LIMIT_S, max(0.0, deadline - t0))
     thread = threading.Thread(target=target, name="certify detection", daemon=True)
@@ -1431,7 +1435,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     t0 = time.monotonic()
     detect_row = None
     if devices is None:
-        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy)
+        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy, held=out["held"])
     context = out["context"] = _Context(level, devices, cameras, backend, checks_path, evidence_path, os_key, abi,
                                         private_terms)
     # 9.1 [U Q1458]: with no camera to check, quick writes no row; a failed or stopped detection is an event and keeps

@@ -419,11 +419,14 @@ class CameraGroupManager:
         found = set()
         for label in labels:
             model = catalog.model_of(label)
-            _, backend, ids = model.split(".")
+            try:
+                _, backend, ids = model.split(".")
+                vendor, product = ids.split("-")[:2]
+            except ValueError:  # a label of no known form names no model: hold each camera (fail closed)
+                return {device.camera_id for device in devices}
             same = {device.camera_id for device in devices
                     if catalog.model_name(backend, device.vendor_id, device.product_id, device.product) == model}
             if not same:
-                vendor, product = ids.split("-")[:2]
                 usb = None if vendor == "nousb" else f"{vendor}:{product}"
                 same = {device.camera_id for device in devices if catalog.device_key(device) == usb}
             found |= same
