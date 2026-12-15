@@ -65,7 +65,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md) | Certify collects each ended child: limit, no blocking `join`, place in `stop()`, the pid after it; Linux CI: one browser worker, signal 0 on POSIX only | `certify` | proposed |
 | [9K4F](entries/9K4F-a-reopen-ends-the-rate-check.md) | A reopen ends the rate check after a live change: each open clears the old check and drops an unread live change result | `skellycam.core.camera.capture` | proposed |
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
-| [728X](entries/728X-choices-of-the-certify-ui-lane.md) | Certify UI lane: lock on an unseen platform [U Q1597], camera condition, refuse Run in the live view (Q1598), no own pop-up [U Q1599], `end_check` | `certify` | proposed |
+| [728X](entries/728X-choices-of-the-certify-ui-lane.md) | Certify UI lane: lock on an unseen platform [U Q1597], camera condition, refuse Run in the live view [U Q1598], no own pop-up [U Q1599], `end_check` | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

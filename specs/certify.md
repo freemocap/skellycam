@@ -6878,12 +6878,12 @@ inside its functions, because each process imports it, also the spawn child of a
 
 ### 22.5 Build 1: the live view, the lock and the records [P]
 
-1. **Run while the live view is on** [P; waits for Q1598]. Build 1 does not close and open the cameras around a check.
+1. **Run while the live view is on** [U Q1598]. Build 1 does not close and open the cameras around a check.
    The shared start refuses a check while a hold exists: 409 `pipelines-running`, with the words "the live view. Stop
    it first." The dialog shows the refusal. Run keeps its label and stays enabled. During a recording the hold is
    "a recording". This refusal also protects the cameras: certify sees only a camera group of its own process, and the
-   check runs in a spawn child. A later lane adds the close, the check and the reopen [U Q1558]. Then the refusal stays
-   only for a recording.
+   check runs in a spawn child. When the camera-safety functions exist, a later lane changes this to the automatic
+   close, check and reopen [U Q1558, Q1598]. Then the refusal stays only for a recording.
 2. **The lock** [U Q1597]. The user decided: "no, lock on an unseen platform as well". `lock_on_new_platform` is
    `True`. On a platform with no record and no reviewed row, the dialog is required and the rest of the app is
    `inert`. A Connect gets 409 `start-check-required`. A Detect is admitted. A start check that ends other than by a
