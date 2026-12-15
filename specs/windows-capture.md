@@ -1126,6 +1126,9 @@ Evidence notes (read on learn.microsoft.com on 2026-12-02):
 | `waiting`, `adjusting`, `checking`, `too_slow`, `ready`, `recording` | a bounded call times out (a hang) | `dead`, stage `streaming`; the process ends hard (6.6) [agent 60]; a hung control call is on the control thread, so the loop does not stop before the hard end [U16] |
 | `starting`, `waiting`, `adjusting`, `failed`, `checking`, `too_slow`, `ready`, `dead` | unselect | removed from the group; an open camera is closed [D23] [agent 24] |
 
+In a start-up that does not fail, a camera goes from `starting` to `waiting` with no other state between them, also
+in a reopen during a check (10.2) [ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md).
+
 skellycam never moves a camera from `failed` or `dead` to `starting` by itself [D23]. A failed camera
 records its diagnostics, is marked, and is never revived (Kiyo Pro wedge rule) [D23].
 
@@ -1383,6 +1386,12 @@ Reason: on the C930e the gain read 6 before the stream started and 0 after it st
 - On a source that does not count delivered frames (the OpenCV source), the check gives no verdict. It
   measures and logs the rate, and the camera goes to `ready` (10.6).
 - A new change while a check runs starts a new check [agent 27].
+- A reopen (a change of resolution, rate or format) ends the check. Each open clears the check of the open before it,
+  also a check that has no window yet. It also drops the result of a live change that the loop did not read yet, so
+  that this result starts no check. Thus no check counts frames of two opens, and no old deadline ends a read of the
+  warm-up. The checks of the new open judge the camera: the start-up check of 10.1 for a camera in `MANUAL`, and for
+  a camera in `AUTO` the exposure search of [`camera-requests.md`](camera-requests.md) 1.3b with the check of this
+  section after it [ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md).
 - A change can lower the frame rate for a moment while the camera adjusts [D31]. A frame that a camera
   drops after a change is normal, with no warning [D34]. It shows only in the `DISCONTINUITY` flag
   (4.2). `source_frame_number` counts delivered samples, so it has no gap for such a frame.
@@ -2635,6 +2644,9 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-267 | 3a | fake | A stand-in group with A `too_slow`, F `failed`, H `failed` and in `hung_camera_ids`; the real `fall_back` with A, F and H as `slow`, then the real start of the fall back of the watch; the apply records its retry list. Prevents: a fall back that starts a hung camera, or a camera that no detection holds (review of the fix round, item 3). | The fall back inside an apply retries A and F, not H; the fall back of the watch retries no camera (7.6 items 17, 19; `camera-requests.md` 2.4a items 3, 5) [31CX 6]. |
 | T-CAP-268 | 3a | fake | A real `CameraGroupManager`; its `_create_and_start` makes a real `CameraGroup` (no IPC, no camera process) with A and H `failed`; then a Detect of the user whose first pass hangs on H; a removal of H; a second hang of H; `fall_back` with A and H after each step. Prevents: a group that does not see a later hang, because the manager rebinds the set or the group has its own set (review of the fix round, item 1). | The retry list is A, then A and H after the release, then A after the second hang (7.6 items 16, 18, 19) [31CX 6]. |
 | T-CAP-302 | 3a | fake | One fake camera in a PROCESS worker with `hang_at="set_controls"`, `hang_s` 1.5 s and `hold_first_change`. The main-process stall watch is off. A live exposure change holds the next read of the loop thread for 60 s. Then the periodic control read hangs on the control thread (6.6, 11.4) [ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md) section 5, Q1288. | The control thread ends the process: the exit code is 1 within 15 s, and the loop thread makes no pass from the arm of the hang to the exit. The status has `hung` true and a failure with stage `streaming` and code `hung`. |
+| T-CAP-310 | 3a | fake | Two fakes are `ready`, with the full warm-up of 90 frames. A close takes 0.34 s and an open takes 0.35 s. The main-process stall watch runs on the virtual clock. A live exposure change of the first, then a change of its resolution 1.8 s after the set, while the window of the check is open (8.2, 10.2). | The states of the first are `starting`, then `waiting`, then `ready`, with no state between. `measured_fps` is empty, then the rate of the start-up check. The apply returns after `waiting`. The watch does not trip. The second camera keeps its frames during the reopen. |
+| T-CAP-311 | 3a | fake | One fake. A change of resolution comes (1) 0.2 s after the set of an exposure change, when the check has no window yet; (2) before the loop read the result of the exposure change; (3) as (1), and a result comes while the reopen stops the control thread (10.2). | As T-CAP-310 for the states and `measured_fps`, also in the 4 s after `ready`: no check of the old open decides. The config of the loop holds the new resolution. |
+| T-CAP-312 | 3a | fake | As T-CAP-310 with one fake and (1) a change of the rate from 30 to 60 fps; (2) a change of the format from MJPG to YUY2; (3) a change of the resolution in the check of a live change of the gain only (11.5.5). | As T-CAP-310 for the states, `measured_fps`, the apply and the watch. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2645,6 +2657,8 @@ so that the new default `AUTO` does not change its result. `SLOW_REASON` of
 route in `skellycam/tests/capture/test_camera_control_contract.py` and `skellycam/tests/capture/test_camera_router.py`
 check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2SX2); its step is 3a. T-CAP-105 to
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
+T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
+([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
 ([ADR-N5HR](../decisions/entries/N5HR-decisions-of-the-user-on-the-slow-flag-of-the-opencv-source.md)); their
 step is 3a, and the counts of 16.6 do not hold them.
@@ -2729,8 +2743,8 @@ its restore must pass (16.8, ADR-GXE9 rule 5). 11.5.7 gives the results of 2026-
 | D28 | T-CAP-07, T-CAP-59 |
 | D29 | T-CAP-41 |
 | D30 | T-CAP-42, T-CAP-77 |
-| D31 | T-CAP-30, T-CAP-90, T-CAP-279, T-CAP-282 |
-| D32 | T-CAP-31, T-CAP-57 |
+| D31 | T-CAP-30, T-CAP-90, T-CAP-279, T-CAP-282, T-CAP-310, T-CAP-312 |
+| D32 | T-CAP-31, T-CAP-57, T-CAP-310, T-CAP-311 |
 | D33 | T-CAP-32 |
 | D34 | T-CAP-11 |
 | D35 | T-CAP-41 |
@@ -2786,10 +2800,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 167 (167 / 140 / 140) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 182 (182 / 141 / 141) |
+| 3a | 170 (170 / 143 / 143) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 185 (185 / 144 / 144) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 227 (226 / 199 / 199) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 262 (261 / 212 / 212) |
+| All | 230 (229 / 202 / 202) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 265 (264 / 215 / 215) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3120,8 +3134,11 @@ Reasons:
 | T-CAP-307 | runs | runs | runs |
 | T-CAP-308 | runs | runs | runs |
 | T-CAP-309 | runs | runs | runs |
+| T-CAP-310 | runs | runs | runs |
+| T-CAP-311 | runs | runs | runs |
+| T-CAP-312 | runs | runs | runs |
 
-Short form: Windows runs 261 tests, Linux 212 and macOS 212 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 264 tests, Linux 215 and macOS 215 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 

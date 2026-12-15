@@ -62,6 +62,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FMD7](entries/FMD7-choices-of-the-kit-pull-to-29cd542.md) | Kit pull to 29cd542: block `tests` in `AGENTS.md`, the lists of the open-work move-out named, rule 6 of 16ZV in the skill, 16ZV and YJB5 absorbed | none | proposed |
 | [PAV7](entries/PAV7-choices-of-the-camera-model-by-usb-id-and-product-text.md) | Certify camera model: USB id and product text, the label mark `-<h>`, the known list key, the record and evidence `product`, schema 1.13.0-alpha.1; Q1552, Q1553 | `certify` | proposed |
 | [X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md) | Certify collects each ended child: limit, no blocking `join`, place in `stop()`, the pid after it; Linux CI: one browser worker, signal 0 on POSIX only | `certify` | proposed |
+| [9K4F](entries/9K4F-a-reopen-ends-the-rate-check.md) | A reopen ends the rate check after a live change: each open clears the old check and drops an unread live change result | `skellycam.core.camera.capture` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

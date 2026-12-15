@@ -385,6 +385,9 @@ class CameraLoop:
         self.last_arrival, self.last_number = perf_counter_ns(), -1
         self.recent_frames.clear()  # the source frame numbers start again at each open
         self.take_log.clear()
+        # 10.2 [ADR-9K4F]: a reopen ends the check, also one whose live change the loop did not read yet. An old deadline
+        # set `too_slow` inside the warm-up, and the stall watch then ended a healthy camera
+        self.check, self.signals = None, queue.Queue()
         rate = opened.fps_num / opened.fps_den if opened.fps_num > 0 else 0.0
         if rate and not at_floor(rate):
             raise CaptureFailure("set mode", NO_FLOOR_MODE, code="below-floor")  # 14.1: OpenCV reports a rate under the floor
