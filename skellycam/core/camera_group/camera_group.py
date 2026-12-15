@@ -87,9 +87,10 @@ WRITER = f"skellycam {__version__.lstrip('v')}"  # SFF-712
 
 
 class RequestRefused(Exception):
-    """A request that the whole-request check refuses (8.3): 422 by its content, 409 by the camera states."""
+    """A request that the whole-request check refuses (8.3): 422 by its content, 409 by the camera states. A dict
+    `detail` is the JSON detail of certify.md 2.5.1 item 4."""
 
-    def __init__(self, status_code: int, detail: str):
+    def __init__(self, status_code: int, detail: str | dict):
         super().__init__(detail)
         self.status_code, self.detail = status_code, detail
 
@@ -370,6 +371,12 @@ class CameraGroup:
         return self._failures(list(carried))
 
     async def update_camera_settings(self, requested_configs: CameraConfigs) -> CameraConfigs:
+        """The settings of the cameras of the group only (certify.md 2.5.1 item 2): `apply` opens a new camera with no
+        gate, so a selected camera that is not in the configs gets 409."""
+        new = [camera_id for camera_id, config in requested_configs.items()
+               if config.use_this_camera and camera_id not in self.configs]
+        if new:
+            raise RequestRefused(409, "Only an apply request opens a camera. Not in the group: " + ", ".join(new))
         await self.apply(requested_configs)
         return self.configs
 

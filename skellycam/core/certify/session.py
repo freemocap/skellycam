@@ -1095,6 +1095,8 @@ class Session:
                 self.failed[label] = code  # as a B1 row [ADR-0Z6Q item 14]
         for unit in self.touched:  # also a camera that left the group before the take: its last dict is here
             data = group.camera_diagnostics.get(unit.camera_id, {})
+            if not_closed is not None and unit.camera_id in not_closed.failures:
+                self.fact("unclosed", unit.label)  # 2.4 `wedged_out` [Q1616]: certify never opens it again
             if unit.label in self.wedged:
                 continue
             if data.get("fail_code") in WEDGED:

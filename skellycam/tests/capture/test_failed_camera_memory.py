@@ -1,5 +1,5 @@
-"""T-CAP-313 to T-CAP-332 (with no T-CAP-319, 322 and 323): the memory of failed cameras (specs/windows-capture.md
-8.3, 11.3; specs/host-api.md 6a; ADR-GN2W).
+"""T-CAP-313 to T-CAP-337 and T-CAP-339 (with no T-CAP-319, 322 and 323): the memory of failed cameras and the Detect
+hold (specs/windows-capture.md 7.6 item 17, 8.3, 11.3; specs/host-api.md 6a; ADR-GN2W, ADR-6M27).
 
 The close writes the memory at its end, also after a raise; a cut close and an ended process with no failure get an
 entry.
@@ -568,6 +568,50 @@ def test_t_cap_335_a_detection_holds_a_camera_whose_old_process_runs(quiet):
     assert cgm.open_camera_ids() == {"a"}
     old.alive = False
     assert cgm.open_camera_ids() == set()
+
+
+def test_t_cap_336_a_detection_holds_an_unselected_camera_whose_process_runs(quiet):
+    """T-CAP-336, 7.6 item 17 [U Q1614]: the process of the unselected camera A outlived its join, so a user Detect
+    holds A as well as the open B; when the process of A ended, it holds only B."""
+    late = Worker("never")
+    cameras = manager({"b": status()}, {"b": Worker("never")})
+    cameras.removed_workers["a"] = CameraWorker(camera_id="a", worker=late, ipc=cameras.ipc,
+                                                orchestrator=cameras.orchestrator)
+    cameras.removed_statuses["a"] = status("failed", "camera-close-cut", stage="close")
+    cgm = group_manager()
+    cgm.camera_groups["g"] = group_of(cameras)
+    assert cgm.open_camera_ids() == {"a", "b"}
+    late.alive = False
+    assert cgm.open_camera_ids() == {"b"}
+
+
+def test_t_cap_337_a_detection_holds_a_dead_camera_whose_own_process_runs(quiet):
+    """T-CAP-337, 7.6 item 17 [U Q1614]: A is `dead` and its own process still runs; B is `dead` and carried, with no
+    process. `open_camera_ids()` holds A and not B; after the process of A ends, it holds neither."""
+    own = Worker("never")
+    cameras = manager({"a": status("dead", "stalled"), "b": status("dead", "stalled")}, {"a": own})
+    cgm = group_manager()
+    cgm.camera_groups["g"] = group_of(cameras)
+    assert cgm.open_camera_ids() == {"a"}
+    own.alive = False
+    assert cgm.open_camera_ids() == set()
+
+
+async def test_t_cap_339_update_camera_settings_never_opens_a_new_camera():
+    """T-CAP-339, certify.md 2.5.1 item 2: `CameraGroup.update_camera_settings` changes only the cameras of the group.
+    A selected camera that is not in its configs gets 409 before `apply`, which would take a spare place and start a
+    camera process with no gate; an unselected new camera and a known camera go on to `apply`."""
+    from skellycam.core.camera_group.camera_group import RequestRefused
+
+    group = SimpleNamespace(configs={"a": CameraConfig(camera_id="a")}, apply=AsyncMock(return_value=({}, [])))
+    with pytest.raises(RequestRefused) as refused:
+        await CameraGroup.update_camera_settings(group, {"a": CameraConfig(camera_id="a"),
+                                                         "n": CameraConfig(camera_id="n", camera_index=1)})
+    assert refused.value.status_code == 409 and "n" in refused.value.detail
+    group.apply.assert_not_called()
+    await CameraGroup.update_camera_settings(group, {"a": CameraConfig(camera_id="a", exposure=-6),
+                                                     "n": CameraConfig(camera_id="n", use_this_camera=False)})
+    group.apply.assert_called_once()
 
 
 def test_t_cap_332_a_failed_start_whose_close_raised_keeps_its_group(quiet, monkeypatch):

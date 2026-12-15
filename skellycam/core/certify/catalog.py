@@ -170,14 +170,15 @@ def model_of(label_: str) -> str:
     return label_.rsplit(".", 1)[0]
 
 
-def camera_units(devices, backend: str, private_terms) -> list:
+def camera_units(devices, backend: str, private_terms, product_of=None) -> list:
     """(label, device, product) of each real camera, `<n>` for each model in the detection order (3.1). The model is
-    the USB id and the product text (`model_product`) [skellyspecs ADR-ABF7]."""
+    the USB id and the product text (`model_product`) [skellyspecs ADR-ABF7]. `product_of(device)`: the product text
+    that a detection kept, so that no firmware is read (host-api.md 6b)."""
     out, counts = [], {}
     for device in devices:
         if device.virtual:
             continue
-        product = model_product(device, private_terms)
+        product = product_of(device) if product_of is not None else model_product(device, private_terms)
         model = model_name(backend, device.vendor_id, device.product_id, product)
         out.append((f"{model}.{counts.get(model, 0)}", device, product))
         counts[model] = counts.get(model, 0) + 1

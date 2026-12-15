@@ -816,6 +816,7 @@ async def test_t_cap_199_the_lifespan_starts_the_notifier_and_stops_it_before_th
 
 MANAGER_MODULE = "skellycam.core.camera_group.camera_group_manager"
 LIMIT_S = 10.0  # only a hang of the test fails on it
+HUNG_TEXT = "Camera {} stopped responding: it stays closed. Unplug it and plug it in again, or restart the app."  # Q1617
 
 
 def _hang(camera):
@@ -881,7 +882,7 @@ class StandInGroup:
         self.fall_back_armed, self.request_count = None, 0
         self.cameras = types.SimpleNamespace(orchestrator=types.SimpleNamespace(camera_statuses={}),
                                              removed_statuses={}, removed_failed={}, restore_identities={},
-                                             lost_workers=[])
+                                             lost_workers=[], camera_workers={}, removed_workers={})
         self.fail_open, self.hold_open = set(), None
 
     @property
@@ -1295,12 +1296,41 @@ async def test_t_cap_252_an_apply_never_opens_a_hung_camera(hung_setup):
         status, warnings = await _apply(ns, a, b, retry=retry)
         hung = [w for w in warnings if w["kind"] == "camera_hung"]
         assert status == 200 and [w["camera_ids"] for w in hung] == [[b.camera_id]], retry
-        assert "stopped responding when its modes were read" in hung[0]["text"]
+        assert hung[0]["text"] == HUNG_TEXT.format(b.camera_id)
     assert b.camera_id not in dict(ns.opened) and a.camera_id in dict(ns.opened)
     ns.manager.hung_camera_ids.clear()
     ns.manager.released_camera_ids.add(b.camera_id)
     status, warnings = await _apply(ns, a, b)
     assert status == 200 and b.camera_id in dict(ns.opened) and not ns.manager.released_camera_ids
+
+
+async def test_t_cap_338_hold_hung_holds_a_camera_until_an_unplug(hung_setup):
+    """T-CAP-338, 7.6 items 18 and 19, host-api.md 6b [U Q1604, Q1617]: `hold_hung` puts A into the set object that the
+    groups hold and takes it out of `released_camera_ids`. An apply does not open A and warns `camera_hung` with the
+    text of item 19; B opens. A Detect while A is unplugged releases A, with no `device_changed` (a host can send
+    none); the next apply opens A."""
+    ns = hung_setup
+    a, b = _camera("a"), _camera("b")
+    listed = [a, b]
+    ns.use(Detection(ns.manager, lambda k, kwargs: _listed(kwargs, *listed)))
+    ns.manager.detected_cameras = {c.camera_id: c.model_copy(update={"modes_read": True}) for c in (a, b)}
+    held = ns.manager.hung_camera_ids
+    ns.manager.released_camera_ids.add(a.camera_id)
+    ns.manager.hold_hung({a.camera_id})
+    assert ns.manager.hung_camera_ids is held and a.camera_id in held
+    assert a.camera_id not in ns.manager.released_camera_ids
+    status, warnings = await _apply(ns, a, b)
+    hung = [w for w in warnings if w["kind"] == "camera_hung"]
+    assert status == 200 and [w["camera_ids"] for w in hung] == [[a.camera_id]]
+    assert hung[0]["text"] == HUNG_TEXT.format(a.camera_id)
+    assert a.camera_id not in dict(ns.opened) and b.camera_id in dict(ns.opened)
+    listed.remove(a)  # unplugged
+    assert (await _detect(ns))[0] == 200
+    assert a.camera_id in ns.manager.released_camera_ids and a.camera_id not in held
+    assert ns.manager.device_changes == 0
+    listed.append(a)  # plugged in again
+    status, _ = await _apply(ns, a, b)
+    assert status == 200 and a.camera_id in dict(ns.opened)
 
 
 async def test_t_cap_253_no_deadlock_on_the_detection_lock(hung_setup):
@@ -1839,7 +1869,7 @@ async def test_t_cap_268_a_group_of_the_manager_sees_each_later_hang(monkeypatch
         ipc, cameras = MagicMock(spec=CameraGroupIPC), MagicMock(spec=CameraManager)
         ipc.group_id, ipc.pubsub = "g", MagicMock()
         cameras.removed_statuses, cameras.orchestrator = {}, types.SimpleNamespace(camera_statuses=statuses)
-        cameras.lost_workers = []
+        cameras.lost_workers, cameras.camera_workers, cameras.removed_workers = [], {}, {}
         return CameraGroup(ipc=ipc, configs=dict(kwargs["camera_configs"]), cameras=cameras)
 
     monkeypatch.setattr(CameraGroup, "create", create)

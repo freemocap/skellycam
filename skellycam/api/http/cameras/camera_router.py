@@ -22,6 +22,12 @@ RETRY_AFTER_S = 2.0  # windows-capture.md 7.6 item 14: the one retry of a new ca
 RESCAN_IN_TAKE = "A recording runs: the rescan waits until it ends"  # 7.6 item 15 (Q1062)
 
 
+class NotNowModel(BaseModel):
+    """A camera model of certify.md 2.5: the USB id `vvvv:pppp` and the product text."""
+    device: str
+    product: str | None = None
+
+
 class CameraGroupCreateRequest(BaseModel):
     camera_configs: dict[CameraIdString, CameraConfig]
     # windows-capture.md 8.3 [ADR-Z7F3]
@@ -34,6 +40,12 @@ class CameraGroupCreateRequest(BaseModel):
         "For a request that makes a group: each selected camera that was failed or dead in the group that the last "
         "close ended joins the new group in that state, with its failure and no process, unless retry_camera_ids "
         "names it. The server decides from its own memory of that group."))
+    # certify.md 2.5.1 item 5 [U Q1603]
+    unchecked: str | None = Field(default=None, description=(
+        "Only 'not-now': the models of not_now_models open with no certify check, until the server restarts. Each "
+        "other value gets 422."))
+    not_now_models: list[NotNowModel] = Field(default_factory=list, description=(
+        "With unchecked 'not-now': the models of the 409 'camera-unchecked' that the user lets open now."))
 
     @classmethod
     def example(cls) -> "CameraGroupCreateRequest":
@@ -178,7 +190,10 @@ async def camera_group_apply_post_endpoint(
         camera_group, failures, warnings = await get_or_create_camera_group_manager(
             app=request.app).create_or_update_camera_group(camera_configs=configs,
                                                            retry=request_body.retry_camera_ids,
-                                                           carry=request_body.carry_failures)
+                                                           carry=request_body.carry_failures,
+                                                           unchecked=request_body.unchecked,
+                                                           not_now_models=[model.model_dump() for model in
+                                                                           request_body.not_now_models])
 
         return CreateCameraGroupResponse(
             group_id=camera_group.id,

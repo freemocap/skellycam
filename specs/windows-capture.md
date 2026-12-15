@@ -952,12 +952,15 @@ Rules of this spec:
     Open cameras: no detection reads a camera that is open [U Q1165]. The rest of this paragraph is the choice of
     the lane [31CX 6]. An open camera is a camera of a
     group whose status is not `failed` or `dead` (also one that starts), or a camera of `opening_camera_ids` of the
-    manager. A `failed` or `dead` camera of a group is not open: a Detect of the user reads it (item 13). The Detect
+    manager. A `failed` or `dead` camera of a group whose camera process or thread ended is not open: a Detect of the
+    user reads it (item 13). The Detect
     of the user passes the stored rows of the open cameras as `known` (no `known` when no camera is open), so the
     row of an open camera after a Detect is its stored row. An open camera with no stored modes is not read: its row
     has `modes_read` false and `needs_detect` false, because a Detect cannot read it while it is open; close it
-    first. A camera whose old process still runs is also open: a restart refused to start it (8.3), and its old
-    process holds the device. It stays open until that process ends (T-CAP-335). The rescan, the automatic Detect and the detection of an apply request hold each camera of a group
+    first. A camera that still has a live camera process or thread is also open [U Q1614] [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md): an
+    unselected camera whose process outlived its join, a `failed` or `dead` camera whose process still runs, and a
+    camera whose old process a restart could not end (8.3). That process can still hold the device. The camera stays
+    open until the process ends (T-CAP-335 to T-CAP-337). The rescan, the automatic Detect and the detection of an apply request hold each camera of a group
     already (items 13, 19). The hold of a pass is the state at the start of the pass: a camera that closes during
     the pass keeps its stored row in that pass, and the next detection reads it. An apply request (each camera
     change: a tick, an untick, an exposure, a mode) takes `detect_lock` also when it needs no detection, so it
@@ -1011,8 +1014,9 @@ Rules of this spec:
       when `retry_camera_ids` names it: an open activates the source and reads its native types (6.3), which
       is a mode read [U Q1160]. This includes a camera that hung in the detection of the same request. The
       camera stays closed with no process. The answer has a warning item of the kind `camera_hung` with the text
-      "Camera <id> stopped responding when its modes were read: it stays closed. Unplug it and plug it in again,
-      or restart SkellyCam." [K9S3 5]. The other cameras of the request open as usual. A request with no group
+      "Camera <id> stopped responding: it stays closed. Unplug it and plug it in again, or restart the app."
+      [K9S3 5] [U Q1617]. A camera also goes into `hung_camera_ids` through `hold_hung` after a check of certify
+      (host-api.md 6b, [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)). The other cameras of the request open as usual. A request with no group
       that selects only hung cameras selects no camera: HTTP 422 (8.3) [K9S3 5]. No detection reads an open camera
       (item 17) [U Q1165], so an open camera never becomes hung. One path puts a camera in `hung_camera_ids` and in
       the configs of a group: a `failed` camera of a group that hangs in a Detect of the user. The request removes
@@ -2732,6 +2736,10 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-333 | 3a | fake | A create with `carry_failures` and `retry_camera_ids` that names a remembered camera that the request unselects, or does not name, then a tick of that camera with no retry; the same create with no carry (a Connect); a create with the carry that names and selects the camera in its retry list. | The carry create does not open it and its entry stays; `wedged_camera_ids()` lists it; the tick keeps it in its remembered state with no open. The Connect clears the memory. The create that selects it opens it once and clears its entry (11.3). |
 | T-CAP-334 | 3a | fake | A start that fails, whose teardown close raises (the group stays listed, T-CAP-332); then an apply to the group; then a close and a Connect. | The apply gets 409 with the text of a close that runs or failed ([`camera-requests.md`](camera-requests.md) 2.4a item 7), not the text of a change that runs; the close removes the group; the Connect works. |
 | T-CAP-335 | 3a | fake | A restart of A that 8.3 refuses, because the old process of A still runs; B is `dead` with no process. A Detect of the user, then the same after the old process of A ends. | The first Detect holds A and does not hold B (7.6 item 17); the second holds no camera. Catches: a Detect that reads the device that the old process of A still holds. |
+| T-CAP-336 | 3a | fake | An unselected camera A whose process outlives its join; B open. A Detect of the user, then the same after the process of A ends. | The first Detect holds A and B (7.6 item 17); the second holds only B. Catches: a Detect that reads the device that the process of the unselected A still holds [U Q1614]. |
+| T-CAP-337 | 3a | fake | A `dead` camera A whose own process still runs; B `dead` and carried, with no process. | `open_camera_ids()` holds A and not B; after the process of A ends it holds neither [U Q1614]. |
+| T-CAP-338 | 3a | fake | `hold_hung({A})` with A in `released_camera_ids`; an apply of A and B; a detection whose list does not hold A; an apply of A. | `hung_camera_ids` stays the same set object (each group holds it), and A is in it and not in `released_camera_ids`; the first apply does not open A and gives one `camera_hung` item with the text of 7.6 item 19; B opens; the detection moves A to `released_camera_ids` (7.6 item 18); the last apply opens A. |
+| T-CAP-339 | 3a | fake | `CameraGroup.update_camera_settings` with a camera that is not in the configs of the group. | HTTP 409 `RequestRefused`; no camera process starts and no spare place is taken. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2744,7 +2752,8 @@ check the 404 of T-REQ-48 in place of the pause. T-CAP-114 comes with 5.9 (ADR-2
 T-CAP-113 come with the fixes of the review of the 3a code (W4 to W6, [ADR-6EKB](../decisions/entries/6EKB-choices-of-the-3a-review-fixes.md)); their step is 3a.
 T-CAP-313 to T-CAP-335, with no T-CAP-319, T-CAP-322 and T-CAP-323, come with the memory of failed cameras on
 2026-12-15 ([ADR-GN2W](../decisions/entries/GN2W-choices-of-the-memory-of-failed-cameras.md)); their step
-is 3a.
+is 3a. T-CAP-336 to T-CAP-339 come with the Detect hold of Q1614, `hold_hung` and the gate of certify.md 2.5.1 on
+2026-12-15 ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)); their step is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
@@ -2888,10 +2897,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 190 (190 / 163 / 163) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 205 (205 / 164 / 164) |
+| 3a | 194 (194 / 167 / 167) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 209 (209 / 168 / 168) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 250 (249 / 222 / 222) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 285 (284 / 235 / 235) |
+| All | 254 (253 / 226 / 226) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 289 (288 / 239 / 239) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3245,8 +3254,12 @@ Reasons:
 | T-CAP-333 | runs | runs | runs |
 | T-CAP-334 | runs | runs | runs |
 | T-CAP-335 | runs | runs | runs |
+| T-CAP-336 | runs | runs | runs |
+| T-CAP-337 | runs | runs | runs |
+| T-CAP-338 | runs | runs | runs |
+| T-CAP-339 | runs | runs | runs |
 
-Short form: Windows runs 284 tests, Linux 235 and macOS 235 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 288 tests, Linux 239 and macOS 239 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 10 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 
