@@ -455,3 +455,28 @@ def test_t_cap_329_an_entry_written_during_a_create_stays(monkeypatch):
         assert app.state(third) == "dead"
         assert set(app.manager.closed_failures) == {second, "other"}
         assert app.manager.closed_failures[second][1]["code"] == "stalled"
+
+
+def test_t_cap_323_reopen_configs_copies_the_selected_configs(monkeypatch):
+    """T-CAP-323, host-api.md 6a: copies of the configs of the selected cameras (a dead one too), with a held exposure
+    search result; no unselected camera; one dict for two groups; `{}` with no group."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(on_arm="remove"), FakeScript()]) as app:
+        first, second, third = app.factory.camera_ids
+        dead_group(app, [first, second, third], [second])
+        response = app.apply([app.config(first), app.config(second), app.config(third, use_this_camera=False)])
+        assert response.status_code == 200, response.text
+        app.group.cameras.orchestrator.camera_statuses[first].update_info(held=dict(count=99, exposure=-5))
+        other = Mock(spec=CameraGroup, id="other", camera_ids=["x"])
+        other.configs = {"x": CameraConfig(camera_id="x"), "y": CameraConfig(camera_id="y", use_this_camera=False)}
+        app.manager.camera_groups["other"] = other
+        try:
+            configs = app.manager.reopen_configs()
+        finally:
+            del app.manager.camera_groups["other"]
+        other.adopt_search_results.assert_called_once()
+        assert set(configs) == {first, second, "x"}
+        assert configs[first].exposure == -5 and app.group.configs[first].exposure == -5
+        assert configs[second] == app.group.configs[second] and configs["x"] == other.configs["x"]
+        assert all(configs[camera_id] is not app.group.configs[camera_id] for camera_id in (first, second))
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.manager.reopen_configs() == {}

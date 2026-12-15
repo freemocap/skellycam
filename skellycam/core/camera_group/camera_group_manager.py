@@ -604,6 +604,16 @@ class CameraGroupManager:
                         if status.state not in ("failed", "dead")}
         return cameras
 
+    def reopen_configs(self) -> dict:
+        """host-api.md 6a [ADR-GN2W]: a copy of the config of each selected camera of each open group, after the group
+        takes its search results, so that a host opens the same cameras with the same settings after a check."""
+        configs = {}
+        for group in list(self.camera_groups.values()):
+            group.adopt_search_results()
+            configs.update({camera_id: config.model_copy(deep=True) for camera_id, config in group.configs.items()
+                            if config.use_this_camera})
+        return configs
+
     def cut_camera_ids(self) -> dict:
         """host-api.md 6a [ADR-GN2W]: {camera_id: "terminated" | "killed" | "not-killed"} of each camera process that
         the last `close_all_camera_groups` call ended by force or could not end. Read at the call, so a close thread that
