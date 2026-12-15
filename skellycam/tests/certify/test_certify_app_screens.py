@@ -210,8 +210,8 @@ def test_t_cert_340_the_holds(monkeypatch, tmp_path):
         assert {(hold.kind, hold.id) for hold in held if hold.kind != "detect"} == {("cameras", "g1"),
                                                                                   ("recording", "g2")}
         assert [hold.kind for hold in held].count("detect") == 1
-        assert manager.hold_text(PipelineHold("cameras", "g1")) == "the live view"
-        assert manager.hold_text(PipelineHold("recording", "g2")) == "a recording"
+        assert manager.hold_text(PipelineHold("cameras", "g1")) == "the live view (press Close all cameras to turn it off)"
+        assert manager.hold_text(PipelineHold("recording", "g2")) == "a recording (press Stop Recording first)"
         cameras.to_state_dict.return_value = {"camera_groups": {}}
         cameras.detect_lock = SimpleNamespace(locked=lambda: False)
         assert certify_checks.holds() == (PipelineHold("cameras", "starting"),)
@@ -234,7 +234,8 @@ def test_t_cert_342_the_routes_and_the_refusal_during_the_live_view(monkeypatch,
         refused = client.post("/skellycam/certify/start_check", json={})
         assert refused.status_code == 409
         assert refused.json()["detail"]["code"] == "pipelines-running"
-        assert "the live view" in refused.json()["detail"]["message"]
+        assert refused.json()["detail"]["message"].endswith(
+            ": the live view (press Close all cameras to turn it off). Stop it first.")
         cancelled = client.delete("/skellycam/certify/quick_check")
         assert cancelled.status_code == 200 and cancelled.json()["run"] is None
 
