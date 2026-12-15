@@ -246,7 +246,11 @@ one on the event loop of the server. None of them opens a camera.
   default `Camera-<camera_id>`, else the name of the detection, else `""`. It never gives the id as the name.
 - **`remember_left_out(left_out: dict[str, str]) -> None`.** For each `camera_id: reason`, it writes the memory entry
   `("failed", {"camera_id", "stage": "check", "reason": "the last check left it off (<reason>)", "code": reason})`.
-  It always replaces an entry that is there. It needs no group, opens no camera and does not raise. Call it before
+  It always replaces an entry that is there. It needs no group, opens no camera and does not raise. A reason is a
+  code of `LEFT_OUT_REASONS`: a reason of the certify result (certify.md), or one of the two codes that a host writes
+  after its check: `check-ended-badly` (the check crashed, was killed or raised, also for each closed camera after a
+  restart of the server) and `check-process-alive` (a check process that the host recorded still runs). It also takes
+  any other code: the stage `check` makes each entry block. Call it before
   the create of the reopen: a create carries the entries that existed when it began. An entry that is written while
   a create runs stays in the memory, and that create does not carry it.
 - **`reopen_configs() -> dict[str, CameraConfig]`.** A copy of the config of each selected camera of each open group,

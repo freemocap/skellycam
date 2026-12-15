@@ -17,7 +17,7 @@ import pytest
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed, CameraManager
 from skellycam.core.camera.camera_worker import CameraWorker
-from skellycam.core.camera.capture.failure_codes import blocks
+from skellycam.core.camera.capture.failure_codes import LEFT_OUT_REASONS, blocks
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
@@ -388,6 +388,18 @@ def test_t_cap_319_remember_left_out_writes_a_blocking_entry(quiet):
     assert {"a", "b"} <= cgm.held_camera_ids()
     assert set(cgm.wedged_camera_ids()) == {"a", "b"}
 
+
+
+def test_t_cap_319_the_codes_of_a_host_check_block_and_are_listed_unchanged(quiet):
+    """T-CAP-319, host-api.md 6a: `check-ended-badly` and `check-process-alive` (written by a host after its check) are
+    left-out reasons and block also with no stage; `remember_left_out` takes them and any other code, and
+    `wedged_camera_ids` gives each code unchanged."""
+    for code in ("check-ended-badly", "check-process-alive"):
+        assert code in LEFT_OUT_REASONS and blocks(dict(code=code))
+    cgm = group_manager()
+    cgm.remember_left_out({"a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"})
+    assert {camera_id: item["code"] for camera_id, item in cgm.wedged_camera_ids().items()} == {
+        "a": "check-ended-badly", "b": "check-process-alive", "c": "a-new-code"}
 
 def test_t_cap_320_a_tick_keeps_a_remembered_camera_closed_and_a_retry_opens_it(monkeypatch):
     """T-CAP-320, 8.3, 11.3: a remembered camera that a request ticks joins failed with no open: a camera never in the
