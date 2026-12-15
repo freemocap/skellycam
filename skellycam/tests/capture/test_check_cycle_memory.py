@@ -5,6 +5,7 @@ The close writes the memory at its end, also after a raise; a cut close and an e
 entry; `cut_camera_ids()` names the processes that a close ended by force.
 """
 import asyncio
+import contextlib
 import logging
 import multiprocessing
 import threading
@@ -27,7 +28,7 @@ from skellycam.core.ipc.process_management.managed_worker import ManagedThread, 
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.ipc.pubsub.pubsub_manager import PubSubTopicManager
 from skellycam.core.types.type_overloads import TopicSubscriptionQueue
-from skellycam.tests.capture.capture_session import capture_app
+from skellycam.tests.capture.capture_session import capture_app, ready_app_steps
 from skellycam.tests.capture.fake_source import FakeScript
 from skellycam.tests.capture.test_spare_places import CLOSE, dead_group
 
@@ -480,3 +481,45 @@ def test_t_cap_323_reopen_configs_copies_the_selected_configs(monkeypatch):
         assert all(configs[camera_id] is not app.group.configs[camera_id] for camera_id in (first, second))
         assert app.client.delete(CLOSE).status_code == 200
         assert app.manager.reopen_configs() == {}
+
+
+@pytest.mark.parametrize("error", ["not-ended", "no-camera", "take-end", "cancel"])
+def test_t_cap_322_a_close_that_raised_or_was_cancelled_sets_close_failed(monkeypatch, error):
+    """T-CAP-322, host-api.md 6a, 8.3: a close whose process does not end, whose error names no camera, whose
+    `await_take_end` raises, or whose call is cancelled, sets `close_failed` (also in the state); an apply to the group
+    gets 409; a close that succeeds then removes the group, and a Connect works."""
+    with capture_app(monkeypatch, [FakeScript()]) as app:
+        camera_id = app.factory.camera_ids[0]
+        ready_app_steps(app)
+        group = app.group
+        assert not group.close_failed and app.manager.to_state_dict()["camera_groups"][group.id]["close_failed"] is False
+        release = threading.Event()
+        with monkeypatch.context() as patch:
+            if error == "not-ended":
+                patch.setattr(CameraGroup, "_close_cameras", Mock(side_effect=CamerasNotClosed({camera_id: ZOMBIE})))
+            elif error == "no-camera":
+                patch.setattr(CameraGroup, "_close_cameras", Mock(side_effect=RuntimeError("join failed")))
+            elif error == "take-end":
+                patch.setattr(CameraGroup, "await_take_end", AsyncMock(side_effect=RuntimeError("take end failed")))
+            else:
+                patch.setattr(CameraGroup, "_close_cameras", lambda self: release.wait(10))
+            if error == "cancel":
+                async def cancel_close():
+                    task = asyncio.ensure_future(app.manager.close_all_camera_groups())
+                    await asyncio.sleep(0.2)
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
+
+                app.client.portal.call(cancel_close)
+                release.set()
+            else:
+                app.client.delete(CLOSE)
+        assert app.group is group and group.close_failed
+        assert app.manager.to_state_dict()["camera_groups"][group.id]["close_failed"] is True
+        response = app.apply([app.config(camera_id, exposure=-6)])
+        assert response.status_code == 409 and "close the cameras again" in response.text, response.text
+        assert app.client.delete(CLOSE).status_code == 200
+        assert app.group_or_none() is None
+        assert app.apply([app.config(camera_id)]).status_code == 200
+        app.wait_state(camera_id, "ready")
