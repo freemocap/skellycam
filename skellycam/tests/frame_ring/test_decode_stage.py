@@ -446,6 +446,35 @@ def test_t_ring_46_libjpeg_warnings_do_not_flood_the_log():
         assert len(messages) <= allowed, f"{len(messages)} log lines for {line!r} in {report['elapsed_s']:.0f} s"
 
 
+def test_t_ring_46_a_second_call_does_nothing():
+    """T-RING-46, section 8.9 and ADR-5MYA item 7 (ADR-PR43): a second `limit_libjpeg_warnings()` in one process does
+    nothing. In THREAD worker mode each camera worker of one process calls it.
+
+    Linux and macOS: one forwarding thread, and the second call changes neither descriptor 2 nor `sys.stderr`.
+    Windows: the call only logs its debug line, one time; it starts no thread and does not touch descriptor 2."""
+    command = [sys.executable, "-c", "from skellycam.tests.frame_ring.ring_children import libjpeg_limit_twice_main;"
+                                     " libjpeg_limit_twice_main()"]
+    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    assert process.returncode == 0, process.stderr[-2000:]
+    report = json.loads(process.stdout.strip().splitlines()[-1])
+    debug_lines = [message for message in report["messages"] if message.startswith("libjpeg warnings: on Windows")]
+    assert report["fd2_same"] and report["stderr_same"], report
+    if sys.platform == "win32":
+        assert (len(debug_lines), report["threads"]) == (1, 0), report
+    else:
+        assert (len(debug_lines), report["threads"]) == (0, 1), report
+
+
+def test_import_of_skellycam_loads_no_opencv():
+    """windows-capture.md 5.6 [D42] (ADR-PR43): `import skellycam` loads no OpenCV. On Windows a camera process must
+    take the warning pipe before OpenCV loads, and `skellycam/__init__.py` imports `warning_pipe` for that. Thus
+    `warning_pipe.py`, which also holds the limit of 8.9, imports only the standard library at its top."""
+    command = [sys.executable, "-c", "import sys, skellycam; print('cv2' in sys.modules)"]
+    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    assert process.returncode == 0, process.stderr[-2000:]
+    assert process.stdout.strip().splitlines()[-1] == "False", "import skellycam loaded cv2"
+
+
 # ---------------------------------------------------------------------------
 # T-RING-47: the uncompressed path (8.7)
 # ---------------------------------------------------------------------------

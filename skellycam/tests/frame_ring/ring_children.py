@@ -307,6 +307,36 @@ def libjpeg_flood_main():
     print(json.dumps(dict(messages=messages, elapsed_s=elapsed)), flush=True)
 
 
+def libjpeg_limit_twice_main():
+    """T-RING-46, second call (ADR-PR43): a stand-in process that calls `limit_libjpeg_warnings()` two times, as the
+    camera workers of one process do in THREAD mode. Print one JSON line on descriptor 1: the log messages, the
+    threads named "libjpeg warnings", and whether descriptor 2 and `sys.stderr` changed at the second call."""
+    import json
+    import logging
+    import os
+    import sys
+    import threading
+
+    messages = []
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            messages.append(record.getMessage())
+
+    root = logging.getLogger()
+    root.handlers[:] = [Keep()]
+    root.setLevel(logging.DEBUG)
+    limit = decode_module().limit_libjpeg_warnings
+    limit()
+    fd2, stderr_fd = os.fstat(2), sys.stderr.fileno()
+    limit()
+    after = os.fstat(2)
+    threads = [thread.name for thread in threading.enumerate() if thread.name == "libjpeg warnings"]
+    print(json.dumps(dict(messages=messages, threads=len(threads),
+                          fd2_same=(fd2.st_dev, fd2.st_ino) == (after.st_dev, after.st_ino),
+                          stderr_same=sys.stderr.fileno() == stderr_fd)), flush=True)
+
+
 def opencv_threads_in_session_main():
     """T-RING-45: a camera session with fake cameras and a BGR ring request, in its own main
     process. Print `cv2.getNumThreads()` after the first frame, as one JSON line on descriptor 1.
