@@ -343,6 +343,33 @@
   height: 100%;
   overflow: hidden;
   background-color: var(--color-video-letterbox);
+  --zoom: 1;   /* the values at rest; the inline style of useZoomTransform sets them on this element */
+  --pan-x: 0px;
+  --pan-y: 0px;
+}
+
+/* zoom and pan of the image (useZoomTransform.ts): only the canvas is in the zoomed element, so the controls of the
+   tile keep their place and size (specs/shared-packages.md 7) */
+.camera-zoom-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* only while zoomed: a transform, also scale(1), makes a containing block that can break percentage heights in flex */
+.camera-zoom-content.zoomed {
+  transform: translate(var(--pan-x), var(--pan-y)) scale(var(--zoom));
+  transform-origin: 0 0;
+}
+
+.camera-zoom-grab {
+  cursor: grab;
+}
+
+.camera-zoom-grabbing {
+  cursor: grabbing;
 }
 
 /* ============================================================

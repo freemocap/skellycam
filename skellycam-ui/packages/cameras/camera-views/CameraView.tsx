@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useMemo, memo } from 'react';
 import { useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
 import { selectIsPaused } from '../store/cameras-selectors.ts';
 import { useTranslation } from 'react-i18next';
+import clsx from 'clsx';
 import { Tile } from '@skellycam/player';
 import type { TileTexts } from '@skellycam/player';
 import { previewStateTexts } from './preview-state-texts.ts';
+import { useZoomTransform } from './useZoomTransform.ts';
 
 interface CameraViewProps {
     cameraId: string;
@@ -15,10 +17,12 @@ interface CameraViewProps {
 /**
  * CameraView component - the shared tile of the player for one camera (specs/preview-4b.md 5.4): the tile draws
  * the image and its overlay (label, rate text, state, mark) on the main thread. Wrapped in memo to prevent
- * re-renders when props haven't changed.
+ * re-renders when props haven't changed. The wheel zooms the image and a drag pans it while zoomed (useZoomTransform).
  */
 export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, maxWidth }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const frameRef = useRef<HTMLDivElement>(null);
+    const { zoomStyle, isZoomed, cursor, containerHandlers } = useZoomTransform(frameRef);
     const { setTile, tileTimings: getTileTimings } = useCamerasHost().usePreview();
     const isPaused = useAppSelector(selectIsPaused);
     const { t } = useTranslation('cameras');
@@ -58,12 +62,17 @@ export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, ma
     }, [scale, maxWidth]);
 
     return (
-        <div className="camera-view-frame">
-            <canvas
-                ref={canvasRef}
-                data-camera-id={cameraId}
-                style={canvasStyle}
-            />
+        // `camera-zoomed` is the drag cancel of the grid (CameraViewsGrid.tsx): the hook stops a mouse drag with its
+        // pointerdown, but not a touch, which react-grid-layout takes from touchstart
+        <div ref={frameRef} className={clsx("camera-view-frame", isZoomed && "camera-zoomed", cursor !== 'auto' && `camera-zoom-${cursor}`)}
+             style={zoomStyle} {...containerHandlers}>
+            <div className={clsx("camera-zoom-content", isZoomed && "zoomed")}>
+                <canvas
+                    ref={canvasRef}
+                    data-camera-id={cameraId}
+                    style={canvasStyle}
+                />
+            </div>
             {/* paused: no dimming; the pause icon in the middle, and "Paused" in the state place of the tile (G46F) */}
             {isPaused && <span className="icon pause-icon camera-tile-paused" data-testid="camera-tile-paused" />}
         </div>

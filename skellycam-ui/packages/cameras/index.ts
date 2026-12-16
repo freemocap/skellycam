@@ -25,6 +25,7 @@ export {CAMERA_UNCHECKED_EVENT, promptAfterEvent, promptClosed, turnOnRequest} f
 export type {CameraUncheckedDetail, NotNowModel, PromptState, UncheckedModel} from './store/unchecked-gate.ts';
 // The helpers
 export {previewStateTexts} from './camera-views/preview-state-texts.ts';
+export {useZoomTransform} from './camera-views/useZoomTransform.ts';
 export {errorDetail} from './error-detail.ts';
 export {autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor} from './tile-grid.ts';
 export type {Tiling} from './tile-grid.ts';

@@ -1,4 +1,4 @@
-// The harness page `fake-host` of T-PKG-6, T-PKG-8, T-PKG-9 and T-PKG-11 (specs/shared-packages.md 7, 9): the screens of
+// The harness page `fake-host` of T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-11 and T-PKG-12 (specs/shared-packages.md 7, 9): the screens of
 // @skellycam/cameras in a host of the FreeMoCap form, with no file of the SkellyCam app. Its server is a client object
 // (as the SDK of FreeMoCap), not fetch; its actions, its storage key and its i18n are its own; its app_state has no
 // device_changes and no detected_changes. The tests call `window['fake-host']`.
@@ -15,7 +15,7 @@ import '@skellycam/style/styles.css';
 import '../../../camera.css';
 import en from '../../../locales/en-english.json';
 import {
-    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, filterVirtualCamerasToggled,
+    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, displayPauseToggled, filterVirtualCamerasToggled,
     selectError, selectFilterVirtualCameras, startCameraListeners, USER_DETECT,
 } from '../../../index.ts';
 import type {CamerasAppState, CamerasDispatch, CamerasHost, CamerasPreview, CamerasResponse, CamerasRoot} from '../../../index.ts';
@@ -28,7 +28,8 @@ export interface StartOptions {
     slot?: boolean;         // the host gives bottomLeft
     rowEnd?: boolean;       // the host gives rowEnd
     filterKey?: string;     // storageKeys.filterVirtual of the host; default: the key of FreeMoCap
-    virtual?: boolean;      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
+    virtual?: boolean;
+    labelOff?: boolean;     // the host turns off the label of each tile in setTile, as FreeMoCap does (its label is in bottomLeft)      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
 }
 
 // The actions of the host: other names and other payloads than the actions of SkellyCam
@@ -56,9 +57,16 @@ const rowEndCalls: string[] = [];
 let virtualDevice = false;
 let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
 
+let labelOff = false;
+const tiles = new Map<string, Tile>();
+
 // stable functions: CameraView starts its tile again when they change
-const setTile = (cameraId: string, tile: Tile | null, canvas: HTMLCanvasElement | null) =>
+const setTile = (cameraId: string, tile: Tile | null, canvas: HTMLCanvasElement | null) => {
     setTiles.push({cameraId, tile: tile !== null, canvas: canvas !== null});
+    if (tile === null) { tiles.delete(cameraId); return; }
+    tiles.set(cameraId, tile);
+    if (labelOff) tile.setOptions({showLabel: false});
+};
 const timings = new TileTimings();
 const tileTimings = () => timings;
 
@@ -90,6 +98,7 @@ const fakeHost = {
             camera_id: `cam${i}`, index: i, name: `Camera ${i}`, virtual: false, usb_link: 'USB 3', supported_modes: [],
         }));
         virtualDevice = options.virtual ?? false;
+        labelOff = options.labelOff ?? false;
         const preview: CamerasPreview = {
             setTile, tileTimings, connectedCameraIds: [], gridCameraIds: options.gridIds ?? detected.map(c => c.camera_id), isConnected: true,
         };
@@ -141,14 +150,22 @@ const fakeHost = {
     /** A Detect of the user through the real thunk. */
     detect: () => { void dispatch(detectCameras(USER_DETECT)); },
 
-    /** An app_state of the host with one group of the cameras `ids`, each `ready`. `counts`: device_changes and
-     * detected_changes, which the app_state of FreeMoCap does not have. */
-    liveState(ids: string[], counts: {device_changes: number; detected_changes: number} | null = null): void {
+    /** An app_state of the host with one group of the cameras `ids`, each `ready` or its state in `states`. `counts`:
+     * device_changes and detected_changes, which the app_state of FreeMoCap does not have. */
+    liveState(ids: string[], counts: {device_changes: number; detected_changes: number} | null = null, states: Record<string, string> = {}): void {
         const cams = state().cameras.cameras.filter(c => ids.includes(c.id));
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
-        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: states[c.id] ?? 'ready', warnings: []}}]));
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: false};
         store!.dispatch(appState({state: {camera_groups: {g: group as unknown as CameraGroupState}, ...(counts ?? {})}}));
+    },
+    pause: () => { dispatch(displayPauseToggled()); },
+    /** One update of the tile of `cameraId` with a label and no image; gives the overlay that the tile drew. */
+    async label(cameraId: string) {
+        const tile = tiles.get(cameraId)!;
+        await tile.update({jpeg: null, rotationCwDeg: 0, label: {frame: 7, frameDigits: 3, camera: cameraId, timeNs: null, nominalFps: 30},
+            rateText: null, cameraState: null, mark: null});
+        return tile.overlay;
     },
     toggleFilter: () => { dispatch(filterVirtualCamerasToggled()); },
     filterOn: () => selectFilterVirtualCameras(state()),

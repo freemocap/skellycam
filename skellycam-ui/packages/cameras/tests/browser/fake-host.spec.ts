@@ -1,4 +1,4 @@
-// T-PKG-6, T-PKG-8, T-PKG-9 and the screen part of T-PKG-11 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
+// T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-12 and the screen part of T-PKG-11 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
 // a host of the FreeMoCap form, the harness page `fake-host` (packages/cameras/tests/harness/fake-host/page.tsx).
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
@@ -158,3 +158,88 @@ for (const key of ['freemocap:cameras.filterVirtualCameras', 'skellycam-filter-v
         }, page => page.evaluate(k => localStorage.setItem(k, 'false'), key));
     });
 }
+
+type Box = {x: number; y: number; width: number; height: number};
+const box = async (page: Page, selector: string): Promise<Box> => (await page.locator(selector).boundingBox())!;
+const near = (a: Box, b: Box, what: string) => {
+    for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k]), `${what}: ${k}`).toBeLessThan(1);
+};
+
+test('T-PKG-12 zoom and pan of the image: the wheel zooms at the cursor, a drag pans while zoomed and does not move the tile, a double click resets, a drag at zoom 1 moves the tile; the controls keep their place and size', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, slot: true}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        // cam0 searches and cam1 failed: the search box and the error text show; the pause icon shows on each tile
+        await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'adjusting', cam1: 'failed'}));
+        await page.evaluate(() => window['fake-host'].pause());
+        const controls = (id: string) => [`[data-tile="${id}"] .camera-tile-close`, `[data-tile="${id}"] .camera-settings-toggle`,
+            `[data-tile="${id}"] [data-testid="camera-tile-paused"]`, `[data-testid="slot-${id}"]`,
+            id === 'cam0' ? '[data-tile="cam0"] .camera-tile-search' : '[data-tile="cam1"] .camera-tile-error'];
+        const canvas = (id: string) => `canvas[data-camera-id="${id}"]`;
+        for (const id of ['cam0', 'cam1']) for (const c of controls(id)) await expect(page.locator(c), c).toBeVisible();
+        const tile0 = await box(page, '[data-tile="cam0"]');
+        const tile1 = await box(page, '[data-tile="cam1"]');
+        const before: Record<string, Box> = {};
+        for (const id of ['cam0', 'cam1']) for (const c of [canvas(id), ...controls(id)]) before[c] = await box(page, c);
+
+        for (const id of ['cam0', 'cam1']) {
+            const c0 = before[canvas(id)];
+            const at = {x: c0.x + 0.75 * c0.width, y: c0.y + 0.35 * c0.height};
+            expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [at.x, at.y]), `${id}: the cursor is on the image`).toBe('CANVAS');
+            await page.mouse.move(at.x, at.y);
+            await page.mouse.wheel(0, -400);
+            await expect.poll(async () => (await box(page, canvas(id))).width / c0.width, `${id}: zoomed`).toBeGreaterThan(1.5);
+            const c1 = await box(page, canvas(id));
+            expect(Math.abs((at.x - c1.x) / c1.width - 0.75), `${id}: the point under the cursor stays (x)`).toBeLessThan(0.01);
+            expect(Math.abs((at.y - c1.y) / c1.height - 0.35), `${id}: the point under the cursor stays (y)`).toBeLessThan(0.01);
+            for (const c of controls(id)) near(await box(page, c), before[c], `${id}: ${c} while zoomed`);
+        }
+
+        // a drag while zoomed pans the image and does not move the tile
+        const c0 = await box(page, canvas('cam0'));
+        const from = {x: before[canvas('cam0')].x + 0.75 * before[canvas('cam0')].width, y: before[canvas('cam0')].y + 0.35 * before[canvas('cam0')].height};
+        const dx = (tile1.x - tile0.x) || 100;
+        const dy = (tile1.y - tile0.y) || 0;
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + dx / 2, from.y + dy / 2, {steps: 5});
+        await page.mouse.move(from.x + dx, from.y + dy, {steps: 5});
+        await page.mouse.up();
+        const panned = await box(page, canvas('cam0'));
+        expect(Math.abs(panned.x - c0.x - dx), 'the image moved with the drag (x)').toBeLessThan(2);
+        expect(Math.abs(panned.y - c0.y - dy), 'the image moved with the drag (y)').toBeLessThan(2);
+        near(await box(page, '[data-tile="cam0"]'), tile0, 'cam0: the tile did not move');
+        near(await box(page, '[data-tile="cam1"]'), tile1, 'cam1: the tile did not move');
+        for (const c of controls('cam0')) near(await box(page, c), before[c], `cam0: ${c} after the pan`);
+
+        // a double click resets
+        for (const id of ['cam0', 'cam1']) {
+            const c = before[canvas(id)];
+            await page.mouse.dblclick(c.x + 0.75 * c.width, c.y + 0.35 * c.height);
+            await expect.poll(async () => (await box(page, canvas(id))).width, `${id}: reset`).toBeCloseTo(c.width, 0);
+            near(await box(page, canvas(id)), c, `${id}: the image after the reset`);
+        }
+
+        // a drag at zoom 1 moves the tile: onto the other tile, the two swap
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + dx / 2, from.y + dy / 2, {steps: 5});
+        await page.mouse.move(from.x + dx, from.y + dy, {steps: 5});
+        await page.mouse.up();
+        await expect.poll(async () => Math.round((await box(page, '[data-tile="cam0"]')).x), 'cam0: in the place of cam1').toBe(Math.round(tile1.x));
+        near(await box(page, '[data-tile="cam0"]'), tile1, 'cam0 after the drag');
+        near(await box(page, '[data-tile="cam1"]'), tile0, 'cam1 after the drag');
+    });
+});
+
+test('T-PKG-12 a tile with showLabel: false draws no label (the label of a FreeMoCap tile is in bottomLeft)', async () => {
+    for (const labelOff of [false, true]) {
+        await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1, labelOff}, async page => {
+            await page.evaluate(() => window['fake-host'].detect());
+            await idle(page);
+            await expect.poll(() => page.evaluate(() => window['fake-host'].setTiles.some(s => s.cameraId === 'cam0' && s.tile))).toBe(true);
+            const overlay = await page.evaluate(() => window['fake-host'].label('cam0'));
+            expect([overlay.camera, overlay.frame], `labelOff ${labelOff}`).toEqual(labelOff ? [null, null] : ['cam0', 'F007']);
+        });
+    }
+});
