@@ -1,9 +1,9 @@
-"""The fields of the stop response, from the timing sidecars (specs/recorder.md, section 8.2)."""
+"""The fields of the stop response, from the rows of the timing sidecars (specs/recorder.md, sections 8.1 and 8.2)."""
 import logging
 import math
 import statistics
 
-from skellycam.core.take_recorder.sidecar import MISSING, read_strict
+from skellycam.core.take_recorder.sidecar import MISSING
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +41,9 @@ def _mean_rate(times) -> float:
     return round(frames / seconds, 2) if seconds else math.nan
 
 
-def _per_frame(csv_paths):
-    rows_per_camera = [read_strict(path).rows for path in csv_paths]
+def _per_frame(rows_per_camera):
+    if any(rows is None for rows in rows_per_camera):
+        raise ValueError("a timing sidecar could not be read")
     times = [[None if r.flags & MISSING else r.arrival_ns for r in rows] for rows in rows_per_camera]
     rates, durations, ranges = [], [], []
     for k in range(max((len(t) for t in times), default=0)):
@@ -59,18 +60,20 @@ def _per_frame(csv_paths):
     return duration_s(rows_per_camera), rates, durations, ranges, _mean_rate(times)
 
 
-def stop_response_fields(csv_paths, *, recording_name, recording_path, frame_count) -> dict:
-    """Each field of `StopRecordingResponse`. A `missing` row is left out of each statistic. A value
-    with no data is NaN (a float field that JSON gives as null); a fault is logged, never raised."""
+def stop_response_fields(rows_per_camera, *, recording_name, recording_path, frame_count) -> dict:
+    """Each field of `StopRecordingResponse`. `rows_per_camera` holds the rows of the strict read of each
+    sidecar, or None for a sidecar that could not be read: then each statistic is NaN. A `missing` row is
+    left out of each statistic. A value with no data is NaN (a float field that JSON gives as null); a
+    fault is logged, never raised."""
     try:
-        duration, rates, durations, ranges, mean_rate = _per_frame(csv_paths)
+        duration, rates, durations, ranges, mean_rate = _per_frame(rows_per_camera)
     except Exception:  # the stop request must not fail because of its statistics
         logger.exception("the stop statistics of %s could not be computed", recording_name)
         duration, rates, durations, ranges, mean_rate = None, [], [], [], math.nan
     return {
         "recording_name": recording_name,
         "recording_path": str(recording_path),
-        "number_of_cameras": len(csv_paths),
+        "number_of_cameras": len(rows_per_camera),
         "number_of_frames": frame_count,
         "total_duration_sec": math.nan if duration is None else duration,
         "mean_framerate": mean_rate,

@@ -304,6 +304,11 @@ def test_t_rec_26_order_of_the_end_of_a_take(tmp_path, runs, disk):
     for csv in (a_csv, b_csv):
         reads = [i for i, (e, p, _) in enumerate(trace) if p == csv and e == "read" and last_completion < i < info_at]
         assert reads, f"the strict read of {csv} comes after the completion and before the capture info"
+    # The completion of B reads B after the last write of A. The read of each CSV after the completions comes
+    # after the first such read of A (ADR-D33H).
+    a_read = next(i for i, (e, p, _) in enumerate(trace) if p == a_csv and e == "read" and i > last_completion)
+    for csv in (a_csv, b_csv):
+        assert any(p == csv and e == "read" for e, p, _ in trace[a_read:info_at]), csv
     assert last_completion < info_at < manifest_at
     later = [(e, p) for e, p, _ in trace[manifest_at + 1:] if e in ("write", "truncate", "replace")]
     assert later == [], "the manifest is written last"
@@ -377,7 +382,8 @@ def test_t_rec_27_stop_statistics_from_the_csvs(tmp_path):
         "inter_camera_grab_range_ms_stats": hand_stats(ranges),
     }
     stop_stats = rec_module("stop_stats")
-    got = stop_stats.stop_response_fields(paths, recording_name="take", recording_path=folder, frame_count=frames)
+    rows = [rec_module("sidecar").read_strict(path).rows for path in paths]
+    got = stop_stats.stop_response_fields(rows, recording_name="take", recording_path=folder, frame_count=frames)
     assert set(got) == set(expected)
     for key, value in expected.items():
         if isinstance(value, dict):
@@ -403,9 +409,12 @@ def test_the_mean_frame_rate_is_frames_over_the_elapsed_time(tmp_path):
     path = folder / MEDIA / "take.aaaaaa.csv"
     write_sidecar(path, 0, [(t, False) for t in times])
     stop_stats = rec_module("stop_stats")
-    got = stop_stats.stop_response_fields([path], recording_name="take", recording_path=folder, frame_count=len(times))
+    read = rec_module("sidecar").read_strict
+    got = stop_stats.stop_response_fields([read(path).rows], recording_name="take", recording_path=folder,
+                                          frame_count=len(times))
     assert got["mean_framerate"] == round((len(times) - 1) / (times[-1] / 1e9), 2)
     single = folder / MEDIA / "take.bbbbbb.csv"
     write_sidecar(single, 0, [(0, False)])
-    one = stop_stats.stop_response_fields([single], recording_name="take", recording_path=folder, frame_count=1)
+    one = stop_stats.stop_response_fields([read(single).rows], recording_name="take", recording_path=folder,
+                                          frame_count=1)
     assert math.isnan(one["mean_framerate"])

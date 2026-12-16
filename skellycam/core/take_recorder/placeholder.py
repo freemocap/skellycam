@@ -15,6 +15,7 @@ class JpegLayout:
 
 def parse_sof(payload: bytes) -> JpegLayout:
     """The size and the H/V factors of the SOF segment (FFC0, FFC1 or FFC2) before the first SOS."""
+    # Not the walk of check_jpeg on purpose: one shared walker would tie the ring and recorder layers (ADR-D33H).
     if payload[:2] != b"\xff\xd8":
         raise ValueError("no SOI")
     i, n = 2, len(payload)

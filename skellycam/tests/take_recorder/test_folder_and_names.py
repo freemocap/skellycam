@@ -117,3 +117,17 @@ def test_t_rec_03_public_camera_key_function(tmp_path, runs):
         key, label = camera_key_and_label(camera_id)
         assert info["camera_configs"][key]["camera_label"] == label
         assert run.mkv(camera_id).name.split(".")[-2] == label
+
+
+def test_a_take_with_no_folder_and_bare_camera_ids_gives_its_keys():
+    """The use of FreeMoCap (`test_calibration_camera_binding.py`, ADR-D33H): `Take(None, ...)` with objects
+    that have only `camera_id`, and the keyword arguments of FreeMoCap, gives `keys` as a list of the keys of
+    6.2. beartype checks annotated dataclass fields and parameters: none may refuse these objects."""
+    from types import SimpleNamespace
+
+    from skellycam.core.take_recorder.take import Take
+
+    camera_ids = ["1625", "3b2d", "3572"]
+    take = Take(None, "take", [SimpleNamespace(camera_id=camera_id) for camera_id in camera_ids], writer="test",
+                host_ns=0, utc_ns=0, offset_min=0, lock_timeout_s=1.0, queue_seconds=1.0, stall_limit_s=1.0)
+    assert take.keys == [camera_key(camera_id) for camera_id in camera_ids]

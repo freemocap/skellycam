@@ -179,6 +179,8 @@ def test_t_rec_32_calls_out_of_order_raise(tmp_path, runs):
         unstarted.give(recorder_frame(frame, 0, arrival_ns=T0 + 1))
     with pytest.raises(RuntimeError):
         unstarted.give_missing()
+    with pytest.raises(RuntimeError):
+        unstarted.abandon()
     run.start_writer("0a1b")
     run.start_writer("ff00")
     run.give("0a1b", 0)
@@ -191,7 +193,50 @@ def test_t_rec_32_calls_out_of_order_raise(tmp_path, runs):
         writer.give_missing()
     with pytest.raises(RuntimeError):
         writer.end(1)
+    with pytest.raises(RuntimeError):
+        writer.abandon()
     run.take.finish([run.results["0a1b"], run.results["ff00"]], frame_count=1)
+
+
+class _WaitFault(Exception):
+    pass
+
+
+def test_t_rec_32_an_end_that_a_fault_interrupts_allows_no_second_stop(tmp_path, runs, monkeypatch):
+    """T-REC-32 (4.3, ADR-D33H): `end` counts from its call. When a fault interrupts its wait, a second `end`
+    and an `abandon` raise `RuntimeError`; they do not put a second marker."""
+    run = Run(tmp_path / "take", [take_camera("0a1b")])
+    runs.append(run)
+    writer = run.writers["0a1b"]
+    wait = writer._wait_with_progress
+
+    def fault(started, attempt):
+        raise _WaitFault
+
+    monkeypatch.setattr(writer, "_wait_with_progress", fault)
+    with pytest.raises(_WaitFault):
+        writer.end(0)
+    monkeypatch.setattr(writer, "_wait_with_progress", wait)
+    with pytest.raises(RuntimeError):
+        writer.end(0)
+    with pytest.raises(RuntimeError):
+        writer.abandon()
+    writer._abandoned = True  # end the writer thread of this test: it waits for an item
+    writer.queue.put(None)
+    writer._thread.join(10.0)
+    assert not writer._thread.is_alive()
+
+
+def test_end_with_frame_count_0_finishes_both_files(tmp_path, runs):
+    """4.3 (ADR-D33H): a take with no frame (`end(0)`, for example after a failed start) ends normally: the CSV
+    ends with `# end rows=0 ...` and the result has `files_closed`. It is not an abandon, which writes no
+    `# end` line."""
+    run = Run(tmp_path / "take", [take_camera("0a1b")])
+    runs.append(run)
+    result = run.end(0)["0a1b"]
+    assert result.files_closed and result.error is None and result.rows == 0
+    lines = run.csv("0a1b").read_text(encoding="utf-8").splitlines()
+    assert lines[-1] == "# end rows=0 gaps=0 filled=0 missing=0 encode_skips=0"
 
 
 def test_t_rec_35_layout_from_the_spec_rows_written_live(tmp_path, runs):

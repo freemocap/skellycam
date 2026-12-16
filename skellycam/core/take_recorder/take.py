@@ -61,6 +61,18 @@ class CameraTakeSpec:
 
 
 @dataclass(frozen=True)
+class TakeCameraFiles:
+    """One camera of the take: its place, its key and label (6.2), and its pair in the take folder (6.1)."""
+
+    camera: object  # a TakeCamera: not annotated, beartype checks it and FreeMoCap passes objects with only `camera_id`
+    position: int
+    key: str
+    label: str
+    video: str
+    timing: str
+
+
+@dataclass(frozen=True)
 class TakeSummary:
     stop_response: dict  # the fields of StopRecordingResponse (8.2)
     results: list  # the CameraTakeResult (or None) of each camera
@@ -116,39 +128,39 @@ def start_take(folder, rec, cameras, *, writer, clock=None, lock_timeout_s=10.0,
 class Take:
     def __init__(self, folder, rec, cameras, *, writer, host_ns, utc_ns, offset_min, lock_timeout_s, queue_seconds,
                  stall_limit_s):
-        self.folder, self.rec, self.cameras, self.writer = folder, rec, cameras, writer
+        self.folder, self.rec, self.writer = folder, rec, writer
         self.take_uuid = uuid.uuid4().hex
         self.take_start_host_ns, self.take_start_utc_ns, self.utc_offset_min = host_ns, utc_ns, offset_min
         self.lock_timeout_s, self.queue_seconds, self.stall_limit_s = lock_timeout_s, queue_seconds, stall_limit_s
-        pairs = [camera_key_and_label(c.camera_id) for c in cameras]  # 6.2 [C3]
-        self.keys, self.labels = [k for k, _ in pairs], [label for _, label in pairs]
+        self.camera_files = []
+        for position, camera in enumerate(cameras):
+            key, label = camera_key_and_label(camera.camera_id)  # 6.2 [C3]
+            stem = f"{folder_files.MEDIA}/{rec}.{label}"
+            self.camera_files.append(TakeCameraFiles(camera, position, key, label, f"{stem}.mkv", f"{stem}.csv"))
         self.info_name = f"{rec}_info.json"
 
-    def video_path(self, label) -> str:
-        return f"{folder_files.MEDIA}/{self.rec}.{label}.mkv"
-
-    def timing_path(self, label) -> str:
-        return f"{folder_files.MEDIA}/{self.rec}.{label}.csv"
-
-    def _position(self, camera_id) -> int:
-        return next(i for i, c in enumerate(self.cameras) if c.camera_id == camera_id)
+    @property
+    def keys(self) -> list:
+        """The camera keys in take order. FreeMoCap pins its copy of the key rule to this list."""
+        return [files.key for files in self.camera_files]
 
     def camera_spec(self, camera_id) -> CameraTakeSpec:
-        position = self._position(camera_id)
-        camera, key, label = self.cameras[position], self.keys[position], self.labels[position]
+        files = next(f for f in self.camera_files if f.camera.camera_id == camera_id)
+        camera = files.camera
         num, den = camera.nominal_rate
         header = (
             (folder_files.FORMAT_FIELD, "video_timing"), ("format_version", folder_files.FORMAT_VERSION),
             ("format_prerelease", folder_files.FORMAT_PRERELEASE), ("writer", self.writer),
             ("take_uuid", self.take_uuid), ("take_start_host_ns", self.take_start_host_ns),
             ("take_start_utc_ns", self.take_start_utc_ns), ("utc_offset_min", self.utc_offset_min),
-            ("clock", CLOCKS[sys.platform]), ("clock_hz", ""), ("group_size", len(self.cameras)), ("audio_count", 0),
-            ("group_position", position), ("camera_key", key), ("camera_label", label),
+            ("clock", CLOCKS[sys.platform]), ("clock_hz", ""), ("group_size", len(self.camera_files)),
+            ("audio_count", 0),
+            ("group_position", files.position), ("camera_key", files.key), ("camera_label", files.label),
             ("nominal_rate", f"{num}/{den}"), ("display_rotation", camera.rotation_cw_deg),
         )
         return CameraTakeSpec(
-            camera_id=camera_id, mkv_path=self.folder / self.video_path(label),
-            csv_path=self.folder / self.timing_path(label), header=header, take_start_host_ns=self.take_start_host_ns,
+            camera_id=camera_id, mkv_path=self.folder / files.video,
+            csv_path=self.folder / files.timing, header=header, take_start_host_ns=self.take_start_host_ns,
             num=num, den=den, width=camera.width, height=camera.height, layout=camera.layout,
             queue_size=math.ceil(Fraction(str(self.queue_seconds)) * num / den), stall_limit_s=self.stall_limit_s)
 
@@ -162,20 +174,22 @@ class Take:
                                          warnings=warnings, summary_value=summary)
         folder_files.write_whole(manifest_path, folder_files.json_bytes(manifest), self.lock_timeout_s)
 
-    def _complete(self, camera, mkv, csv, frame_count):
+    def _complete(self, camera_id, frame_count):
         """7.4 for one camera. A camera process that ended in `start` left no usable CSV header, so it
         wrote no block: the take level then writes a camera file with no block in place of what is
         there (a missing file or a cut header)."""
-        spec = self.camera_spec(camera.camera_id)
+        spec = self.camera_spec(camera_id)
+        mkv = spec.mkv_path
         try:
-            sidecar.read_strict(csv)
+            csv = sidecar.read_strict(spec.csv_path)
         except (FileNotFoundError, ValueError):
+            csv = None
             mkv.unlink(missing_ok=True)
         if not mkv.exists():
             empty = MkvFile(mkv, num=spec.num, den=spec.den, width=spec.width, height=spec.height)
             empty.close_container()
             empty.raw.close()
-        return complete_pair(mkv, csv, frame_count, self.writer, spec.header)
+        return complete_pair(mkv, spec.csv_path, frame_count, self.writer, spec.header, csv=csv)
 
     def finish(self, results, *, frame_count, ended_by_error=None, dead_cameras=None,
                error_camera=None, running_cameras=()) -> TakeSummary:
@@ -185,26 +199,28 @@ class Take:
         camera of `running_cameras` (a process that a kill did not end) are not completed (8.1 step 4), and
         the manifest then stays `recording` with a `take_error` for that camera."""
         dead_cameras = dead_cameras or {}
-        mkvs = [self.folder / self.video_path(label) for label in self.labels]
-        paths = [self.folder / self.timing_path(label) for label in self.labels]
         # 7.4 for each camera first, then the strict reads (8.1 step 5). Each camera on its own: a fault
         # of one camera is logged and reported, and never stops the others or the manifest.
         shorts, faults = [], {}
-        for camera, mkv, csv in zip(self.cameras, mkvs, paths):
+        for files in self.camera_files:
+            camera = files.camera
             if camera.camera_id in running_cameras:
                 shorts.append(None)
                 continue
             try:
-                shorts.append(self._complete(camera, mkv, csv, frame_count))
+                shorts.append(self._complete(camera.camera_id, frame_count))
             except Exception as error:
                 logger.exception("camera %s: the files could not be completed", camera.camera_id)
                 shorts.append(None)
                 faults[camera.camera_id] = error
-        warnings, sidecars = [], []
-        for camera, key, mkv, csv, blocks in zip(self.cameras, self.keys, mkvs, paths, shorts):
+        # The read after the completion: 7.4 can write the CSV. The stop response uses its rows (8.1 step 5.5).
+        warnings, sidecars, read_rows = [], [], []
+        for files, blocks in zip(self.camera_files, shorts):
+            camera, key = files.camera, files.key
+            read = None
             try:
-                rows = sidecar.read_strict(csv).rows
-                stored_px = self._stored_px(camera, mkv, rows)
+                read = sidecar.read_strict(self.folder / files.timing).rows
+                rows, stored_px = read, self._stored_px(camera, self.folder / files.video, read)
             except Exception as error:
                 logger.exception("camera %s: the timing sidecar could not be read", camera.camera_id)
                 faults.setdefault(camera.camera_id, error)
@@ -216,6 +232,7 @@ class Take:
                 logger.error("camera %s: %d rows, expected %d", camera.camera_id, len(rows), frame_count)
                 warnings.append(self._warning("take_error", key, f"camera {camera.camera_id}: {len(rows)} rows, "
                                                                  f"expected {frame_count}"))
+            read_rows.append(read)
             sidecars.append((rows, stored_px))
             gaps, _ = sidecar.counts(rows)
             if gaps:  # decision F of the user (2026-11-20): the first gap, by its row and its two source frame numbers
@@ -236,8 +253,8 @@ class Take:
             # holds an error, else null.
             if error_camera is None:
                 error_camera = next((r.camera_id for r in results if r is not None and r.error is not None), None)
-            keys = {c.camera_id: key for c, key in zip(self.cameras, self.keys)}
-            warnings.append(self._warning("take_error", keys.get(error_camera), ended_by_error))
+            key = next((f.key for f in self.camera_files if f.camera.camera_id == error_camera), None)
+            warnings.append(self._warning("take_error", key, ended_by_error))
         # `finished` means that every file of the take is finished (8.1, SFF-724): not with a camera that runs.
         state = "recording" if running_cameras else "finished"
         try:
@@ -246,7 +263,7 @@ class Take:
                                         else folder_files.summary(self), warnings)
         except OSError as error:  # a lock timeout, a reader that holds a file open, or a full disk
             logger.error("the manifest stays `recording`: %r", error)  # step 5c repairs the take (6.8)
-        stop = stop_response_fields(paths, recording_name=self.rec, recording_path=self.folder,
+        stop = stop_response_fields(read_rows, recording_name=self.rec, recording_path=self.folder,
                                     frame_count=frame_count)
         return TakeSummary(stop_response=stop, results=list(results), warnings=warnings)
 

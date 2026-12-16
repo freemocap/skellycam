@@ -93,14 +93,12 @@ def _walk_file(mkv_path):
     return blocks, first_cluster, size
 
 
-def complete_pair(mkv_path, csv_path, frame_count: int, writer: str, header) -> int | None:
+def complete_pair(mkv_path, csv_path, frame_count: int, writer: str, header, *, csv) -> int | None:
     """Complete a pair whose sidecar has no `# end` line. Returns n, the blocks kept, or None when the
-    sidecar ended normally. A sidecar with no usable header (the process ended in `start`) is written
-    again from `header`, the (key, value) pairs of 6.5, with `missing` rows only."""
-    try:
-        csv = sidecar.read_strict(csv_path)
-    except (FileNotFoundError, ValueError):
-        csv = None
+    sidecar ended normally. `csv` is the strict read of `csv_path`, or None when it has no usable header
+    (the process ended in `start`): the sidecar is then written again from `header`, the (key, value)
+    pairs of 6.5, with `missing` rows only. The cut uses the offsets of `csv`, so the read must come
+    after the writer of the pair ended, with no write to the sidecar after it."""
     if csv is not None and csv.has_end:
         if b"\n# repair " not in csv.data:
             return None

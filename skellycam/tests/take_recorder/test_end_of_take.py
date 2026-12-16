@@ -7,6 +7,8 @@ process of 8.1: it tells each camera to end, waits, joins, then calls `finish`.
 """
 
 import errno
+import logging
+import os
 import statistics
 import threading
 import time
@@ -132,7 +134,7 @@ def test_t_rec_21_disk_stall_ends_the_take(tmp_path, runs, children):
     assert manifest["state"] == "finished"
 
 
-def test_t_rec_22_write_error_gives_a_short_pair(tmp_path, runs, disk, monkeypatch):
+def test_t_rec_22_write_error_gives_a_short_pair(tmp_path, runs, disk, monkeypatch, caplog):
     """T-REC-22 [C5, C6, M5, review]: the MKV file object of camera A raises `OSError(ENOSPC)` from
     frame 50 on; the container close then raises. No exception leaves the writer thread; the next
     `give` raises `RecorderWriteError`; `end` returns with the error and `files_closed`; the take level
@@ -151,10 +153,13 @@ def test_t_rec_22_write_error_gives_a_short_pair(tmp_path, runs, disk, monkeypat
             k += 1
             time.sleep(0.002)
     frame_count = k  # frame k of A raised and was not written; B did not get it
-    run.end(frame_count)
+    with caplog.at_level(logging.ERROR):
+        run.end(frame_count)
     result_a, result_b = run.results["0a1b"], run.results["ff00"]
     assert escaped == [], "no exception leaves the writer thread"
-    assert result_a.files_closed and isinstance(result_a.error, str) and result_a.error not in ("", "disk stall")
+    assert result_a.files_closed and os.strerror(errno.ENOSPC) in result_a.error
+    # The writer stops at the first write error: no finish after it (5.4).
+    assert sum("stopped after a write error" in r.getMessage() for r in caplog.records) == 1
     assert result_b.error is None and result_b.files_closed
     run.take.finish([result_a, result_b], frame_count=frame_count, ended_by_error=result_a.error)
     n = check_short_pair(run, "0a1b", frame_count, run.frames)
