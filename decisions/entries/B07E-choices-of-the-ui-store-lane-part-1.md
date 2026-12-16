@@ -13,6 +13,10 @@
    `skellycam-ui/src/components/playback/tile-grid.ts`, with the unit test T-PLAY-109. It is not a `<TileGrid>`
    component: each host keeps its own size measure, its own layout state and its own draw path. The canvas player
    keeps its `onDrawn` path as it is (no `Tile` subclass).
+3. The cameras slice does not store `isLoading`: `selectIsLoading` gives `loadingIds.length > 0`. The selectors that no
+   file reads are deleted (the four mismatch selectors, `getConfigDifferences`, `selectActualCameraConfigs`,
+   `selectCameraCount` and `selectHasConnectedCameras`). The fields `loading`, the per-camera `hasConfigMismatch` and
+   `metrics` stay until part 2 changes `cameras-thunks.ts`, which reads or writes them.
 
 ## Reason
 
@@ -20,6 +24,7 @@
   order (CR6 of the code review: the requests still pause on the Playback page).
 - The three grids had three copies of the same tiling, drop and row height math. Pure functions are easy to test,
   and each host keeps the parts that differ.
+- A stored copy of a value that a selector can give drifts when one writer forgets it.
 
 ## Consequences
 

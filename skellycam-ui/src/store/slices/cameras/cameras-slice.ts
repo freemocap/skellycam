@@ -72,7 +72,6 @@ function persistAllCameraSettings(state: CamerasState): void {
 const initialState: CamerasState = {
     cameras: [],
     isPaused: false,
-    isLoading: false,
     error: null,
     rateNote: null,
     rateFallbackSeen: null,
@@ -109,7 +108,6 @@ function setDesiredConfigs(state: CamerasState, configs: Record<string, CameraCo
 function setLoading(state: CamerasState, ids: string[]): void {
     state.loadingIds = ids;
     state.loading = ids.length;
-    state.isLoading = state.loading > 0;
 }
 
 /** No selection change waits or runs (a close, a lost server). */
@@ -347,7 +345,7 @@ export const cameraSlice = createSlice({
                 // 2.4: a new fall back to 30 fps. An item seen before (a state from before a pick or a detection) is old.
                 const fallback = rateFallbackText(Object.values(action.payload.state.camera_groups));
                 const newFallback = fallback !== null && fallback !== state.rateFallbackSeen;
-                state.rateChecking = nextRateChecking(state.rateChecking, anyBusy(state), state.isLoading, newFallback);
+                state.rateChecking = nextRateChecking(state.rateChecking, anyBusy(state), state.loadingIds.length > 0, newFallback);
                 if (fallback && newFallback) {
                     setRate(state, 30);
                     state.rateNote = labelText(fallback, state.cameras);

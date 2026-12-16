@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '@/store';
+import { selectIsLoading, useAppDispatch, useAppSelector } from '@/store';
 import { cameraDesiredConfigUpdated, configCopiedToAll } from '@/store/slices/cameras/cameras-slice';
 import { applyCameraSettings, desiredConfigsSet, resetCameraSettings, searchExposure } from '@/store/slices/cameras/cameras-thunks';
 import { settingsLock, settingsRequest } from '@/store/slices/cameras/camera-updates';
@@ -76,7 +76,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     const isRecording = useAppSelector(state => state.recording.isRecording);
     const { connectedCameraIds } = useServer();
     const { t } = useTranslation();
-    const isLoading = useAppSelector(state => state.cameras.isLoading);
+    const isLoading = useAppSelector(selectIsLoading);
     const applyingIds = useAppSelector(state => state.cameras.applyingIds);
     const [askResetAll, setAskResetAll] = useState(false);
     // 1.8a [U Q1457]: the other desired configs from before the first copy; the close puts them back if not sent
