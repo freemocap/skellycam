@@ -4269,9 +4269,10 @@ ignore them. The table gives each process that a run starts, and what a Ctrl-C d
     `_phase_g` never opens a camera that had a step running at the stop (`judged - running` in `_run`; 8.3), so that
     camera can keep its changed controls and gets `camera-not-restored` with its notice. The OpenCV probe gets a halt
     at a cancel and `GRACE_S` to end by itself; only then is it killed (10.8). The command and FreeMoCap behave the
-    same. Requests: the skellyspecs contract 2.4 ("It must kill the child process of that check
-    with its process tree", and "the running check ... `not-run` `cancelled`") and the wait of FreeMoCap after a cancel
-    (`CAMERA_CANCEL_GRACE_SECONDS` in `freemocap/certify_app/quick_check.py`) must follow the bound of 9.3.
+    same. The wait of the caller after a cancel follows the bound of 9.3: `CAMERA_CANCEL_GRACE_SECONDS = 53 + 14.5 * 8`
+    (169 s, sized for 8 cameras) in `skellycam/certify_app/quick_check.py`, the copy of FreeMoCap `fdf95892` (FreeMoCap
+    ADR-CK2N). Request: the skellyspecs contract 2.4 ("It must kill the child process of that check with its process
+    tree", and "the running check ... `not-run` `cancelled`") must allow this wait.
 11. **Linux and macOS.** Rules 1 to 10 apply with `SIGINT` only; the platform has no `SIGBREAK`. `SIGQUIT` (Ctrl-\)
     keeps its default action in each process [NV]. Each fact of the process group on Linux and macOS is [NV] until the
     POSIX cases of T-CERT-250, T-CERT-251 and T-CERT-254 pass in the CI jobs of these systems. These cases are the

@@ -43,9 +43,10 @@
 - A typical cancel returns in a few seconds and the close of each camera (0.27 s to 1.3 s), with no phase G.
 - The worst case grows from about 50 s to 52.5 s + 14.5 s for each camera. A cancel in the OpenCV block takes at most
   about 21 s: the cause 0.2 s, the drain `GRACE_S`, then the kill (5 s) or the re-check (6.5 s).
-- Requests outside this repository: skellyspecs contract 2.4 and 2.5 (a cancel can let the running check end; a check
-  that ended keeps its result; a documented grace before the kill). FreeMoCap `CAMERA_CANCEL_GRACE_SECONDS` in
-  `freemocap/certify_app/quick_check.py` must follow the new bound, then `tools/certify_copy.py pull`.
+- Request outside this repository: skellyspecs contract 2.4 and 2.5 (a cancel can let the running check end; a check
+  that ended keeps its result; a documented grace before the kill).
+- FreeMoCap follows the new bound: `CAMERA_CANCEL_GRACE_SECONDS = 53 + 14.5 * 8` (FreeMoCap ADR-CK2N, commit
+  `fdf95892`), pulled into `skellycam/certify_app/`.
 
 ## Evidence
 
