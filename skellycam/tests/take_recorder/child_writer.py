@@ -134,6 +134,8 @@ def run_writer(config):
             add_rule(disk, command["rule"])
             emit("armed")
         elif cmd == "give":
+            if "rule" in command:  # no event: an `exit` rule can end the child on a queued frame before an event
+                add_rule(disk, command["rule"])
             every = command.get("missing_every", 0)  # T-REC-KILL: every second item a placeholder
             for k in range(command["k_from"], command["k_to"]):
                 if every and k % every == every - 1:

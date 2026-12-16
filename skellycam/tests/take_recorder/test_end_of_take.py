@@ -246,9 +246,8 @@ def test_t_rec_24_killed_camera_process_gives_a_short_file(tmp_path, runs, child
         child.send("give", k_from=0, k_to=point + 1)
         for _ in range(point + 1):
             child.expect("gave")
-        child.send("arm", rule={"kind": ".mkv", "action": "exit", "partial": True, "match": label})
-        child.expect("armed")
-        child.send("give", k_from=point + 1, k_to=40)
+        child.send("give", k_from=point + 1, k_to=40,
+                   rule={"kind": ".mkv", "action": "exit", "partial": True, "match": label})
     else:
         child.send("give", k_from=0, k_to=40)
     code = child.wait(60)
