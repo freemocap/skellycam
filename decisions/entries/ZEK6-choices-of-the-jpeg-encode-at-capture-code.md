@@ -7,7 +7,7 @@
 [`specs/capture-timings.md#53-cost-budget-of-the-measurement-u-q587-9`](../../specs/capture-timings.md#53-cost-budget-of-the-measurement-u-q587-9),
 [`specs/capture-timings.md#54-steps-that-apply`](../../specs/capture-timings.md#54-steps-that-apply),
 [`specs/capture-timings.md#85-the-step-ids`](../../specs/capture-timings.md#85-the-step-ids),
-[`skellycam/core/ipc/frame_ring/decode.py`](../../skellycam/core/ipc/frame_ring/decode.py),
+[`skellycam/core/camera/capture/decode.py`](../../skellycam/core/camera/capture/decode.py),
 [`skellycam/tests/capture/test_uncompressed.py`](../../skellycam/tests/capture/test_uncompressed.py),
 2026-11-26 (commit to dom/jpeg-encode-tests; was accepted, 2026-11-26 (user, Q886 and Q887,
 [ADR-25VS](25VS-decisions-of-the-user-on-the-later-opens-and-the-size-floor.md))).
