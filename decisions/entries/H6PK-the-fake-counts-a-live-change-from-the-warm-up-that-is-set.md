@@ -49,8 +49,9 @@ machine. One run each: the spread is not known. Seconds of the `call` phase:
 | T-CERT-294 | 16.53 | 15.26 |
 | Sum | 331.65 | 307.10 |
 
-The change saves 24.55 s, about 2.2 s for each test. With 20 frames and the old fake, 9 of the 11 tests failed: each
-case of T-CERT-275 (`auto-off:af` `pass`, expected `fail` `open-failed`), the four stop causes of T-CERT-276 ("the
+The change saves 24.55 s, about 2.2 s for each test. With 20 frames and the old fake, 9 of the 11 tests failed: T-CERT-275
+a and f (`auto-off:af` `pass`, expected `fail` `open-failed`), T-CERT-275 a2 (`control:autofocus` `pass`, expected
+`fail` `open-failed`), the four stop causes of T-CERT-276 ("the
 cause did not come while the write was held"), T-CERT-276 `[held-write]` of the close past its limit and T-CERT-290.
 T-CERT-277 `[held-write]` and T-CERT-294 passed.
 
