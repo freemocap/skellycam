@@ -156,7 +156,23 @@ jobs:
     needs: [backend-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - name: Fail when a test job failed or was cancelled
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      # Each gate run logs the results. The results of the legs come from the API, because GitHub does not document
+      # how the legs of a matrix job give one result: a leg that no runner took did not fail the old gate [ADR-CCQ2].
+      - name: Show each result, and fail when a leg did not succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$NEEDS"
+          legs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
+            --jq '.jobs[] | select(.name != "Tests gate") | "\(.conclusion) \(.name)"')
+          echo "$legs"
+          if grep -v -E '^(success|skipped) ' <<< "$legs"; then exit 1; fi
+
+      # List the good results, not the bad ones [ADR-CCQ2].
+      - name: Fail unless each test job succeeded
+        if: ${{ needs.backend-tests.result != 'success' }}
         run: exit 1
