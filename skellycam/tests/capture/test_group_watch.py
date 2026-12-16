@@ -22,6 +22,7 @@ import pytest
 
 from skellycam.core.camera_group.camera_group import CameraGroup
 from skellycam.core.camera_group.camera_status import CameraStatus
+from skellycam.core.camera_group.group_take import GroupTake
 from skellycam.core.ipc.frame_ring import FrameRingCreator, ReadResult
 from skellycam.core.ipc.frame_ring.reader import FrameRead
 
@@ -40,9 +41,10 @@ def bare_group(workers, statuses, loop=None):
     group.ipc = SimpleNamespace(group_id="g1", take_setup_failure=lambda: None,
                                 recording_finished_subscription=queue.Queue(), diagnostics_subscription=queue.Queue())
     group.cameras = SimpleNamespace(camera_workers=workers, orchestrator=SimpleNamespace(camera_statuses=statuses))
-    group.configs, group.rings, group.ring_infos, group.ring_readers, group.finished = {}, {}, {}, {}, []
+    group.configs, group.rings, group.ring_infos, group.ring_readers = {}, {}, {}, {}
     group.camera_diagnostics, group._passes, group.stall_watch, group._closing = {}, {}, True, False
     group._ring_lock, group._stop_watch, group._loop = threading.RLock(), threading.Event(), loop
+    group.group_take = GroupTake(group)  # `__new__` skips `__post_init__`
     return group
 
 
@@ -97,7 +99,7 @@ def test_an_error_in_one_pass_does_not_stop_the_watch(caplog):
 
             message = RecordingFinishedMessage(camera_id="aaaa")  # the result message of a camera writer (step 5a)
             group.ipc.recording_finished_subscription.put(message)
-            wait_for(lambda: message in group.finished, "the result message is read")
+            wait_for(lambda: message in group.group_take.finished, "the result message is read")
             assert watch.is_alive(), "the watch thread ended"
         finally:
             group._stop_watch.set()
@@ -191,13 +193,13 @@ def test_a_stuck_camera_whose_process_does_not_end_is_killed_and_reported(monkey
     """Review fault 6 [recorder.md 5.3 item 6, 8.1 step 4, review B2]: after `terminate` and the join, a process
     that still runs gets `kill`. When it still runs after that, the main process reports it, so that the
     take level does not touch its files."""
-    import skellycam.core.camera_group.camera_group as module
+    import skellycam.core.camera_group.group_take as module
 
     monkeypatch.setattr(module, "BOUNDED_JOIN_S", 0.01)
     worker = UnendingWorker()
     status = status_in("recording")
     group = bare_group({"cam0": worker}, {"cam0": status})
-    assert group._end_stuck_camera("cam0") is False
+    assert group.group_take._end_stuck_camera("cam0") is False
     assert worker.calls == ["terminate", "join", "kill", "join"]
     assert status.state == "failed" and status.info_dict()["failure"]["reason"] == "disk stall"
     assert status.info_dict()["failure"]["code"] == "disk-stall"
@@ -215,5 +217,5 @@ def test_the_app_state_says_a_recording_runs_while_a_take_runs(case):
     group = bare_group({}, statuses)
     group.cameras.orchestrator = CameraOrchestrator.from_statuses(statuses)
     group.ipc.running = True
-    group.take = object() if case == "every camera died in a take" else None
+    group.group_take.take = object() if case == "every camera died in a take" else None
     assert group.to_state().recording_in_progress is (case == "every camera died in a take")

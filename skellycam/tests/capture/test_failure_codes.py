@@ -116,7 +116,7 @@ def test_t_unx_64_the_main_process_sites():
     group._give_up(["aaaa"], "open")
     group._give_up(["bbbb"], "warm-up")
     group._mark_ended("cccc", ended)
-    group._end_stuck_camera("dddd")
+    group.group_take._end_stuck_camera("dddd")
     codes = {camera_id: (status.info_dict()["failure"]["stage"], status.info_dict()["failure"]["code"])
              for camera_id, status in statuses.items()}
     assert codes == {"aaaa": ("open", "open-failed"), "bbbb": ("warm-up", "not-ready"),

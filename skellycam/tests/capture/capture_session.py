@@ -523,13 +523,13 @@ class CaptureApp:
             monkeypatch.setattr(loop_module.CameraLoop, "_missing_until_end", leave_clock_first)
             # The take start reads the host clock of the arrivals (SFF-774): the virtual clock, else each CSV
             # time is negative (review item 15: total_duration_sec was -343355).
-            group_module = product("skellycam.core.camera_group.camera_group")
-            start_take = group_module.start_take
+            take_module = product("skellycam.core.camera_group.group_take")
+            start_take = take_module.start_take
 
             def start_take_on_the_clock(*args, **kwargs):
                 return start_take(*args, clock=(self.clock.now_ns, time.time_ns), **kwargs)
 
-            monkeypatch.setattr(group_module, "start_take", start_take_on_the_clock)
+            monkeypatch.setattr(take_module, "start_take", start_take_on_the_clock)
         if isinstance(factory.on_read, StateTracker):
             factory.on_read.app = self
         self.kill = multiprocessing.Value("b", False)

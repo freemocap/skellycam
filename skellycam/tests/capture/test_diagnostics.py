@@ -63,7 +63,7 @@ def test_t_unx_70_the_diagnostics_path_with_process_workers(monkeypatch):
         assert "frame_log" not in state and "sha256" not in state and '"encoded_by_skellycam"' in state
         info = app.group.cameras.orchestrator.camera_statuses[camera_id].info_dict()
         assert "diagnostics" not in info and "frame_log" not in json.dumps(info)
-        assert all(isinstance(message, RecordingFinishedMessage) for message in app.group.finished)
+        assert all(isinstance(message, RecordingFinishedMessage) for message in app.group.group_take.finished)
 
 
 def test_t_unx_70_a_dict_over_the_limit_is_not_sent(monkeypatch):

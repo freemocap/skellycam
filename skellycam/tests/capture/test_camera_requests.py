@@ -1130,26 +1130,27 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
     409, and the fake gets no exposure set after the first recorded frame."""
     import threading
 
-    from skellycam.core.camera_group import camera_group as group_module
+    from skellycam.core.camera_group import group_take as take_module
     from skellycam.tests.capture.capture_session import Spies
 
     with capture_app(monkeypatch, [FakeScript(brightness=MODEL)]) as app:
         spies = Spies(monkeypatch, app)
         camera_id = app.factory.camera_ids[0]
         ready_manual(app)
-        gate, start_take = threading.Event(), group_module.start_take
+        gate, start_take = threading.Event(), take_module.start_take
 
         def slow_start_take(*args, **kwargs):
             gate.wait(30)
             return start_take(*args, **kwargs)
 
-        monkeypatch.setattr(group_module, "start_take", slow_start_take)
+        monkeypatch.setattr(take_module, "start_take", slow_start_take)
         started = []
         thread = threading.Thread(target=lambda: started.append(app.record_start(tmp_path)))
         thread.start()
         try:
             # The start holds the lock and has no take yet: a running take does not pass this wait (take_busy would).
-            app.wait(lambda: app.group._end_lock.locked() and app.group.take is None, "the record start runs")
+            app.wait(lambda: app.group.group_take._end_lock.locked() and app.group.group_take.take is None,
+                     "the record start runs")
             refused = app.apply([auto(app, camera_id)])
             assert refused.status_code == 409, refused.text
             assert press(app).status_code == 409
@@ -1172,14 +1173,14 @@ def test_take_busy_covers_a_running_take_and_a_held_take_lock():
     from skellycam.tests.capture.test_group_watch import bare_group
 
     group = bare_group({}, {})
-    group._end_lock, group.take = asyncio.Lock(), None
+    take = group.group_take
     assert group.take_busy is False
-    group.take = object()
+    take.take = object()
     assert group.take_busy is True, "a take that runs, with the lock of the take free"
-    group.take = None
+    take.take = None
 
     async def busy_under_the_lock():
-        async with group._end_lock:
+        async with take._end_lock:
             return group.take_busy
 
     assert asyncio.run(busy_under_the_lock()) is True, "a start, a stop or an error end that holds the lock"

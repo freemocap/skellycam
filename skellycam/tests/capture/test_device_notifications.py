@@ -967,7 +967,7 @@ class StandInGroup:
     async def start_recording(self, recording_info, devices):
         from skellycam.core.camera_group.camera_group import REQUEST_RUNS, RequestRefused
 
-        if self.request_runs:  # as `CameraGroup._start_recording`
+        if self.request_runs:  # as `GroupTake._start_recording`
             raise RequestRefused(409, REQUEST_RUNS)
         return []
 

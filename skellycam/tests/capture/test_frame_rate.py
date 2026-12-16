@@ -371,7 +371,7 @@ def test_t_req_91_no_fall_back_during_a_take(monkeypatch, tmp_path):
         assert app.group.fall_back_armed is None
         gate.open_and_settle(app)
         assert on_loop(app, app.group.fall_back(at_30(app), {camera_id: (SLOW, -7, 60.0)})) == ({}, [])
-        assert app.group.take is not None and opens(app, camera_id) == 2 and rate(app, camera_id) == 60
+        assert app.group.group_take.take is not None and opens(app, camera_id) == 2 and rate(app, camera_id) == 60
         assert not fallback_items(app, camera_id)
         assert any("does not run during a take" in message for message in logs.messages()), logs.messages()
         assert app.record_stop().status_code == 200

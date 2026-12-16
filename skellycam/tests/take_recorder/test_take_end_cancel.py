@@ -28,7 +28,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import Spies, capture_app, ready_app_steps, take_manifest, take_rows
 from skellycam.tests.capture.fake_source import FakeScript
-from skellycam.tests.take_recorder.test_connection import WriterHold, group_module, record_until, wait_blocked_in_give
+from skellycam.tests.take_recorder.test_connection import WriterHold, record_until, take_module, wait_blocked_in_give
 
 
 async def _cancel_when(make, ready, limit_s=30.0):
@@ -77,18 +77,18 @@ def _close_as_the_lifespan(app):
 
 def _held_stop_case(monkeypatch, tmp_path, request):
     """One camera holds its writer, so the stop waits for it in `_collect_results`; `request` is cancelled there."""
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 60.0)  # the hold is no stall
     collecting, expected = threading.Event(), []
-    collect = module.CameraGroup._collect_results
+    collect = module.GroupTake._collect_results
 
-    def watched_collect(group):
-        expected.append(group.cameras.orchestrator.take_frame_count())  # the frame count that the stop set
+    def watched_collect(take):
+        expected.append(take.group.cameras.orchestrator.take_frame_count())  # the frame count that the stop set
         collecting.set()
-        return collect(group)
+        return collect(take)
 
-    monkeypatch.setattr(module.CameraGroup, "_collect_results", watched_collect)
+    monkeypatch.setattr(module.GroupTake, "_collect_results", watched_collect)
     finished = _finish_spy(monkeypatch)
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         spies = Spies(monkeypatch, app)
@@ -124,7 +124,7 @@ def test_a_cancelled_take_start_still_finishes_the_take(monkeypatch, tmp_path):
     shield, the thread made the take folder and its `recording` manifest, and nobody finished it."""
     from skellycam.core.recorders.videos.recording_info import RecordingInfo
 
-    module = group_module()
+    module = take_module()
     finished = _finish_spy(monkeypatch)
     starting = threading.Event()
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
@@ -141,7 +141,7 @@ def test_a_cancelled_take_start_still_finishes_the_take(monkeypatch, tmp_path):
         info = RecordingInfo(recording_name="take", recording_directory=str(tmp_path))
         ended = app.client.portal.call(_cancel_when, lambda: app.manager.start_recording_all_groups(info),
                                        starting.is_set)
-        app.wait(lambda: app.group.take is not None, "the shielded start ends", timeout=10)
+        app.wait(lambda: app.group.group_take.take is not None, "the shielded start ends", timeout=10)
         record_until(app, spies, 10)
         _close_as_the_lifespan(app)
         camera_ids = list(app.factory.camera_ids)
@@ -173,7 +173,7 @@ def test_a_close_at_once_after_a_cancelled_start_waits_for_the_start(monkeypatch
     saw no take, closed the cameras under the start and left its task running: the manifest stayed `recording`."""
     from skellycam.core.recorders.videos.recording_info import RecordingInfo
 
-    module = group_module()
+    module = take_module()
     finished = _finish_spy(monkeypatch)
     starting = threading.Event()
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
@@ -190,12 +190,12 @@ def test_a_close_at_once_after_a_cancelled_start_waits_for_the_start(monkeypatch
         info = RecordingInfo(recording_name="take", recording_directory=str(tmp_path))
         ended = app.client.portal.call(_cancel_when, lambda: app.manager.start_recording_all_groups(info),
                                        starting.is_set)
-        assert group.take is None, "the start set its take before the close: the order of the test is lost"
+        assert group.group_take.take is None, "the start set its take before the close: the order of the test is lost"
         if close == "at once":
             _close_as_the_lifespan(app)
         else:
             app.client.portal.call(_close_after_a_cancelled_close, app.manager)
-        left = len(group._end_tasks)
+        left = len(group.group_take._end_tasks)
         camera_ids = list(app.factory.camera_ids)
     assert ended == "cancelled"
     state, rows = take_manifest(tmp_path)["state"], _rows(tmp_path, camera_ids)
@@ -209,7 +209,7 @@ def test_an_error_of_a_shielded_stop_with_a_cancelled_caller_is_logged(monkeypat
     from skellycam.core.take_recorder import Take
     from skellycam.tests.capture.capture_session import capture_logs
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 60.0)
 
@@ -218,13 +218,13 @@ def test_an_error_of_a_shielded_stop_with_a_cancelled_caller_is_logged(monkeypat
 
     monkeypatch.setattr(Take, "finish", full_disk)
     collecting = threading.Event()
-    collect = module.CameraGroup._collect_results
+    collect = module.GroupTake._collect_results
 
-    def watched_collect(group):
+    def watched_collect(take):
         collecting.set()
-        return collect(group)
+        return collect(take)
 
-    monkeypatch.setattr(module.CameraGroup, "_collect_results", watched_collect)
+    monkeypatch.setattr(module.GroupTake, "_collect_results", watched_collect)
     with capture_logs() as logs, capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         spies = Spies(monkeypatch, app)
         hold = WriterHold(monkeypatch, app.factory.camera_ids[0])
@@ -236,7 +236,7 @@ def test_an_error_of_a_shielded_stop_with_a_cancelled_caller_is_logged(monkeypat
         group = app.group
         ended = app.client.portal.call(_cancel_when, group.stop_recording, collecting.is_set)
         hold.stop()
-        app.wait(lambda: not group._end_tasks, "the shielded stop ends")
+        app.wait(lambda: not group.group_take._end_tasks, "the shielded stop ends")
         _close_as_the_lifespan(app)
     assert ended == "cancelled"
     logged = [message for message in logs.tracebacks() if "test: the disk is full" in message]
