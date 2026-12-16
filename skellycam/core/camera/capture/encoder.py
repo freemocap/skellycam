@@ -17,7 +17,7 @@ import numpy as np
 
 from skellycam.core.camera.capture import bounded as capture_bounded
 from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S, CaptureFailure
-from skellycam.core.ipc.frame_ring.decode import raw_to_bgr
+from skellycam.core.camera.capture.decode import raw_to_bgr
 
 logger = logging.getLogger(__name__)
 QUICK_SYNC_LIMIT_S = BOUNDED_CALL_LIMIT_S  # 22.7 item 3: the limit of the detection calls, from the child start

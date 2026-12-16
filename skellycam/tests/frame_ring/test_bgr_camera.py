@@ -36,6 +36,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     WAIT_TIMEOUT_S,
     bgr_size,
     committed_frame_numbers,
+    decode_module,
     open_raw,
     parse_ring_header,
     raw_head,
@@ -320,13 +321,13 @@ async def test_t_ring_47_opencv_source_hands_a_copy_to_the_decode_thread(monkeyp
     buffer since step 5a: the take recorder takes the JPEG (recorder.md section 10 item 6)."""
     fr = ring()
     handed = {}
-    real_put = fr.WaitingPlace.put
+    real_put = decode_module().WaitingPlace.put
 
     def spy_put(self, item):
         handed[item.frame_number] = item
         return real_put(self, item)
 
-    monkeypatch.setattr(fr.WaitingPlace, "put", spy_put)
+    monkeypatch.setattr(decode_module().WaitingPlace, "put", spy_put)
     decodes = _count_imdecode(monkeypatch)
     async with fake_session(monkeypatch, fake_configs(1, bgr_ids=("0",))) as group:
         info = group.ring_infos["0"]

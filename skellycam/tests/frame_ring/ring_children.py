@@ -16,6 +16,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     lap_payload,
     open_raw,
     paced_payload,
+    decode_module,
     parse_ring_header,
     raw_head,
     ring,
@@ -289,7 +290,7 @@ def libjpeg_flood_main():
         def emit(self, record):
             messages.append(record.getMessage())
 
-    fr = ring()
+    fr = decode_module()
     root = logging.getLogger()
     root.handlers[:] = [Keep()]  # no log line goes to descriptor 2
     root.setLevel(logging.DEBUG)

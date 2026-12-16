@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 RING_MODULE = "skellycam.core.ipc.frame_ring"
+DECODE_MODULE = "skellycam.core.camera.capture.decode"  # the decode stage of section 8 (ADR-PR43)
 
 # SKELLYCAM_RING_FULL=1 gives the durations of the spec. The default is a short run.
 FULL = os.environ.get("SKELLYCAM_RING_FULL", "") == "1"
@@ -29,6 +30,11 @@ WAIT_TIMEOUT_S = 30.0
 def ring():
     """Import the ring package inside a test, so that a missing package fails the test."""
     return importlib.import_module(RING_MODULE)
+
+
+def decode_module():
+    """Import the decode stage inside a test, as `ring()` does for the ring package."""
+    return importlib.import_module(DECODE_MODULE)
 
 
 # ---------------------------------------------------------------------------
@@ -442,13 +448,13 @@ def committed_frame_numbers(shm):
 def decode_input(payload, source, k, flags=0, rotation=0):
     """A frame for the waiting place (ADR-5MYA): the payload, its source and the numbers and times
     of the JPEG frame k (table 5.1)."""
-    return ring().DecodeInput(payload=payload, source=source, **write_kwargs(k, flags, rotation))
+    return decode_module().DecodeInput(payload=payload, source=source, **write_kwargs(k, flags, rotation))
 
 
 def start_stage(stages, writer, decode=None):
     """Make and start a decode stage on a BGR ring writer (ADR-5MYA). The `stages` fixture stops
     it, also when the test fails."""
-    fr = ring()
+    fr = decode_module()
     stage = fr.DecodeStage(writer) if decode is None else fr.DecodeStage(writer, decode=decode)
     stages.append(stage)
     stage.start()

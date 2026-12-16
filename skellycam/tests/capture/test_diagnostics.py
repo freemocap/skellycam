@@ -129,7 +129,7 @@ def hold_one_decode(monkeypatch, app, spies, camera_id):
     """After `armed` is set, the decode stage holds the next frame that it takes, before `decoded += 1`. The close
     of the source waits until the main process has the failure dict and keeps it in `failure`. Then it releases the
     decode stage and waits until the stage is idle, so the close dict comes after each decode."""
-    decode_module = product("skellycam.core.ipc.frame_ring.decode")
+    decode_module = product("skellycam.core.camera.capture.decode")
     take, source = decode_module.WaitingPlace.take, app.factory.sources[camera_id]
     close = source.close
     hold = dict(armed=threading.Event(), held=threading.Event(), released=threading.Event(), failure=None,
@@ -187,7 +187,7 @@ def hold_until_stop(monkeypatch):
     """After `armed` is set, the decode stage holds the next frame that it takes, before `decoded += 1`. Only the
     start of `DecodeStage.stop` releases it (the test releases it too, in its `finally`). `events` gets
     `stop_started` at each stop after `watch` is set."""
-    decode_module = product("skellycam.core.ipc.frame_ring.decode")
+    decode_module = product("skellycam.core.camera.capture.decode")
     take, stop = decode_module.WaitingPlace.take, decode_module.DecodeStage.stop
     hold = dict(armed=threading.Event(), held=threading.Event(), released=threading.Event(),
                 watch=threading.Event(), events=[])

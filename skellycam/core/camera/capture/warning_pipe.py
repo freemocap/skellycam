@@ -43,7 +43,7 @@ def _relay(handle: int) -> None:
     import _winapi
     import msvcrt
 
-    from skellycam.core.ipc.frame_ring.decode import _forward_lines
+    from skellycam.core.camera.capture.decode import _forward_lines
 
     try:
         _winapi.ConnectNamedPipe(handle, False)

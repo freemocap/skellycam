@@ -368,8 +368,9 @@ class Spies:
     `fail_jpeg_write(event)` can make a JPEG ring write raise."""
 
     def __init__(self, monkeypatch, app=None, keep_payloads=False):
-        from skellycam.core.ipc.frame_ring import DecodeInput, FrameRingWriter
-        from skellycam.core.ipc.frame_ring import decode as decode_module
+        from skellycam.core.camera.capture import decode as decode_module
+        from skellycam.core.camera.capture.decode import DecodeInput
+        from skellycam.core.ipc.frame_ring import FrameRingWriter
         from skellycam.core.take_recorder import CameraTakeWriter
 
         self.app = app

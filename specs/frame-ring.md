@@ -3,7 +3,9 @@
 Status: accepted by the user on 2026-11-18
 ([ADR-50G8](../decisions/entries/50G8-phase-2-frame-ring-spec.md)). The tests of step 2a
 (section 12) are in `skellycam/tests/frame_ring/`. The ring package of step 2a is in
-`skellycam/core/ipc/frame_ring/`. The app uses it (step 2a, part B). `decisions/open-work.md` holds
+`skellycam/core/ipc/frame_ring/`. The decode stage of section 8 is in `skellycam/core/camera/capture/decode.py`
+([ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md)). The app uses
+it (step 2a, part B). `decisions/open-work.md` holds
 the open items of step 2a. Step 2b (section 8) is specified. The user approved its build on 2026-11-19 (item 63): failing
 tests first, then the review of each open point, then the code.
 

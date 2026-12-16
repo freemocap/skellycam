@@ -36,6 +36,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     bgr_size,
     committed_frame_numbers,
     decode_input,
+    decode_module,
     jpeg_segments,
     junk_before_eoi,
     new_ring,
@@ -104,7 +105,7 @@ def test_t_ring_38_waiting_place_newest_wins():
     """T-RING-38, section 8.3 [A40]: the waiting place holds one frame. A new frame replaces a
     frame that waits, and the replaced frame counts as skipped. A decode thread that waits wakes
     on a put."""
-    fr = ring()
+    fr = decode_module()
     place = fr.WaitingPlace()
     frames = [decode_input(b"\xff\xd8", "JPEG", k) for k in range(4)]
     assert place.take(0.01) is None
@@ -314,7 +315,7 @@ class TimedDecoder(CountingDecoder):
     def __call__(self, payload):
         self.threads.add(threading.get_ident())
         t0 = time.perf_counter_ns()
-        bgr = ring().decode_jpeg(payload)
+        bgr = decode_module().decode_jpeg(payload)
         self.durations_ns.append(time.perf_counter_ns() - t0)
         self.calls += 1
         return bgr
@@ -410,7 +411,7 @@ def test_t_ring_46_libjpeg_warnings_do_not_flood_the_log():
             def emit(self, record):
                 relayed.append(record.getMessage())
 
-        relay_logger = logging.getLogger("skellycam.core.ipc.frame_ring.decode")
+        relay_logger = logging.getLogger("skellycam.core.camera.capture.decode")
         keep, old_level = Keep(), relay_logger.level
         relay_logger.addHandler(keep)
         relay_logger.setLevel(logging.WARNING)
