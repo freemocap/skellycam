@@ -283,3 +283,19 @@ test('the first detect of the overlay waits while the host blocks a detect, and 
         await expect.poll(async () => (await detects(page)).map(call => call.query), 'no field: as before').toEqual(['']);
     });
 });
+
+test('the Detect button is disabled while the host blocks a detect, and its tooltip says why; with the block cleared, and on a host with no detectBlocked field, it is enabled', async () => {
+    const REASON = 'Detect is not available while a camera check runs';
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1, blocked: true}, async page => {
+        const blocked = page.getByRole('button', {name: REASON});
+        await expect(blocked).toBeDisabled();
+        await page.locator('.tooltip-wrapper', {has: blocked}).hover();
+        await expect(page.locator('.tooltip-wrapper', {has: blocked}).getByText(REASON), 'the tooltip').toBeVisible();
+        await page.evaluate(() => window['fake-host'].block(false));
+        await expect(page.getByRole('button', {name: 'Detect new cameras'})).toBeEnabled();
+        await expect(page.getByRole('button', {name: REASON})).toHaveCount(0);
+    });
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1}, async page => {
+        await expect(page.getByRole('button', {name: 'Detect new cameras'}), 'no field').toBeEnabled();
+    });
+});

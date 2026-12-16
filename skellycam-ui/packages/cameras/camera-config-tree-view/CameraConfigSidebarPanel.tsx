@@ -36,6 +36,8 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const isPaused = useAppSelector(selectIsPaused);
     const isRecording = useAppSelector((state) => host.live(state).isRecording);
     const groups = useAppSelector((state) => host.live(state).cameraGroups);
+    // the server of the host refuses a detect now (specs/shared-packages.md 7): the button waits, as during a recording
+    const detectBlocked = useAppSelector((state) => !!host.live(state).detectBlocked);
     const groupConfigs = Object.assign({}, ...groups.map(group => group.configs));
     // The group buttons show while the server has a camera group, also when each camera of it failed
     const hasGroup = cameras.some(cam => cam.inGroup) || Object.keys(groupConfigs).length > 0;
@@ -169,9 +171,9 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                         icon="scan-icon"
                         onClick={handleDetect}
                         tooltip={true}
-                        tooltipText={isRecording ? t('stopRecordingFirst') : t('detectNewCameras')}
+                        tooltipText={isRecording ? t('stopRecordingFirst') : detectBlocked ? t('detectBlocked') : t('detectNewCameras')}
                         tooltipPosition="pos-bottom"
-                        disabled={isRecording}
+                        disabled={isRecording || detectBlocked}
                     />
                         {!hasGroup ? (
                             <ButtonSm

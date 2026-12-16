@@ -47,6 +47,7 @@
   "cameraListCount": "{{count}} Cameras",
   "streamingCount": "{{count}} Streaming",
   "detectNewCameras": "Detect new cameras",
+  "detectBlocked": "Detect is not available while a camera check runs",
   "cameraSettings": "Camera settings",
   "connectCamerasButton": "Connect Cameras",
   "connectingCameras": "Connecting...",
