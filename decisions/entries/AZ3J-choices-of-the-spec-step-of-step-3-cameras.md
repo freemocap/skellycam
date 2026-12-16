@@ -37,6 +37,10 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
 14. `setTile` also gets the canvas of the tile, for the display size that FreeMoCap sends to the server.
 15. When the app_state message has no `device_changes` or `detected_changes` (FreeMoCap today), the reducer takes
     null: no automatic detect and no error. T-PKG-6 checks it.
+16. Each package locale keeps the translations of today: 37 of the 40 other languages have 10 of the 99 keys. The
+    host adds the `en` bundle of `cameras` first, so a missing key shows its English text. T-PKG-7 checks that `en`
+    has each key and that no other locale has a key that `en` lacks. The English texts in code stay for a later
+    change (`specs/shared-packages.md` 11.1).
 
 ## Reason
 

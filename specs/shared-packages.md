@@ -343,16 +343,22 @@ CameraGridCell slot: bottomLeft?(cameraId)                                  // a
 
 - `cameras` owns its texts in `packages/cameras/locales/<code>-<name>.json`, one file for each of the 41 languages,
   in the i18next namespace `cameras`. The keys and their translations move out of the app locale files.
-- The package exports `CAMERAS_LOCALES`: a loader for each language. The i18n loader of the host calls
-  `i18n.addResourceBundle(lang, 'cameras', texts)` for the language that it loads. The components call
-  `useTranslation('cameras')`. i18next and react-i18next are peer dependencies.
-- A key moves when a file of the module uses it, also through a key that a pure helper gives (`t(key)`). A key that
-  app code also uses (for example `settingExposure` in `RecordingInfoPanel.tsx` and `LeftSidePanelContent.tsx`)
-  moves too, and the app reads it with `{ ns: 'cameras' }` [S3 10]. Step 3 counts the keys at its start: 60 literal
-  keys today, plus the keys of the helpers [NV: the exact count].
+- Each language keeps the translations that it has today, and no more [S3 16]. `en` has each key of the module. Of
+  the 40 other languages, 37 have 10 of the keys today and `ar`, `es` and `zh-CN` have 11. A missing key shows its
+  `en` text, as today.
+- The package exports `CAMERAS_LOCALES`: a loader for each language. At its start, the i18n loader of the host adds
+  the `en` bundle of the namespace `cameras`, then the bundle of the current language, with
+  `i18n.addResourceBundle(lang, 'cameras', texts)`. Without the `en` bundle, a missing key would show as its key name.
+  The components call `useTranslation('cameras')`. i18next and react-i18next are peer dependencies.
+- A key moves when a file of the module uses it, also through a key that a pure helper gives (`t(key)`): 99 keys at
+  `391655f96`, 60 of them literal. A key that app code also uses moves too, and the app reads it with
+  `{ ns: 'cameras' }` [S3 10]. Today that is only `settingExposure` (`RecordingInfoPanel.tsx`,
+  `LeftSidePanelContent.tsx`). Step 3 counts the keys again at its start.
+- Step 3 moves only the keys of the module. It deletes no other key of the app locale files, also when no file uses
+  it: the keys of the English texts in code (next item) are such keys.
 - The English texts in code (for example "Camera settings", "Rotate", "Resolution", "Exposure") stay in code, as
-  today.
-- FreeMoCap has its own translations of some camera texts. After its switch it shows the texts of the package.
+  today (11.1).
+- No key of the module has a translation that only FreeMoCap has (a compare of the 41 locale files of both apps).
 - `style` has no texts: its components take texts as props. `player` has no i18n (its tile takes `TileTexts`).
   `certify` keeps its English texts in code, as today.
 
@@ -406,7 +412,7 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 |---|---|---|---|
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
-| 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `ffefeb5f5` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests); the answers of the user to section 10 item 5 | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers, an app_state with no `device_changes` and no `detected_changes`); T-PKG-7: each locale of the package has the keys of `en`, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
+| 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `ffefeb5f5` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests); the answers of the user to section 10 item 5 | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers, an app_state with no `device_changes` and no `detected_changes`); T-PKG-7: `en` of the package has each key that a file of the module uses, no other locale of the package has a key that `en` does not have, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
 | 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says; T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333; T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-new: with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
@@ -454,6 +460,12 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
   (4). SkellyCam has no such runner today. Step 4 decides their runner in its code step.
 - No CI job runs `tsc -p packages/player` (no job ran it for `src/player` either). A CI change adds it to
   `frontend-typecheck.yml`.
+- The English texts in the code of the camera module (for example "Resolution", "Exposure", "Rotate", "Camera
+  settings"). FreeMoCap shows its camera texts translated in 40 languages today (for example `resolution`,
+  `exposure`, `framerate`, `connectCameras`, `cameras`, `manual`, `width`, `height`). The SkellyCam locale files have
+  the same keys with 40 translations. After the switch, a FreeMoCap user in another language sees English in these
+  places. The fix uses the keys that exist. It changes what SkellyCam shows, so it is a change of its own after step
+  3, not a part of the move commits (8.1).
 
 ### 11.2 Not verified
 
