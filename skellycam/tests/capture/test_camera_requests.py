@@ -1166,24 +1166,29 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
 def bare_loop(config, state="ready"):
     """A `CameraLoop` with no source, rings or threads, for the unit tests of its update order."""
     import queue
+    import time
     from collections import deque
+    from types import SimpleNamespace
 
     from skellycam.core.camera.capture.camera_loop import RECENT_FRAMES, CameraLoop
+    from skellycam.core.camera.capture.loop_timings import LoopTimings
     from skellycam.core.camera_group.camera_status import CameraStatus
-    from skellycam.core.capture_timings import WindowReader
+    from skellycam.core.capture_timings import LOOP_STEPS, StepSet, TimingControl
 
     loop = CameraLoop.__new__(CameraLoop)
     loop.status, loop.config, loop.camera_id = CameraStatus(), config, "a1b2"
     loop.status.set_state(state)
     loop.update_sub, loop.recording_sub, loop.signals, loop.search_replies = (queue.Queue() for _ in range(4))
-    loop.search = loop.search_before = loop.search_final = loop.take_writer = loop.check = loop.exposure_range = None
+    loop.search = loop.search_before = loop.search_final = loop.check = loop.exposure_range = None
+    loop.take = SimpleNamespace(writer=None)  # no take (recorder.md section 10)
     loop.no_exposure, loop.reference_rate = False, 30.0
     loop.controls_state = None  # no read of the controls: no gain in the search (1.3d)
     loop.recent_frames = deque(maxlen=RECENT_FRAMES)  # the taken frames that a new check gets (ADR-0R76)
     loop.take_log, loop.rate_verdict = deque(maxlen=RECENT_FRAMES), True  # windows-capture.md 10.6, 10.7 (ADR-N5HR)
     loop.gate_total_ns = loop.read_total_ns = 0
     loop.read_started = None
-    loop.timing_sets, loop.timing_reader = {}, WindowReader()  # no capture timings (capture-timings.md 5.1)
+    timing = TimingControl(time.perf_counter_ns)  # off: no capture timings (capture-timings.md 5.1)
+    loop.timings = LoopTimings(timing, StepSet(timing, LOOP_STEPS))
     return loop
 
 
@@ -1241,17 +1246,17 @@ def test_only_the_reply_of_the_last_set_ends_the_search():
 def test_the_brightness_is_measured_on_the_checked_frame():
     """[GEH0] (review item 7): a truncated JPEG (error flags of the check) and bytes that do not decode give no
     brightness, not 0; a good frame gives the mean of its image."""
-    from skellycam.core.camera.capture.camera_loop import CameraLoop
+    from skellycam.core.camera.capture.exposure_search import brightness
     from skellycam.core.ipc.frame_ring import check_jpeg
     from skellycam.tests.capture.fake_source import synthetic_jpeg
 
     good = synthetic_jpeg(64, 48, gray=100)
     cut = good[:len(good) // 2]
     payload, flags = check_jpeg(cut, delivered_len=len(cut), driver_error=False)
-    assert flags and CameraLoop._brightness(None, payload, None, flags) is None
-    assert CameraLoop._brightness(None, b"\xff\xd8not a jpeg\xff\xd9", None, 0) is None
+    assert flags and brightness(payload, None, flags) is None
+    assert brightness(b"\xff\xd8not a jpeg\xff\xd9", None, 0) is None
     payload, flags = check_jpeg(good, delivered_len=len(good), driver_error=False)
-    assert abs(CameraLoop._brightness(None, payload, None, flags) - 100) < 2
+    assert abs(brightness(payload, None, flags) - 100) < 2
 
 
 def test_a_failed_switch_to_auto_keeps_the_stored_mode_auto(monkeypatch):
@@ -1439,7 +1444,7 @@ def test_the_loop_starts_no_search_in_a_take(guard):
     if guard == "paused":
         loop.status.should_pause.value = True
     else:
-        loop.take_writer = object()
+        loop.take.writer = object()
     loop._apply_change(loop.config.model_copy(update=dict(exposure_mode="AUTO")))
     loop.status.search_requested.value = True
     loop._requested_search()

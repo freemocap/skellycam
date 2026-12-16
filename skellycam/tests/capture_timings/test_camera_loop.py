@@ -229,7 +229,7 @@ def test_t_tim_08_a_change_during_the_start_up_and_during_a_take_end(monkeypatch
 
         start_take(loop, tmp_path)
         frames(loop, 2)
-        writer = loop.take_writer
+        writer = loop.take.writer
         end = writer.end
 
         def end_with_a_change(frame_count):

@@ -135,7 +135,9 @@ def test_t_tim_12_the_take_steps_of_the_loop(monkeypatch, tmp_path):
         return wait(self, started, attempt)
 
     monkeypatch.setattr(camera_writer.CameraTakeWriter, "_wait_with_progress", virtual_wait)
-    monkeypatch.setattr(loop_module(), "start_take_writer", slow(clock, loop_module().start_take_writer, 3 * MS))
+    from skellycam.core.camera.capture import take_sink
+
+    monkeypatch.setattr(take_sink, "start_take_writer", slow(clock, take_sink.start_take_writer, 3 * MS))
     switch_on(loop)
     start_take(loop, tmp_path, queue_size=1)
     frames(loop, 3)

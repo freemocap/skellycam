@@ -51,7 +51,7 @@ def test_no_give_after_a_caught_stall(monkeypatch, tmp_path):
     clock = VClock()
     loop = make_loop(monkeypatch, clock, ScriptSource(clock))
     start_take(loop, tmp_path)
-    writer = loop.take_writer
+    writer = loop.take.writer
     gives = []
 
     def stalled(frame):

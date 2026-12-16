@@ -10,7 +10,7 @@ import pytest
 
 from skellycam.core.camera_group import camera_status
 from skellycam.core.camera_group.camera_status import CameraStatus
-from skellycam.core.capture_timings import PreviewTimings, TimingControl
+from skellycam.core.capture_timings import LOOP_STEPS, PreviewTimings, StepSet, TimingControl
 from skellycam.tests.capture import status_children
 from skellycam.tests.frame_ring import ring_children
 from skellycam.tests.pace import one_run
@@ -391,7 +391,8 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from skellycam.core.camera.capture.camera_loop import CameraLoop
+    from skellycam.core.camera.capture.loop_timings import LoopTimings
+    from skellycam.core.camera.capture.take_sink import TakeSink
     from skellycam.core.camera_group.camera_orchestrator import FRAME_LOCK_WAIT_S, CameraOrchestrator
     from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
 
@@ -400,10 +401,11 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     writer, topic = Mock(), Mock()
     writer.abandon.return_value = None
     topics = {TopicTypes.RECORDING_FINISHED: topic}
-    loop = SimpleNamespace(take_writer=writer, orchestrator=orchestrator, camera_id="c1", gate_count=10,
-                           ipc=SimpleNamespace(should_continue=False, pubsub=SimpleNamespace(topics=topics)),
-                           status=SimpleNamespace(recording_in_progress=SimpleNamespace(value=True)),
-                           timing=TimingControl(time.perf_counter_ns), _retire=lambda role: None)
+    timing = TimingControl(time.perf_counter_ns)
+    take = TakeSink("c1", SimpleNamespace(recording_in_progress=SimpleNamespace(value=True)), orchestrator,
+                    SimpleNamespace(should_continue=False, pubsub=SimpleNamespace(topics=topics)),
+                    LoopTimings(timing, StepSet(timing, LOOP_STEPS)))
+    take.writer = writer
     held, release = threading.Event(), threading.Event()
 
     def hold():
@@ -416,7 +418,7 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     try:
         assert held.wait(5)
         started = time.monotonic()
-        CameraLoop._end_take(loop)
+        take.end(10)
         assert time.monotonic() - started < FRAME_LOCK_WAIT_S + 0.5
     finally:
         release.set()
@@ -425,4 +427,4 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     writer.end.assert_not_called()
     message = topic.publish.call_args.args[0]
     assert message.error == f"camera c1: no lock of the last frame of the take in {FRAME_LOCK_WAIT_S:g} s"
-    assert orchestrator.last_frame == -1 and loop.status.recording_in_progress.value is False
+    assert orchestrator.last_frame == -1 and take.status.recording_in_progress.value is False

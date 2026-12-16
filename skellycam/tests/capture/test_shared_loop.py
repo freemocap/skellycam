@@ -265,7 +265,7 @@ def test_t_cap_39_wrong_camera_id(tmp_path):
     dropped with the old CSV [R5]. Each camera process has its own camera writer; the connection
     refuses a take spec whose `camera_id` is not the camera of the process, with a `ValueError` that
     names both, and opens no file."""
-    from skellycam.core.camera.capture.camera_loop import start_take_writer
+    from skellycam.core.camera.capture.take_sink import start_take_writer
     from skellycam.tests.take_recorder.rec_api import take_camera
 
     take = product_take(tmp_path, [take_camera("a1b2"), take_camera("c3d4", os_index=1)])
