@@ -177,6 +177,14 @@ def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
     assert (tmp_path / "certify" / "reports" / "r1.json").is_file()
     assert json.loads(start_check.record_path().read_text(encoding="utf-8"))["platform"] == skellycam.platform_key()
 
+    # "Run quick checks" sends the planned labels; with the gate off it still checks each camera (22.4 item 5)
+    calls.clear()
+    values.start_check_job(lambda message: None, threading.Event(), lambda certify, cameras=False: certify,
+                           camera_certify=camera_certify, ui_remote=False, blender_exe_path=None,
+                           cameras=["cam-a"], only_cameras=False)
+    assert calls == [("quick", {"recording_folder": str(tmp_path / "certify"), "cameras": None})]
+    assert start_check.record_path().is_file()
+
     start_check.record_path().unlink()  # "Check now" of the pop-up: the labels go to certify, and no record is written
     calls.clear()
     values.start_check_job(lambda message: None, threading.Event(), lambda certify, cameras=False: certify,
@@ -184,6 +192,14 @@ def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
                            cameras=["cam-a"], only_cameras=True)
     assert calls == [("quick", {"recording_folder": str(tmp_path / "certify"), "cameras": ["cam-a"]})]
     assert not start_check.record_path().exists()
+
+
+def test_t_cert_341_the_plan_is_for_each_camera(monkeypatch, tmp_path):
+    values, shared = values_env(monkeypatch, tmp_path)
+    seen = []
+    monkeypatch.setattr(skellycam, "certify_plan", lambda level, **options: seen.append((level, options)) or dict(PLAN))
+    assert shared.current().plans("quick", blender_exe_path=None, cameras=["cam-a"]) == (PLAN,)
+    assert seen == [("quick", {})]
 
 
 def test_t_cert_348_the_identity_is_the_package_block_of_the_report(monkeypatch, tmp_path):
