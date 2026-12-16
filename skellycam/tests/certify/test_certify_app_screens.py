@@ -212,6 +212,7 @@ def test_t_cert_348_the_identity_is_the_package_block_of_the_report(monkeypatch,
     package, reasons, _ = shared.current().own_identity(False)
     assert package == report["package"]
     assert list(reasons) == report["evidence"]["reasons"]
+    assert "limits" not in report["details"]  # no focus row is planned before `_run` plans the checks
 
 
 def test_t_cert_350_no_log_queue_gives_none(monkeypatch, tmp_path):
