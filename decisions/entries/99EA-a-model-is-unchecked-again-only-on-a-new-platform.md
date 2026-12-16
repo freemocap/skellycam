@@ -1,10 +1,17 @@
 # 99EA — A camera model is unchecked again only on a new platform
 
-**Status:** proposed, 2026-12-14 (agent, from the answers of the user of 2026-12-14). Items 1 and 2 are answers of
-the user. The user answered Q1595 "yes" on 2026-12-15, word for word: "Native capture on Linux and macOS after an OS
-update ... No, keep native capture per kernel. ... The cost is one certify prompt after each Linux kernel update, and
-macOS only changes on a major version." Thus the first rule of item 5 is a decision of the user: the local pass of
-11.3 keeps the OS key of 11.2 (J83M rule 6). The other rules of item 5 are choices of the agent.
+**Status:** accepted, 2026-12-15 (user, Q1634; commit to dom/accept-entries; was proposed, 2026-12-14 (agent, from
+the answers of the user of 2026-12-14)). Items 1 and 2 are answers of the user. The user answered Q1595 "yes" on
+2026-12-15, word for word: "Native capture on Linux and macOS after an OS update ... No, keep native capture per
+kernel. ... The cost is one certify prompt after each Linux kernel update, and macOS only changes on a major
+version." Thus the first rule of item 5 is a decision of the user: the local pass of 11.3 keeps the OS key of 11.2
+(J83M rule 6). The user accepted items 3 to 10 by Q1634, word for word: "Q1566, Q1560 and the first rule of item 5
+(Q1595) are yours. The lane chose items 3–10 (platform key = host.os.key; new rows get `platform` and keep `os_key`;
+the rest of item 5; old rows with no `platform` count by OS name on Windows and macOS; app prompt at first detection
+of a new platform; plan and run use the real platform with no new argument; the report writes the same key in
+host.os.key, format 1.13.0; skellycam.platform_key() gives the key to FreeMoCap). Yes: accept items 3–10 and mark
+99EA accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15. It stays accepted: no absorb document states item 8 (a run and a plan use the real
+platform of this system, with no new argument; a test replaces `current_platform`).
 
 ## Decision
 
@@ -19,7 +26,7 @@ macOS only changes on a major version." Thus the first rule of item 5 is a decis
    type. Examples: Windows 11, macOS 15, Ubuntu 24.04; x86_64, arm64. A regular system update, for example Windows
    11 25H2 to 26H2, is the same platform." An existing record that has the same platform counts.
 
-Items 3 to 10 are proposed choices of the agent.
+Items 3 to 10 are choices of the agent. The user accepted them by Q1634.
 
 3. The platform key is the OS key of the certify contract (`host.os.key`, report-format 3.10 of skellyspecs):
    `windows-11-x86_64`, `macos-15-arm64`, `ubuntu-24.04-x86_64`, `arch-rolling-x86_64`. The contract makes the

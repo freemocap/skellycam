@@ -1,7 +1,19 @@
 # EZA2 — Decisions of the user on the quick-set markers and four test fixes (Q1587, Q1588)
 
-**Status:** proposed, 2026-12-14 (agent). The user answered Q1587 and Q1588 "yes" on 2026-12-14, and Q1594 "yes" on
-2026-12-15. The items under "Choices of the lane" are choices of the agent.
+**Status:** absorbed into
+[`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code),
+[`specs/windows-capture.md#161-kinds`](../../specs/windows-capture.md#161-kinds),
+[`specs/frame-ring.md#12-test-list`](../../specs/frame-ring.md#12-test-list),
+[`AGENTS.md#when-to-run`](../../AGENTS.md#when-to-run),
+[`skellycam/tests/server/test_health.py`](../../skellycam/tests/server/test_health.py), 2026-12-15 (commit to
+dom/accept-entries; was accepted, 2026-12-15 (user, Q1633; commit to dom/accept-entries); was proposed, 2026-12-14
+(agent)). The user answered Q1587 and Q1588 "yes" on 2026-12-14, and Q1594 "yes" on 2026-12-15. The user accepted
+the "Choices of the lane" by Q1633. Q1633, word for word: "Q1587, Q1588 and Q1594 are yours. The lane chose six
+things, which are built and green on CI: 1 which 18 certify tests got `certify_slow`, including 4 beyond the 13 you
+named; a test under 10 s gets no marker; 2 which 8 capture tests got `capture_timing`; T-CAP-276 and T-UNX-101 get
+none; 3 the server tests use the real app (thread registry, no lifespan); 4 the exact test file of the docs row; 5
+how the retired rows of 16.1 and 16.2 are handled; 6 the missing marker is `pace`, with the `one_run` split and the
+tolerances. Yes: accept items 1–6 and mark EZA2 accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15.
 
 ## Decision
 
