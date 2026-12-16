@@ -45,6 +45,7 @@ These entries are `accepted`.
 | [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
 | [8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) | SkellyCam owns four UI packages (style, player, cameras, certify) that FreeMoCap imports by path, and the certify server code; Q1648 to Q1651 | accepted |
 | [4XKF](entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md) | Q1705 to Q1707, live test: an unplugged camera keeps its tile; "Camera starting..."; the link chip by the name; no line for a quick control call | accepted |
+| [J3FH](entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md) | Q1708 to Q1710: a ticked `dead` camera stays and reopens one time when a rescan finds it again; sidebar 28 %; the control read each second stays | accepted |
 
 ### Proposed
 

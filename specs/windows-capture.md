@@ -1691,7 +1691,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   value [D30].
 - From 3a, the status reports exposure, gain and focus, read only. The control thread (4.3) reads them
   one time per second with `set_controls({})` [D30, U16] [agent 31]. Gain and focus are set through the config from 3c
-  [D43].
+  [D43]. The read stays at one time per second, and no new switch is built for it [U Q1710]
+  [[ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md)].
 - The read goes on during a take. On a build with no control monitor it also finds a change by another program
   (21.6, Q811). It pauses during a take only for a camera model that certify shows it harms (21.6).
 - The setting `SKELLYCAM_CONTROL_READ=0` turns this read off, as `SKELLYCAM_RESTORE_CONTROLS=0` turns off the

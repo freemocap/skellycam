@@ -73,7 +73,7 @@ export function SidebarPanel({panelRef, onCollapse, onExpand, children}: {
             ref={panelRef}
             className="left-side-panel p-1 action-container bg-darkgray br-2 border-mid-black border-1"
             collapsible
-            defaultSize={24}
+            defaultSize={28}
             minSize={minSize}
             collapsedSize={3}
             onCollapse={onCollapse}

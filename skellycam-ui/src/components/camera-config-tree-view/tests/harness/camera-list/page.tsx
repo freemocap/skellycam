@@ -92,7 +92,7 @@ function Page() {
                                 </div>
                             </SidebarPanel>
                             <PanelResizeHandle className="resizable-component" style={{width: '4px'}}/>
-                            <Panel id="main" className="right-side-panel" defaultSize={60} minSize={10}>
+                            <Panel id="main" className="right-side-panel" defaultSize={72} minSize={10}>
                                 <div id="main-area" style={{width: '100%', height: '100%'}}/>
                             </Panel>
                         </PanelGroup>
