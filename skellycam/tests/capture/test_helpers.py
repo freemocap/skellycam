@@ -729,6 +729,40 @@ def test_fake_real_time_delivery_thread():
     assert source.log.closes.value == 1
 
 
+class LateThreadSource(FakeSource):
+    """A delivery thread that wakes only each 70 ms, as on the macOS runner, where it woke each 65 to 80 ms in place of
+    each 33 ms (Q1657)."""
+
+    def _deliver_loop(self):
+        while True:
+            self._deliver_until(time.perf_counter_ns())
+            if self._stop.wait(0.07):
+                return
+
+
+def test_fake_reader_delivers_the_due_frames_of_a_late_delivery_thread():
+    """Q1657: on the real clock, `read_frame` first delivers each frame that is due, also when its take gives None. A
+    late delivery thread then does not look like a slow camera: each read that waits up to the arrival time of the next
+    frame gets a frame, with its scheduled arrival time, and the reader and the thread deliver each frame once and in
+    order. Before the change, the read for frame 1 gave None (the thread was asleep)."""
+    period = round(1e9 / 30)
+    source = LateThreadSource(FakeScript(rate=30.0), clock=RealClock(), types=STAND_INS)
+    source.open(request())
+    frames = [source.read_frame(1.0)]
+    while frames[-1] is not None and frames[-1].source_frame_number < 30:
+        due = frames[0].arrival_ns + (frames[-1].source_frame_number + 1) * period
+        frames.append(source.read_frame(max(due + 5_000_000 - time.perf_counter_ns(), 0) / 1e9))
+    replaced = source.replaced_count
+    source.close()
+    assert all(f is not None for f in frames), [f and f.source_frame_number for f in frames]
+    numbers = [f.source_frame_number for f in frames]
+    assert numbers == sorted(set(numbers)), numbers
+    assert all(f.arrival_ns == frames[0].arrival_ns + f.source_frame_number * period for f in frames)
+    assert sorted(source.log.frames) == list(range(len(source.log.frames))), "a frame was skipped in the schedule"
+    assert source.log.taken == numbers
+    assert replaced == sum(b - a - 1 for a, b in zip(numbers, numbers[1:])), "a frame was put twice"
+
+
 def test_factory_ids_links_and_device_infos_follow_the_spec_hash():
     factory = FakeSourceFactory([FakeScript(), FakeScript()], types=STAND_INS, clock=VirtualClock())
     assert factory.links == [fake_link(0), fake_link(1)]
