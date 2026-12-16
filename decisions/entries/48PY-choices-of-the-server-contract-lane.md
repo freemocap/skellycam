@@ -23,6 +23,10 @@
    search box in the middle of the tile does not change.
 8. The "N Streaming" count reads a new list `streamingCameraIds`: the streaming states and `adjusting`.
    `connectedCameraIds` and each of its other users do not change.
+9. The UI takes `CameraFailure`, `GroupWarning` and the state names from `server-contract.ts`, and checks each list of
+   states with `satisfies CameraStateName[]`. A function that reads the app state from the store keeps its
+   hand-written parameter type until `store/slices/connection/connection-types.ts` uses the generated types, because
+   the store gives a `string` state.
 
 ## Reason
 
@@ -42,12 +46,14 @@
 - A change of a message on purpose needs a new run of `write_server_messages_fixture.py` and of the export, and
   then `server-contract.ts` again.
 - A subset list of states in the UI (not "streaming") can still miss a new state: tsc refuses only a wrong name there.
+- A change of a router model, of its docs or of `CameraConfig` in another lane changes `/openapi.json` in the fixture.
+  T-PRV-74 then fails until that lane runs the tool again.
 
 ## Evidence
 
 Scratch probes with pydantic 2.14.3, beartype 0.23.1, TypeScript 7.0.2 and `json-schema-to-typescript` 16.0.0: a
 validated `TypedDict` changes the key order; a closed one drops undeclared keys also under `SkipValidation`; a PEP 695
-alias of a `Literal` becomes a named schema type; `json2ts` 16 reads a tuple only as draft-07 `items`; its CLI writes
+alias of a `Literal` becomes a named schema type; `json2ts` 16 reads a tuple only as draft-07 `items` and makes a second type for a `$ref` with a key beside it; its CLI writes
 CRLF on Windows and its `compile()` gives LF; tsc refuses a missing state of a `Record`, a kind that the union does not
 hold, and an eight-state player union.
 
