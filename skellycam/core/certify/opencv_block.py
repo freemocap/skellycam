@@ -45,7 +45,7 @@ def opencv_in_child(factory, camera_id, index, base, kind, backend, sender, halt
     def halted():
         try:
             return halt.poll()
-        except (OSError, EOFError):  # Windows: the caller closed its end or died (BrokenPipeError)
+        except (OSError, EOFError):  # the caller closed its end or died: an error here is a halt too
             return True
     config, request = phase_g._config_and_request(camera_id, index, base, capture_fourcc="MJPG")
     opencv_rate.measure(factory(config), request, kind, backend, sender.send, should_stop=halted)
@@ -196,10 +196,11 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
                  skip=None, mapped=None, release=None, held=None) -> tuple:
     """10.8: each camera of the block alone, one after the other, after the session. Returns (cleanup rows,
     notices). `skip(device)` names a camera that is not opened (2.3, `opencv_skip`). On Windows, after a probe that
-    ended, also after a halt (9.3 [U CR34]), each camera gets the re-check of 8.3 with Media Foundation and the first
-    "before" values of the session (`source_factory` and `manager` are the seams of the run). A camera whose probe was
-    killed at a cancel is not opened again (8.3 item 14, X8XE q6): it is `camera-not-restored`. The code of a camera that the session also had (`mapped`: its
-    `camera_id` to its session label) goes into `release` (the facts of phase G), so that phase G gives its one row
+    ended, also after a halt once the probe began its open (9.3 [U CR34]), each camera gets the re-check of 8.3 with
+    Media Foundation and the first "before" values of the session (`source_factory` and `manager` are the seams of
+    the run). A camera whose probe was killed at a cancel is not opened again (8.3 item 14, X8XE q6): it is
+    `camera-not-restored`. The code of a camera that the session also had (`mapped`: its `camera_id` to its session
+    label) goes into `release` (the facts of phase G), so that phase G gives its one row
     and never opens it again; each other code gives a cleanup row of the block. `held` (a set) gets the `camera_id` of
     each camera whose probe was killed at a cancel (2.4 `wedged_out`)."""
     seam, mapped = seam or {}, mapped or {}
@@ -216,14 +217,15 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
             for name in names:
                 rows[name] = check_rows._row(name, "not-run", "prior-failure")
             continue
-        outcome, _, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
+        outcome, stage, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
         before = before_by_id.get(device.camera_id)
         if outcome == "cancelled":
             codes.append("camera-not-restored")
             if held is not None:
                 held.add(device.camera_id)
-        elif outcome in ("ended", "halted") and "camera-wedged" not in codes and backend == "media-foundation" \
-                and before:
+        # a probe halted before its first stage never opened the camera: nothing to re-check
+        elif (outcome == "ended" or outcome == "halted" and stage is not None) and "camera-wedged" not in codes \
+                and backend == "media-foundation" and before:
             target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
                           module=unit["name"], device=device)
             state = phase_g._recheck(target, before, source_factory, manager, phase_g.RECHECK_LIMIT_S)
