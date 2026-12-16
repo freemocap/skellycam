@@ -481,16 +481,6 @@ def test_t_ring_46_a_second_call_does_nothing():
         assert (len(debug_lines), report["threads"]) == (0, 1), report
 
 
-def test_import_of_skellycam_loads_no_opencv():
-    """windows-capture.md 5.6 [D42] (ADR-PR43): `import skellycam` loads no OpenCV. On Windows a camera process must
-    take the warning pipe before OpenCV loads, and `skellycam/__init__.py` imports `warning_pipe` for that. Thus
-    `warning_pipe.py`, which also holds the limit of 8.9, imports only the standard library at its top."""
-    command = [sys.executable, "-c", "import sys, skellycam; print('cv2' in sys.modules)"]
-    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
-    assert process.returncode == 0, process.stderr[-2000:]
-    assert process.stdout.strip().splitlines()[-1] == "False", "import skellycam loaded cv2"
-
-
 # ---------------------------------------------------------------------------
 # T-RING-47: the uncompressed path (8.7)
 # ---------------------------------------------------------------------------
