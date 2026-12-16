@@ -1,6 +1,12 @@
 # F915 — Decisions of the user on a cancelled check, the skellyspecs citation of 3.10 and T-CERT-86
 
-**Status:** accepted, 2026-12-16 (user, Q1702 to Q1704).
+**Status:** absorbed into
+[`specs/certify.md#25-checked-camera-models-and-the-local-record-u-a`](../../specs/certify.md#25-checked-camera-models-and-the-local-record-u-a),
+[`specs/certify.md#355-addition-4-the-camera-inventory-u-q557`](../../specs/certify.md#355-addition-4-the-camera-inventory-u-q557),
+[`specs/certify.md#3511-the-logs-of-the-last-run-u-q559-q572`](../../specs/certify.md#3511-the-logs-of-the-last-run-u-q559-q572),
+[`specs/certify.md#310-the-new-certification-checks-format-1130-alpha3-u-new-checks-q2-to-q10-p`](../../specs/certify.md#310-the-new-certification-checks-format-1130-alpha3-u-new-checks-q2-to-q10-p),
+[`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code),
+2026-12-16 (commit to dom/shared-ui-package; was accepted, 2026-12-16 (user, Q1702 to Q1704)).
 
 ## Decision
 

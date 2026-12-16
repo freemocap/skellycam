@@ -845,8 +845,8 @@ on each row. A row has no `t_start_s` and no `seconds`.
 
 `details.cameras` is a list with one object for each unit of the run (each unit that the run checks,
 also a busy unit), in the detection order. 3.6.3 adds the verdict keys (`result`, `failed`, `reason`), the name
-keys of 9.4 and the exposure facts of 3.5.9. The module `details` also gets `cpu_logical` (3.5.8) and
-`logs_kept` (3.5.11).
+keys of 9.4 and the exposure facts of 3.5.9. The module `details` also gets `cpu_logical` (3.5.8). It gets no
+`logs_kept`: the format has no such field [U Q1704] (3.5.11).
 
 | Key | Place | Type and values | Present (else) | Example | Source | Privacy |
 |---|---|---|---|---|---|---|
@@ -1960,7 +1960,7 @@ above; each `not-built` row of a check with no code; each `same-model` row; the 
 | `details.not_built` | object `{"camera": [...], "run": [...]}` | The names of the checks with no code [U Q591]. |
 | `details.gates` | list, one item for each `<model>:gate` and `pipeline:gate` that is not `pass` (full only) | The first required check that did not pass [U Q597]. |
 | `details.pipeline` | object `{"failed", "reason"}` | The cause of the pipeline verdict (3.6.10) [U Q627, MEE1 27]. The result is in the summary item only. |
-| `details.backend`, `os_key`, `abi`, `cpu_logical`, `logs_kept` | as today, 3.5.8, 3.5.11 | |
+| `details.backend`, `os_key`, `abi`, `cpu_logical` | as today, 3.5.8 | |
 
 **`details.cameras[]`, the verdict of a unit.** The contract owner requires each `reason` to be a reason code
 or `null` [C 6 rule 9]. A result in `details` gives no evidence [C 7].
@@ -2238,7 +2238,7 @@ writes the name in full.
    "numbers": {"spread_p50_ms": 8.0, "spread_p95_ms": 8.1, "spread_source": "arrival"}}],
  "cleanup": [{"name": "release:cam.media-foundation.4c4a-4a55.0", "result": "fail", "reason": "camera-not-restored", "module": "USB Camera"}],
  "notices": [{"code": "camera-not-restored", "values": {"camera": "USB Camera"}}],
- "details": {"backend": "media-foundation", "os_key": "11 26H2", "abi": "lp64", "cpu_logical": 28, "logs_kept": 4,
+ "details": {"backend": "media-foundation", "os_key": "11 26H2", "abi": "lp64", "cpu_logical": 28,
   "pipeline": {"failed": null, "reason": null},
   "limits": {"rate_tolerance": 0.03, "exposure_open": -7, "exposure_changed": -8, "exposure_open_steps": 5,
    "exposure_changed_steps": 4, "take_frames_min": 0.8, "take_rate_tolerance": 0.02, "dark_luma": 24,
@@ -6146,7 +6146,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-83 | 3 OS. The take facts of 3.5.7: manifests with each warning code twice; each `take_error` detail form of `take.py`; a `camera_dead` with `last_frame=none` and with a number; a manifest that cannot be read. | `take_warnings` is sorted, each code one time; `take_error_kind` and `take_error_camera` as the table; `first_gap_row`, `first_gap_from`, `first_gap_to` from the `camera_gap` detail; `dead_last_frame` only on the `rows-complete` row of the dead camera; `null` values with no manifest; no detail text is in the report. |
 | T-CERT-84 | 3 OS. The CPU of 3.5.8 with a fake `psutil`: a known CPU time of the tree, known system samples, a process that starts in the window; a `psutil` that raises. | `cpu_cores_used` and `cpu_share_p95` on each `opens` row and each `group:take` row have the expected values; the late process counts from its start; the raise gives `null` and a complete run; `details.cpu_logical` is the fake count. |
 | T-CERT-85 | 3 OS. The exposure and gain context of 3.5.9: fake diagnostics with "before" values, a range, an auto gain that rises from -7 to -8; a KS route with no range; a camera with no gain; a rate failure. | The keys of 3.5.9 have the values of the fake on the `settings-stick` rows and on the `rate` row; the KS route gives a `null` range; no gain gives `null` gain keys; the failed `rate` row has `exposure_before` and `exposure_before_auto`. |
-| T-CERT-86 | 3 OS. The logs of 3.5.11: a caller that set `SKELLYLOGS_LOG_DIR`; a second run; a run that the lock refuses; a cancel and a crash; a file of 3 MiB; 70 files. | Each log file of the session child and of its camera processes is in `certify_logs/` of the base folder; the caller's folder gets none; the second run deletes the files of the first at its start; the refused run deletes nothing; a cancel and a crash keep the files; the big file keeps its last 1 MiB; 64 files stay; `details.logs_kept` is the count; no log line, file name or path is in the report; the work folder is gone. |
+| T-CERT-86 | 3 OS, fakes [U Q1704, [ADR-F915](../decisions/entries/F915-decisions-of-the-user-on-a-cancelled-check-the-skellyspecs-pin-and-t-cert-86.md); 3.5.11, 3.10 item 9]. A run with a check that fails, a check that is `not-run` `crashed`, and a check that passes, with the camera names and the device paths in the log lines; then six such runs, one after the other. | Each check that did not pass has its window file `<data folder>/certify/logs/<report id>/skellycam/<check>.log`; the check that passed has none; the camera names and the device paths are replaced in each window; only the windows of the 5 newest reports stay; no log line and no window path is in the report. While the pinned skellylogs has no `LogWindow`, the run writes no window, and the test skips with that reason. |
 | T-CERT-87 | The validator `report_rules.py` gets one rule for each key of 3.5: its place, its type, its vocabulary or pattern, and its presence (the failure set exactly on the failure rows; `t_start_s` and `seconds` exactly on the rows from a step; one item of `details.cameras` for each unit). Reports with one planted fault each. | A report of T-CERT-07 and of T-CERT-78 has no problem; each planted fault gives exactly one problem. |
 | T-CERT-88 | 3 OS. Privacy of 3.5: fakes with planted symbolic links (`\\?\usb#vid_...`), instance ids (`USB\VID_...`, `PCI\VEN_...&DEV_...`), location paths (`PCIROOT(0)#PCI(1400)#USBROOT(0)`), `/dev/video0`, a serial, the `camera_id` of each unit, and a failure text that holds a link. | None of the planted values, and no key `camera_id`, is in the report, the progress messages or the record; the validator gets patterns for `\\?\`, `usb#`, `USB\VID_`, `PCI\VEN_`, `PCIROOT(` and `/dev/video`, and a rule that no value equals a `camera_id` of the run. |
 | T-CERT-89 | 3 OS. Size of 3.5.12: a full run of four fake cameras with each field at its longest form (64 modes of 80 characters, each failure key, each warning, each camera failed); a quick run of four fakes in the same form. | `json.dumps(report, indent=1)` has at most 131,072 bytes for the full run and at most 49,152 bytes for the quick run. |
