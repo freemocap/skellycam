@@ -2300,13 +2300,16 @@ and each set forces auto exposure.
   steps leave out the marker `capture_local`. The main pytest steps also leave out the marker `sample_data`
   ([ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md)). The local set of
   `AGENTS.md` section 3 runs these tests [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md). The job has
-  `fail-fast: false` and a time limit of 60 minutes
+  `fail-fast: false`
   ([ADR-QF7V](../decisions/entries/QF7V-choices-of-the-test-workflow-on-dom-integration.md)).
 - The shards [ADR-JV30](../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md): the full tier of `test.yml` has one job for each shard and system. The shards are
   `certify-focus` (the two files of the focus step), `certify`, `capture` (with `skellycam/tests/preview`) and
   `rest`. The shard `rest` takes each test file that no other shard names. Each test file is in exactly one shard
   (`tools/tests/test_workflows.py`). The pace step runs on a pull request into `main` or `development` and by hand.
   It does not run on a push. The shard `rest` checks out skellyspecs for T-REC-37.
+- The time limits [ADR-9NRJ](../decisions/entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md): `test.yml` sets `SKELLYCAM_QUICK_LIMIT_S` to 30. A test
+  with no slow marker that takes longer fails the run (`skellycam/tests/conftest.py`). The slow markers are those
+  that the quick set leaves out. Each test job has a time limit of 25 minutes.
 - The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
   `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
   and its pace step does not run. A pull request into `main` or `development` runs the full selection as above. The
