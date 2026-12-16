@@ -416,7 +416,7 @@ class Spies:
 
         def spy_put(place, item):
             if isinstance(item, DecodeInput):
-                spies._add("bgr_put", source=item.source, frame_number=item.frame_number,
+                spies._add("bgr_put", source=item.source, full_range=item.full_range, frame_number=item.frame_number,
                            arrival_ns=item.arrival_ns, sfn=item.source_frame_number, flags=int(item.flags),
                            hash=digest(item.payload))
             return put(place, item)

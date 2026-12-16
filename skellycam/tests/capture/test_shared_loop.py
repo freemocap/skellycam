@@ -185,6 +185,21 @@ def test_t_cap_08_recorder_then_jpeg_ring_then_bgr(monkeypatch, tmp_path):
             "the next frame did not reach the ring"
 
 
+def test_the_decode_stage_gets_the_checked_jpeg(monkeypatch):
+    """Ring 5.3, D9 (ADR-8ZPD item 7): a camera whose JPEGs have no DHT. The decode stage gets the bytes of the JPEG
+    ring: the JPEG after the check, with the DHT that the check inserted, not the bytes of the camera."""
+    with capture_app(monkeypatch, [FakeScript(no_dht=True)]) as app:
+        spies = Spies(monkeypatch, app)
+        camera_id = app.factory.camera_ids[0]
+        ready_app_steps(app, [app.config(camera_id, bgr_ring=True)])
+        app.wait(lambda: len(spies.of("bgr_put")) >= 5, "5 decode inputs")
+    dht_inserted = ring_flags()[0].DHT_INSERTED
+    ring = {e["arrival_ns"]: e for e in spies.of("jpeg")}
+    puts = spies.of("bgr_put")[:5]
+    assert all(e["source"] == "JPEG" and ring[e["arrival_ns"]]["flags"] & dht_inserted for e in puts), puts
+    assert [e["hash"] for e in puts] == [ring[e["arrival_ns"]]["hash"] for e in puts]
+
+
 # ---------------------------------------------------------------------------
 # T-CAP-11, T-CAP-12: discontinuity; start-up order
 # ---------------------------------------------------------------------------
