@@ -43,6 +43,33 @@ def test_a_record_start_during_the_close_of_the_groups_gets_409(monkeypatch, tmp
     assert not (tmp_path / "take").exists()
 
 
+async def _cancel_then_close(make, ready, close, close_when=lambda: True, limit_s=30.0):
+    """As uvicorn at its limit: cancel the request when `ready()` is true, then run `close` (the close of the lifespan
+    end) when `close_when()` is true, with no wait for the request. Return (the error of the close or None, how the
+    request ended)."""
+    task = asyncio.ensure_future(make())
+    deadline = time.monotonic() + limit_s
+    while not ready():
+        assert time.monotonic() < deadline, "the request never reached its wait"
+        assert not task.done(), f"the request ended before the cancel: {task}"
+        await asyncio.sleep(0.01)
+    task.cancel()
+    await asyncio.sleep(0)
+    while not close_when():
+        assert time.monotonic() < deadline, "the close never got its turn"
+        await asyncio.sleep(0.01)
+    try:
+        await close()
+        closed = None
+    except Exception as error:
+        closed = error
+    try:
+        await task
+    except asyncio.CancelledError:
+        return closed, "cancelled"
+    return closed, "done"
+
+
 def _nothing_left(app, names):
     """After the close of the lifespan end: no group, no live camera worker, no ring that a reader can attach."""
     from skellycam.core.ipc.frame_ring import FrameRingReader
@@ -62,8 +89,9 @@ def _nothing_left(app, names):
 @pytest.mark.parametrize("workers", ["process", "thread"])  # thread: Q972 (9.1 item 8) took its strict xfail
 def test_a_cancelled_apply_leaves_nothing_after_the_close(monkeypatch, workers):
     """An apply that the limit cancels while the group starts its camera workers (the start loop waits between two
-    workers, as the 0.25 s step of camera processes on Windows), then the close of the lifespan end. The close stops
-    the start loop; the camera worker that did not start is not joined."""
+    workers, as the 0.25 s step of camera processes on Windows), then the close of the lifespan end, with no wait for
+    the cancelled apply (uvicorn). The close stops the start loop; the camera worker that did not start is not joined.
+    The close of the apply's own teardown can run at the same time; neither names a camera as not closed [ADR-5XBK]."""
     from skellycam.core.camera.camera_worker import CameraWorker
 
     starting = threading.Event()
@@ -78,13 +106,19 @@ def test_a_cancelled_apply_leaves_nothing_after_the_close(monkeypatch, workers):
     with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers=workers) as app:
         app.detect()
         configs = {cid: app.config(cid) for cid in app.factory.camera_ids}
-        ended = app.client.portal.call(_cancel_when, lambda: app.manager.create_or_update_camera_group(configs),
-                                       starting.is_set)
-        names = [name for group in app.manager.camera_groups.values() for info in group.ring_infos.values()
-                 for name in (info.jpeg_ring_name, info.bgr_ring_name) if name]
-        _close_as_the_lifespan(app)
+        names = []
+
+        async def lifespan_close():
+            names.extend(name for group in app.manager.camera_groups.values() for info in group.ring_infos.values()
+                         for name in (info.jpeg_ring_name, info.bgr_ring_name) if name)
+            await app.manager.close_all_camera_groups()
+
+        closed, ended = app.client.portal.call(
+            _cancel_then_close, lambda: app.manager.create_or_update_camera_group(configs), starting.is_set,
+            lifespan_close)
         left = _nothing_left(app, names)
     assert ended == "cancelled"
+    assert closed is None, repr(closed)
     assert left == {"groups": [], "rings": []}, left
 
 
@@ -157,10 +191,7 @@ def test_a_record_start_while_a_second_close_still_runs_gets_409(monkeypatch, tm
         first.result(30)
         assert not second.done(), "the second close ended with the first: the overlap of the test is lost"
         response = app.record_start(tmp_path)
-        # shortcut: the second close of the same group raises today (it reads a queue that the first close closed:
-        # `CameraGroup._take_diagnostics`); the order of `CameraGroup.close` is outside this lane, so the test reads
-        # the error and checks only the count. Upgrade when a lane makes a second close of one group a no-op.
-        second.exception(30)
+        assert second.exception(30) is None  # a second close of one group reads no closed queue [ADR-5XBK]
         assert app.manager.closing == 0
     assert response.status_code == 409, response.text
     assert response.json()["detail"] == "The cameras close: no recording starts", response.text

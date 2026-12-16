@@ -678,3 +678,267 @@ def test_t_cap_324_the_close_ended_each_process_of_the_manager(monkeypatch):
         assert not app.manager.camera_groups
         assert not [worker for worker in workers if worker.is_alive()]
         assert not [entry for entry in app.manager.closed_failures.values() if entry[1].get("code") in CUT_CODES]
+
+
+
+def _group_spy(patch) -> list:
+    """Each `CameraGroup` that `CameraGroup.create` makes, in order."""
+    made, create = [], CameraGroup.create.__func__
+    patch.setattr(CameraGroup, "create", classmethod(lambda cls, **kw: made.append(create(cls, **kw)) or made[-1]))
+    return made
+
+
+@pytest.mark.parametrize("where", ["start loop", "settle"])
+@pytest.mark.parametrize("workers", ["process", "thread"])
+def test_t_cap_341_a_cancelled_start_of_a_new_group_closes_its_cameras(monkeypatch, workers, where):
+    """T-CAP-341 (a), (b), camera-requests.md 2.4a item 7: an apply that makes a group is cancelled in the start loop of
+    its group, or in `_await_settled` after the rings are open, and no close follows. The cancel reaches the caller;
+    no group, subscription, worker or ring that a reader can attach is left; the flags are clear; the next apply
+    makes a group whose cameras are `ready`."""
+    from skellycam.tests.take_recorder.test_requests_at_shutdown import _nothing_left
+    from skellycam.tests.take_recorder.test_take_end_cancel import _cancel_when
+
+    reached, start, settle, names = threading.Event(), CameraWorker.start, CameraGroup._await_settled, []
+
+    def slow_start(worker):
+        reached.set()
+        time.sleep(0.5)  # in the start loop, under the life lock of the group
+        return start(worker)
+
+    async def held_settle(group, camera_ids):
+        names.extend(name for info in group.ring_infos.values() for name in (info.jpeg_ring_name, info.bgr_ring_name)
+                     if name)
+        reached.set()
+        await asyncio.sleep(60)  # the cancel lands here, after `_open_rings`
+        return await settle(group, camera_ids)
+
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()], workers=workers) as app:
+        app.detect()
+        configs = {cid: app.config(cid) for cid in app.factory.camera_ids}
+        with monkeypatch.context() as patch:
+            made = _group_spy(patch)
+            if where == "start loop":
+                patch.setattr(CameraWorker, "start", slow_start)
+            else:
+                patch.setattr(CameraGroup, "_await_settled", held_settle)
+            ended = app.client.portal.call(_cancel_when, lambda: app.manager.create_or_update_camera_group(configs),
+                                           reached.is_set)
+            with made[0]._life_lock:  # a start loop that the cancel did not stop has ended
+                pass
+        flags = {"creating": app.manager.creating, "opening": set(app.manager.opening_camera_ids),
+                 "subscriptions": list(app.manager.camera_group_framerate_subscriptions)}
+        left = _nothing_left(app, names)
+        response = app.apply([app.config(cid) for cid in app.factory.camera_ids])
+        for cid in app.factory.camera_ids:
+            app.wait_state(cid, "ready")
+    assert ended == "cancelled"
+    assert names or where == "start loop", "no ring was open: the cancel came before `_open_rings`"
+    assert (flags, left) == ({"creating": False, "opening": set(), "subscriptions": []},
+                             {"groups": [], "rings": []}), (flags, left)
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("second", ["lifespan", "teardown"])
+def test_t_cap_341c_the_teardown_close_and_the_lifespan_close_overlap(monkeypatch, second):
+    """T-CAP-341 (c), recorder.md 9.1 item 8 [ADR-5XBK]: as uvicorn at its limit, an apply is cancelled in the start
+    loop, then the close of all groups runs with no wait for the request. Its close and the teardown close overlap; the
+    life lock orders their joins. `second` is the close that ends last. No close names a camera as not closed, the
+    teardown logs no close error, and nothing is left."""
+    import skellycam.core.camera_group.camera_group_manager as manager_module
+    from skellycam.tests.take_recorder.test_requests_at_shutdown import _cancel_then_close, _nothing_left
+
+    starting, calls, first_may_go = threading.Event(), [], threading.Event()
+    start, close_cameras = CameraWorker.start, CameraGroup._close_cameras
+
+    def slow_start(worker):
+        starting.set()
+        time.sleep(0.5)
+        return start(worker)
+
+    def ordered_close_cameras(group):
+        calls.append(1)
+        if len(calls) == 1 and second == "teardown":  # the teardown close comes first: hold it until the other ended
+            assert first_may_go.wait(30), "the close of all groups did not end"
+            return close_cameras(group)
+        try:
+            return close_cameras(group)
+        finally:
+            if len(calls) == 2 and second == "lifespan":
+                time.sleep(0.3)  # the teardown close ends, with its queue close, before this one goes on
+
+    errors = []
+    error = manager_module.logger.error
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        app.detect()
+        configs = {cid: app.config(cid) for cid in app.factory.camera_ids}
+
+        async def lifespan_close():
+            try:
+                await app.manager.close_all_camera_groups()
+            finally:
+                first_may_go.set()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(CameraWorker, "start", slow_start)
+            patch.setattr(CameraGroup, "_close_cameras", ordered_close_cameras)
+            patch.setattr(manager_module.logger, "error", lambda text, *a, **k: errors.append(text) or error(text, *a, **k))
+            closed, ended = app.client.portal.call(
+                _cancel_then_close, lambda: app.manager.create_or_update_camera_group(configs), starting.is_set,
+                lifespan_close, lambda: calls)
+            left = _nothing_left(app, [])
+    assert (ended, len(calls)) == ("cancelled", 2), (ended, calls)
+    assert closed is None, repr(closed)
+    assert not [text for text in errors if "Error closing" in text or "did not close" in text], errors
+    assert left == {"groups": [], "rings": []}, left
+
+
+def _stand_in(monkeypatch, close, start=None) -> tuple:
+    """T-CAP-342: a manager and a stand-in group whose `start` waits until it is cancelled (or runs `start`)."""
+    cgm, entered = group_manager(), []
+
+    async def waits():
+        entered.append(1)
+        await asyncio.Event().wait()
+
+    group = Mock(spec=CameraGroup, id="g", camera_ids=["a"], start=start or waits, close=close)
+    group.cameras, group.ipc = manager({"a": status()}, {}), Mock()
+    monkeypatch.setattr(CameraGroup, "create", Mock(return_value=group))
+    return cgm, group, entered
+
+
+async def _until(predicate, what="the stand-in step"):
+    for _ in range(2000):
+        if predicate():
+            return
+        await asyncio.sleep(0.001)
+    raise AssertionError(f"{what} did not come")
+
+
+def _errors(monkeypatch) -> list:
+    import skellycam.core.camera_group.camera_group_manager as manager_module
+
+    errors = []
+    monkeypatch.setattr(manager_module.logger, "error", lambda text, *a, **k: errors.append(text))
+    return errors
+
+
+def test_t_cap_342a_a_cancelled_start_whose_close_raises_keeps_the_group(monkeypatch):
+    """T-CAP-342 (a), [ADR-GN2W] item 8 after a cancel: the group stays listed with its flag set and held."""
+    cgm, group, entered = _stand_in(monkeypatch, AsyncMock(side_effect=CamerasNotClosed({"a": ZOMBIE})))
+
+    async def run():
+        task = asyncio.ensure_future(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+        await _until(lambda: entered)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run())
+    assert cgm.camera_groups == {"g": group} and group.request_runs
+    assert "a" in cgm.held_camera_ids()
+
+
+@pytest.mark.parametrize("close_raises", [False, True])
+def test_t_cap_342bc_a_second_cancel_does_not_cut_the_teardown_close(monkeypatch, close_raises):
+    """T-CAP-342 (b), (c): a second cancel while the teardown close runs ends the request at once; the close runs on,
+    held by the manager. After it, the group goes (b), or stays listed with one close error (c)."""
+    errors, closing = _errors(monkeypatch), []
+    holder = {}
+
+    async def close():
+        closing.append(1)
+        await holder["release"].wait()
+        if close_raises:
+            raise CamerasNotClosed({"a": ZOMBIE})
+        return {}
+
+    cgm, group, entered = _stand_in(monkeypatch, close)
+
+    async def run():
+        holder["release"] = asyncio.Event()
+        task = asyncio.ensure_future(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+        await _until(lambda: entered)
+        task.cancel()
+        await _until(lambda: closing, "the teardown close")
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        during = ("g" in cgm.camera_groups, len(cgm._teardowns))
+        holder["release"].set()
+        await _until(lambda: not cgm._teardowns, "the end of the teardown")
+        return during
+
+    assert asyncio.run(run()) == (True, 1)
+    if close_raises:
+        assert cgm.camera_groups == {"g": group} and group.request_runs
+        assert len([text for text in errors if "Error closing" in text]) == 1, errors
+    else:
+        assert not cgm.camera_groups and "g" not in cgm.camera_group_framerate_subscriptions
+        assert not [text for text in errors if "Error closing" in text], errors
+
+
+def test_t_cap_342d_a_cancelled_caller_waits_for_the_teardown_close(monkeypatch):
+    """T-CAP-342 (d): one cancel (for example the timeout of a library caller); the caller is not done until the
+    teardown close ends, so its next apply finds no group."""
+    holder = {}
+
+    async def close():
+        await holder["release"].wait()
+        return {}
+
+    cgm, group, entered = _stand_in(monkeypatch, close)
+
+    async def run():
+        holder["release"] = asyncio.Event()
+        task = asyncio.ensure_future(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+        await _until(lambda: entered)
+        task.cancel()
+        for _ in range(50):
+            await asyncio.sleep(0)
+        waiting = not task.done()
+        holder["release"].set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return waiting
+
+    assert asyncio.run(run()) is True
+    assert not cgm.camera_groups and not cgm._teardowns
+
+
+def test_t_cap_342e_a_cancelled_teardown_close_keeps_the_group(monkeypatch):
+    """T-CAP-342 (e): the teardown task is cancelled (the end of the event loop). The group stays listed; one close
+    error is logged, and the loop reports no other error."""
+    errors, closing = _errors(monkeypatch), []
+
+    async def close():
+        closing.append(1)
+        await asyncio.Event().wait()
+
+    cgm, group, entered = _stand_in(monkeypatch, close)
+
+    async def run():
+        reported = []
+        asyncio.get_running_loop().set_exception_handler(lambda loop, context: reported.append(context))
+        task = asyncio.ensure_future(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+        await _until(lambda: entered)
+        task.cancel()
+        await _until(lambda: closing, "the teardown close")
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        next(iter(cgm._teardowns)).cancel()
+        await _until(lambda: not cgm._teardowns, "the end of the teardown")
+        return reported
+
+    assert asyncio.run(run()) == []
+    assert cgm.camera_groups == {"g": group}
+    assert len([text for text in errors if "Error closing" in text]) == 1, errors
+
+
+def test_t_cap_342f_a_failed_start_raises_its_own_error(monkeypatch):
+    """T-CAP-342 (f): the start raises and its close raises; the caller gets the start error, not the close error."""
+    cgm, group, _ = _stand_in(monkeypatch, AsyncMock(side_effect=CamerasNotClosed({"a": ZOMBIE})),
+                              start=AsyncMock(side_effect=RuntimeError("start failed")))
+    with pytest.raises(RuntimeError, match="start failed"):
+        asyncio.run(cgm._create_and_start({"a": CameraConfig(camera_id="a")}))
+    assert cgm.camera_groups == {"g": group}
