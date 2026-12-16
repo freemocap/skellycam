@@ -22,9 +22,9 @@ changed three units: `tools/check_line_ends.py`, `AGENTS.md#tests` and
 2. **The lists of the move-out.** The kit rule says that `AGENTS.md` names the lists. A new local section "Lists of
    the open-work move-out" in section 5 of `AGENTS.md`, after the block `sources`, names them in three sentences.
    A list is a section of the spec whose heading names its kind: not built, not verified (or unverified) or weak
-   points. The examples are the lists that the move-out of ADR-YJB5 used (`specs/certify.md` 22.1 to 22.3,
+   points. The examples are the lists that the move-out of ADR-YJB5 used (`specs/certify.md` 23.1 to 23.3,
    `specs/frame-ring.md` 13 and `specs/preview.md` 12.3), and the weak points of `specs/preview.md` (12.2). A spec with no such list gets it
-   as a subsection of a last section "Not built, not verified, weak points", as in `specs/certify.md` 22. The text
+   as a subsection of a last section "Not built, not verified, weak points", as in `specs/certify.md` 23. The text
    is local, because its paths are true only here.
 3. **Rule 6 of ADR-16ZV.** The local part of the skill `change-decision-log` now states it: a consolidation entry
    for the long lists of API choices keeps each true rule, drops only a changed or stale item, and stays

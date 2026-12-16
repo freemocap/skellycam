@@ -1,10 +1,12 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { AppStateMessage, ConnectionState } from './connection-types';
+import { certificationAfter } from './certification';
 
 const initialState: ConnectionState = {
     isConnected: false,
     serverPid: null,
     cameraGroups: [],
+    certification: null,
 };
 
 export const connectionSlice = createSlice({
@@ -20,12 +22,14 @@ export const connectionSlice = createSlice({
         serverStateReceived: (state, action: PayloadAction<AppStateMessage>) => {
             state.serverPid = action.payload.server_pid;
             state.cameraGroups = Object.values(action.payload.state.camera_groups);
+            state.certification = certificationAfter(action.payload.state);
         },
         // WebSocket dropped — clear server-derived state so nothing goes stale.
         serverDisconnected: (state) => {
             state.isConnected = false;
             state.serverPid = null;
             state.cameraGroups = [];
+            state.certification = certificationAfter(null);
         },
     },
 });

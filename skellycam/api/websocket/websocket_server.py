@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from skellylogs import LogRecordModel, LogLevels
 from skellylogs.handlers.websocket_log_queue_handler import get_websocket_log_queue
 
+from skellycam.api import certify_checks
 from skellycam.api.websocket.preview_relay import PreviewRelay
 from skellycam.api.websocket.websocket_message_types import WebsocketMessageType
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager, get_or_create_camera_group_manager
@@ -180,7 +181,7 @@ class WebsocketServer:
         try:
             while self.should_continue:
                 try:
-                    state_dict = self._cgm.to_state_dict()
+                    state_dict = {**self._cgm.to_state_dict(), "certification": certify_checks.certification_state()}
                 except Exception as error:  # one state read: the next tick reads again; no kill of the app for it
                     logger.exception(f"The app state could not be read; the next tick tries again: {error!r}")
                     await asyncio.sleep(1.0)

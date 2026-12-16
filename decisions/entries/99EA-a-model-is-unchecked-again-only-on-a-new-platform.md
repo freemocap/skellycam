@@ -45,7 +45,7 @@ Items 3 to 10 are proposed choices of the agent.
    replaces `current_platform`.
 9. The report writes the same key in `host.os.key` (a field of format 1.13.0). So a certify report of Linux or
    macOS gives the key of that system, and the key is not verified there until such a report
-   ([`specs/certify.md` 22.2](../../specs/certify.md#222-not-verified)).
+   ([`specs/certify.md` 23.2](../../specs/certify.md#232-not-verified)).
 10. `skellycam.platform_key()` gives the key to freemocap
     ([`specs/certify.md` 20.6](../../specs/certify.md#206-public-calls-for-freemocap-q790-q792) item 5), so the start
     check of freemocap and the record of checked models use one value.

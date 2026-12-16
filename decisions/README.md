@@ -47,6 +47,7 @@ These entries are `accepted`.
 | [8HHG](entries/8HHG-no-request-outside-the-browser-test-harness.md) | A browser test sends no request outside its harness: the main process blocks, the close fails the test, the page fetch refuses; T-REQ-108 fixed | accepted |
 | [KK0S](entries/KK0S-choices-of-the-ui-clean-up-lane.md) | UI clean-up: nine dead panel and tree view files deleted, `loading` counter becomes a list of request ids, refused resolution pick test | accepted |
 | [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
+| [VE43](entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md) | The two certify folders are a pulled copy of FreeMoCap: `tools/certify_copy.py`, the pin `certify-copy.toml`, no edit here; Q1569 | accepted |
 
 ### Proposed
 
@@ -67,6 +68,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [FM2D](entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md) | CI tiers: the quick tier on a PR into `dom/native-jpeg`, no PR path filter, gates `Tests gate` and `Player gate`, no nightly run | `ci` | proposed |
 | [G42F](entries/G42F-the-server-transcode-stays-for-freemocap.md) | `browser_stream.py` stays, because FreeMoCap's route uses it (Q1574); T-LEG-82 (B-frame start) and T-LEG-83 (MSE play in Electron) | `skellycam.core.recorders` | proposed |
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
+| [728X](entries/728X-choices-of-the-certify-ui-lane.md) | Certify UI lane: lock on an unseen platform [U Q1597], camera condition, refuse Run in the live view [U Q1598, Q1602], no own pop-up [U Q1599], `end_check` | `certify` | proposed |
 | [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10, `live_set_*`; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | none | proposed |
 | [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, macOS `-n auto`; then phase-2 markers alone, also after a failure); empty ring phase 2 passes | `ci` | proposed |

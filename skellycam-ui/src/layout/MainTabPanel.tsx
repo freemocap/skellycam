@@ -6,6 +6,7 @@ import { BaseContentRouter } from '@/layout/BaseContentRouter';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useAppSelector } from '@/store';
 import { selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
+import { CertificationButton } from '@/certify-app/CertificationDialog';
 
 export const MainTabPanel: React.FC = () => {
     const navigate = useNavigate();
@@ -24,16 +25,21 @@ export const MainTabPanel: React.FC = () => {
 
     return (
         <div className="main-container gap-1 overflow-hidden flex flex-row flex-1 pos-rel">
-            <SegmentedControl
-                options={[
-                    { label: t('cameras'), value: 'cameras' },
-                    { label: t('videoPlayback'), value: 'playback' },
-                ]}
-                value={activeTab}
-                onChange={(v) => navigate('/' + v)}
-                size="md"
-                className="main-segmented-control"
-            />
+            {/* specs/certify.md 22.4 item 4: the Certification button after the tabs, as in FreeMoCap */}
+            <div className="main-segmented-control flex items-center gap-1">
+                <SegmentedControl
+                    options={[
+                        { label: t('cameras'), value: 'cameras' },
+                        { label: t('videoPlayback'), value: 'playback' },
+                    ]}
+                    value={activeTab}
+                    onChange={(v) => navigate('/' + v)}
+                    size="md"
+                    // The control always adds main-segmented-control (absolute); these let it flow in the row.
+                    className="pos-rel left-0 top-0"
+                />
+                <CertificationButton/>
+            </div>
             <div className="mode-container flex-5 br-2 bg-darkgray border-mid-black border-1 overflow-hidden flex flex-col flex-1 gap-1 p-1">
                 <BaseContentRouter />
             </div>
