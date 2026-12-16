@@ -93,6 +93,14 @@ jobs:
       - name: Run linter (ruff)
         run: uv run ruff check skellycam/
 
+      # Q1660 [ADR-KK62]: how late a timed wait of one frame period returns on this runner, in the job summary. The
+      # numbers serve three tests that wait in real time. One leg for each OS, about 33 s; the step never fails the job.
+      - name: Measure the timer lateness
+        if: matrix.shard == 'rest' || github.base_ref == 'dom/native-jpeg'  # the quick tier has the one leg `all`
+        continue-on-error: true
+        shell: bash
+        run: uv run python tools/timer_lateness.py | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Q922 [ADR-D2YZ, ADR-C47T]: T-REC-36 waited on the C: disk of the runner. The temp folder goes to the D:
       # drive when the runner has one; else it stays the default.
       - name: Put the temp folder on the D drive

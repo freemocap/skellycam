@@ -2351,7 +2351,11 @@ and each set forces auto exposure.
   source scripts: the native mode list; arrival times (also the generic-camera pattern on a 16 ms
   grid); control values (also a value that resets when the stream starts, as on the C930e); and faults
   (in use at open, a hang at a given call, device removed at frame k, a stall at frame k, a dropped
-  frame with discontinuity, a missing control).
+  frame with discontinuity, a missing control). On the real clock, `read_frame` of the fake first puts
+  each frame that is due, with its scheduled arrival time, and does this again when its take gives no
+  frame. Thus a delivery thread that wakes late (a slow timer of the OS) does not look like a slow
+  camera. A test that needs a slow camera sets it in its script (Q1657)
+  [ADR-KK62](../decisions/entries/KK62-choices-of-the-macos-fake-delivery-lane.md).
 - **hardware**: needs the cameras. It has the marker `camera_hardware` and runs only when the user says
   so, with `SKELLYCAM_HARDWARE=1` [D3] [agent 2]. One camera process opens each camera. On a Kiyo Pro
   fault, the test records the diagnostics, marks the camera dead and does not use it again in that run
