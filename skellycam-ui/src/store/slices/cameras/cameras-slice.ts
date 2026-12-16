@@ -123,7 +123,7 @@ export const cameraSlice = createSlice({
                     setRate(state, 30);
                     state.rateNote = choice.reasons.join(' ');
                 }
-                // 1.8: while cameras are open, the panel sends the tick at once (selectionRequest) [ADR-6YX0]
+                // 1.8: while cameras are open, the request listener sends the tick at once (selectionRequest) [ADR-6YX0]
                 if (state.cameras.some(cam => cam.inGroup) && !state.selectionPending.includes(camera.id)) {
                     state.selectionPending.push(camera.id);
                 }
