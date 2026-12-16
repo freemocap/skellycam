@@ -6,8 +6,9 @@ import { useElectronIPC } from '@/services/electron-ipc/electron-ipc';
 import type { RecordingCompletionData, StatsSummary } from '@/store/slices/recording/recording-types';
 import {ButtonSm, SubactionHeader, Modal} from '@skellycam/style';
 
-function formatStat(value: number, precision = 3): string {
-    return value.toFixed(precision);
+// null: no data for the statistic (preview-4b.md 5.10); it shows blank, never as 0
+function formatStat(value: number | null, precision = 3): string {
+    return value === null ? '' : value.toFixed(precision);
 }
 
 interface TimingRow { label: string; stats: StatsSummary; }
@@ -113,13 +114,12 @@ export const RecordingCompleteDialog: React.FC = () => {
 
             {/* Summary */}
             <p className="text sm text-gray">
-                {completionData.number_of_cameras} camera{completionData.number_of_cameras !== 1 ? 's' : ''}
-                {' · '}
-                {completionData.number_of_frames} frames
-                {' · '}
-                {completionData.total_duration_sec}s
-                {' · '}
-                {completionData.mean_framerate} Hz avg
+                {[
+                    `${completionData.number_of_cameras} camera${completionData.number_of_cameras !== 1 ? 's' : ''}`,
+                    `${completionData.number_of_frames} frames`,
+                    completionData.total_duration_sec !== null && `${completionData.total_duration_sec}s`,
+                    completionData.mean_framerate !== null && `${completionData.mean_framerate} Hz avg`,
+                ].filter(Boolean).join(' · ')}
             </p>
 
             {/* Stats */}

@@ -10,15 +10,14 @@ them against the recorded messages of T-PRV-74. Each `TypedDict` forbids a key t
 
 import json
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
-from pydantic import BaseModel, ConfigDict, with_config
+from pydantic import BaseModel, ConfigDict, Field, with_config
 from pydantic.json_schema import GenerateJsonSchema
 
 from skellycam.api.http.cameras.camera_router import (
     CaptureTimingsSwitch,
     DetectedCamerasResponse,
-    StopRecordingResponse,
 )
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_status import CameraStateName
@@ -222,6 +221,32 @@ class CreateCameraGroupResponse(TypedDict):
 class StartRecordingResponse(TypedDict):
     started: bool
     warnings: list[GroupWarning]
+
+
+@with_config(CLOSED)
+class StatsSummary(TypedDict):
+    """A statistic with no data is NaN in the router model, which JSON gives as null (preview-4b.md 5.10)."""
+    median: float | None
+    mean: float | None
+    std: float | None
+    min: float | None
+    max: float | None
+
+
+@with_config(CLOSED)
+class StopRecordingResponse(TypedDict):
+    """`StopRecordingResponse` of the router (recorder.md 8.2), with null for a statistic with no data."""
+    recording_name: str
+    recording_path: str
+    number_of_cameras: int
+    number_of_frames: int
+    total_duration_sec: float | None
+    mean_framerate: Annotated[float | None, Field(description="The frame rate of the take: frames divided by the elapsed time "
+                                                          "(sum of the frames of the cameras over the sum of their times)")]
+    mean_inter_camera_sync_ms: float | None
+    framerate_stats: StatsSummary
+    frame_duration_stats: StatsSummary
+    inter_camera_grab_range_ms_stats: StatsSummary
 
 
 @with_config(CLOSED)

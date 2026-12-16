@@ -38,8 +38,8 @@ test('T-PRV-59 the search box: "Auto setting exposure..." over the full image, o
     await server.command({cmd: 'set_state', camera: A.id, state: 'adjusting'});
     const box = cell(page, A.id).locator('.camera-tile-search');
     await expect(box).toHaveText('Auto setting exposure...');
-    await expect.poll(() => page.evaluate(i => window.preview.overlay(i)?.state ?? null, A.id), {message: 'the state text (48PY)'})
-        .toBe('Setting exposure…');
+    const overlayState = () => page.evaluate(i => window.preview.overlay(i)?.state ?? null, A.id);
+    await expect.poll(overlayState, {message: 'the box is the one text: no state text (QT64)'}).toBe('');
     await page.screenshot({path: process.env.UIPREV_SHOTS ? `${process.env.UIPREV_SHOTS}/item1_search_box.png` : test.info().outputPath('search.png')});
     await expect(box).toHaveAttribute('role', 'status');
     await expect(cell(page, B.id).locator('.camera-tile-search'), 'only the searching camera').toHaveCount(0);
@@ -54,6 +54,18 @@ test('T-PRV-59 the search box: "Auto setting exposure..." over the full image, o
     expect(covered, 'no layer dims the image').toBe(0);
     const caps = await watch(win, [A.id], 1000);
     expect(caps.some(k => describe(k.tiles[A.id]).startsWith(`camera ${A.number} frame`)), 'the image of A shows during the search').toBe(true);
+    await page.evaluate(() => window.preview.togglePause());
+    await expect(cell(page, A.id).getByTestId('camera-tile-paused'), 'the pause is on').toBeVisible();
+    await expect(box, 'the box stays while the display pauses').toHaveText('Auto setting exposure...');
+    expect(await box.evaluate(e => {
+        const r = e.getBoundingClientRect();
+        (e as HTMLElement).style.pointerEvents = 'auto';   // elementFromPoint skips an element with no pointer events
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        (e as HTMLElement).style.pointerEvents = '';
+        return e.contains(top);
+    }), 'the box is over the pause icon').toBe(true);
+    expect(await overlayState(), 'no "Paused" and no state text during the search').toBe('');
+    await page.evaluate(() => window.preview.togglePause());
     await server.command({cmd: 'set_state', camera: A.id, state: 'checking'});
     await expect(box, 'the box goes when the search ends').toHaveCount(0);
 });

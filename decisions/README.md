@@ -79,7 +79,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 | [CM2T](entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) | Camera identity moves to `core/camera/identity.py`, the record writer to `camera_checks.py`; no product module outside certify imports it | `certify` | proposed |
 | [D33H](entries/D33H-choices-of-the-recorder-review-lane.md) | Recorder review lane: two sidecar reads in `finish`, one record per camera, one stop marker, `ERROR_FLAGS`, two JPEG walkers stay | `skellycam.core.take_recorder` | proposed |
-| [48PY](entries/48PY-choices-of-the-server-contract-lane.md) | Server contract: export-only types, a generated `server-contract.ts`, a byte fixture of each message; `adjusting` text and count | `skellycam_ui` | proposed |
+| [48PY](entries/48PY-choices-of-the-server-contract-lane.md) | Server contract: export-only types, a generated `server-contract.ts`, a byte fixture of each message; `adjusting` count; its tile text removed by QT64 | `skellycam_ui` | proposed |
 | [B07E](entries/B07E-choices-of-the-ui-store-lane-part-1.md) | UI store lane, part 1: tests of the pause of the list requests, one tile grid module, fewer stored copies, `resetLive` | `skellycam_ui` | proposed |
 | [32PN](entries/32PN-choices-of-the-ui-store-lane-part-2.md) | UI store lane, part 2: one writer of the stored camera settings, one automatic Detect, the requests of the list in a listener | `skellycam_ui` | proposed |
 | [W9YE](entries/W9YE-choices-of-the-helpers-review-lane.md) | Helpers lane: `_until_end` for three websocket tasks (three log texts change), `_http_errors` on five camera routes, no app handler; five repeat items stay | `skellycam.api` | proposed |
@@ -92,6 +92,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [GHX0](entries/GHX0-choices-of-step-2-of-the-shared-packages.md) | Step 2 of the shared packages: Node tests load the player without `--preserve-symlinks`; T-PKG-1 and T-PKG-4 take the checks of T-PLAY-35 | `skellycam_ui` | proposed |
 | [H3MQ](entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) | Spec of step 4 of the shared packages: the exports of `@skellycam/certify`, its tests from FreeMoCap, and `SKELLYCAM_CERTIFY_VALUES` for the values of the host | `skellycam_ui` | proposed |
 | [B2R0](entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md) | The certify auto focus step and `focus_close` move to `focus.py` as free functions; no one stop mechanism (D1, D3, D6); T-CERT-394 to T-CERT-402 | `certify` | proposed |
+| [QT64](entries/QT64-choices-of-the-stop-answer-lane.md) | Null statistics of a stop: contract-only nullable types, a blank in the dialog (CR21); no state text for `adjusting` (CR20) | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

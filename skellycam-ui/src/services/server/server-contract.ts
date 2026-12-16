@@ -489,6 +489,8 @@ export interface StartRecordingResponse {
   warnings: GroupWarning[];
 }
 /**
+ * `StopRecordingResponse` of the router (recorder.md 8.2), with null for a statistic with no data.
+ *
  * This interface was referenced by `ServerContract`'s JSON-Schema
  * via the `definition` "StopRecordingResponse".
  */
@@ -497,24 +499,26 @@ export interface StopRecordingResponse {
   recording_path: string;
   number_of_cameras: number;
   number_of_frames: number;
-  total_duration_sec: number;
+  total_duration_sec: number | null;
   /**
    * The frame rate of the take: frames divided by the elapsed time (sum of the frames of the cameras over the sum of their times)
    */
-  mean_framerate: number;
-  mean_inter_camera_sync_ms: number;
+  mean_framerate: number | null;
+  mean_inter_camera_sync_ms: number | null;
   framerate_stats: StatsSummary;
   frame_duration_stats: StatsSummary;
   inter_camera_grab_range_ms_stats: StatsSummary;
 }
 /**
+ * A statistic with no data is NaN in the router model, which JSON gives as null (preview-4b.md 5.10).
+ *
  * This interface was referenced by `ServerContract`'s JSON-Schema
  * via the `definition` "StatsSummary".
  */
 export interface StatsSummary {
-  median: number;
-  mean: number;
-  std: number;
-  min: number;
-  max: number;
+  median: number | null;
+  mean: number | null;
+  std: number | null;
+  min: number | null;
+  max: number | null;
 }

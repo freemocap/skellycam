@@ -230,3 +230,38 @@ test('the dialog of a finished recording: no column is cut, also with the widest
         });
     }
 });
+
+test('T-PRV-78 a stop response with null statistics: the dialog with the values blank; a failed stop stays an error', async () => {
+    test.setTimeout(60_000);
+    const blank = {median: null, mean: null, std: null, min: null, max: null};
+    const noTiming = {   // the body of the router for a take whose sidecars could not be read (preview-4b.md 5.10)
+        recording_name: 'take', recording_path: 'recordings/take', number_of_cameras: 2, number_of_frames: 12,
+        total_duration_sec: null, mean_framerate: null, mean_inter_camera_sync_ms: null,
+        framerate_stats: blank, frame_duration_stats: blank, inter_camera_grab_range_ms_stats: blank,
+    };
+    for (const status of [200, 500]) {
+        await withPage(async page => {
+            const error = await page.evaluate(async ({status, body}) => {
+                const real = window.fetch;
+                window.fetch = (input, init) => !String(input).endsWith('/camera/group/all/record/stop') ? real(input, init)
+                    : Promise.resolve(new Response(JSON.stringify(body), {status, statusText: status === 200 ? 'OK' : 'Internal Server Error',
+                        headers: {'Content-Type': 'application/json'}}));
+                await window['camera-list'].start({cameras: 2, can60: true});
+                return window['camera-list'].stopRequest();
+            }, {status, body: status === 200 ? [noTiming] : {detail: 'the stop failed'}});
+            const dialog = page.getByRole('dialog', {name: 'Recording Complete!'});
+            if (status === 500) {
+                expect(error, 'a real stop error').toContain('Failed to stop recording');
+                await expect(dialog, 'no dialog after a failed stop').toHaveCount(0);
+                return;
+            }
+            expect(error, 'the stop worked').toBeNull();
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByText('recordings/take')).toBeVisible();
+            const cells = await dialog.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.querySelectorAll('td')].slice(1).map(td => td.textContent)));
+            expect(cells, 'each value of the table blank').toEqual([0, 1, 2].map(() => ['', '', '', '', '']));
+            await expect(dialog.locator('p', {hasText: 'frames'}), 'no duration and no rate in the summary line').toHaveText('2 cameras · 12 frames');
+            expect(await dialog.innerText(), 'no NaN and no null').not.toMatch(/NaN|null/);
+        });
+    }
+});

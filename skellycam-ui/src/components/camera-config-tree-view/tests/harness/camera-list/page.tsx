@@ -119,6 +119,12 @@ function Welcome() {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** The dialog RecordingCompleteDialog over the page; it shows the `completionData` of the store. */
+function showCompleteDialog(): void {
+    flushSync(() => ReactDOM.createRoot(document.body.appendChild(document.createElement('div'))).render(
+        <Provider store={store}><HashRouter><RecordingCompleteDialog/></HashRouter></Provider>));
+}
+
 const cameraList = {
     /** Seed the camera list and mount the page (once). With `cameras: 0` it only mounts the page. */
     async start(options: StartOptions): Promise<void> {
@@ -446,8 +452,13 @@ const cameraList = {
     /** The dialog RecordingCompleteDialog over the page, with the stop answer `data`. */
     recordingComplete(data: RecordingCompletionData): void {
         store.dispatch(stopRecording.fulfilled(data, 'camera-list-stop', undefined));
-        flushSync(() => ReactDOM.createRoot(document.body.appendChild(document.createElement('div'))).render(
-            <Provider store={store}><HashRouter><RecordingCompleteDialog/></HashRouter></Provider>));
+        showCompleteDialog();
+    },
+    /** T-PRV-78: the real stop request (the test fakes its route), then the dialog. The error text of a refusal, else null. */
+    async stopRequest(): Promise<string | null> {
+        const result = await store.dispatch(stopRecording());
+        showCompleteDialog();
+        return stopRecording.rejected.match(result) ? result.error.message ?? '' : null;
     },
 };
 

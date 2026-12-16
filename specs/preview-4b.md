@@ -448,8 +448,8 @@ The update of rule 3 of 5.3:
   the tile start with a capital letter (player 8.3). `previewStateTexts(paused, words)` of `server-messages.ts` gives
   the texts that `CameraView` gives its tile: the empty text for `ready` (no box), and "Starting", "Waiting" and
   "Checking" (`tileStarting`, `tileWaiting`, `tileChecking`). Starting, Waiting, Checking and Recording keep their
-  label (Q1239). `adjusting` shows "Setting exposure…" (`settingExposure`), also while the UI pause is on, because the
-  search runs on in the server ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). While the UI pause is on (5.3 rule 7), `ready`,
+  label (Q1239). `adjusting` gets the empty text, also while the UI pause is on: the search box of 5.6 is its one text
+  (CR20 of the user, 2026-12-16, [ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)). While the UI pause is on (5.3 rule 7), `ready`,
   `starting`, `waiting` and `checking` show "Paused" (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when
   the pause changes, so the tile draws the text at once, also while `tick` does nothing. The other texts are the
   defaults of the tile: "Failed", "Too slow", "Recording" and "Dead". The player adds `adjusting` to `CameraStateName`
@@ -482,7 +482,7 @@ What a tile shows:
 | Before the first frame | Black, with the state (for example `starting`) and the label with no frame part [Q1]. |
 | A frame | The image, turned by its rotation, with the label, the rate text and the state [player 8.4]. |
 | A flagged frame | The last image stays. The mark "flagged frame" shows. The frame part is the group frame of the flagged frame. The next good frame removes the mark [P4, 4a 10 item 4]. |
-| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)). The state text "Setting exposure…" shows at the top left (5.4) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). |
+| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)), also while the UI pause is on. No state text shows (5.4) (CR20 of the user, 2026-12-16, [ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)). |
 | `failed` before any frame | Black, with `failed`, the label with no frame part [Q1] and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). |
 | `dead`, or `failed` after frames | The last image stays, with `dead` or `failed` and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). The rate text goes away when `delivered_framerate` becomes `null`. |
 | A ring recreated (a mode change, "apply again", "Update Cameras" [demo]) | The frames of the new ring show. Their ring frame numbers start again at 0 [4a 4.4]. The frame part continues with the group frame of the new ring ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)). |
@@ -789,6 +789,15 @@ The UI reads the JSON of the server with the types of one generated file
   each field.
 - `packages/player/` imports nothing outside `packages/player/`, so it keeps its own `CameraStateName` and its timing `Summary`.
   The zod schema of the stop response stays. T-PRV-76 checks that each of them equals its generated type.
+- A statistic of the stop response with no data is NaN in the server, and JSON gives it as null (`recorder.md` 8.1
+  step 5.5, 8.2): `total_duration_sec`, `mean_framerate`, `mean_inter_camera_sync_ms`, and the five values of
+  `framerate_stats`, `frame_duration_stats` and `inter_camera_grab_range_ms_stats`. The other four fields are never
+  null. The router model `StopRecordingResponse` keeps `float`, so `/openapi.json` does not change. The contract
+  has its own closed `StopRecordingResponse` and `StatsSummary` with `float | None` for these fields, and the zod
+  schema accepts null for them only. A missing field or a wrong type is still refused. The dialog "Recording
+  Complete!" shows a null value blank: an empty cell of the table, and no value and no unit in the summary line. It
+  never shows "NaN", "null" or 0 for it (CR21 of the user, 2026-12-16,
+  [ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)).
 - `skellycam/tests/preview/write_server_messages_fixture.py` records the exact text of each message in
   `skellycam/tests/preview/server-messages.json`: the HTTP bodies through the real router (with error bodies, non-ASCII
   text, a NaN, an int in a float field, an extra key and keys out of order), `app_state` from real `CameraStatus`
@@ -1129,7 +1138,9 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
 - Pass: `STATES` is `starting`, `waiting`, `failed`, `checking`, `too_slow`, `ready`, `recording`, `dead`,
   `adjusting`, in this order; `CameraStatus.set_state` and `state` give back each state and `None`; each named set
   of states holds only items of `STATES`; each case of the fixture
-  without `odd` in its name validates with its `TypeAdapter`; the export equals the tracked schema; each warning kind
+  without `odd` in its name validates with its `TypeAdapter`; the stop response of a take whose sidecars could not be
+  read, as JSON from the router model, has null for each statistic of 5.10 and for no other field, and validates
+  with `list[StopRecordingResponse]` of the contract; the export equals the tracked schema; each warning kind
   that the source writes is in `WarningKind`.
 
 #### UI unit tests
@@ -1339,10 +1350,10 @@ order [Q5, Q7].
 - File: `skellycam-ui/src/services/server/preview/tests/unit/server-messages.test.ts`.
 - Steps: `previewStateTexts` with the pause off and on; a real `Tile` on the fake canvas with those texts, updated
   with `ready`, `too_slow`, `recording` and `adjusting`, then given the texts of the pause with `setOptions`.
-- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: 'Setting
-  exposure…'}`, and "Paused" for the first four with the pause on; a `ready` tile draws no text; with the pause, it
-  draws "Paused" at once; `too_slow` keeps "Too slow", `recording` keeps "Recording" and `adjusting` keeps "Setting
-  exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
+- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: ''}`, and
+  "Paused" for the first four with the pause on; `adjusting` stays empty with the pause on; a `ready` tile draws no
+  text; with the pause, it draws "Paused" at once; `too_slow` keeps "Too slow" and `recording` keeps "Recording"; an
+  `adjusting` tile draws no text, also with the pause ([ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)).
 
 **T-PRV-71** (unit). The label shows the group frame (5.4) ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
 
@@ -1372,6 +1383,26 @@ order [Q5, Q7].
 - Pass: the text equals the tracked `server-contract.ts` (LF); `CameraStateName` of `packages/player/` equals the generated
   `CameraStateName`; `Summary` of `player/tile/timings.ts` equals the generated `TimingSummary`; the type of the zod
   `StopRecordingResponseSchema` equals the generated `StopRecordingResponse`.
+
+**T-PRV-77** (unit). The UI takes a stop response with null statistics (5.10)
+[ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md).
+
+- File: `skellycam-ui/src/store/slices/recording/tests/unit/stop-answer.test.ts` (in `npm run test:cameras`).
+- Steps: parse with `StopRecordingResponseSchema` a stop response with null for each statistic of 5.10, the same
+  with a field left out, with a text in a statistic, and with null in `number_of_frames`; run `recordingAfterAppState` with the parse of the slice
+  on an `ended_with_error` state whose summary has the null statistics.
+- Pass: the first parse keeps each null; the other three are refused; `completionData` of the ended take is the
+  parsed value.
+
+**T-PRV-78** (component). The dialog of a stop response with null statistics (5.10)
+[ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md).
+
+- File: `skellycam-ui/src/components/ui-components/tests/browser/dialogs.spec.ts`, with the page `camera-list`.
+- Steps: a fake stop route answers with a stop response that has null for each statistic of 5.10; the harness
+  sends `stopRecording` and shows the dialog; then the same with HTTP 500.
+- Pass: the request is fulfilled and the dialog "Recording Complete!" shows the path; each cell of the timing
+  table after its label is empty; the summary line is "2 cameras · 12 frames"; no text of the dialog holds "NaN"
+  or "null". With HTTP 500 the request is rejected with "Failed to stop recording" and no dialog shows.
 
 #### UI component tests
 
@@ -1489,9 +1520,10 @@ with the page `preview`, fake rings and cameras A and B that stream. `ui_server.
 
 **T-PRV-59** (component). The search box over the full image.
 
-- Steps: set A to `adjusting`; observe A for 1 s; set A to `checking`.
-- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`, and the state text
-  "Setting exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); the tile of B has
+- Steps: set A to `adjusting`; observe A for 1 s; press the pause, then press it again; set A to `checking`.
+- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`, and its state text
+  is empty; while the pause is on, the box stays and `elementFromPoint` at its middle gives the box (over the pause
+  icon), and the state text stays empty ([ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)); the tile of B has
   none; the box is smaller than a quarter of the tile; at three points of the image outside the box,
   `elementFromPoint` gives the canvas (no layer covers or dims the image); the observer reads the camera of A
   during the search; the box goes at `checking`.
@@ -1602,8 +1634,8 @@ the rotation of the tile, and T-PRV-36 tests that the rotation reaches the tile.
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
 | T-PRV-25 to T-PRV-31, T-PRV-74, T-PRV-75 | runs | runs | runs |
-| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76 | runs | runs | runs |
-| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73 | runs | runs, under `xvfb-run` | runs |
+| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76, T-PRV-77 | runs | runs | runs |
+| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73, T-PRV-78 | runs | runs, under `xvfb-run` | runs |
 | T-PRV-49 | runs | not run: no one has verified that a hidden window under `xvfb-run` stops `requestAnimationFrame` [NV] [Q885] | not run: the same for the macOS runner [NV] |
 | T-PRV-51, T-PRV-52 | runs (test machine, by hand) | owed | owed |
 
@@ -1658,10 +1690,10 @@ The test writer checks each name and path on `dom/integration` first [S].
 
 - Python: T-PRV-25 (tool), T-PRV-26 to T-PRV-28 (ws), T-PRV-29 (capture-fake), T-PRV-30 (search),
   T-PRV-31 (doc), T-PRV-74 (tool), T-PRV-75 (unit): 9.
-- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72 and
-  T-PRV-76 (unit): 21. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67 and
-  T-PRV-73 (component): 14.
-- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 46. T-PRV-45 and T-PRV-46 are cut.
+- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72,
+  T-PRV-76 and T-PRV-77 (unit): 22. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64,
+  T-PRV-67, T-PRV-73 and T-PRV-78 (component): 15.
+- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 48. T-PRV-45 and T-PRV-46 are cut.
 - Changed tests of the player: T-PLAY-35, T-PLAY-37, T-PLAY-44 (7.6). Changed test of the demo
   commits: `camera-labels.test.ts` (7.6).
 - The npm script `test:player:unit` adds the globs
