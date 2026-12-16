@@ -19,7 +19,9 @@ after a bounded call that does not return.
 
 Clocks:
 
-- `RealClock`: `time.perf_counter_ns`. A delivery thread puts each frame at its arrival time.
+- `RealClock`: `time.perf_counter_ns`. A delivery thread puts each frame at its arrival time. `read_frame` also
+  puts each frame that is due, before its take and when its take gives None, so a late thread is not a slow camera
+  (Q1657). A test that needs a slow camera sets it in its script.
 - `VirtualClock`: virtual time for camera loops that run as threads of one process. A read moves
   the time. The fake puts the frames that are due when the time moves.
 """
@@ -611,7 +613,16 @@ class FakeSource:
             self._hold_next_read = False
             self._hold()
         if not self.clock.virtual:
-            return self._take(timeout_s)
+            # Q1657: a delivery thread that wakes late (a slow OS timer, the macOS runner) must not look like a slow
+            # camera, so the reader also delivers the frames that are due, at their scheduled arrival times.
+            if self._stop.is_set():
+                return self._take(timeout_s)  # closed: no new frame
+            self._deliver_until(self.clock.now_ns())
+            frame = self._take(timeout_s)
+            if frame is None and not self._stop.is_set():
+                self._deliver_until(self.clock.now_ns())
+                frame = self._take(0.0)
+            return frame
         self._deliver_until(self.clock.now_ns())
         frame = self._take(0.0)
         if frame is not None:
