@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .app import current
-from .quick_check import StartRefused
 from .state import CertificationRun
 
 quick_check_router = APIRouter(prefix="/certify", tags=["Certification"])
@@ -28,10 +27,7 @@ def _admission(kind_of):
         if checks is None:
             yield
             return
-        try:
-            claim = checks.claim(kind)
-        except StartRefused as error:
-            raise HTTPException(status_code=error.status, detail=error.detail) from None
+        claim = checks.claim(kind)
         try:
             yield
         finally:
@@ -207,13 +203,10 @@ def start_start_check(request: Request, body: StartCheckRequest | None = None) -
     app = current()
     _refuse_hung_cameras("quick check")
     _refuse_wedged_cameras("quick check")
-    try:
-        run = app.manager().start(pair=None, seconds_estimate=seconds, holds=app.holds,
-                                  blender_exe_path=body.blender_exe_path, cameras=body.cameras,
-                                  only_cameras=body.only_cameras,
-                                  ui_remote=None if client is None else client not in ("127.0.0.1", "::1", "localhost"))
-    except StartRefused as error:
-        raise HTTPException(status_code=error.status, detail=error.detail) from None
+    run = app.manager().start(pair=None, seconds_estimate=seconds, holds=app.holds,
+                              blender_exe_path=body.blender_exe_path, cameras=body.cameras,
+                              only_cameras=body.only_cameras,
+                              ui_remote=None if client is None else client not in ("127.0.0.1", "::1", "localhost"))
     return QuickCheckRunState.of(run)
 
 
@@ -253,10 +246,7 @@ def start_full_benchmark(body: FullBenchmarkRequest) -> QuickCheckRunState:
                                                    f"({', '.join(unlisted)}); check the downloads and start again."})
     _refuse_hung_cameras("full benchmark")
     _refuse_wedged_cameras("full benchmark")
-    try:
-        run = app.manager().start(pair=None, seconds_estimate=sum(plan["seconds_estimate"] for plan in plans),
-                                  holds=app.holds, level="full", remove_data=body.remove_data,
-                                  blender_exe_path=body.blender_exe_path)
-    except StartRefused as error:
-        raise HTTPException(status_code=error.status, detail=error.detail) from None
+    run = app.manager().start(pair=None, seconds_estimate=sum(plan["seconds_estimate"] for plan in plans),
+                              holds=app.holds, level="full", remove_data=body.remove_data,
+                              blender_exe_path=body.blender_exe_path)
     return QuickCheckRunState.of(run)

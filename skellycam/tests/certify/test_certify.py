@@ -359,10 +359,13 @@ def test_t_cert_41_the_platform_of_this_system_and_the_report(monkeypatch):
     if sys.platform == "win32":
         assert key in ("windows-10-x86_64", "windows-11-x86_64", "windows-10-arm64", "windows-11-arm64"), key
     assert product(RUN)._host()["os"]["key"] == key
+    assert product("skellycam").platform_key() == key  # 20.6 item 5: the call of freemocap
     monkeypatch.setattr(platform, "machine", lambda: "x64")  # C 3.10: `x64` is `x86_64` in `os.arch` and `os.key`
     host = product(RUN)._host()["os"]
     assert host["arch"] == "x86_64" and (host["key"] is None or host["key"].endswith("-x86_64")), host
-    assert product("skellycam").platform_key() == key  # 20.6 item 5: the call of freemocap
+    # the faked machine type changes only the arch part of the key (on an arm64 system); the id and version stay
+    assert key is None or host["key"] == key.rsplit("-", 1)[0] + "-x86_64", host
+    assert product("skellycam").platform_key() == host["key"]
 
 
 def test_t_cert_41_the_plan_after_an_update_and_on_a_new_platform(monkeypatch, tmp_path):
@@ -471,13 +474,14 @@ def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
 
 
 @pytest.mark.alone  # Q1625: the real progress gap of 9.6 (each gap >= 0.095 s of time.monotonic) over a whole quick run
-def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap):
+def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap, caplog):
     """T-CERT-03, T-CERT-07, T-CERT-17, T-CERT-26: three good fakes, two of one model. The report obeys the
     rules of the contract (schema `skellycertify.report/1.13.0-alpha.1`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
     detection order, with `<model>:units`; no row would be in the table of the checks that did not pass, except
     the checks that are not built; the work folder is gone; no cleanup row and no notice; one record row for each
     model; the progress names each check before its result; at most 10 messages each second."""
     monkeypatch.setattr(product(RUN), "PROGRESS_GAP_S", no_progress_gap)  # the real gap of 9.6 (conftest sets 0)
+    caplog.set_level("INFO", logger="skellycam.core.take_recorder")  # a writer that a slow disk holds shows here
     messages = []
     with capture_app(monkeypatch, [good(), good(), good()]) as app:
         devices = same_model(app.factory.device_infos(), 0, 1)
@@ -488,9 +492,11 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
     checks = by_name(report)
     a0, a1, b0 = labels(devices)
     assert a0.endswith(".0") and a1.endswith(".1") and b0.endswith(".0")
+    # a camera that left the run has one `not-reached` row in place of its checks: show each row that did not pass
+    not_passed = [c for c in report["checks"] if c["result"] not in ("pass", "record-only")]
     for label in (a0, a1, b0):
         for name in group_checks(label, "quick"):
-            assert checks[name]["result"] == "pass", checks[name]
+            assert name in checks and checks[name]["result"] == "pass", (name, not_passed)
     for name in ("group:take:finished", "group:take:csv-rows", "group:take:no-missing", "group:take:frame-count",
                  "group:take:rate"):
         assert checks[name]["result"] == "pass", checks[name]
@@ -1047,10 +1053,11 @@ def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
 
 
 @pytest.mark.certify_slow
-def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
-    """T-CERT-16 in part, 9.3: a cancel when the take starts kills the session child with its camera processes;
-    the checks that did not end are `not-run` `cancelled`; phase G opens the touched camera again in a recheck
-    child; no process of the run is left."""
+def test_session_child_a_cancel_closes_the_session_group(tmp_path):
+    """T-CERT-16 in part, 9.3 [U CR29]: a cancel in the progress call of the `begin` of the take: the take does not
+    start, and the session closes its group itself (the close restores the camera), with no kill; the checks that did
+    not end are `not-run` `cancelled`; the end is clean, so phase G opens no camera and gives no cleanup row; no
+    process of the run is left."""
     cancel = threading.Event()
     factory = FakeSourceFactory([good()], warm_up_frames=20)
 
@@ -1067,7 +1074,8 @@ def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
     assert checks[f"{label}:opens"]["result"] == "pass"
     assert checks["group:take:finished"]["reason"] == "cancelled"
     assert "cancelled" in report["evidence"]["reasons"]
-    assert factory.logs[factory.camera_ids[0]].opens.value == 2
+    assert factory.logs[factory.camera_ids[0]].opens.value == 1
+    assert factory.logs[factory.camera_ids[0]].closes.value == 1 and report["cleanup"] == []
     time.sleep(0.5)
     left = {p.pid for p in psutil.Process().children(recursive=True)} - before
     assert not left, left

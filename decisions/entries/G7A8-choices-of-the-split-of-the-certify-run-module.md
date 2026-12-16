@@ -1,7 +1,6 @@
 # G7A8 — Choices of the split of the certify run module
 
-**Status:** proposed, 2026-12-15 (agent of the lane `dom/review-certify-split`; finding 2 of the code review of
-`dom/native-jpeg`, without the layering and the guard protocol; the supervisor accepted the design review).
+**Status:** absorbed into [`specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4`](../../specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4), [`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent of the lane `dom/review-certify-split`; finding 2 of the code review of `dom/native-jpeg`, without the layering and the guard protocol; the supervisor accepted the design review)).
 
 ## Decision
 

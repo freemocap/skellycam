@@ -1,7 +1,6 @@
 # 8ZPD — Choices of the camera-loop review lane: the full source contract, `TakeSink`, the control helpers and `LoopTimings`
 
-**Status:** proposed, 2026-12-15 (agent; finding 1 of the code review, which the user approved under CR4; item 4 is
-the decision CR15 of the user).
+**Status:** absorbed into [`specs/windows-capture.md#0-how-to-read-this-spec`](../../specs/windows-capture.md#0-how-to-read-this-spec), [`specs/windows-capture.md#3-module-layout-and-dependencies`](../../specs/windows-capture.md#3-module-layout-and-dependencies), [`specs/windows-capture.md#41-calls`](../../specs/windows-capture.md#41-calls), [`specs/windows-capture.md#106-a-source-that-does-not-count-delivered-frames-the-opencv-source`](../../specs/windows-capture.md#106-a-source-that-does-not-count-delivered-frames-the-opencv-source), [`specs/windows-capture.md#1151-the-controls`](../../specs/windows-capture.md#1151-the-controls), [`specs/recorder.md#67-the-capture-info-json`](../../specs/recorder.md#67-the-capture-info-json), [`specs/capture-timings.md#51-threads-buffers-and-the-clock-u-q587-7`](../../specs/capture-timings.md#51-threads-buffers-and-the-clock-u-q587-7), [`specs/unix-capture.md#414-features-of-the-product-after-draft-2-j83m-13-fs8v-13`](../../specs/unix-capture.md#414-features-of-the-product-after-draft-2-j83m-13-fs8v-13), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent; finding 1 of the code review, which the user approved under CR4; item 4 is the decision CR15 of the user)).
 
 ## Decision
 

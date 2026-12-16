@@ -35,8 +35,8 @@ def _recheck_child(source_factory, camera_id, index, base, before, sender) -> No
         sender.send("replug")
 
 
-def _opencv_child(factory, camera_id, index, base, kind, backend, sender) -> None:
-    """The probe child of one camera of the OpenCV block (10.8)."""
+def _opencv_child(factory, camera_id, index, base, kind, backend, sender, halt) -> None:
+    """The probe child of one camera of the OpenCV block (10.8). `halt`: the read end of the halt pipe (9.3)."""
     _ignore_ctrl_c()
     from skellycam.core.certify import opencv_block
-    opencv_block.opencv_in_child(factory, camera_id, index, base, kind, backend, sender)
+    opencv_block.opencv_in_child(factory, camera_id, index, base, kind, backend, sender, halt)

@@ -233,9 +233,9 @@ proven calls of the prototype [D7]. The layout [agent 1]:
 |---|---|
 | `skellycam/core/camera/capture/source.py` | `CaptureSource` protocol, `CapturedFrame`, `OpenedMode`, `ControlState`, `CaptureFailure` (section 4). No `comtypes` import. |
 | `skellycam/core/camera/capture/camera_loop.py` | The shared loop. It replaces `opencv/opencv_camera_loop.py`. Note, 2026-11-20: the old loop, its worker method and its own helpers are deleted ([ADR-037V](../decisions/entries/037V-completion-of-w8-the-phase-2-loop-and-its-tests.md)). |
-| `skellycam/core/camera/capture/take_sink.py` | `TakeSink`: the camera writer of a take for the loop (recorder.md section 10): the start, each frame and placeholder, the end with the last frame of the take, and `start_take_writer` ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed). |
-| `skellycam/core/camera/capture/controls.py` | The pure rules of focus and gain (11.5): `grid_value`, `far`, `clamped`, the log texts and `kept_focus_gain` ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed). |
-| `skellycam/core/camera/capture/loop_timings.py` | `LoopTimings`: the timing sets of the other writer instances of a camera process, the window reader and the window state ([`capture-timings.md`](capture-timings.md) 5.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed). |
+| `skellycam/core/camera/capture/take_sink.py` | `TakeSink`: the camera writer of a take for the loop (recorder.md section 10): the start, each frame and placeholder, the end with the last frame of the take, and `start_take_writer` ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)). |
+| `skellycam/core/camera/capture/controls.py` | The pure rules of focus and gain (11.5): `grid_value`, `far`, `clamped`, the log texts and `kept_focus_gain` ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)). |
+| `skellycam/core/camera/capture/loop_timings.py` | `LoopTimings`: the timing sets of the other writer instances of a camera process, the window reader and the window state ([`capture-timings.md`](capture-timings.md) 5.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)). |
 | `skellycam/core/camera/capture/exposure_search.py` | The exposure search of [`camera-requests.md`](camera-requests.md) 1.3: the values, the choice, the flag `add_light`. Pure functions, with the frame feed of the loop. |
 | `skellycam/core/camera/capture/bounded.py` | The generic bounded call of 6.6, with no COM and with a limit argument ([`unix-capture.md`](unix-capture.md) 4.1). |
 | `skellycam/core/camera/capture/failure_codes.py` | The failure codes and their default by stage ([`unix-capture.md`](unix-capture.md) 4.1, 4.6.3). Pure. |
@@ -273,7 +273,7 @@ The source also has `replaced_count` (an int): the frames that a newer frame rep
 [D26, D27]. The loop reads it at the first frame that the camera takes in the gate, and it reports
 the difference from then on (5.2) [agent 49].
 
-Each source states each member that the loop reads ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed): `name` (the status `source` and
+Each source states each member that the loop reads ([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)): `name` (the status `source` and
 `device.backend` of a take, [`recorder.md`](recorder.md)), `searches` ([`camera-requests.md`](camera-requests.md) 1.7),
 `takes_focus_gain` (11.5.1), `counts_delivered_frames` (10.6), `timing_steps` (`()` for none,
 [`capture-timings.md`](capture-timings.md) 5.4), `retrieve_ns` (`None` until a frame gives it, 5.4),
@@ -1494,7 +1494,7 @@ Q1044, Q1046).
   source both read their own rate ([ADR-XJB0](../decisions/entries/XJB0-choices-of-the-slow-flag-lane.md)).
 - A source tells the loop which kind it is by the class attribute `counts_delivered_frames`:
   `MediaFoundationSource` and the fake push source have `True`; `OpenCVSource` has `False`. Each source states it:
-  a source with no such attribute fails its open (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed).
+  a source with no such attribute fails its open (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)).
 - On a source with `counts_delivered_frames` false, the loop gives no rate verdict after the start-up:
   - The check of 10.2 measures its window as before. It logs the line `Camera <id>: the rate check measures
     <rate> fps at <mode rate> fps; no rate verdict on this source`, sets `measured_fps` in the status, and the
@@ -1711,9 +1711,9 @@ gain of the exposure search is in [`camera-requests.md`](camera-requests.md) 1.3
   supported) of `GetRange`, read at the first read of the open (`_read_range`). The KS route gives no range.
 - The source gives the range of each control through the call `control_ranges()`: a dict from the
   control name to `(min, max, step, default, auto_supported)`, or no key when the range is not known [8KWZ 1]. Each
-  source has the call, as `exposure_range()`; the OpenCV source gives `{}` (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed).
+  source has the call, as `exposure_range()`; the OpenCV source gives `{}` (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)).
 - A source says with the attribute `takes_focus_gain` that it takes the focus and gain writes of this section. Each
-  source states it, as `searches` (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed). With `takes_focus_gain` false, the loop makes no focus write and
+  source states it, as `searches` (4.1, [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md)). With `takes_focus_gain` false, the loop makes no focus write and
   no gain write at the open, the search makes no gain step (as a camera with no gain control,
   [`camera-requests.md`](camera-requests.md) 1.3d), the restore names neither, and the status gives focus and gain
   with `settable: false`. A focus or gain value of a request for that camera is ignored, with one log line and no
@@ -2329,8 +2329,9 @@ and each set forces auto exposure.
 - The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
   `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
   and its pace step does not run. A pull request into `main` or `development` runs the full selection as above. The
-  last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails when that job failed or was
-  cancelled. A branch rule requires this one check, not the names of the matrix jobs.
+  last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails unless that job has the result
+  `success`. It also fails when the conclusion of a leg of the run attempt from the API is not `success` or
+  `skipped`, and it logs each result [ADR-CCQ2](../decisions/entries/CCQ2-the-ci-gates-list-the-good-results.md). A branch rule requires this one check, not the names of the matrix jobs.
 - The workflow `.github/workflows/frontend-typecheck.yml` runs the typecheck of the UI and of its test code. It
   runs on each pull request to `main`, `development` or `dom/native-jpeg` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md), on each push to `dom/native-jpeg` that
   changes `skellycam-ui/` or its own file, and by hand ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
@@ -2350,7 +2351,11 @@ and each set forces auto exposure.
   source scripts: the native mode list; arrival times (also the generic-camera pattern on a 16 ms
   grid); control values (also a value that resets when the stream starts, as on the C930e); and faults
   (in use at open, a hang at a given call, device removed at frame k, a stall at frame k, a dropped
-  frame with discontinuity, a missing control).
+  frame with discontinuity, a missing control). On the real clock, `read_frame` of the fake first puts
+  each frame that is due, with its scheduled arrival time, and does this again when its take gives no
+  frame. Thus a delivery thread that wakes late (a slow timer of the OS) does not look like a slow
+  camera. A test that needs a slow camera sets it in its script (Q1657)
+  [ADR-KK62](../decisions/entries/KK62-choices-of-the-macos-fake-delivery-lane.md).
 - **hardware**: needs the cameras. It has the marker `camera_hardware` and runs only when the user says
   so, with `SKELLYCAM_HARDWARE=1` [D3] [agent 2]. One camera process opens each camera. On a Kiyo Pro
   fault, the test records the diagnostics, marks the camera dead and does not use it again in that run

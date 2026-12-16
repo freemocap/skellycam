@@ -733,16 +733,28 @@ class Flag:
         return self.on
 
 
-def test_t_cert_288_a_cancel_in_a_window_with_no_refused_begin():
-    """In a window the stop stays `None`, a `done` row is kept, and the stop applies when the window is empty."""
+# alone, Q1584: the time-out case bounds the stop to 1 s of real time after "on"
+@pytest.mark.parametrize("cause", ["cancel", pytest.param("time-out", marks=pytest.mark.alone)])
+def test_t_cert_288_a_cause_in_a_window_with_no_refused_begin(monkeypatch, cause):
+    """In a window the stop stays `None` and a `done` row is kept. A time-out applies at `"on"`, when the window is
+    empty (5.4.1 item 4(a)), with `grace` (9.3.1 rule 10). A cancel stays held after `"on"` (9.3 [U CR29]): no stop
+    of the session, and the run stop is the cancel at the end."""
+    monkeypatch.setattr(SESSION_HOST, "FOCUS_STEP_S", 0.0)  # the time-out: the deadline passes in the window
     cancel = Flag()
-    session, out = drive([("begin", "c:auto-off:af"), ("until", lambda: cancel.on), ("wait", 0.5),
-                          done("c:auto-off:af"), ("wait", 0.5), ("fact", ("focus", ("c", "on"))), ("wait", 2.0),
-                          ("end", None)], cause=_SetAfter(cancel, 0.2))
-    assert out.stop == "cancelled" and session.stops[0] == "kill"
-    assert out.windows == set()
+    script = [("begin", "c:auto-off:af"), ("until", lambda: cancel.on), ("wait", 0.5), done("c:auto-off:af"),
+              ("wait", 0.5), ("fact", ("focus", ("c", "on"))), ("wait", 2.0), ("end", None)]
+    if cause == "cancel":
+        session, out = drive(script, cause=_SetAfter(cancel, 0.2))
+    else:
+        session, out = drive([("begin", "c:auto-off:af"), ("wait", 0.8)] + script[2:], limit=0.3)
     on_at = next(t for event, t in session.put_at if event == ("fact", ("focus", ("c", "on"))))
-    assert session.stop_at[0] > on_at  # the kill waits for "on"
+    assert out.windows == set() and not out.refused
+    assert out.current == "c:auto-off:af" and "c:auto-off:af" not in out.pending  # the done row was kept
+    if cause == "cancel":
+        assert out.stop == "cancelled" and session.stops == []
+    else:
+        assert out.stop == "timed-out" and session.stops == ["grace"]
+        assert on_at < session.stop_at[0] < on_at + 1.0  # the stop waits for "on", and comes at it
 
 
 class _SetAfter:
@@ -781,7 +793,7 @@ def test_t_cert_288_the_limit_applies_the_held_stop(monkeypatch):
     monkeypatch.setattr(SESSION_HOST, "FOCUS_RESTORE_LIMIT_S", 0.5)
     cancel = Flag()
     session, out = drive([("begin", "c:auto-off:af"), ("wait", 3.0), ("end", None)], cause=_SetAfter(cancel, 0.1))
-    assert out.stop == "cancelled" and session.stops and session.stops[0] == "kill"
+    assert out.stop == "cancelled" and session.stops and session.stops[0] == "grace"  # 9.3.1 rule 10: the fallback
     assert out.windows == {"c"}
 
 
@@ -801,6 +813,84 @@ def test_t_cert_288_running():
     assert CHECK_ROWS._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units,
                                ["c", "d", "e"]) == {"c", "e"}
     assert CHECK_ROWS._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-406: a cancel or an abandon outside a window waits for the next check (9.3 [U CR29], ADR-BE76)
+# ---------------------------------------------------------------------------
+
+def _outside(cause, flag, delay=None, progress=None, script=None, rows=("c:opens", "c:rate", "c:live-at-close")):
+    """`_drive` with a scripted session that sends `begin("c:opens")`, its row, then (after the cause) the next
+    `begin`, `closing` and a clean `end`. The cause is a cancel or an abandon: `flag`, which turns on `delay` seconds
+    after the first read when `delay` is given."""
+    session = Scripted(script or [("begin", "c:opens"), done("c:opens"), ("until", lambda: flag.on), ("wait", 0.5),
+                                  ("begin", "c:rate"), ("wait", 0.3), ("fact", ("closing", None)), ("wait", 0.3),
+                                  ("end", None)])
+    session.alive()
+    trigger = flag if delay is None else _SetAfter(flag, delay)
+    stops = RUN._Stops(trigger, None) if cause == "cancel" else RUN._Stops(None, trigger)
+    out = SESSION_HOST._drive(session, {n: None for n in rows}, RUN._Progress(progress, "full"), stops,
+                              time.monotonic() + 60, "timed-out")
+    return session, out
+
+
+@pytest.mark.parametrize("cause", ["cancel", "abandon"])
+def test_t_cert_406_a_stop_outside_a_window_waits_for_the_next_begin(cause):
+    """(a) The cause comes between two checks: no stop of the session, the next `begin` gets `False` and is not in
+    `pending`, `refused` stays false (5.4.1 item 5: only a refusal in a window counts), and the run stop is the cause
+    at the clean end."""
+    flag, steps = Flag(), []
+    session, out = _outside(cause, flag, delay=0.2,
+                            progress=lambda message: steps.append((message.get("step") or {}).get("name")))
+    assert session.acked == [True, False] and session.stops == []
+    assert "c:rate" not in steps  # a held stop: the refused check is not named (no progress message)
+    assert out.refused is False and out.pending == [] and out.current == "c:opens"
+    assert out.stop == ("cancelled" if cause == "cancel" else "abandoned") and out.clean
+
+
+def test_t_cert_406_a_cancel_in_the_progress_call_of_a_begin():
+    """(b) The cancel comes in the progress call of the next `begin`: that `begin` gets `False`, `current` stays, no
+    stop of the session, and `refused` stays false."""
+    flag = Flag()
+
+    def progress(message):
+        if (message.get("step") or {}).get("name") == "c:rate":
+            flag.on = True
+    session, out = _outside("cancel", flag, progress=progress,
+                            script=[("begin", "c:opens"), done("c:opens"), ("begin", "c:rate"), ("wait", 0.5),
+                                    ("fact", ("closing", None)), ("wait", 0.3), ("end", None)])
+    assert session.acked == [True, False] and session.stops == []
+    assert out.refused is False and out.current == "c:opens" and out.pending == []
+    assert out.stop == "cancelled" and out.clean
+
+
+@pytest.mark.alone  # Q1584: a stop within 0.5 s of real time
+@pytest.mark.parametrize("budget", [None, "over-budget"])
+def test_t_cert_406_a_passed_deadline_ends_the_hold(budget):
+    """(c) M4: a cancel when the deadline has passed is not held: the stop is the cancel (a cancel wins over the end
+    of the budget), at once, with `grace`; the next `begin` gets no `True`."""
+    flag = Flag()
+    flag.on = True
+    session = Scripted([("wait", 1.0), ("begin", "c:rate"), ("wait", 0.3), ("end", None)])
+    session.alive()
+    t0 = time.monotonic()
+    out = SESSION_HOST._drive(session, {"c:opens": None, "c:rate": None}, RUN._Progress(None, "quick"),
+                              RUN._Stops(flag, None), t0 - 1.0, budget or "timed-out")
+    assert out.stop == "cancelled" and session.stops == ["grace"] and session.stop_at[0] - t0 < 0.5
+    assert True not in session.acked
+
+
+@pytest.mark.alone  # Q1584: a stop 0.5 s to 1.5 s of real time after the begin
+def test_t_cert_406_the_limit_applies_a_hold_outside_a_window(monkeypatch):
+    """(d) The session sends no `begin` and no `closing` after the cause: the hold ends at `FOCUS_RESTORE_LIMIT_S`
+    from the cause with `grace` (9.3.1 rule 10), and `refused` stays false."""
+    monkeypatch.setattr(SESSION_HOST, "FOCUS_RESTORE_LIMIT_S", 0.5)
+    flag = Flag()
+    session, out = _outside("cancel", flag, delay=0.1,
+                            script=[("begin", "c:opens"), done("c:opens"), ("wait", 2.5), ("end", None)])
+    (_, opens_at), *_ = session.put_at
+    assert out.stop == "cancelled" and session.stops == ["grace"]
+    assert 0.5 <= session.stop_at[0] - opens_at < 1.5 and out.refused is False
 
 
 # ---------------------------------------------------------------------------

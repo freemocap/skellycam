@@ -1,6 +1,6 @@
 # D33H — Choices of the recorder review lane
 
-**Status:** proposed, 2026-12-15 (agent, lane "recorder" of the review fixes; finding 6 of the code quality review).
+**Status:** absorbed into [`specs/recorder.md#44-threads`](../../specs/recorder.md#44-threads), [`specs/recorder.md#64-the-placeholder-m1-m2`](../../specs/recorder.md#64-the-placeholder-m1-m2), [`specs/recorder.md#81-order-of-the-steps`](../../specs/recorder.md#81-order-of-the-steps), [`specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list`](../../specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent, lane "recorder" of the review fixes; finding 6 of the code quality review)).
 
 ## Decision
 

@@ -2,7 +2,7 @@
 
 **Status:** proposed, 2026-12-14 (agent, from the request of the user of 2026-12-14). Items 8 and 9 are answers of
 the user of 2026-12-14.
-**Depends on:** skellyspecs ABF7 (accepted on 2026-12-14), https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/certify-reports/decisions/entries/ABF7-format-1-13-0-camera-model-by-usb-id-and-product-text.md
+**Depends on:** skellyspecs ABF7 (accepted on 2026-12-14), https://github.com/domisjustanumber/skellyspecs/blob/f3a853a858fd2827e4d89c429db67f113a2ce3dd/certify-reports/decisions/entries/ABF7-format-1-13-0-camera-model-by-usb-id-and-product-text.md
 
 ## Decision
 
@@ -48,7 +48,7 @@ Items 1 to 7 and 10 are proposed choices of the agent.
   real cameras have a product text. A warning that covers too many cameras is the safe side. A `verified` state that
   covers too many cameras is not.
 - Item 9: 1.13.0-alpha.2 adds the failure facts in `facts`
-  ([skellyspecs ADR-P5TB](https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/certify-reports/decisions/entries/P5TB-format-1-13-0-failure-facts.md)).
+  ([skellyspecs ADR-P5TB](https://github.com/domisjustanumber/skellyspecs/blob/f3a853a858fd2827e4d89c429db67f113a2ce3dd/certify-reports/decisions/entries/P5TB-format-1-13-0-failure-facts.md)).
   skellycam writes them in `numbers`. The report of this build holds no other field that alpha.2 adds.
 - Item 10: the words of Q1552 are "every camera with that id", and the result is the safe side. A maintainer who
   wants to limit the `known-bad` row to one model gives it a `product`.

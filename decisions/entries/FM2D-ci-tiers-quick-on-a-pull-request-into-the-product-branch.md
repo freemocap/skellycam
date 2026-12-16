@@ -4,6 +4,7 @@
 choices of the agent that build it.
 [ADR-JV30](JV30-ci-shards-and-no-full-local-run-before-a-push.md) changes the row "Before a push", the
 pace step of item 2 (it has a condition, not a shell guard) and item 4.
+[ADR-CCQ2](CCQ2-the-ci-gates-list-the-good-results.md) changes the fail condition of the gates of item 6.
 
 ## Decision
 

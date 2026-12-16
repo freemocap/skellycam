@@ -93,6 +93,14 @@ jobs:
       - name: Run linter (ruff)
         run: uv run ruff check skellycam/
 
+      # Q1660 [ADR-KK62]: how late a timed wait of one frame period returns on this runner, in the job summary. The
+      # numbers serve three tests that wait in real time. One leg for each OS, about 33 s; the step never fails the job.
+      - name: Measure the timer lateness
+        if: matrix.shard == 'rest' || github.base_ref == 'dom/native-jpeg'  # the quick tier has the one leg `all`
+        continue-on-error: true
+        shell: bash
+        run: uv run python tools/timer_lateness.py | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Q922 [ADR-D2YZ, ADR-C47T]: T-REC-36 waited on the C: disk of the runner. The temp folder goes to the D:
       # drive when the runner has one; else it stays the default.
       - name: Put the temp folder on the D drive
@@ -156,7 +164,23 @@ jobs:
     needs: [backend-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - name: Fail when a test job failed or was cancelled
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      # Each gate run logs the results. The results of the legs come from the API, because GitHub does not document
+      # how the legs of a matrix job give one result: a leg that no runner took did not fail the old gate [ADR-CCQ2].
+      - name: Show each result, and fail when a leg did not succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$NEEDS"
+          legs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
+            --jq '.jobs[] | select(.name != "Tests gate") | "\(.conclusion) \(.name)"')
+          echo "$legs"
+          if grep -v -E '^(success|skipped) ' <<< "$legs"; then exit 1; fi
+
+      # List the good results, not the bad ones [ADR-CCQ2].
+      - name: Fail unless each test job succeeded
+        if: ${{ needs.backend-tests.result != 'success' }}
         run: exit 1
