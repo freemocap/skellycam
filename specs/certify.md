@@ -7074,6 +7074,9 @@ Each item is word for word. An item that names another source came from that sou
   certify holds its camera and returns within 6 s (the kill and `DRAIN_S`). A healthy camera that the child read at the kill
   stays held until a replug or a restart.
 
+- **The held write of the focus tests** ([ADR-H6PK](../decisions/entries/H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md)).
+  T-CERT-277 `[held-write]` and T-CERT-294 also pass with no held write, so they do not prove the hold. Only
+  T-CERT-290 shows the hold for the one-camera fake.
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
 - Fixed waits, not checked under load (n4 lane): `test_certify.py` near lines 909 and 935,

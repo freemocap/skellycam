@@ -67,7 +67,7 @@ time stamps.
   in the four shards. The union is the same set, with no test in two shards.
 - In 24 finished runs of `test.yml`, the log gives the name of the pace step for 8 Windows and 8 Linux steps. All 8
   Windows steps failed, with margin 3. All 8 Linux steps passed.
-- The time of a sharded run is not measured [NV]. The estimate is 10 to 13 min.
+- The first sharded run took 667 s in total, against 34 min before ([ADR-9NRJ](9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md)).
 
 ## Alternatives rejected
 

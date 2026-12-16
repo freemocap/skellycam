@@ -69,7 +69,8 @@ These entries wait for a decision of the user. Section is the section or area of
 | [G42F](entries/G42F-the-server-transcode-stays-for-freemocap.md) | `browser_stream.py` stays, because FreeMoCap's route uses it (Q1574); T-LEG-82 (B-frame start) and T-LEG-83 (MSE play in Electron) | `skellycam.core.recorders` | proposed |
 | [99EA](entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md) | A camera model is unchecked again only on a new platform (OS, main version, processor type; contract `host.os.key`); Q1566, Q1560 | `certify` | proposed |
 | [728X](entries/728X-choices-of-the-certify-ui-lane.md) | Certify UI lane: lock on an unseen platform [U Q1597], camera condition, refuse Run in the live view [U Q1598, Q1602], no own pop-up [U Q1599], `end_check` | `certify` | proposed |
-| [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10, `live_set_*`; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
+| [29WR](entries/29WR-the-20-frame-warm-up-in-the-certify-capture-and-server-tests.md) | Q1586: 20-frame warm-up in real-clock certify, capture, server tests; 90 for T-CERT-151, 12, 92, 293, N1, F10; `hang_s` 1.5 in T-CERT-272/274 | none | proposed |
+| [H6PK](entries/H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md) | Q1596: the fake counts a live change from the warm-up that is set (`rate_check.WARM_UP_FRAMES`), not from 90; 11 `live_set_delays` tests get 20 frames | none | proposed |
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | none | proposed |
 | [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, macOS `-n auto`; then phase-2 markers alone, also after a failure); empty ring phase 2 passes | `ci` | proposed |
 | [GN2W](entries/GN2W-choices-of-the-memory-of-failed-cameras.md) | The memory of failed cameras: the close copies at its end, cut entries, `blocks`, the clear after the carry, `wedged_camera_ids` (Q1601) | `skellycam.core.camera_group` | proposed |
@@ -77,6 +78,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [6M27](entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md) | The gate of an unchecked model, "Not now", `wedged_out` of certify, `hold_hung` and the Detect hold (Q1603, Q1604, Q1614 to Q1617) | `certify` | proposed |
 | [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 | [CM2T](entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) | Camera identity moves to `core/camera/identity.py`, the record writer to `camera_checks.py`; no product module outside certify imports it | `certify` | proposed |
+| [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

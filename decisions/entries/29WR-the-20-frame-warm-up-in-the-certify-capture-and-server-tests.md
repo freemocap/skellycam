@@ -31,20 +31,14 @@ The exclusions of HS5Q item 8 apply.
    - Certify, PROCESS workers in the test process: review 1, T-CERT-279, T-CERT-280 and the PROCESS cases of
      `test_certify_focus_faults.py` that item 2 does not name (`focus_run` and `full_run` give 20 only for
      `workers="process"`).
+   - Certify, each script with `live_set_delays`, since Q1596
+     ([ADR-H6PK](H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md)): T-CERT-275 a, f and a2,
+     T-CERT-276, T-CERT-277 `[held-write]`, T-CERT-290 and T-CERT-294.
 2. These tests keep 90 frames:
    - T-CERT-151: its good camera must wait in `waiting` for the camera that hangs 5 s at the open (HS5Q item 3).
    - T-CERT-12 and T-CERT-92: the 1 s hang at the open overlaps the warm-up of the good camera. With 20 frames the
      good camera ends its warm-up before the hang ends, so the order of events changes (HS5Q item 9). The docstring
      of T-CERT-12 states the order of today.
-   - Each script with `live_set_delays`: T-CERT-275 a, f and a2, T-CERT-276 (each stop cause of the held write,
-     and the close past its limit `[held-write]`), T-CERT-277 `[held-write]`, T-CERT-290 and T-CERT-294. The fake
-     counts a set as a live change only 90 frames after the read-back (`FakeSource.set_controls`,
-     `self.log.taken[-1] >= start + 90`). With 20 frames the write is not live change 2, so the fake does not hold
-     it: a first run with 20 frames failed 8 of these cases. The same rule applies to
-     `live_set_delay_s`, `live_set_faults`, `rate_after_change`, `hold_after_change`, `hold_first_change` and
-     `slow_period(at_next_set=True)`. HS5Q item 8 does not name them. `fakes()` and `focus_run()` refuse a warm-up
-     under 90 with such a field. The case `[step-6]` of the close past its limit gets 20 frames and no held write:
-     its rule (phase G re-checks the camera) needs no held write.
    - T-CERT-293: it runs the OpenCV block, and `opencv_rate` copies `WARM_UP_FRAMES` at import (HS5Q item 8).
    - T-CERT-256 (OpenCV case of `ctrl_c_child.py`) and `test_certify_opencv_rate.py`: the rate check of 10.8.
    - review2 N1: `exit_at="frame:110"`. With 20 frames the crash comes about 3 s after `ready`, not 20 frames after
@@ -80,3 +74,4 @@ that failed 8 `live_set_delays` cases, and the check of C2.
 
 - The THREAD tests on the virtual clock: their warm-up costs no real time.
 - A fake that counts live changes from `rate_check.WARM_UP_FRAMES`: it changes a shared helper (Q912 scope).
+  Q1596 later allowed it ([ADR-H6PK](H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md)).

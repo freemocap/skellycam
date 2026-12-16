@@ -6,6 +6,7 @@ but WITHOUT the heavy lifespan (bytecode compilation, logging setup, etc).
 """
 import asyncio
 import multiprocessing
+import os
 
 # unix-capture.md 4.12 [ADR-HQE5]: the test session sets "spawn" first, as the entry point of the app does.
 if multiprocessing.get_start_method(allow_none=True) != "spawn":
@@ -30,10 +31,19 @@ from skellycam.tests import skip_guard
 
 _GUARDED_SKIPS: list[str] = []
 
+# The time limit of a quick test (ADR-9NRJ). test.yml sets it, so that the quick set that runs before each push stays
+# short. A test that needs longer gets a slow marker.
+QUICK_LIMIT_SETTING = "SKELLYCAM_QUICK_LIMIT_S"
+NOT_QUICK = {"pace", "capture_timing", "capture_local", "ring_slow", "recorder_slow", "certify_slow", "sample_data", "real_data"}
+_OVER_LIMIT: list[str] = []
+
 
 def pytest_runtest_logreport(report):
     if skip_guard.is_guarded_skip(report, skip_guard.guarded_paths()):
         _GUARDED_SKIPS.append(report.nodeid)
+    limit = float(os.environ.get(QUICK_LIMIT_SETTING) or "inf")
+    if report.duration > limit and not NOT_QUICK & set(report.keywords):
+        _OVER_LIMIT.append(f"{report.nodeid} ({report.when}: {report.duration:.1f} s)")
 
 
 def pytest_collectreport(report):
@@ -47,6 +57,10 @@ def pytest_sessionfinish(session, exitstatus):
     if _GUARDED_SKIPS:
         print(f"\n{skip_guard.NO_SKIP_SETTING}: {len(_GUARDED_SKIPS)} test(s) skipped under a guarded path: "
               f"{', '.join(_GUARDED_SKIPS[:10])}")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    if _OVER_LIMIT:
+        print(f"\n{QUICK_LIMIT_SETTING}: {len(_OVER_LIMIT)} test(s) with no slow marker over the limit, make each faster or "
+              f"give it a slow marker: {', '.join(_OVER_LIMIT[:10])}")
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 

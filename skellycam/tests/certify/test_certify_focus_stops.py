@@ -27,7 +27,7 @@ import psutil
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSourceFactory, PullFakeSource, VirtualClock
+from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
 from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, labels, paths, product, run_with
 from skellycam.tests.certify.test_certify_review import JumpingClock, _same, assert_no_new_process, descendants
@@ -57,12 +57,9 @@ def focus_sets(path):
 
 def fakes(tmp_path, count=1, warm_up_frames=20, **first):
     """`count` fakes of different models that get the write; `first` changes the first. Returns the factory and the
-    set log of each fake. `warm_up_frames` goes to the factory (None: 90). A `live_set_*`
-    script needs None: the fake counts a live change only 90 frames after the read-back."""
+    set log of each fake. `warm_up_frames` goes to the factory (None: 90)."""
     logs = [tmp_path / f"sets{n}.jsonl" for n in range(count)]
     scripts = [focus(logs[0], **first)] + [focus(log) for log in logs[1:]]
-    assert warm_up_frames is None or warm_up_frames >= 90 or not any(
-        getattr(s, f) for s in scripts for f in LIVE_CHANGE_FIELDS), "a live change field needs the 90-frame warm-up"
     factory = FakeSourceFactory(scripts, warm_up_frames=warm_up_frames)
     return factory, logs
 
@@ -291,7 +288,7 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     (no real signal). The time-out case jumps the clock of run.py past the session limit (`JumpingClock`)."""
     run, command = product(RUN), product("skellycam.core.certify.command")
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2, warm_up_frames=None, live_set_delays=HELD)
+    factory, logs = fakes(tmp_path, 2, live_set_delays=HELD)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel, abandon, clock = threading.Event(), threading.Event(), JumpingClock()
@@ -426,7 +423,7 @@ def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, 
     monkeypatch.setattr(run, "CLOSE_BASE_S", 0.5)
     monkeypatch.setattr(run, "CLOSE_PER_CAMERA_S", 0.0)
     seen = Seen(monkeypatch)
-    held = dict(live_set_delays=HELD, warm_up_frames=None) if where == "held-write" else {}
+    held = dict(live_set_delays=HELD) if where == "held-write" else {}
     factory, logs = fakes(tmp_path, 2, **held, close_delay_s=2.0)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
@@ -532,7 +529,7 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     restore set `auto=True` after the death. Held write: the session makes no step 5 (the kill flag is set), so the
     restore of the close of `_watch_caller` is the one `"auto"` set, and the child ends with exit code 3 (Windows
     only: on POSIX the test process cannot read the exit code of a process that is not its child)."""
-    held = dict(live_set_delays=HELD, warm_up_frames=None) if where == "held-write" else {}
+    held = dict(live_set_delays=HELD) if where == "held-write" else {}
     factory, logs = fakes(tmp_path, 1, **held)
     (label,) = labels(factory.device_infos())
     af, autofocus = names(label)
@@ -767,7 +764,7 @@ def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_pat
     call; `release:<label>` `camera-not-restored` with its notice, and `camera-focus-off`."""
     run = product(RUN)
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 1, warm_up_frames=None, live_set_delays=((2, 2), (3, 60)))
+    factory, logs = fakes(tmp_path, 1, live_set_delays=((2, 2), (3, 60)))
     (label,) = labels(factory.device_infos())
     af, autofocus = names(label)
     cancel = threading.Event()
@@ -865,7 +862,7 @@ def test_t_cert_294_a_kill_between_the_answer_true_and_the_write(monkeypatch, tm
     makes no `_recheck` call for the camera; `release:<label>` `camera-not-restored`, its notice and
     `camera-focus-off` (a false notice, on the safe side)."""
     seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 1, warm_up_frames=None, live_set_delays=HELD)
+    factory, logs = fakes(tmp_path, 1, live_set_delays=HELD)
     (label,) = labels(factory.device_infos())
     af, _ = names(label)
 

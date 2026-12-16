@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSource
+from skellycam.tests.capture.fake_source import FakeSource
 from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import IDENTITY, by_name, good, labels, run_with
 
@@ -130,13 +130,10 @@ def focus_run(monkeypatch, tmp_path, first, second=True, workers="thread", prepa
     """A full run: `first(set_log)` gives the script of the first camera, which gets the write; with `second`, a
     second model with focus auto on too. `prepare(app, out)` runs before the run. Gives `out` with `report`,
     `checks`, `spy`, `first` and `second` (labels), `paths` (set logs), `ids` and `logs`. `warm_up_frames` is for
-    PROCESS workers; a `live_set_*` script needs None (90), because the fake counts a live change only 90 frames after
-    the read-back."""
+    PROCESS workers."""
     paths = [tmp_path / "sets0.jsonl", tmp_path / "sets1.jsonl"][:1 + second]
     scripts = [first(paths[0])] + ([focus(paths[1])] if second else [])
     warm_up_frames = warm_up_frames if workers == "process" else None
-    assert warm_up_frames is None or warm_up_frames >= 90 or not any(
-        getattr(s, f) for s in scripts for f in LIVE_CHANGE_FIELDS), "a live change field needs the 90-frame warm-up"
     with capture_app(monkeypatch, scripts, workers=workers, warm_up_frames=warm_up_frames) as app:
         names = labels(app.factory.device_infos())
         out = SimpleNamespace(spy=Spy(monkeypatch, app, paths[0]), first=names[0], second=names[1] if second else None,
@@ -499,7 +496,6 @@ def test_t_cert_275_a_and_f_the_product_gives_up_on_the_write(monkeypatch, tmp_p
     prepare = patch_close_dict(monkeypatch, dict(t_close_ms=12.0, restore_ok=True, focus_auto=True)) if case == "f" \
         else None
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((2, 60),)), workers="process",
-                    warm_up_frames=None,
                     prepare=prepare)
     assert result(out, AF) == ("fail", "open-failed")
     took = out.spy.done_at(f"{out.first}:{AF}") - out.spy.begun_at(f"{out.first}:{AF}")
@@ -531,7 +527,6 @@ def test_t_cert_275_a2_the_product_gives_up_on_step_5(monkeypatch, tmp_path):
     30 s: `control:autofocus` `fail` `open-failed`; the status still gives the `controls` of the periodic read, but no
     `"on"`; `camera-not-restored` with its notice, and `camera-focus-off`."""
     out = focus_run(monkeypatch, tmp_path, lambda log: focus(log, live_set_delays=((3, 60),)), workers="process",
-                    warm_up_frames=None,
                     second=False)
     assert result(out, AF) == ("pass", None)
     assert result(out, AUTOFOCUS) == ("fail", "open-failed")
