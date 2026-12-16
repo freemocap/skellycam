@@ -1148,7 +1148,11 @@ choices [ADR-M5PJ](../decisions/entries/M5PJ-choices-of-the-shutdown-follow-ups-
    close waits for it (item 3) and stops its take.
 8. **Other requests cut by the limit (Q935).** `take_recorder/test_requests_at_shutdown.py` cancels an apply while
    the group starts its camera workers, an exposure search in its wait loop, and an apply in its detection, as
-   uvicorn cancels a request at its limit; then it closes the groups as the lifespan end does. Nothing is left: no
+   uvicorn cancels a request at its limit; then it closes the groups as the lifespan end does. For the apply in its
+   start loop, the close runs with no wait for the cancelled request. The cancelled apply closes its own group ([`camera-requests.md`](camera-requests.md) 2.4a
+   item 7). The lifespan close can run during that teardown close; the life lock of the group orders the two, and a
+   second close of one group reads no closed queue ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md),
+   proposed). Nothing is left: no
    group, no live camera worker, no frame ring that a reader can attach, and the search flag is clear. The apply
    runs with camera processes (the product) and with THREAD workers. `ManagedThread.join` returns at once for a
    thread that never started, as `ManagedProcess.join` does for a process (Q972

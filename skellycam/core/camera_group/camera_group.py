@@ -538,7 +538,7 @@ class CameraGroup:
         while True:
             try:
                 message = self.ipc.diagnostics_subscription.get_nowait()
-            except queue.Empty:
+            except (queue.Empty, ValueError):  # ValueError: an earlier close of this group closed the queue [ADR-5XBK]
                 return
             self.camera_diagnostics[message.camera_id] = message.diagnostics
             summary, kept = getattr(message, "timings", None), self.camera_timings

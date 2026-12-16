@@ -2,7 +2,7 @@ import asyncio
 import logging
 import multiprocessing
 import re
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -90,6 +90,7 @@ class CameraGroupManager:
     # pop-up; the certify session child keeps False
     ask_unchecked: bool = False
     not_now_models: set = field(default_factory=set)  # 2.5.1 item 6: (USB id, product text); a restart empties it
+    _teardowns: set = field(default_factory=set)  # the teardown closes of failed starts that run [ADR-5XBK]
 
     @property
     def log_capture_times(self) -> bool:
@@ -166,21 +167,16 @@ class CameraGroupManager:
         camera_group.request_runs = True  # camera-requests.md 2.4a item 7: before the first wait; the caller clears it
         try:
             failures = await self.camera_groups[camera_group.id].start()
-        except Exception:
-            # Startup failed (e.g. the group stopped) — tear the half-started group down so a
-            # retry creates a fresh group.
+        except (Exception, asyncio.CancelledError):  # also a cancel (2.4a item 7) [ADR-5XBK]: the cancel goes on
             logger.error(f"Camera group {camera_group.id} failed to start, tearing it down")
-            try:
-                await camera_group.close()
-            except BaseException as close_err:
-                # [ADR-GN2W]: a camera process can still run; the group stays listed and held, and a later close tries
-                # again
-                logger.error(f"Error closing failed camera group {camera_group.id}: {close_err}")
-                if not isinstance(close_err, Exception):
-                    raise
-            else:
-                self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
-                self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
+            # Shielded: a second cancel (anyio repeats it at the server end) must not cut the close, else its `finally`
+            # closes the rings while the joins still run. The group stays listed, so its cameras stay held, until then.
+            close = asyncio.ensure_future(camera_group.close())
+            self._teardowns.add(close)
+            close.add_done_callback(self._teardowns.discard)
+            close.add_done_callback(lambda done: self._forget_failed_start(camera_group, done))
+            with suppress(Exception):  # `_forget_failed_start` logs it; the start error goes to the caller
+                await asyncio.shield(close)
             raise
 
         logger.info(
@@ -188,6 +184,16 @@ class CameraGroupManager:
             f"and cameras: {camera_group.camera_ids}"
         )
         return camera_group, failures
+
+    def _forget_failed_start(self, camera_group: CameraGroup, close: asyncio.Future) -> None:
+        """[ADR-GN2W] item 8: a close that raised or was cancelled keeps the group listed and held, with its flag set;
+        a later close tries again."""
+        if close.cancelled() or close.exception() is not None:
+            logger.error(f"Error closing failed camera group {camera_group.id}: "
+                         f"{'cancelled' if close.cancelled() else close.exception()}")
+            return
+        self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
+        self.camera_group_framerate_subscriptions.pop(camera_group.id, None)
 
     async def create_or_update_camera_group(self, camera_configs: CameraConfigs, retry=(), carry: bool = False,
                                             unchecked: str | None = None,
@@ -310,7 +316,7 @@ class CameraGroupManager:
         camera_group, failures = await self._create_and_start(
             {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
             extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
-        # `_create_and_start` set `request_runs`; a start that raised keeps it (ADR-GN2W item 8)
+        # `_create_and_start` set `request_runs`; a start whose teardown close failed keeps it (ADR-GN2W item 8)
         flags.callback(setattr, camera_group, "request_runs", False)
         if carried:
             camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
