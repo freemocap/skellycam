@@ -758,6 +758,33 @@ below. The collapsed text of a camera is `<label>: Captured <x> fps, Displayed <
   [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md))
   [ADR-CM9S](../decisions/entries/CM9S-choices-of-the-clean-ups-lane.md).
 
+### 5.10 The server contract
+
+The UI reads the JSON of the server with the types of one generated file
+([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)):
+
+- `skellycam/api/server_contract.py` holds a `TypedDict` for each JSON shape that the UI reads: the HTTP bodies of the
+  camera router, `app_state` with the camera status of [cap 8.4], `capture_timings` and `framerate_update`. Each
+  `TypedDict` forbids a key that it does not list. These types are for the export and the tests only. The run-time
+  models and dicts of the server do not use them, so the JSON of each message and `/openapi.json` do not change.
+- The camera states are the `Literal` `CameraStateName` of `camera_status.py`. `STATES` is its list, in the order of
+  the shared-memory index. A set of states that the code writes in two or more places has a name there.
+- `uv run python -m skellycam.api.server_contract` writes
+  `skellycam-ui/src/services/server/server-contract.schema.json`. Then
+  `node src/services/server/server-contract-gen.ts`, run in `skellycam-ui/`, writes `server-contract.ts` (types
+  only) from it with `json-schema-to-typescript`. The options of the generator are in that one file. Both files have LF
+  line ends.
+- A UI file uses the generated types for a server shape. A function that reads a few fields keeps a narrow
+  parameter type, and each field type comes from `server-contract.ts`. A guard of untrusted input keeps its run-time
+  check.
+- `src/player/` imports nothing outside `src/player/`, so it keeps its own `CameraStateName` and its timing `Summary`.
+  The zod schema of the stop response stays. T-PRV-76 checks that each of them equals its generated type.
+- `skellycam/tests/preview/write_server_messages_fixture.py` records the exact text of each message in
+  `skellycam/tests/preview/server-messages.json`: the HTTP bodies through the real router (with error bodies, non-ASCII
+  text, a NaN, an int in a float field, an extra key and keys out of order), `app_state` from real `CameraStatus`
+  objects through the encoder of the websocket, a `capture_timings` summary, and `/openapi.json`. A change of a message
+  on purpose runs the tool again, then the export and the generator.
+
 ## 6. The measurement: 8 cameras on the main-thread tile, at 30 and 60 fps [T, Q9]
 
 ### 6.1 What it measures, and what each observer proves
@@ -1076,6 +1103,24 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
 - Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`.
 - Must not: check the prose.
 
+**T-PRV-74** (tool). The server messages keep each byte (5.10).
+
+- File: `skellycam/tests/preview/test_server_contract.py`; the tool
+  `skellycam/tests/preview/write_server_messages_fixture.py`.
+- Steps: run the tool with `--check` in a subprocess.
+- Pass: exit code 0; the tracked fixture equals the new output, byte for byte; no serializer warning.
+- Runs: no marker, as T-PRV-25.
+- Must not: write the tracked file in `--check` mode.
+
+**T-PRV-75** (unit). The contract types describe the real messages (5.10).
+
+- File: `skellycam/tests/preview/test_server_contract.py`.
+- Steps: read the fixture of T-PRV-74; export the schema; read the source of `skellycam/core/` and `skellycam/api/`.
+- Pass: `STATES` is `starting`, `waiting`, `failed`, `checking`, `too_slow`, `ready`, `recording`, `dead`,
+  `adjusting`, in this order; each named set of states holds only items of `STATES`; each case of the fixture
+  without `odd` in its name validates with its `TypeAdapter`; the export equals the tracked schema; each warning kind
+  that the source writes is in `WarningKind`.
+
 #### UI unit tests
 
 Each unit test runs with `npm run test:player:unit` in `player-windows`, `player-linux` and
@@ -1306,6 +1351,16 @@ order [Q5, Q7].
 - Pass: the labels of A and B have the same `frame` at each step: 512, then 513. Catches: a label from the ring
   frame number (12 and 2).
 
+**T-PRV-76** (unit). The generated types are current, and the copies equal them (5.10).
+
+- File: `skellycam-ui/src/services/server/tests/unit/server-contract.test.ts`. It runs with
+  `npm run test:player:unit`, through the glob `src/services/server/tests/unit/**/*.test.ts` of that script.
+- Steps: generate the TypeScript from the tracked schema with the options of `server-contract-gen.ts`.
+  `npx tsc -p tsconfig.tests.json --noEmit` compiles the type checks of the same file.
+- Pass: the text equals the tracked `server-contract.ts` (LF); `CameraStateName` of `src/player/` equals the generated
+  `CameraStateName`; `Summary` of `player/tile/timings.ts` equals the generated `TimingSummary`; the type of the zod
+  `StopRecordingResponseSchema` equals the generated `StopRecordingResponse`.
+
 #### UI component tests
 
 Each component test runs with `npm run test:player:browser` in `player-windows`, `player-linux`
@@ -1533,8 +1588,8 @@ the rotation of the tile, and T-PRV-36 tests that the rotation reaches the tile.
 
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
-| T-PRV-25 to T-PRV-31 | runs | runs | runs |
-| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72 | runs | runs | runs |
+| T-PRV-25 to T-PRV-31, T-PRV-74, T-PRV-75 | runs | runs | runs |
+| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76 | runs | runs | runs |
 | T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73 | runs | runs, under `xvfb-run` | runs |
 | T-PRV-49 | runs | not run: no one has verified that a hidden window under `xvfb-run` stops `requestAnimationFrame` [NV] [Q885] | not run: the same for the macOS runner [NV] |
 | T-PRV-51, T-PRV-52 | runs (test machine, by hand) | owed | owed |
@@ -1588,11 +1643,11 @@ The test writer checks each name and path on `dom/integration` first [S].
 ### 7.8 Counts and CI [agent 12]
 
 - Python: T-PRV-25 (tool), T-PRV-26 to T-PRV-28 (ws), T-PRV-29 (capture-fake), T-PRV-30 (search),
-  T-PRV-31 (doc): 7.
-- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71 and T-PRV-72
-  (unit): 20. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67 and
+  T-PRV-31 (doc), T-PRV-74 (tool), T-PRV-75 (unit): 9.
+- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72 and
+  T-PRV-76 (unit): 21. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67 and
   T-PRV-73 (component): 14.
-- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 43. T-PRV-45 and T-PRV-46 are cut.
+- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 46. T-PRV-45 and T-PRV-46 are cut.
 - Changed tests of the player: T-PLAY-35, T-PLAY-37, T-PLAY-44 (7.6). Changed test of the demo
   commits: `camera-labels.test.ts` (7.6).
 - The npm script `test:player:unit` adds the globs
