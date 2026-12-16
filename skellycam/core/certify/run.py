@@ -32,7 +32,7 @@ import psutil
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera import identity
 from skellycam.core.camera.capture.source import CaptureRequest, ControlSetting
-from skellycam.core.certify import catalog, children, opencv_rate, processes, source_tree
+from skellycam.core.certify import catalog, check_rows, children, opencv_rate, processes, source_tree
 from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,6 @@ LOCK_FILE = "certify.lock"  # 9.5: one run at a time, beside the record in the b
 CLOSE_BASE_S, CLOSE_PER_CAMERA_S = 5.0, 8.0
 PROGRESS_GAP_S = 0.1  # 9.6: at most 10 messages each second
 MARKER = ".skellycam-certify"  # 9.5
-STOPS = {"cancelled": "cancelled", "abandoned": "cancelled", "over-budget": "over-budget"}  # stop: reason
 QUESTIONS = [{"section": None, "id": "lit-as-usual", "text": "Was the room lit as it is when you record?"},
              {"section": None, "id": "all-cameras", "text": "Were all the cameras that you record with attached?"}]
 QUESTION_FULL = {"section": None, "id": "camera-ok-after",
@@ -911,12 +910,6 @@ def opencv_skip(native_units, release, stalled=(), windows=()):
     return skip
 
 
-def _stalled(rows, units) -> set:
-    """The labels of the session cameras with a row `fail` `stalled` (G770: a stall counts as a wedge for the block)."""
-    return {unit.label for unit in units for name, row in rows.items() if row is not None
-            and name.startswith(unit.label + ":") and row["result"] == "fail" and row["reason"] == "stalled"}
-
-
 def _opencv_devices(backend, devices, seam, stops) -> tuple:
     """10.8: (the row `opencv:detect`, the devices of the block): the devices of the seam; on Windows the detection of
     the run; on Linux and macOS the OpenCV detection of the product, in a thread with the limit of 20 s."""
@@ -940,10 +933,10 @@ def _opencv_devices(backend, devices, seam, stops) -> tuple:
             thread.join(0.05)
         if "devices" not in box:
             reason = "cancelled" if stops.cause() else "crashed" if "error" in box else "timed-out"
-            return _row(catalog.OPENCV_DETECT, "not-run" if reason == "cancelled" else "fail", reason), []
+            return check_rows._row(catalog.OPENCV_DETECT, "not-run" if reason == "cancelled" else "fail", reason), []
         found = box["devices"]
-    return _row(catalog.OPENCV_DETECT, "record-only", None, cameras=sum(1 for d in found if not d.virtual),
-                virtual=sum(1 for d in found if d.virtual)), found
+    return check_rows._row(catalog.OPENCV_DETECT, "record-only", None, cameras=sum(1 for d in found if not d.virtual),
+                           virtual=sum(1 for d in found if d.virtual)), found
 
 
 def opencv_in_child(factory, camera_id, index, base, kind, backend, sender) -> None:
@@ -1042,7 +1035,7 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
                         reporter.send("running", rows, step=by_suffix[running])  # 9.6
                 elif event[0] == "row":
                     name = by_suffix[event[1]]
-                    rows[name] = _row(name, event[2], event[3], None, **event[4])
+                    rows[name] = check_rows._row(name, event[2], event[3], None, **event[4])
                 elif event[0] == "cleanup":
                     codes.append(event[1])
                 elif event[0] == "end":
@@ -1064,10 +1057,10 @@ def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
         if rows.get(name) is not None:
             continue
         if outcome in ("timed-out", "crashed"):  # 2.3: a call that does not return, or a process that ended
-            rows[name] = (_row(name, "fail", outcome, None, stage=stage) if name == running
-                          else _row(name, "not-run", "prior-failure"))
+            rows[name] = (check_rows._row(name, "fail", outcome, None, stage=stage) if name == running
+                          else check_rows._row(name, "not-run", "prior-failure"))
         else:
-            rows[name] = _row(name, "not-run", "cancelled" if outcome == "cancelled" else "prior-failure")
+            rows[name] = check_rows._row(name, "not-run", "cancelled" if outcome == "cancelled" else "prior-failure")
     if outcome in ("timed-out", "crashed"):
         codes.append("camera-wedged")
     return outcome, stage, codes
@@ -1091,11 +1084,11 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
         device = unit["device"]
         if stops.cause() is not None:
             for name in names:
-                rows[name] = _row(name, "not-run", "cancelled")
+                rows[name] = check_rows._row(name, "not-run", "cancelled")
             continue
         if skip is not None and skip(device):
             for name in names:
-                rows[name] = _row(name, "not-run", "prior-failure")
+                rows[name] = check_rows._row(name, "not-run", "prior-failure")
             continue
         outcome, _, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
         before = before_by_id.get(device.camera_id)
@@ -1118,7 +1111,7 @@ def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, sour
             else:
                 release.setdefault(mapped[device.camera_id], code)
         else:
-            cleanup.append(_row(f"release:{unit['label']}", "fail", code))
+            cleanup.append(check_rows._row(f"release:{unit['label']}", "fail", code))
             notices.append({"code": code, "values": {"camera": unit["name"]}})
     return cleanup, notices
 
@@ -1221,10 +1214,12 @@ def _quick_sync(stops):
     # a cancel, else the call ended with no answer; 9.3.1 rule 5: `crashed` is an end with no message (its one
     # message is its answer), at a cancel `cancelled`
     if check is None or (check.failure == "crashed" and stops.cause() is not None):
-        return _row(catalog.QUICK_SYNC, "not-run", "cancelled" if stops.cause() else "crashed"), stops.cause()
-    return _row(catalog.QUICK_SYNC, "record-only", None, works=check.works, check_ms=round(check.check_ms, 1),
-                encode_ms=None if check.encode_ms is None else round(check.encode_ms, 1), failure=check.failure,
-                exit_code=check.exit_code), None
+        return (check_rows._row(catalog.QUICK_SYNC, "not-run", "cancelled" if stops.cause() else "crashed"),
+                stops.cause())
+    return check_rows._row(catalog.QUICK_SYNC, "record-only", None, works=check.works,
+                           check_ms=round(check.check_ms, 1),
+                           encode_ms=None if check.encode_ms is None else round(check.encode_ms, 1),
+                           failure=check.failure, exit_code=check.exit_code), None
 
 
 def _camera_links(devices):
@@ -1235,10 +1230,10 @@ def _camera_links(devices):
     try:
         interfaces = set(device_notifications.interface_links())
     except Exception:
-        return _row(catalog.CAMERA_LINKS, "not-run", "crashed")
+        return check_rows._row(catalog.CAMERA_LINKS, "not-run", "crashed")
     listed = [device.path.lower() for device in devices or () if device.path]
-    return _row(catalog.CAMERA_LINKS, "record-only", None, interfaces=len(interfaces), devices=len(listed),
-                matched=sum(link in interfaces for link in listed))
+    return check_rows._row(catalog.CAMERA_LINKS, "record-only", None, interfaces=len(interfaces), devices=len(listed),
+                           matched=sum(link in interfaces for link in listed))
 
 
 def _quick_sync_rate(rows, stops):
@@ -1272,19 +1267,20 @@ def _rate_rows(case, result) -> dict:
         paced = key != "max"
         numbers = result["rows"].get(key)
         if result["failure"]:  # a hang, a crash or an error of the child call
-            out[name] = _row(name, "fail" if paced else "not-run", result["failure"], exit_code=result["exit_code"])
+            out[name] = check_rows._row(name, "fail" if paced else "not-run", result["failure"],
+                                        exit_code=result["exit_code"])
         elif numbers is None:  # the open raised: no Quick Sync here
-            out[name] = _row(name, "not-run", "no-quick-sync", failure=result["open_error"])
+            out[name] = check_rows._row(name, "not-run", "no-quick-sync", failure=result["open_error"])
         else:
             numbers = {k: v for k, v in numbers.items() if v is not None or k != "failure"}
             if "failure" in numbers:
-                out[name] = _row(name, "fail" if paced else "not-run", numbers["failure"], **numbers)
+                out[name] = check_rows._row(name, "fail" if paced else "not-run", numbers["failure"], **numbers)
             elif not paced:
-                out[name] = _row(name, "record-only", None, **numbers)
+                out[name] = check_rows._row(name, "record-only", None, **numbers)
             elif numbers["late_frames"] <= catalog.QUICK_SYNC_LATE_MAX:
-                out[name] = _row(name, "pass", None, **numbers)
+                out[name] = check_rows._row(name, "pass", None, **numbers)
             else:
-                out[name] = _row(name, "fail", "frames-late", **numbers)
+                out[name] = check_rows._row(name, "fail", "frames-late", **numbers)
     return out
 
 
@@ -1372,7 +1368,7 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
             if work is not None:
                 shutil.rmtree(work, ignore_errors=True)
                 if work.exists():
-                    out["cleanup"].append(_row("delete-work-folder", "fail", "not-deleted"))
+                    out["cleanup"].append(check_rows._row("delete-work-folder", "fail", "not-deleted"))
     report = _report(level, created, out, backend, skip_git=stops.cause() is not None)
     reporter.send("done", out["rows"])
     return report
@@ -1416,10 +1412,6 @@ def _nothing_to_check(level, context) -> bool:
     return level == "quick" and not context.units
 
 
-def _unit_of(name, units):
-    return next((unit.label for unit in units if name.startswith(unit.label + ":")), None)
-
-
 def _run(out, level, reporter, stops, cameras, devices, manager, source_factory, sleep, checks_path, evidence_path,
          os_key, abi, private_terms, backend, work, refused, deadline, over, opencv=None, opencv_checks=False):
     unix = backend != "media-foundation"
@@ -1453,7 +1445,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     rows = out["rows"] = {name: None for name, _ in planned}
     reporter.total = len(rows)  # 3.6.1: also after a failed detection, `done` ends at `total`
     if busy:  # 9.5, 9.7: the run is refused; it opens no camera. No summary item, so no `module` (C 3.4)
-        out["rows"] = {name: _row(name, "not-run", refused) for name in rows}
+        out["rows"] = {name: check_rows._row(name, "not-run", refused) for name in rows}
         out["reasons"].append(refused)
         return
     detect = detect_row or _detect_row(devices, time.monotonic() - t0)
@@ -1487,7 +1479,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
             driven = _drive(session, rows, reporter, stops, deadline, over,
                             CLOSE_BASE_S + CLOSE_PER_CAMERA_S * len(units))
             if session.finish() and driven.stop is None:
-                rows["session:exit"] = _row("session:exit", "record-only", "hung-at-exit")
+                rows["session:exit"] = check_rows._row("session:exit", "record-only", "hung-at-exit")
         finally:  # never leave the session behind (2.1): after an end it is a no-op
             session.stop("grace")
         stop, facts = driven.stop, driven.facts
@@ -1498,7 +1490,8 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         before = {unit.camera_id: facts["before"][unit.label] for unit in units if unit.label in facts["before"]}
         block_cleanup, block_notices = opencv_block(opencv_units, backend, opencv, stops, reporter, rows, before,
                                                     source_factory, manager,
-                                                    skip=opencv_skip(units, facts["release"], _stalled(rows, units),
+                                                    skip=opencv_skip(units, facts["release"],
+                                                                     check_rows._stalled(rows, units),
                                                                      driven.windows if driven else ()),
                                                     mapped={unit.camera_id: unit.label for unit in units},
                                                     release=facts["release"], held=out["held"])
@@ -1506,20 +1499,21 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}
     if driven is not None and stop in ("crashed", "timed-out", "bad-output"):
-        _blame(rows, modules, driven, units, session.exit_code())
+        check_rows._blame(rows, modules, driven, units, session.exit_code())
     # N2: a camera with a step running at the stop can be in a hang that the product has not yet declared
-    running = _running(driven, units, facts["touched"])
+    running = check_rows._running(driven, units, facts["touched"])
     computed = {name for name in rows if name.endswith(":units") or ":gate" in name}
-    filled = _fill(rows, modules, context, level, stop, facts["prior"], skip=computed)
-    _not_reached(rows, context, reporter.named, filled)
-    if stop not in STOPS:
-        _computed_rows(rows, context, level, reporter)
-    _fill(rows, modules, context, level, stop, facts["prior"], skip=set())
-    out["summary"] = _summary(rows, context, level, unix)
+    filled = check_rows._fill(rows, modules, context, level, stop, facts["prior"], skip=computed)
+    check_rows._not_reached(rows, context, reporter.named, filled)
+    if stop not in check_rows.STOPS:
+        check_rows._computed_rows(rows, context, level, reporter)
+    check_rows._fill(rows, modules, context, level, stop, facts["prior"], skip=set())
+    out["summary"] = check_rows._summary(rows, context, level, unix)
     clean = driven is not None and driven.clean
     out["never"] |= _phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager,
                              out["cleanup"], out["notices"])
-    out["never"] |= _stalled(rows, units) | set(facts.get("unclosed", ()))  # 2.4: G770, a stall counts as a wedge
+    # 2.4: G770, a stall counts as a wedge
+    out["never"] |= check_rows._stalled(rows, units) | set(facts.get("unclosed", ()))
     names = {c["label"]: c["name"] for c in context.cameras}
     for unit in units if driven is not None else ():  # 5.4.1 [U Q1468]: auto focus can still be off
         if unit.label in driven.windows:
@@ -1537,152 +1531,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         _write_record(rows, context, level, out["summary"], checks_path)
     except Exception as error:  # C 2.5: a failed cleanup step is a row, and the report still returns
         logger.exception("certify: the record of checked models could not be written")
-        out["cleanup"].append(_row("write-record", "fail", type(error).__name__))
-
-
-def _running(driven, units, touched) -> set:
-    """N2: the labels of the cameras with a step running at the stop: the cameras of `pending` (all for a group check),
-    each label still in a window of the auto focus step, and each touched label after a refused `begin` in a window
-    (5.4.1 item 5). None after a clean end."""
-    if driven is None or driven.clean:
-        return set()
-    out = {label for name in driven.pending for label in ([_unit_of(name, units)] if _unit_of(name, units) else
-                                                          [unit.label for unit in units])}
-    return out | driven.windows | (set(touched) if driven.refused else set())
-
-
-def _blame(rows, modules, driven, units, exit_code):
-    """A crash, a time-out or output that is not a result (`bad-output`) in the session. A crash is a fault of the
-    session, never of a camera: each running check is `not-run` `crashed`, with `exit_code`. At a time-out or a
-    `bad-output` the running check is `fail` only when the checks that ran belong to one camera (or to the group) and
-    are not the open (the one apply for all cameras); else none is blamed."""
-    pending = [name for name in driven.pending if rows.get(name) is None]
-    if not pending and driven.current is not None and rows.get(driven.current) is None:
-        pending = [driven.current]
-    cause = driven.error or driven.stop
-    open_names = {name for unit in units if unit.base is not None
-                  for name in catalog.camera_names(unit.label, unit.base, "quick", False)["open"]}
-    opening = any(name in open_names for name in pending)
-    numbers = {"exit_code": exit_code}  # 3.5.3: on each `crashed` row, also `null`
-    if driven.stop in ("timed-out", "bad-output") and not opening and len(
-            {_unit_of(name, units) for name in pending}) == 1:
-        rows[pending[0]] = _row(pending[0], "fail", cause, modules.get(pending[0]),
-                                **(numbers if driven.stop == "timed-out" and exit_code is not None else {}))
-    for name in pending:  # T-CERT-78 (3.6): `exit_code` on each `crashed` row
-        if rows.get(name) is None:
-            rows[name] = _row(name, "not-run", cause, modules.get(name), **(numbers if cause == "crashed" else {}))
-
-
-def _row(name, result, reason=None, module=None, **numbers) -> dict:
-    out = dict(name=name, result=result, reason=reason)
-    if module is not None:
-        out["module"] = module
-    if numbers:
-        out["numbers"] = numbers
-    return out
-
-
-def _fill(rows, modules, context, level, stop, prior, skip):
-    """Each planned check with no result: the stop cause (C 2.4, 4.1), or the reason that the session gave for its
-    camera (`prior-failure`, `camera-in-use`, ...). A check with no code is not planned (3.6.1). Returns the names
-    that it filled."""
-    filled = set()
-    for name in rows:
-        if rows[name] is not None or name in skip:
-            continue
-        unit_label = next((c["label"] for c in context.units if name.startswith(c["label"] + ":")), None)
-        if stop in STOPS:
-            reason = STOPS[stop]
-        elif unit_label in prior:
-            reason = prior[unit_label]
-        elif name.startswith("group:") and "group" in prior:
-            reason = prior["group"]
-        else:
-            reason = "prior-check-failed"
-        rows[name] = _row(name, "not-run", reason, modules.get(name))
-        filled.add(name)
-    return filled
-
-
-NOT_REACHED = ("prior-check-failed", "prior-failure", "camera-in-use", "no-mjpg-mode", "cancelled", "over-budget",
-               "interrupted")  # 3.6.1: the reasons of a camera that cannot go on
-
-
-def _not_reached(rows, context, named, filled) -> None:
-    """3.6.1: the filled rows of a camera (`_fill` wrote them; no step gave a result) with a reason of a camera that
-    could not go on (NOT_REACHED) and that no progress message named give one row `<label>:not-reached` in their
-    place, wherever they stand [ADR-0Z6Q item 11]: `not-run`, the reason of the first of them, the `module` of the
-    camera and `numbers.checks`. The row stands at the place of the last of them, so after a fail row that caused
-    them. A check that a progress message
-    named, and a row that the session gave, keep their own rows. A check counts as named when the run announced it,
-    also with no progress callable [ADR-0Z6Q item 13]."""
-    tails = {}
-    for camera in context.units:
-        tail = [name for name in rows if name.startswith(camera["label"] + ":") and name in filled
-                and name not in named and rows[name]["result"] == "not-run" and rows[name]["reason"] in NOT_REACHED]
-        if tail:
-            tails[tail[-1]] = (camera["label"], tail)
-    if not tails:
-        return
-    merged = {}
-    gone = {name for _, tail in tails.values() for name in tail}
-    for name, r in rows.items():
-        if name in tails:
-            label, tail = tails[name]
-            first = rows[tail[0]]  # the reason of the first check that the row stands for
-            merged[f"{label}:not-reached"] = _row(f"{label}:not-reached", "not-run", first["reason"],
-                                                  first.get("module"), checks=len(tail))
-        if name not in gone:
-            merged[name] = r
-    rows.clear()
-    rows.update(merged)
-
-
-def _unit_rows(rows, unit_label):
-    return {name: r for name, r in rows.items() if name.startswith(unit_label + ":") and r is not None}
-
-
-def _selected(context, model):
-    return [c for c in context.models[model]["units"] if c.get("selected")]
-
-
-def _computed_rows(rows, context, level, reporter):
-    """`<model>:units` (3.4) and, in full, the gate of 11.3: computed checks, each with its progress message (9.6)."""
-    for model, m in context.models.items():
-        name = f"{model}:units"
-        if name not in rows:
-            continue
-        units = _selected(context, model)
-        reporter.send("running", rows, step=name)
-        opens = [rows.get(f"{c['label']}:opens") or {} for c in units]
-        rows[name] = _row(name, "record-only", None, m["module"], units=len(m["units"]),
-                          units_tested=sum(1 for r in opens if r.get("result") in ("pass", "fail")),
-                          units_busy=sum(1 for r in opens if r.get("reason") == "camera-in-use"))
-        if level != "full":
-            continue
-        for gate_row in catalog.gate_rows(model, [_unit_rows(rows, c["label"]) for c in units], m["module"]):
-            reporter.send("running", rows, step=gate_row["name"])
-            rows[gate_row["name"]] = gate_row
-
-
-def _summary(rows, context, level, unix) -> list:
-    """One `camera` item for each model (3.4), with the private key `_model` that the record uses."""
-    items = []
-    for model, m in context.models.items():
-        item = dict(group="camera", name=m["module"], device=m["device"], product=m["product"], _model=model)
-        if model in context.reviewed:
-            items.append(dict(item, result="skipped", reason="reviewed"))
-            continue
-        units = _selected(context, model)
-        if not units:
-            continue
-        item["result"] = catalog.item_result([_unit_rows(rows, c["label"]) for c in units], unix=unix)
-        if item["result"] == "skipped":
-            item["reason"] = "busy"
-        if level == "full":
-            item["gate"] = f"{model}:gate"
-        items.append(item)
-    return items
+        out["cleanup"].append(check_rows._row("write-record", "fail", type(error).__name__))
 
 
 def _phase_g(context, units, facts, stop, judged, clean, source_factory, manager, cleanup, notices):
@@ -1718,7 +1567,7 @@ def _phase_g(context, units, facts, stop, judged, clean, source_factory, manager
         if state is None:
             continue
         code = "camera-wedged" if state == "replug" else "camera-not-restored"
-        cleanup.append(_row(f"release:{unit.label}", "fail", code, unit.module))
+        cleanup.append(check_rows._row(f"release:{unit.label}", "fail", code, unit.module))
         notices.append({"code": code, "values": {"camera": names[unit.label]}})
     return never
 
@@ -1729,7 +1578,7 @@ def _write_record(rows, context, level, summary, checks_path):
     out = []
     date = datetime.date.today().isoformat()
     for model, m in context.models.items():
-        units = _selected(context, model)
+        units = check_rows._selected(context, model)
         item = by_model.get(model)
         if not units or item is None:
             continue

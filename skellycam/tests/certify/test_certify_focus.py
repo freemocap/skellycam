@@ -26,6 +26,7 @@ from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import by_name, good, labels, paths, run_with
 
 RUN = importlib.import_module("skellycam.core.certify.run")
+CHECK_ROWS = importlib.import_module("skellycam.core.certify.check_rows")
 SESSION = importlib.import_module("skellycam.core.certify.session")
 CATALOG = importlib.import_module("skellycam.core.certify.catalog")
 IDENTITY = importlib.import_module("skellycam.core.camera.identity")
@@ -635,7 +636,7 @@ def test_t_cert_283_a_deadline_that_passes_just_before_the_begin():
     assert True not in session.acked and out.windows == set() and out.pending == []
     assert out.stop == "timed-out" and session.stops == ["grace"]
     rows = {"cam.0:auto-off:af": None}  # `_blame` does not blame the check that did not start [6NQA 9]
-    RUN._blame(rows, {}, out, [SimpleNamespace(label="cam.0", base=None)], None)
+    CHECK_ROWS._blame(rows, {}, out, [SimpleNamespace(label="cam.0", base=None)], None)
     assert out.current is None and rows["cam.0:auto-off:af"] is None  # `_fill` gives `not-run` `prior-check-failed`
 
 
@@ -792,9 +793,9 @@ def test_t_cert_288_running():
         for key, value in values.items():
             setattr(base, key, value)
         return base
-    assert RUN._running(driven(windows={"c"}), units, ["c", "d"]) == {"c"}
-    assert RUN._running(driven(windows={"c"}, refused=True), units, ["c", "d"]) == {"c", "d"}
-    assert RUN._running(driven(refused=True, closing=True), units, ["c", "d"]) == {"c", "d"}
-    assert RUN._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units, ["c", "d", "e"]) == {
-        "c", "e"}
-    assert RUN._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()
+    assert CHECK_ROWS._running(driven(windows={"c"}), units, ["c", "d"]) == {"c"}
+    assert CHECK_ROWS._running(driven(windows={"c"}, refused=True), units, ["c", "d"]) == {"c", "d"}
+    assert CHECK_ROWS._running(driven(refused=True, closing=True), units, ["c", "d"]) == {"c", "d"}
+    assert CHECK_ROWS._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units,
+                               ["c", "d", "e"]) == {"c", "e"}
+    assert CHECK_ROWS._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()

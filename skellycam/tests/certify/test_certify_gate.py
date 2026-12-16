@@ -14,7 +14,7 @@ from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-from skellycam.core.certify import catalog, processes, run
+from skellycam.core.certify import catalog, check_rows, processes, run
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 — `hung_setup` is a fixture
     Detection, _camera, _config, hung_setup, real_router)
@@ -364,7 +364,7 @@ def driven(stop, clean, facts=None, pending=()):
 
 def opens(rows, names, roles, result="pass", reason=None):
     for role in roles:
-        rows[f"{names[role]}:opens"] = run._row(f"{names[role]}:opens", result, reason)
+        rows[f"{names[role]}:opens"] = check_rows._row(f"{names[role]}:opens", result, reason)
 
 
 def assert_no_id(held_ids, texts):
