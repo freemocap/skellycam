@@ -18,9 +18,11 @@
 - The quick tier (ADR-FM2D): `test.yml`, `player.yml` and `frontend-typecheck.yml` run on each pull request into
   `main`, `development` or `dom/native-jpeg`, with no path filter. A pull request into `dom/native-jpeg` runs no
   macOS job. `test.yml` and `player.yml` each end with a gate job that runs always, needs each other job of the
-  workflow and fails unless each of them has the result `success` or `skipped` (ADR-CCQ2): a result that the gate
-  does not know, for example of a leg that no runner took, fails it. Its one step ends with `exit 1` under that
-  condition, and no part of it has `continue-on-error`. The quick steps of `test.yml` are the two phases of the quick set of
+  workflow and has the permission `actions: read` (ADR-CCQ2). Its first step has no condition: it prints
+  `toJSON(needs)`, reads the conclusion of each other job of the run attempt from the API, and fails when one is not
+  `success` or `skipped`. Its second step is `exit 1` unless each needed job has the result `success`, or `skipped`
+  for a job with a job condition; a result that the gate does not know fails it. No part of the gate has
+  `continue-on-error`. The quick steps of `test.yml` are the two phases of the quick set of
   `AGENTS.md` section 3 (ADR-766Q), and the two full steps are the two phases of the old full filter, with the
   opposite `github.base_ref` condition. Phase 1 has `-n 4`, or `-n auto` on macOS (Q1613). Phase 2 adds
   `!cancelled()` to the condition of its phase 1 and has no worker option. A broken copy of `test.yml` fails each
@@ -139,35 +141,56 @@ def test_a_pull_request_into_each_branch_runs_the_quick_tier_with_no_path_filter
 QUICK_IF = "github.base_ref == 'dom/native-jpeg'"
 FULL_IF = "github.base_ref != 'dom/native-jpeg'"
 # ADR-CCQ2: a matrix leg that no runner took made the result of its job match neither 'failure' nor 'cancelled'
-# (runs 49619428204, 49759440642, 49789826253, 49804371552). "abandoned" stands for such an undocumented value.
+# (runs 49619428204, 49759440642, 49789826253, 49804371552, 49844431638). "abandoned" stands for such an
+# undocumented value.
 BAD_RESULTS = ("failure", "cancelled", "abandoned")
+# The leg check of each gate: the conclusion of each job of this run attempt, from the API, except the gate itself.
+LEG_CHECK = """          echo "$NEEDS"
+          legs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \\
+            --jq '.jobs[] | select(.name != "{gate}") | "\\(.conclusion) \\(.name)"')
+          echo "$legs"
+          if grep -v -E '^(success|skipped) ' <<< "$legs"; then exit 1; fi
+"""
+NEGATABLE = r"contains\([^()]*\)|needs\.(?:\*|[\w-]+)\.result|'[^']*'"
 
 
 def gate_fails(condition: str, results: dict[str, str]) -> bool:
     """Evaluate the `if:` of a gate step (`||`, `&&`, `!`, `==`, `!=`, `contains`) for these results of its jobs."""
     expression = condition.removeprefix("${{").removesuffix("}}")
+    # In GitHub `!` binds tighter than `==`; Python `not` binds looser, so wrap its operand.
+    expression = re.sub(rf"!({NEGATABLE})", r"(not \1)", expression)
+    assert not re.search(r"!(?!=)", expression), f"`!` before an operand that this check does not read: {condition}"
     expression = expression.replace("needs.*.result", repr(list(results.values())))
     expression = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m.group(1)]), expression)
-    expression = re.sub(r"!(?!=)", " not ", expression.replace("||", " or ").replace("&&", " and "))
+    expression = expression.replace("||", " or ").replace("&&", " and ")
     return bool(eval(expression, {"__builtins__": {}}, {"contains": lambda items, item: item in items}))
 
 
 def check_gate(text: str) -> None:
-    jobs = re.findall(r"^  ([\w-]+):\n", text.split("\njobs:\n", 1)[1], re.MULTILINE)
+    body = text.split("\njobs:\n", 1)[1]
+    jobs = re.findall(r"^  ([\w-]+):\n", body, re.MULTILINE)
+    blocks = dict(zip(jobs, re.split(r"^  [\w-]+:\n", body, flags=re.MULTILINE)[1:]))
     assert jobs[-1] == "gate"
-    gate = text.split("\n  gate:\n", 1)[1]
+    gate = blocks.pop("gate")
     assert re.search(r"^    if: (.*)$", gate, re.MULTILINE).group(1) == "${{ always() }}"
     needs = re.search(r"^    needs: \[([^\]]*)\]", gate, re.MULTILINE).group(1)
-    assert sorted(n.strip() for n in needs.split(",")) == sorted(jobs[:-1])
-    steps = gate.split("    steps:\n", 1)[1]
-    assert len(re.findall(r"^      - ", steps, re.MULTILINE)) == 1 and steps.rstrip().endswith("exit 1")
-    assert "exit 0" not in steps and "continue-on-error" not in gate
-    condition = re.search(r"^        if: (.*)$", steps, re.MULTILINE).group(1)
-    # The gate fails unless each job has a good result: `success`, or `skipped` (a skipped macOS job).
-    good = {job: "success" for job in jobs[:-1]}
+    assert sorted(n.strip() for n in needs.split(",")) == sorted(blocks)
+    assert "\n    permissions:\n      actions: read\n    steps:\n" in gate, "the leg check reads the jobs of the run"
+    assert "continue-on-error" not in gate and "exit 0" not in gate
+    show, fail = re.split(r"^      - ", gate.split("    steps:\n", 1)[1], flags=re.MULTILINE)[1:]
+    # Step 1 runs in each gate run: it logs each result and fails on a leg that did not succeed.
+    name = re.search(r"^    name: (.*)$", gate, re.MULTILINE).group(1)
+    assert not re.search(r"^        if: ", show, re.MULTILINE)
+    assert "          NEEDS: ${{ toJSON(needs) }}\n" in show and "          GH_TOKEN: ${{ github.token }}\n" in show
+    assert "        run: |\n" + LEG_CHECK.format(gate=name) + "\n" in show, "the leg check"
+    # Step 2 lists the good results: `success`, and `skipped` only for a job with a job condition.
+    assert fail.rstrip().endswith("\n        run: exit 1")
+    condition = re.search(r"^        if: (.*)$", fail, re.MULTILINE).group(1)
+    conditional = {job for job, block in blocks.items() if re.search(r"^    if: ", block, re.MULTILINE)}
+    good = dict.fromkeys(blocks, "success")
     assert not gate_fails(condition, good)
     for job in good:
-        assert not gate_fails(condition, good | {job: "skipped"}), (job, "skipped")
+        assert gate_fails(condition, good | {job: "skipped"}) == (job not in conditional), (job, "skipped")
         for bad in BAD_RESULTS:
             assert gate_fails(condition, good | {job: bad}), (job, bad)
 
@@ -247,13 +270,24 @@ def test_each_test_file_is_in_one_shard() -> None:
 
 # Each broken copy of test.yml must fail its check, so that a broken gate or quick tier cannot pass.
 BROKEN = [
-    (check_gate, "          exit 1", "          exit 0"),
+    (check_gate, "        run: exit 1", "        run: exit 0"),
     (check_gate, "    if: ${{ always() }}", "    if: ${{ !cancelled() }}"),
-    (check_gate, "needs.backend-tests.result != 'success' && needs.backend-tests.result != 'skipped'",
-     "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')"),  # the form before ADR-CCQ2
-    (check_gate, "needs.backend-tests.result != 'success' &&", "needs.backend-tests.result == 'failure' &&"),
+    (check_gate, "if: ${{ needs.backend-tests.result != 'success' }}",
+     "if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}"),  # before ADR-CCQ2
+    (check_gate, "needs.backend-tests.result != 'success' }}",
+     "needs.backend-tests.result != 'success' && needs.backend-tests.result != 'skipped' }}"),
+    (check_gate, "needs.backend-tests.result != 'success' }}", "!needs.backend-tests.result == 'success' }}"),
+    (check_gate, "needs.backend-tests.result != 'success' }}", "needs.backend-tests.result == 'failure' }}"),
     (check_gate, "    timeout-minutes: 5\n", "    timeout-minutes: 5\n    continue-on-error: true\n"),
-    (check_gate, "        env:\n          NEEDS:", "        continue-on-error: true\n        env:\n          NEEDS:"),
+    (check_gate, "        run: exit 1", "        continue-on-error: true\n        run: exit 1"),
+    (check_gate, "    permissions:\n      actions: read\n", ""),
+    (check_gate, "          echo \"$NEEDS\"\n", ""),
+    (check_gate, "          GH_TOKEN: ${{ github.token }}\n", ""),
+    (check_gate, "/attempts/$GITHUB_RUN_ATTEMPT/jobs", "/jobs"),
+    (check_gate, 'select(.name != "Tests gate")', 'select(.name != "gate")'),
+    (check_gate, "          if grep -v -E '^(success|skipped) ' <<< \"$legs\"; then exit 1; fi\n", ""),
+    (check_gate, "      - name: Show each result, and fail when a leg did not succeed\n",
+     "      - name: Show each result, and fail when a leg did not succeed\n        if: ${{ failure() }}\n"),
     (check_gate, "needs: [backend-tests]", "needs: []"),
     (check_quick_tier, "not real_data and (camera_hardware", "(camera_hardware"),
     (check_quick_tier, "not sample_data and not capture_timing and not camera_hardware", "not sample_data and not capture_timing"),
