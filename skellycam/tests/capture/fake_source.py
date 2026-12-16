@@ -305,11 +305,6 @@ class VirtualClock:
 # Script and shared record of one fake camera
 # ---------------------------------------------------------------------------
 
-# the FakeScript fields that act on a live change: a set 90 frames or more after the read-back (`set_controls`)
-LIVE_CHANGE_FIELDS = ("live_set_delay_s", "live_set_delays", "live_set_faults", "rate_after_change",
-                      "hold_after_change", "hold_first_change")
-
-
 @dataclass
 class FakeScript:
     """The behaviour of one fake camera. Frame numbers are source frame numbers (from 0 at each open)."""
@@ -635,8 +630,10 @@ class FakeSource:
         if changes:
             self.log.sets.value += 1
         self._maybe_hang("set_controls", "set controls")
+        # a live change comes after the warm-up that is set: the factory or `capture_app` sets it (Q1596)
+        warm_up = importlib.import_module("skellycam.core.camera.capture.rate_check").WARM_UP_FRAMES
         start = self.log.first_sfn_after_readback
-        if changes and start is not None and self.log.taken and self.log.taken[-1] >= start + 90:
+        if changes and start is not None and self.log.taken and self.log.taken[-1] >= start + warm_up:
             # the rule of `live` below; the wait is outside the lock
             delay = self.script.live_set_delay_s + dict(self.script.live_set_delays).get(self._live_changes + 1, 0.0)
             if delay:
@@ -645,7 +642,7 @@ class FakeSource:
             if self.clock.virtual and self._opened:
                 self._deliver_until(self.clock.now_ns())
             start = self.log.first_sfn_after_readback
-            live = bool(changes) and start is not None and self.log.taken and self.log.taken[-1] >= start + 90
+            live = bool(changes) and start is not None and self.log.taken and self.log.taken[-1] >= start + warm_up
             fault = None
             if live:
                 self._live_changes += 1
@@ -1155,11 +1152,7 @@ class FakeSourceFactory:
     #   stop_after_frame, removed_after_frame, cut_off_frames, discontinuity_frames, exit_at="frame:N", stop_at_s,
     #   align_ms;
     # - a YUY2 or NV12 mode (the Y range count runs over the warm-up frames);
-    # - the tests of rule 9.2 and of the rate check;
-    # - a field of the live changes: live_set_delay_s, live_set_delays, live_set_faults, rate_after_change,
-    #   hold_after_change, hold_first_change, slow_period(at_next_set=True). `set_controls` counts a set as a live
-    #   change only 90 frames after the read-back, so with a shorter warm-up the count of a set can change
-    #   (ADR-29WR), unless the test shows that its sets come after frame 90.
+    # - the tests of rule 9.2 and of the rate check.
     warm_up_frames: int | None = None
 
     def __post_init__(self):

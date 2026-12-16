@@ -40,8 +40,9 @@ the three focus files. One run each: the spread is not known. Seconds of the `ca
   T-CERT-275 a, f and a2 (`auto-off:af` `pass`, expected `fail` `open-failed`), T-CERT-276 held write
   `[cancel]`, `[ctrl-c-handler]`, `[timed-out]` ("the cause did not come while the write was held"), T-CERT-276
   `[held-write]` of the close past its limit, and T-CERT-290 (the cause came after the write ended). The write was
-  not held: item 2 gives the reason. T-CERT-276 `[abandon]`, T-CERT-277 `[held-write]` and T-CERT-294 passed, but
-  their write was not held either, so they also keep 90.
+  not held: the fake counted a live change only 90 frames after the read-back. T-CERT-276 `[abandon]`, T-CERT-277 `[held-write]` and T-CERT-294 passed, but
+  their write was not held either, so they also kept 90 until Q1596
+  ([ADR-H6PK](../entries/H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md)).
 - C2: the fake raises its hung failure after `hang_s` (`FakeSource._hang`). The write and the `"auto"` change of
   the focus step wait for the apply up to `FOCUS_APPLY_LIMIT_S` (35 s, `session.py`). No limit of the step is below
   1.5 s. T-CERT-272 `[hang]` and T-CERT-274 `[hang]` passed with each assert unchanged, also "no call after the
