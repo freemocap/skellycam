@@ -1204,21 +1204,58 @@
       "type": "object"
     },
     "StatsSummary": {
+      "additionalProperties": false,
+      "description": "A statistic with no data is NaN in the router model, which JSON gives as null (preview-4b.md 5.10).",
       "properties": {
         "median": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "mean": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "std": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "min": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "max": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1299,6 +1336,8 @@
       "type": "object"
     },
     "StopRecordingResponse": {
+      "additionalProperties": false,
+      "description": "`StopRecordingResponse` of the router (recorder.md 8.2), with null for a statistic with no data.",
       "properties": {
         "recording_name": {
           "type": "string"
@@ -1313,14 +1352,34 @@
           "type": "integer"
         },
         "total_duration_sec": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "mean_framerate": {
-          "description": "The frame rate of the take: frames divided by the elapsed time (sum of the frames of the cameras over the sum of their times)",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "mean_inter_camera_sync_ms": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "framerate_stats": {
           "$ref": "#/$defs/StatsSummary"

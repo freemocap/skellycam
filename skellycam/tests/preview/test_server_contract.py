@@ -81,6 +81,22 @@ def test_t_prv_75_each_recorded_message_has_its_contract_type(case):
     TypeAdapter(TYPE_OF_CASE[case["name"]]).validate_json(case["body"])
 
 
+def test_t_prv_75_a_stop_response_with_no_frame_timing_has_its_contract_type():
+    """preview-4b.md 5.10: a statistic with no data is NaN, which JSON gives as null; the UI types come from the contract."""
+    from skellycam.api.http.cameras.camera_router import StopRecordingResponse
+    from skellycam.core.take_recorder.stop_stats import stop_response_fields
+
+    fields = stop_response_fields([None, None], recording_name="take", recording_path="recordings/take", frame_count=12)
+    body = json.loads(StopRecordingResponse(**fields).model_dump_json())
+    nulls = {key for key, value in body.items() if value is None}
+    nulls |= {f"{key}.{name}" for key, value in body.items() if isinstance(value, dict)
+              for name, item in value.items() if item is None}
+    stats = [f"{key}.{name}" for key in ("framerate_stats", "frame_duration_stats", "inter_camera_grab_range_ms_stats")
+             for name in ("median", "mean", "std", "min", "max")]
+    assert nulls == {"total_duration_sec", "mean_framerate", "mean_inter_camera_sync_ms", *stats}
+    TypeAdapter(list[contract.StopRecordingResponse]).validate_python([body])
+
+
 def test_t_prv_75_the_tracked_schema_is_the_export():
     """The UI types are generated from the tracked schema; T-PRV-76 checks that step."""
     assert contract.SCHEMA_PATH.read_text(encoding="utf-8") == contract.schema_text()
