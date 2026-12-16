@@ -304,6 +304,19 @@ For after the 2.0.0 release [U Q1139]:
 - A read that gives a view of the payload with no copy, with a rule that makes it safe against a lap.
 - The newest frame number of a ring, from the ring header only (no "newest frame number" call is built now).
 
+### 7.1 Names that stay for FreeMoCap until the full list
+
+FreeMoCap uses these names today. Section 2 does not declare them. Until the full list declares them, a change keeps
+each of them at its path and in its form:
+
+| Name | The rule | Entry |
+|---|---|---|
+| `catalog.device_key` and `catalog.system_backend` (`skellycam.core.certify.catalog`) | They are the functions of `skellycam.core.camera.identity`, not copies (`test_certify_gate.py`). A test patches them only on `identity`: a patch on `catalog` reaches no code. | [ADR-CM2T](../decisions/entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) item 4 |
+| `RequestRefused` (`skellycam.core.camera_group.camera_group`) | A re-export of `refusals.py`. | [ADR-0M3Y](../decisions/entries/0M3Y-choices-of-the-group-take-lane.md) item 1 |
+| `camera_ring_info`, `create_session_rings`, `CameraRingInfo`, `CameraMode`, `rotation_to_cw_deg` and `check_jpeg` (`skellycam.core.ipc.frame_ring`) | They stay in the ring package. | [ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md) item 5 |
+| `Take(None, ...)` (`skellycam.core.take_recorder`) | `Take` accepts `folder=None` and camera objects that have only `camera_id`. Thus `TakeCameraFiles.camera` has no type annotation: beartype would check it. | [ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md) item 2 |
+| `camera_router` (`skellycam.api.http.cameras.camera_router`) | FreeMoCap mounts it on its own app. Thus a route gives a `RequestRefused` its status and its detail itself: `_http_errors` on detect, apply, record start, record stop and close all, and its own clause on the exposure search. A handler on the app does not reach the app of a host. | [ADR-W9YE](../decisions/entries/W9YE-choices-of-the-helpers-review-lane.md) item 3 |
+
 ## 8. Tests
 
 The test rows are in the tables of the specs that own the code:

@@ -3272,6 +3272,10 @@ item n of [ADR-C8GP](../decisions/entries/C8GP-choices-of-the-certify-auto-focus
 The code of the step is in `skellycam/core/certify/focus.py`: `focus_step` and the functions that it calls, and
 `focus_close` (the notice rule that `close_step` of `session.py` calls). Each takes the `Session` as its first
 argument ([ADR-B2R0](../decisions/entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md)).
+`session.py` imports `focus` inside the function, because `focus.py` imports from `session.py`: as the first
+statement of `Session.run`, so that a broken `focus.py` fails before a camera opens, and in `close_step` before the
+call of `focus_close` ([ADR-B2R0](../decisions/entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md)
+item 3).
 
 **The question [U Q1419].** Does the image of a camera model blur when auto focus goes off at the focus value that
 the camera reports? When it blurs, the value that the camera reads with auto focus on is not the lens position. A
@@ -5875,6 +5879,16 @@ The fake source has `FakeScript.on_arm` and `FakeLog.arm()` (`skellycam/tests/ca
 of `on_arm` comes at the next frame after `arm()`. A test arms it at a progress message, not at a frame number,
 because the real clock of a session child moves the frame numbers [A, [ADR-0Z6Q](../decisions/entries/0Z6Q-choices-of-the-certify-report-shape-build.md) item 7].
 
+**One home for each name.** A name that moved out of `run.py`, `session.py` or `catalog.py` has one home:
+`processes`, `check_rows`, `phase_g`, `opencv_block`, `session_host`, `focus`, `skellycam.core.camera.identity` or
+`camera_checks`. The old module does not import it by name and does not re-export it, so a stale test patch or read on
+the old module raises `AttributeError` and does not pass with no effect. A test patches the name on its home. The one
+exception is `catalog.device_key` and `catalog.system_backend` for FreeMoCap ([`host-api.md`](host-api.md) 7.1). A
+test that patches `time` of a run calls `patch_clock` (`test_certify_review.py`), which patches each caller module that
+imports `time` ([ADR-G7A8](../decisions/entries/G7A8-choices-of-the-split-of-the-certify-run-module.md) item 2,
+[ADR-B2R0](../decisions/entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md)
+items 4 and 5, [ADR-CM2T](../decisions/entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) item 4).
+
 **Speed settings of the certify tests [A, [ADR-59M0](../decisions/entries/59M0-choices-of-the-certify-test-speed-lane.md)].** No product file changes for them. Each keeps each check at the
 same strength or makes it stronger, or is an answer of the owner in
 [ADR-J0T5](../decisions/entries/J0T5-decisions-of-the-user-on-the-test-speed-review.md):
@@ -7084,6 +7098,12 @@ Each item is word for word. An item that names another source came from that sou
 - After 2.0.0 pre: the native control tests of `full` (5.4).
 - The marks of the detection on Linux and macOS (`mark_devices` runs only on Windows), so the gate of 2.5.1 refuses
   no camera there.
+- One stop mechanism for certify (CR8 of the user: a later lane of its own). Until then the hold of the close (9.3,
+  N3) and the hold of a window (5.4.1, the caller) stay two cases of `_drive`. One mechanism must keep each of these
+  ([ADR-B2R0](../decisions/entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md)
+  item 7): the caller opens a window when it answers `True` to `begin("<label>:auto-off:af")`, before the answer
+  leaves (5.4.1 the caller, item 1); the limit of a window starts at the cause, and the limit of the close starts at
+  `closing` (9.3); a held stop of a window becomes a hold of the close at `closing`, with a new start time (item 4 (b)).
 
 ### 23.2 Not verified
 

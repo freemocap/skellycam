@@ -280,6 +280,10 @@ Each source states each member that the loop reads ([ADR-8ZPD](../decisions/entr
 `exposure_range()`, `control_ranges()` (11.5.1) and `diagnostics()`. The loop reads each with no default.
 `CameraLoop._new_source` checks the members after the factory and before each driver call: a source that lacks one
 fails at the stage `open`, with no open, no control set and no close.
+No product function takes `CaptureSource` as a type annotation, and the Protocol is not runtime-checkable. Reason:
+beartype refuses at import the hint of a Protocol that is not runtime-checkable, and with `@runtime_checkable` it calls
+`isinstance`, which reads each property, at each call
+([ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md) item 3).
 
 `request` holds the requested width, height, rate (a value of -1 or 0 means "auto" [D16]), the
 format (`capture_fourcc`, MJPG unless 3b [D19]) and the device to open (section 6.2).
