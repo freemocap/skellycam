@@ -13,7 +13,7 @@ export type {CamerasAppState, CamerasDispatch, CamerasGroup, CamerasExtra, Camer
 export type {Camera, CameraConfig, CamerasState} from './store/cameras-types.ts';
 export {areConfigsEqual, createDefaultCameraConfig} from './store/cameras-types.ts';
 export {applyCameraSettings, camerasConnectOrUpdate, closeCameras, detectCameras, resetCameraSettings, searchExposure} from './store/cameras-thunks.ts';
-export {USER_DETECT} from './store/camera-updates.ts';
+export {AUTO_DETECT, USER_DETECT} from './store/camera-updates.ts';
 export {buildPersistedEntry, loadPersistedCameraSettings} from './store/camera-settings-storage.ts';
 // The selectors
 export {selectCameras, selectConnectedCameras, selectError, selectFilterVirtualCameras, selectIsLoading, selectIsPaused, selectSelectedCameraConfigs} from './store/cameras-selectors.ts';
