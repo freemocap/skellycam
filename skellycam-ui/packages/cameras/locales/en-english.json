@@ -66,6 +66,7 @@
   "exposureAutoNoValue": "Auto: no value found yet",
   "settingExposure": "Setting exposure…",
   "autoSettingExposure": "Auto setting exposure...",
+  "cameraStarting": "Camera starting...",
   "retryCamera": "Retry",
   "closeCamera": "Close",
   "retryCameraLabel": "Retry {{label}}",

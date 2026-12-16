@@ -299,3 +299,29 @@ test('the Detect button is disabled while the host blocks a detect, and its tool
         await expect(page.getByRole('button', {name: 'Detect new cameras'}), 'no field').toBeEnabled();
     });
 });
+
+test('T-PRV-80 the start box: "Camera starting..." in the middle of the tile of a camera that starts, after Connect and in starting and waiting; it goes when the camera streams or fails', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        const box = (id: string) => page.locator(`[data-tile="${id}"]`).getByRole('status').filter({hasText: 'Camera starting...'});
+        await expect(box('cam0'), 'before Connect: no camera starts').toHaveCount(0);
+        await page.getByRole('button', {name: 'Connect Cameras'}).click();
+        await idle(page);
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: the apply answer, before the first live state`).toBeVisible();
+
+        await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'starting', cam1: 'waiting'}));
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: starting and waiting`).toBeVisible();
+        const b = (await box('cam0').boundingBox())!;
+        const tile = (await page.locator('[data-tile="cam0"]').boundingBox())!;
+        expect(Math.abs(b.x + b.width / 2 - (tile.x + tile.width / 2)), 'in the middle, across').toBeLessThan(2);
+        expect(Math.abs(b.y + b.height / 2 - (tile.y + tile.height / 2)), 'in the middle, down').toBeLessThan(2);
+        expect(await box('cam0').evaluate(el => getComputedStyle(el).backgroundColor), 'the text box of the search box')
+            .toBe(await page.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--color-video-text-box)';
+                document.body.append(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; }));
+
+        await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'ready', cam1: 'dead'}));
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: ready, dead`).toHaveCount(0);
+        await expect(page.locator('[data-tile="cam1"]').getByRole('alert'), 'a failed camera keeps its error box').toBeVisible();
+    });
+});

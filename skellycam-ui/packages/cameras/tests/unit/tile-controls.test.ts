@@ -18,7 +18,7 @@ test('T-PRV-56 the search box shows only in adjusting; the image is never dimmed
 
 test('T-PRV-56 the error box shows for a failed or dead camera; Retry acts as the "Update Cameras" retry does', () => {
     const failed = cam({ state: 'failed', connectionStatus: 'error' });
-    assert.deepEqual(tileControls(failed, false), { searching: false, failed: true, canClose: true, canRetry: true });
+    assert.deepEqual(tileControls(failed, false), { searching: false, starting: false, failed: true, canClose: true, canRetry: true });
     assert.equal(tileControls(cam({ state: 'dead', connectionStatus: 'error' }), false).failed, true);
     assert.equal(tileControls(failed, true).canRetry, false, 'Update Cameras is disabled during a recording');
     assert.equal(tileControls({ ...failed, selected: false }, false).canRetry, false, 'Update Cameras retries only a ticked camera');
@@ -33,4 +33,18 @@ test('T-PRV-56 the X closes as an untick does: each state, not during a recordin
     assert.equal(tileControls(cam({ deviceInfo: { hung: true } }), false).canClose, false, 'the tick box of a hung camera is disabled');
     assert.equal(tileControls(cam({ selected: false }), false).canClose, false, 'already unticked: its close runs');
     assert.equal(tileControls(undefined, false).canClose, false, 'a camera with no row has no untick');
+});
+
+test('T-PRV-79 the start box shows while a ticked camera starts: starting, waiting, or in the group with no state yet', () => {
+    for (const state of ['starting', 'waiting']) assert.equal(tileControls(cam({ state, connectionStatus: 'available', inGroup: true }), false).starting, true, state);
+    assert.equal(tileControls(cam({ state: undefined, connectionStatus: 'available', inGroup: true }), false).starting, true,
+        'an apply answer before the first live state (a reopen after a reconnect too)');
+    for (const state of ['adjusting', 'checking', 'too_slow', 'ready', 'recording']) {
+        assert.equal(tileControls(cam({ state, inGroup: true }), false).starting, false, state);
+    }
+    for (const state of ['failed', 'dead']) assert.equal(tileControls(cam({ state, connectionStatus: 'error', inGroup: true }), false).starting, false, state);
+    assert.equal(tileControls(cam({ state: undefined, connectionStatus: 'available', inGroup: false }), false).starting, false, 'not in a group');
+    assert.equal(tileControls(cam({ state: 'starting', connectionStatus: 'available', inGroup: true, selected: false }), false).starting, false,
+        'unticked: its close runs');
+    assert.equal(tileControls(undefined, false).starting, false, 'a camera with no row');
 });

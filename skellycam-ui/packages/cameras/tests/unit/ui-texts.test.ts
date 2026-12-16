@@ -18,3 +18,7 @@ test('T-PRV-57 the texts of the tile controls; the search text is the text of th
     assert.equal(en.retryCameraLabel, 'Retry {{label}}');
     assert.equal(en.closeCameraLabel, 'Close {{label}}');
 });
+
+test('T-PRV-79 the text of the start box is the text of the owner of 2026-12-16, to the character', () => {
+    assert.equal(en.cameraStarting, 'Camera starting...');
+});
