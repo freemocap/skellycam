@@ -79,6 +79,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 | [CM2T](entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) | Camera identity moves to `core/camera/identity.py`, the record writer to `camera_checks.py`; no product module outside certify imports it | `certify` | proposed |
 | [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
+| [G7A8](entries/G7A8-choices-of-the-split-of-the-certify-run-module.md) | `run.py` of certify splits into `processes`, `check_rows`, `phase_g`, `opencv_block` and `session_host`; `_RunState` replaces the state dict | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
