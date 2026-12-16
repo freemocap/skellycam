@@ -42,6 +42,31 @@ class TestMockVideoCapture:
 
         cap.release()
 
+    def test_rate_holds_under_late_wakes(self, monkeypatch):
+        """ADR-4H48: with a fake clock whose each sleep wakes 10 ms late, and a 1 s gap from the open to the
+        first read, the first read still waits one interval and 60 reads keep the set rate within 1 %."""
+        from types import SimpleNamespace
+
+        from skellycam.tests.mocks import camera_mock
+
+        clock = [100.0]
+
+        def late_sleep(seconds):
+            clock[0] += seconds + 0.010
+
+        monkeypatch.setattr(camera_mock, "time", SimpleNamespace(
+            time=lambda: clock[0], perf_counter=lambda: clock[0], sleep=late_sleep))
+        fps = 30.0
+        cap = MockVideoCapture()
+        clock[0] += 1.0
+        start = clock[0]
+        assert cap.read()[0]
+        assert clock[0] - start >= 1 / fps, "the first read did not wait one interval"
+        for _ in range(59):
+            assert cap.read()[0]
+        assert abs(60 / (clock[0] - start) - fps) <= 0.01 * fps, 60 / (clock[0] - start)
+        cap.release()
+
     def test_frame_content(self):
         """Verify the frame contains expected data and overlays."""
         cap = MockVideoCapture()
