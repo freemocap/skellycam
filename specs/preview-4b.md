@@ -764,7 +764,7 @@ The UI reads the JSON of the server with the types of one generated file
 ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)):
 
 - `skellycam/api/server_contract.py` holds a `TypedDict` for each JSON shape that the UI reads: the HTTP bodies of the
-  camera router, `app_state` with the camera status of [cap 8.4], `capture_timings` and `framerate_update`. Each
+  camera router, `app_state` with the camera status of [cap 8.4] and `capture_timings`. Each
   `TypedDict` forbids a key that it does not list. These types are for the export and the tests only. The run-time
   models and dicts of the server do not use them, so the JSON of each message and `/openapi.json` do not change.
 - The camera states are the `Literal` `CameraStateName` of `camera_status.py`. `STATES` is its list, in the order of

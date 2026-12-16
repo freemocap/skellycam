@@ -1,8 +1,17 @@
 """The server contract (specs/preview-4b.md 5.10): T-PRV-74 and T-PRV-75."""
 
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, TypedDict, get_args
+
+import pytest
+from pydantic import TypeAdapter
+
+from skellycam.api import server_contract as contract
+from skellycam.core.camera.capture.camera_loop import SEARCH_WARNINGS
 
 from skellycam.core.camera_group.camera_status import (
     FAILED_STATES,
@@ -37,3 +46,41 @@ def test_t_prv_75_each_named_set_of_states_holds_only_states():
     for named in (FAILED_STATES, GATE_STATES, NO_CHANGE_STATES, SEARCHABLE_STATES, SETTLED_STATES):
         assert named and set(named) <= set(STATES), named
 
+
+class _ErrorBody(TypedDict):
+    """The body of an HTTP error of FastAPI: the UI shows `detail` (a text, or the dict of a refusal)."""
+    detail: str | dict[str, Any]
+
+
+TYPE_OF_CASE = {
+    "app_state": contract.AppStateMessage, "capture_timings": contract.CaptureTimingsMessage,
+    "detect": contract.DetectedCamerasResponse, "apply": contract.CreateCameraGroupResponse,
+    "apply-empty": contract.CreateCameraGroupResponse, "apply-409-text": _ErrorBody,
+    "apply-409-detail": _ErrorBody, "apply-500": _ErrorBody, "exposure-auto": contract.ExposureSearchResponse,
+    "state": contract.AppState, "timings": contract.CaptureTimingsSwitch,
+    "record-start": contract.StartRecordingResponse, "record-stop": list[contract.StopRecordingResponse],
+    "close": bool, "openapi": dict[str, Any],
+}
+CASES = [case for case in json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"] if "odd" not in case["name"]]
+
+
+@pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
+def test_t_prv_75_each_recorded_message_has_its_contract_type(case):
+    """A closed `TypedDict` refuses a key that it does not list, so a new server key fails here until the type has it."""
+    TypeAdapter(TYPE_OF_CASE[case["name"]]).validate_json(case["body"])
+
+
+def test_t_prv_75_the_tracked_schema_is_the_export():
+    """The UI types are generated from the tracked schema; T-PRV-76 checks that step."""
+    assert contract.SCHEMA_PATH.read_text(encoding="utf-8") == contract.schema_text()
+
+
+def test_t_prv_75_each_warning_kind_of_the_source_is_a_warning_kind():
+    """A warning kind is a literal at the place that makes the warning; certify makes no group warning."""
+    written = set(SEARCH_WARNINGS)
+    for folder in ("core", "api"):
+        for path in (ROOT / "skellycam" / folder).rglob("*.py"):
+            if "certify" not in path.parts:
+                written |= set(re.findall(r'\bkind="([a-z_]+)"', path.read_text(encoding="utf-8")))
+    assert len(written) > 10, written
+    assert written <= set(get_args(contract.WarningKind.__value__)), written - set(get_args(contract.WarningKind.__value__))

@@ -14,7 +14,7 @@
   "type": "module",
   "scripts": {
     "test:recording-shutdown": "node --experimental-strip-types --test electron/main/services/tests/unit/graceful-python-shutdown.test.mjs",
-    "test:player:unit": "node --experimental-strip-types --test \"src/player/tests/unit/**/*.test.ts\" \"src/components/playback/tests/**/*.test.ts\" \"src/services/server/preview/tests/unit/**/*.test.ts\" \"src/store/slices/cameras/**/*.test.ts\" \"electron/main/**/*.test.ts\"",
+    "test:player:unit": "node --experimental-strip-types --test \"src/player/tests/unit/**/*.test.ts\" \"src/components/playback/tests/**/*.test.ts\" \"src/services/server/preview/tests/unit/**/*.test.ts\" \"src/services/server/tests/unit/**/*.test.ts\" \"src/store/slices/cameras/**/*.test.ts\" \"electron/main/**/*.test.ts\"",
     "test:cameras": "node --experimental-strip-types --test \"src/store/slices/**/*.test.ts\" \"src/components/ui-components/tests/unit/**/*.test.ts\"",
     "test:player:browser": "vite build -c vite.player-harness.config.ts && playwright test -c playwright.player.config.ts",
     "dev": "cross-env NODE_ENV=development vite",
@@ -56,6 +56,7 @@
     "electron": "45.3.4",
     "electron-builder": "26.18.0",
     "electron-devtools-installer": "4.0.0",
+    "json-schema-to-typescript": "16.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "7.0.2",
