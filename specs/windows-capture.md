@@ -888,14 +888,18 @@ Rules of this spec:
    runs on [U Q1064] [13D4 8].
 9. Off Windows, `start` registers nothing, loads nothing, writes no WARNING line and returns false [13D4 9].
 10. A camera that is open and is unplugged: the server does nothing more than for an arrival. The camera
-    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. The UI
-    rescan then closes it, as a Detect does (Q1079 of
+    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. Changed on
+    2026-12-16: the UI rescan keeps a ticked camera of the group and closes it no more; the server keeps it `dead`
+    in the group until an unselect or a retry ([`camera-requests.md`](camera-requests.md) 1.8, the reopen after
+    an unplug) [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). Before, the rescan closed it (Q1079 of
     [ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)) [13D4 10].
 11. A camera that is plugged in again is the camera of its link (7.2): the same link gives the same
     `camera_id`. The link holds the device instance ID. A USB device with a serial number keeps one instance
     ID on each port; with no serial number, the PnP manager adds information about the parent, so the ID
     depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras]. A `dead` camera that is
-    plugged in again with the same link is the case of 8.3: its row went at the rescan that closed it, so it
+    plugged in again with the same link while its row is still ticked opens again by one "Update Cameras" of the
+    UI (`retry_camera_ids`) [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). A `dead` camera that the user unticked first is the case of 8.3: its
+    row went at a later detection, so it
     comes back as a new row, unticked while cameras are open; a tick does not open it while the group lives,
     because the group holds it in `removed_failed` (the answer names it in `camera_not_retried`); only "Update
     Cameras" (`retry_camera_ids`) opens it [U Q1078]; after Close All and Connect it is a plain new open (11.3,

@@ -285,7 +285,7 @@ const cameraList = {
                 cameraList.detectUrls.push(String(input));
                 return new Promise<Response>(resolve => cameraList.detects.push(({add = [], drop = [], status = 200} = {}) => {
                     if (status !== 200) return resolve(new Response(JSON.stringify({detail: `refused ${status}`}), {status, headers: {'Content-Type': 'application/json'}}));
-                    const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
+                    const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id) && !add.some(a => a.id === c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
                     })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect), hung: Boolean(c.hung)}))];

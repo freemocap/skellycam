@@ -21,6 +21,7 @@ import {
     withChosenRate,
 } from './rate-choice.ts';
 import { labelText } from './camera-labels.ts';
+import { keptAfterDetect } from './camera-reopen.ts';
 import { keepTicks, loadingEnded, loadingStarted, pendingAfterDetect, pendingAfterReject, ringNotClosedIds } from './camera-updates.ts';
 
 /** One rate for each camera (camera-requests.md 2.2, 2.8): the desired config of each camera gets it. */
@@ -211,13 +212,16 @@ function addCases(builder: ActionReducerMapBuilder<CamerasState>, host: CamerasM
                 setLoading(state, loadingEnded(state.loadingIds, action.meta.requestId));
                 // a detection sent with the filter off that ends after a turn-on lists no virtual camera
                 const detected = state.filterVirtualCameras ? action.payload.filter(cam => !cam.deviceInfo.virtual) : action.payload;
+                // 1.8 [U Q1708]: a ticked camera of the group that the detection no longer lists keeps its row (the reopen
+                // after an unplug)
+                const kept = keptAfterDetect(state.cameras, new Set(detected.map(cam => cam.id)));
                 // 1.8: while cameras are open, a new number or name, and a camera that is gone, go at once [B4CD 18]
                 const groupIds = [...state.cameras, ...detected].filter(cam => cam.inGroup).map(cam => cam.id);
-                const sendNow = pendingAfterDetect(detected, [...new Set(groupIds)]);
+                const sendNow = pendingAfterDetect([...detected, ...kept], [...new Set(groupIds)]);
                 state.selectionPending = [...new Set([...state.selectionPending, ...sendNow])];
                 state.noSpareNote = null;
                 // one rate also for a new camera (2.8); a tick made while the detection ran stays (1.8)
-                state.cameras = withChosenRate(state.cameras, keepTicks(detected, state.cameras));
+                state.cameras = withChosenRate(state.cameras, [...keepTicks(detected, state.cameras), ...kept]);
                 setRate(state, chosenRate(state.cameras));  // a saved 60 loads as 30 while the UI offers no 60 fps (2.5)
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
             })

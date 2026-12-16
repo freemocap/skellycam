@@ -1,7 +1,10 @@
 # J3FH — Decisions of the user on the reopen after an unplug, the sidebar and the control read: Q1708 to Q1710
 
-**Status:** accepted, 2026-12-16 (user, Q1708 to Q1710). It stays accepted: the rules of item 1 are not built yet
-([`specs/shared-packages.md` 11.1](../../specs/shared-packages.md#111-not-built)).
+**Status:** absorbed into
+[`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui),
+[`specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves`](../../specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves),
+[`specs/windows-capture.md#114-read-back-and-current-values-d20-d30`](../../specs/windows-capture.md#114-read-back-and-current-values-d20-d30),
+2026-12-16 (commit to dom/camera-live-findings; was accepted, 2026-12-16 (user, Q1708 to Q1710)).
 
 ## Decision
 
@@ -43,6 +46,15 @@ The choices of the lane, which the user did not decide:
    `src/layout/BasePanelLayout.tsx`, so that the two sum to 100 and the share is 28 % exactly. Before, the sizes were
    24 and 60. `react-resizable-panels` scales sizes that do not sum to 100, so the old share was 24 / 84, about 28.6 %
    (the "about 29 %" of `camera-requests.md` 1.8).
+5. A detection keeps each ticked camera of the group that it no longer lists, not only a `dead` one. The device
+   notification can come before the camera process finds the removal, so the camera can still be `ready` at the
+   detection; it goes `dead` at its next read. Before, such a camera was closed (Q1079).
+6. Each detection that lists the camera again starts the reopen: the rescan, and also a Detect of the user. Thus on
+   Linux and macOS, which have no rescan, a Detect also reopens it.
+7. The same device: the detection sends no serial number and no `camera_key`, so the check is the same `camera_id`
+   and the same `vendor_id` and `product_id` where both rows have them.
+8. The server needs no change. T-REQ-216 and T-REQ-217 pass on the code of before: a retry of a camera that starts
+   or streams does nothing, and an apply that carries a `dead` camera with no retry leaves it alone (8.3 [Z7F3]).
 
 ## Reason
 

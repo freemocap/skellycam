@@ -1,9 +1,12 @@
 # 4XKF — Decisions of the user on the findings of the live test of FreeMoCap: Q1705 to Q1707
 
-**Status:** accepted, 2026-12-16 (user, Q1705 to Q1707, and the findings of the live test of the same day). It stays
-accepted: items 1 and 2 (the unplugged camera keeps its tile) are not built, and no absorb document states them.
-[ADR-J3FH](J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md)
-(Q1708) gives the limits of their build ([`specs/shared-packages.md` 11.1](../../specs/shared-packages.md#111-not-built)).
+**Status:** absorbed into
+[`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui),
+[`specs/camera-requests.md#35-what-the-label-shows`](../../specs/camera-requests.md#35-what-the-label-shows),
+[`specs/preview-4b.md#56-the-grid-and-the-camera-list`](../../specs/preview-4b.md#56-the-grid-and-the-camera-list),
+[`specs/windows-capture.md#66-bounded-calls-and-the-hard-end-of-the-process-d10`](../../specs/windows-capture.md#66-bounded-calls-and-the-hard-end-of-the-process-d10),
+2026-12-16 (commit to dom/camera-live-findings; was accepted, 2026-12-16 (user, Q1705 to Q1707, and the findings of the
+live test of the same day)).
 
 ## Decision
 

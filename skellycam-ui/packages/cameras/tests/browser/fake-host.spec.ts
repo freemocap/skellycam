@@ -1,4 +1,4 @@
-// T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-12 and the screen part of T-PKG-11 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
+// T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-12 and the screen part of T-PKG-11 of specs/shared-packages.md 9 (and T-PRV-80, T-REQ-214, T-REQ-222): the screens of @skellycam/cameras in
 // a host of the FreeMoCap form, the harness page `fake-host` (packages/cameras/tests/harness/fake-host/page.tsx).
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
@@ -323,6 +323,47 @@ test('T-PRV-80 the start box: "Camera starting..." in the middle of the tile of 
         await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'ready', cam1: 'dead'}));
         for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: ready, dead`).toHaveCount(0);
         await expect(page.locator('[data-tile="cam1"]').getByRole('alert'), 'a failed camera keeps its error box').toBeVisible();
+    });
+});
+
+test('T-REQ-222 an unplugged camera keeps its tile with the reason; when it comes back, one retry opens it and the tile streams again', async () => {
+    test.setTimeout(60_000);
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 3}, async page => {
+        const ids = ['cam0', 'cam1', 'cam2'];
+        const applies = () => page.evaluate(() => window['fake-host'].calls.filter(call => call.route === 'apply')
+            .map(call => call.body as {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids?: string[]}));
+        const tile = page.locator('[data-tile="cam1"]');
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        await page.getByRole('button', {name: 'Connect Cameras'}).click();
+        await idle(page);
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 0, detected_changes: 0}), ids);
+        const before = (await applies()).length;
+
+        await page.evaluate(() => window['fake-host'].unplug('cam1'));
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 1, detected_changes: 0}, {cam1: 'dead'}), ids);
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await idle(page);
+        await page.waitForTimeout(500);
+        await expect(tile.getByRole('alert'), 'the tile stays with its error').toContainText('device removed');
+        await expect(tile.getByRole('button', {name: /Retry/})).toBeVisible();
+        expect((await cameras(page)).find(c => c.id === 'cam1')?.selected, 'its row stays ticked').toBe(true);
+        expect((await applies()).length, 'no close').toBe(before);
+
+        await page.evaluate(() => window['fake-host'].plug('cam1'));
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 1}, {cam1: 'dead'}), ids);
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await expect.poll(async () => (await applies()).length, {timeout: 3000}).toBe(before + 1);
+        const reopen = (await applies())[before];
+        expect(reopen.retry_camera_ids, 'Update Cameras of camera 1').toEqual(['cam1']);
+        expect(Object.entries(reopen.camera_configs).map(([id, c]) => [id, c.use_this_camera]), 'no close, no other open').toEqual([['cam1', true]]);
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 2}, {cam1: 'starting'}), ids);
+        await expect(tile.getByRole('status').filter({hasText: 'Camera starting...'})).toBeVisible();
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 2}), ids);
+        await expect(tile.getByRole('alert')).toHaveCount(0);
+        await expect(tile.getByRole('status').filter({hasText: 'Camera starting...'})).toHaveCount(0);
+        await page.waitForTimeout(1500);
+        expect((await applies()).length, 'one change of the camera set: one request').toBe(before + 1);
     });
 });
 

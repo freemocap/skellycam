@@ -148,9 +148,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
   ([ADR-8J08](entries/8J08-decisions-of-the-user-on-the-recently-opened-take-folders.md)): `player.md` 5.10
   ("Tests") states the checks by hand that are open.
 - **The user decides** these UI gaps: Q1092 ([ADR-60YZ](entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md)
-  item 9): a dismissed "Connecting..." box stays hidden when the state turns to "Service Unavailable". Q1079
-  ([ADR-0YV1](entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)): the list drops the row of a camera
-  that Detect no longer finds while cameras are open; does the row stay, "shown unticked"?
+  item 9): a dismissed "Connecting..." box stays hidden when the state turns to "Service Unavailable".
 - **Lane C** ([ADR-13D4](entries/13D4-choices-of-the-hot-plug-lane.md)): the user plugs a camera in
   and out. Hung camera design: [ADR-K9S3](entries/K9S3-choices-of-the-hung-camera-design-lane.md). [NV]: the
   removal link is the Media Foundation link (`windows-capture.md` 7.6 item 18); `system:camera-links` tells. Q1173

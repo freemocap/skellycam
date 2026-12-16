@@ -120,7 +120,7 @@ test('T-REQ-205 (D) a server restart while the list is hidden gives one rescan w
     });
 });
 
-test('T-REQ-205 (E) a group camera that a Detect no longer finds while the list is hidden closes when it shows again', async () => {
+test('T-REQ-205 (E) a ticked group camera that a Detect no longer finds while the list is hidden stays when it shows again (J3FH)', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await openThree(page);
@@ -132,9 +132,9 @@ test('T-REQ-205 (E) a group camera that a Detect no longer finds while the list 
         await page.waitForTimeout(400);
         expect(await sent(page), 'nothing while the list is hidden').toEqual([]);
         await show(page, true);
-        await expect.poll(async () => (await sent(page)).length).toBe(1);
-        await page.waitForTimeout(400);
-        expect(bodiesOf(await sent(page))).toEqual([{cam1: false}]);
+        await page.waitForTimeout(800);
+        expect(await sent(page), 'Q1708: no close of a ticked camera of the group').toEqual([]);
+        await expect(page.locator('.camera-item-row').filter({hasText: 'Cam 1'}).locator('input[type="checkbox"]')).toBeChecked();
         expect((await detects(page)).length).toBe(1);
     });
 });
