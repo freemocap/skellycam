@@ -28,7 +28,9 @@
    types of `app_state`. A function that reads a few fields keeps its own narrow parameter type.
 10. The export marks each field of a run-time model as required, because no route excludes a field. The alias showed
    three UI types that did not match the server: `CameraConfig` fields optional, `auto` of a control never null, and
-   `take_error` never null. The UI types now accept the server values.
+   `take_error` never null. The UI types now accept the server values. The one run-time change is
+   `take_error ?? ''` in `ended-take.ts`: a null `take_error` gave a TypeError in `labelText` while the recording panel
+   rendered, and now the error line shows only the camera label.
 
 ## Reason
 
