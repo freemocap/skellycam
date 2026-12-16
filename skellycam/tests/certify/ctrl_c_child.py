@@ -9,7 +9,8 @@ calls as the certify `conftest.py`: the Quick Sync checks, the camera interfaces
 the build file and the gap of the progress messages.
 
 The cases: `take` (a cancel handler; the test sends the interrupt during the quick take), `phase-g` (the progress
-callable sets the cancel; the phase G open of the first camera blocks until the file `go`), `no-handler` (as `take`,
+callable moves the clock of `session_host` past the deadline and sets the cancel, so the cancel is not held (9.3);
+the phase G open of the first camera blocks until the file `go`), `no-handler` (as `take`,
 with no handler), `detect` and `quick-sync` (`devices=None`; the fake child of that step waits 2 s), `in-child`
 (`bounded.in_child` alone), `in-child-no-handler` (as `in-child`, with no handler) and `opencv` (the OpenCV block of
 `full` in a probe child).
@@ -177,15 +178,27 @@ def main():
     devices = factory.device_infos()
     label_of = {device.camera_id: label for label, device, _ in identity.camera_units(devices, identity.system_backend(), ())}
     first = label_of.get(devices[0].camera_id)
+    jump = SimpleNamespace(offset=0.0)
     if case == "phase-g":
         factory.block = devices[0].camera_id
+        from skellycam.core.certify import session_host
+
+        class Clock:
+            def __getattr__(self, name):
+                return getattr(time, name)
+
+            def monotonic(self):
+                return time.monotonic() + jump.offset
+        session_host.time = Clock()
 
     def progress(message):
         step = (message.get("step") or {}).get("name")
         _append(folder / "steps.jsonl", step=step, state=message["state"], time=time.time())
-        # T-CERT-251: the cancel at the begin of the first check after `<label>:opens` of the first camera
+        # T-CERT-251: the cancel at the begin of the first check after `<label>:opens` of the first camera, after the
+        # deadline: a held cancel would close the group, and phase G would open no camera (9.3 [U CR29])
         if case == "phase-g" and step is not None and any(
                 c["name"] == f"{first}:opens" and c["result"] is not None for c in message["checks"]):
+            jump.offset = 1e6
             cancel.set()
 
     options = dict(checks_path=folder / "camera_checks.json", evidence_path=folder / "camera_evidence.json",

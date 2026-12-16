@@ -1,6 +1,6 @@
 # 0M3Y — Choices of the group take lane: the take in `GroupTake`, the request flags in an `ExitStack`, named steps
 
-**Status:** proposed, 2026-12-15 (lane `group-take`, finding 4 of the native-jpeg code review).
+**Status:** absorbed into [`specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves`](../../specs/windows-capture.md#76-device-notifications-a-rescan-when-a-camera-arrives-or-leaves), [`specs/recorder.md#91-the-end-of-the-server-process`](../../specs/recorder.md#91-the-end-of-the-server-process), [`specs/camera-requests.md#15-api`](../../specs/camera-requests.md#15-api), [`specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list`](../../specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (lane `group-take`, finding 4 of the native-jpeg code review)).
 
 ## Decision
 

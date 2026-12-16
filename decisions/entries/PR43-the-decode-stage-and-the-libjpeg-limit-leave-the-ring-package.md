@@ -1,6 +1,6 @@
 # PR43 — The decode stage and the libjpeg limit leave the ring package; one copy of the format tuples
 
-**Status:** proposed, 2026-12-15 (agent; finding 5 of the code review, which the user approved under CR4).
+**Status:** absorbed into [`specs/frame-ring.md#phase-2-ring-specification-jpeg-ring-2a-bgr-ring-and-decode-stage-2b`](../../specs/frame-ring.md#phase-2-ring-specification-jpeg-ring-2a-bgr-ring-and-decode-stage-2b), [`specs/frame-ring.md#12-scope`](../../specs/frame-ring.md#12-scope), [`specs/frame-ring.md#811-the-python-names-of-step-2b`](../../specs/frame-ring.md#811-the-python-names-of-step-2b), [`specs/frame-ring.md#13-open-questions-and-unverified-items`](../../specs/frame-ring.md#13-open-questions-and-unverified-items), [`specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list`](../../specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent; finding 5 of the code review, which the user approved under CR4)).
 
 ## Decision
 
@@ -14,9 +14,9 @@
 4. This changes one sentence of [ADR-5MYA](5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md):
    "Items 3 to 7 are in `skellycam.core.ipc.frame_ring`". Items 3 to 6 are now in
    `skellycam.core.camera.capture.decode`, and item 7 is in `skellycam.core.camera.capture.warning_pipe`. Items 1 to 8
-   of 5MYA and their signatures stay in force. This entry does not change the status or the text of 5MYA: the user
-   decides that at the acceptance of this entry. Then 5MYA becomes `superseded by PR43`, and this entry restates or
-   links each kept item.
+   of 5MYA stay in force, in the form of today that
+   [`specs/frame-ring.md` 8.11](../../specs/frame-ring.md#811-the-python-names-of-step-2b) states. This entry
+   supersedes 5MYA (CR28 of the user).
 5. These names stay in the ring package, with no change: `camera_ring_info`, `create_session_rings`,
    `CameraRingInfo`, `CameraMode`, `rotation_to_cw_deg` and `check_jpeg`
    ([ADR-9G2W](9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) items 5, 10 and 12; spec items 31, 46

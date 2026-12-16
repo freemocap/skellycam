@@ -1,7 +1,6 @@
 # 32PN — Choices of the ui-store lane, part 2: one writer of the stored settings, one automatic Detect, the request listener
 
-**Status:** proposed, 2026-12-16 (lane `ui-store`, finding 8 of the native-jpeg code review, part 2; CR16 and CR17 of
-the user).
+**Status:** absorbed into [`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui), [`specs/camera-requests.md#18a-each-setting-applies-at-once`](../../specs/camera-requests.md#18a-each-setting-applies-at-once), [`specs/camera-requests.md#111-tests`](../../specs/camera-requests.md#111-tests), [`specs/preview-4b.md#56-the-grid-and-the-camera-list`](../../specs/preview-4b.md#56-the-grid-and-the-camera-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-16 (lane `ui-store`, finding 8 of the native-jpeg code review, part 2; CR16 and CR17 of the user)).
 
 ## Decision
 

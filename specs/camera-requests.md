@@ -1289,16 +1289,16 @@ What the OpenCV source can do:
 - The automatic Detect: when the UI is connected and the list is empty, one effect sends one Detect. It is the
   effect of the camera settings overlay (`CamerasViewSettingsOverlay.tsx`). The camera page always mounts it; the
   Playback page mounts it only when a take is loaded. The camera list sends no automatic Detect (T-REQ-209) (CR17 of the user, 2026-12-16)
-  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)].
 - The requests of the camera list pause while the list is not shown (the Playback page): the tick requests and the
   rescan. Each request that becomes due while the list is hidden waits. When the list shows again, it sends each
   request that is due at that time, one time, as at each other change. A Detect of the user (the menu) still goes
   while the list is hidden, and the closes and the renumbers that its answer adds wait in the same way. The automatic
   Detect of the overlay is not paused (T-REQ-205 to T-REQ-207)
-  [[ADR-B07E](../decisions/entries/B07E-choices-of-the-ui-store-lane-part-1.md), proposed]. A store listener sends these
+  [[ADR-B07E](../decisions/entries/B07E-choices-of-the-ui-store-lane-part-1.md)]. A store listener sends these
   requests (`startCameraRequests` of `camera-listeners.ts`): the camera list starts it when it mounts and stops it when
   it unmounts. At the start and after each action, it sends the tick request, then the rescan when a value that blocks
-  or starts it changed (T-REQ-206, T-REQ-207, T-REQ-213) [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
+  or starts it changed (T-REQ-206, T-REQ-207, T-REQ-213) [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)].
 - A camera on the OpenCV source of Windows: the server sends no `too_slow` state and no `add_light`
   warning after the start-up (1.3c). The UI needs no change for this: `exposureRowText` shows no such text
   when the state and the warnings do not have them.
@@ -1349,7 +1349,7 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   first detection, also one with a fall back to 30 fps, keeps the stored settings (T-REQ-210). The `AUTO` that an
   exposure search puts into the desired config is stored (T-REQ-211). After each change the stored settings equal the
   entries of the rows (T-REQ-212) (CR16 of the user, 2026-12-16)
-  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)].
 - The lock of the controls of a camera (a pure function `settingsLock(camera, recording, loading, applyingIds)` of
   `camera-updates.ts`). The first row that applies gives the text [U Q1434, Q1435] [SW0V 4]:
 
@@ -1380,7 +1380,7 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   configs and the `requestId` of the request; only the answer of that request uses them. The UI has no time limit of
   its own for a request, and it does not retry. Thus a server that hangs with the connection up keeps the lock until
   its answer or the loss of the connection. `loading` is the length of the list `loadingIds` of the request ids that
-  run (`selectIsLoading`: not 0); the store keeps only the list [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed]. An end of a request that is not in the list (it ended after the loss) changes no part of the state of the
+  run (`selectIsLoading`: not 0); the store keeps only the list [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)]. An end of a request that is not in the list (it ended after the loss) changes no part of the state of the
   request that runs now: not `loading`, `applyingIds`, `error` and `selectionSending` (T-REQ-204). An answer that comes after the loss is handled as an answer, but it does
   not put the applied config back again.
 - A blur of the number field or an Enter with no edit by the user sends nothing [SW0V 2]. Only a typed value, or a
@@ -1405,7 +1405,7 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
 - A config mismatch: the desired config differs from the last config that an answer gave for the camera
   (`!areConfigsEqual(actualConfig, desiredConfig)`). The store does not keep it as a field: the camera-list harness
   computes it, and no component of the app shows it
-  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed]. Its meaning stays. A difference now comes
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)]. Its meaning stays. A difference now comes
   only from "Copy to N others", from a change of a camera that does not stream, or from a change that a failed open
   kept. This lane adds no mark [SW0V 13].
 - Reset of one camera: the button "Reset" in the footer of the box, with the tooltip "Reset this camera to the
@@ -2002,7 +2002,7 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    down in the same way, and the cancel goes on to its caller (T-CAP-341, T-CAP-342). The close of a teardown runs in
    its own task, so a second cancel does not cut it. The group stays listed, and its cameras stay held, until that
    close ends. A close that raised keeps the group listed with its flag set
-   ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md), proposed). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
+   ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md)). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
    request that would make a group sets it with no wait after it found no group, and clears it at its
    end. A second apply request that finds no group while the flag is set gets the same HTTP 409 with the
    same reason. A close of all groups adds one to the count `closes` of the manager; a request that makes

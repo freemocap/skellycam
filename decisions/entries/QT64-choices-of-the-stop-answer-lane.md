@@ -1,6 +1,6 @@
 # QT64 — Choices of the stop-answer lane: null statistics of a stop in the UI, and no state text for `adjusting`
 
-**Status:** proposed, 2026-12-16 (lane `stop-answer`, CR20 answer a) and CR21 of the user).
+**Status:** absorbed into [`specs/preview-4b.md#54-the-tile-for-each-camera`](../../specs/preview-4b.md#54-the-tile-for-each-camera), [`specs/preview-4b.md#510-the-server-contract`](../../specs/preview-4b.md#510-the-server-contract), 2026-12-16 (commit to dom/review-fixes; was accepted, 2026-12-16 (user, CR37); was proposed, 2026-12-16 (lane `stop-answer`, CR20 answer a) and CR21 of the user)).
 
 ## Decision
 

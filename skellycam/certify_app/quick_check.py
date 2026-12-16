@@ -33,6 +33,7 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from multiprocessing.sharedctypes import Synchronized
 from queue import Empty
 
+from fastapi import HTTPException
 from skellycam.core.ipc.process_management.managed_worker import ManagedWorker, WorkerMode
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.types.type_overloads import SharedValue
@@ -59,10 +60,11 @@ STATUS_REFRESH_SECONDS = 5.0  # the store can also change outside a check (a CLI
 HEARTBEAT_SECONDS = 30.0
 CANCEL_GRACE_SECONDS = 5.0  # a set cancel stops certify()'s own child within about a second, then it writes its report
 # While skellycam's certify() runs, a stop waits for its return: it restores the camera controls in the calling process,
-# and a kill loses that restore. skellycam's bound is 38 s + 14.5 s for each checked camera; shortcut: sized for 8
-# cameras, as the camera count is not known here. The kill after it stays as the last resort; the owner decides it
-# (ADR-7RFY).
-CAMERA_CANCEL_GRACE_SECONDS = 38 + 14.5 * 8
+# and a kill loses that restore. skellycam's bound is 52.5 s + 14.5 s for each checked camera: at most 23 s for the end
+# of the running check, the close (5 s + 8 s for each camera), 14 s before its own kill, and the re-check (6.5 s for
+# each camera); shortcut: sized for 8 cameras, as the camera count is not known here. The kill after it stays as the
+# last resort; the owner decides it (ADR-CK2N).
+CAMERA_CANCEL_GRACE_SECONDS = 53 + 14.5 * 8
 # The check child ends its check when the backend's heartbeat is older than this (the backend's own rule for its
 # children; the parent's death is seen at once, `_run`).
 BACKEND_HEARTBEAT_TIMEOUT_SECONDS = 300.0
@@ -70,13 +72,17 @@ BACKEND_HEARTBEAT_TIMEOUT_SECONDS = 300.0
 SPAWN_STAGGER_SECONDS = 0.25 if sys.platform == "win32" else 0.0
 
 
-class StartRefused(Exception):
-    """A refused start, of a check or of a pipeline. `status` is the HTTP status, `detail` the self-describing body."""
+class StartRefused(HTTPException):
+    """A refused start, of a check or of a pipeline. `status` is the HTTP status, `detail` the self-describing body.
+    FastAPI answers a raised one with that status and `{"detail": detail}`."""
 
     def __init__(self, status: int, detail: dict) -> None:
-        super().__init__(detail["message"])
+        super().__init__(status_code=status, detail=detail)
+        Exception.__init__(self, detail["message"])  # `args`, `str()` and `repr()` stay the message, as before
         self.status = status
-        self.detail = detail
+
+    __str__ = Exception.__str__
+    __repr__ = Exception.__repr__
 
 
 def _whole_package(package: str) -> Callable[[str], str]:
