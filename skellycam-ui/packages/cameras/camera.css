@@ -397,15 +397,25 @@
   margin-right: 4px;
 }
 
-.camera-row-name {
+/* the name and its link chip take the room left; the chip wraps to the hidden second line first, so the name is cut only
+   when it alone has no room (3.5, T-REQ-129) */
+.camera-row-name-group {
+  display: flex;
+  flex-wrap: wrap;
   flex: 1 1 0;
   min-width: 40px;
   max-width: max-content;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.camera-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* the link chip after the name; with no room it wraps to the hidden second line before the name drops (3.5) */
 .camera-row-chip {
   align-self: center;
   margin-left: 4px;

@@ -345,5 +345,13 @@ test('T-REQ-214 the USB link chip is next to the camera name, in the shared chip
         const values = row.locator('.camera-config-chip');
         expect(await values.count(), 'the settings').toBeGreaterThan(0);
         await expect(values.filter({hasText: 'USB 3'}), 'no link chip among the settings').toHaveCount(0);
+
+        // a narrow list: the chip gives way, and the whole name stays (T-REQ-129)
+        await page.locator('#list').evaluate(el => { el.style.width = '200px'; });
+        const name2 = row.locator('.camera-row-name');
+        expect(await name2.evaluate(el => el.scrollWidth <= el.clientWidth), 'the name is not cut').toBe(true);
+        const hidden = await chip.evaluate(el => { const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el; });
+        expect(hidden, 'the chip is on the hidden second line').toBe(true);
     });
 });

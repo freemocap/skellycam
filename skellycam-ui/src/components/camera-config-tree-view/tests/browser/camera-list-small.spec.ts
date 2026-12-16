@@ -141,12 +141,12 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
             const gear = row.querySelector('button.icon-button')!;
             const g = gear.getBoundingClientRect();
             const hit = document.elementFromPoint((g.left + g.right) / 2, (g.top + g.bottom) / 2);
-            const name = row.querySelector('.camera-settings-button > div:first-child p:nth-child(2)')!;
+            const name = row.querySelector('.camera-settings-button > div:first-child p.camera-row-name')!;
             return {
                 row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
                 name: {...box(name), text: (name.textContent ?? '').trim(), shown: shownWidth(name)},
-                chips: [...row.querySelectorAll('.camera-config-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
+                chips: [...row.querySelectorAll('.camera-config-chip, .info-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
                                                                                   cut: c.scrollWidth > c.clientWidth + 0.5})),
             };
         }),

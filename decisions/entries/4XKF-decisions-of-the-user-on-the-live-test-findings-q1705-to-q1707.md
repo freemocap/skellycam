@@ -40,8 +40,10 @@ The choices of the lane, which the user did not decide:
    yet (the answer of an apply, before the first live state). It uses the class and the place of the search box.
 7. The chip class is `info-chip` in `styles/components.css` of `@skellycam/style`, with the values of the old
    FreeMoCap rule `.camera-config-chip` (border radius 4 px; the settings chips keep their 2 px). The shared `.chip`
-   (a pill of 20 px, weight 600) is not that style. The link chip is in the label of the first line, so on a narrow
-   row it wraps to the hidden second line, as the name does, and "Cam <n>" and the settings button keep their room.
+   (a pill of 20 px, weight 600) is not that style. The link chip is in the label of the first line, with the name.
+   It gives way to the whole name: when both do not fit, the chip goes to the hidden second line. Thus the name keeps
+   the rules of T-REQ-129 (not cut at the default sidebar at 1280 px), and "Cam <n>" and the settings button keep their
+   room. The cost: on a narrow row, or with a long name, the chip does not show.
 8. The quiet rule is on the pair stage `set controls` and call "a control call" in `capture/bounded.py`. Thus the
    control calls of the start-up and of a live change are quiet too under 100 ms. The restore of the close (stage
    `close`) keeps its line.

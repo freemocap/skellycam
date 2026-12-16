@@ -127,15 +127,17 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                             left, with an ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */}
                         <div className="camera-row-label text md">
                             <p className="camera-row-index text sm text-gray text-nowrap">Cam {camera.index}</p>
-                            {/* a hover shows the full label */}
-                            <p className="camera-row-name text md text-white text-nowrap" title={cameraLabel(camera)}>
-                                · {camera.name}
-                            </p>
-                            {/* a fact, not a setting, so it stays by the name; on a narrow row it wraps away with
-                                the name (camera-requests.md 3.5) [ADR-4XKF] */}
-                            {chip && (
-                                <span className="camera-row-chip info-chip text sm text-gray" title={t(chip.tooltip)}>{t(chip.text)}</span>
-                            )}
+                            {/* the link chip is a fact, not a setting, so it stays by the name; it gives way to the whole
+                                name, and goes with the name (camera-requests.md 3.5) [ADR-4XKF] */}
+                            <div className="camera-row-name-group">
+                                {/* a hover shows the full label */}
+                                <p className="camera-row-name text md text-white text-nowrap" title={cameraLabel(camera)}>
+                                    · {camera.name}
+                                </p>
+                                {chip && (
+                                    <span className="camera-row-chip info-chip text sm text-gray" title={t(chip.tooltip)}>{t(chip.text)}</span>
+                                )}
+                            </div>
                         </div>
                         {!isVirtual && (
                             // the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG)
