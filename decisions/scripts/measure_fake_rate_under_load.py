@@ -6,8 +6,9 @@ No camera is opened. The kinds:
 - `mock30`, `mock60`: `MockVideoCapture` (tests/mocks, the fake of `fake_session`), read by two camera threads in one
   process, each with a JPEG encode of the BGR frame (a mirror of the camera loop with the OpenCV source, not the
   product loop). Pacing: a sleep from the end of the last read.
-- `mock30-deadline`, `mock60-deadline`: the same, with a read that sleeps to an absolute deadline k / fps and does not
-  sleep when it is late (option a of the entry). This variant is only in this script.
+- `mock30-deadline`, `mock60-deadline`: the same, with a read that sleeps to an absolute deadline (the first read plus
+  one interval, then one interval more for each read) and does not sleep when it is late (option a of the entry).
+  This variant is only in this script.
 - `pull30`: `PullFakeSource` at 1280x720 (the fake of T-CERT-256), one reader that takes the mean of each frame (the
   OpenCV probe reads only the brightness).
 - `push30`: `FakeSource` at 640x480, one reader.
@@ -61,14 +62,16 @@ def mock_kind(fps, deadline, frames):
     from skellycam.tests.mocks.camera_mock import MockVideoCapture
 
     class DeadlineMock(MockVideoCapture):
-        """Option a: frame k is due at start + k / fps; a late read does not sleep, so the mean rate holds."""
+        """Option a: the schedule starts at the first read, which is due one interval later; each next read is due one
+        interval after the last due time. A late read does not sleep, so the mean rate holds. The catch-up has no
+        limit (a real driver keeps a few buffers)."""
         _due = None
 
         def read(self):
             now = time.perf_counter()
             if self._due is None:
-                self._due = now
-            elif self._due > now:
+                self._due = now + 1.0 / self._fps
+            if self._due > now:
                 time.sleep(self._due - now)
             self._due += 1.0 / self._fps
             self._frame_count += 1

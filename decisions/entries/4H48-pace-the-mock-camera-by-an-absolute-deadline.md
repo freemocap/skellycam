@@ -14,20 +14,26 @@ branch `dom/fake-rate-study`, start it now, and bring back the report as a quest
 
 Proposed (option a of the [evidence](../evidence/4H48-fake-rate-under-load.md#4-options)):
 
-1. `MockVideoCapture.read` (`skellycam/tests/mocks/camera_mock.py`) paces by an absolute deadline: frame k is due at
-   the time of `__init__` plus k intervals. A read before its due time sleeps to it. A late read does not sleep, and the
-   due time of the next frame does not move. The first read still waits one interval, so `test_blocking_behavior` keeps
-   its two bounds.
+1. `MockVideoCapture.read` (`skellycam/tests/mocks/camera_mock.py`) paces by an absolute deadline. The schedule starts
+   at the first read: that read is due one interval later (`_due = now + 1/fps`). After each read, `_due += 1/fps`. A
+   read before its due time sleeps to it. A late read does not sleep, and the next due time does not move. The
+   schedule does not start at `__init__`: the product makes the mock at the open (`ring_session.py:63-65`) and grabs
+   later (`camera_loop.py:409-413`), so a schedule from `__init__` would give a burst of early frames, and with an
+   open-to-first-grab gap above about 0.28 s at 30 fps the window 6 to 90 would read above 30.9 fps (`rate-high`,
+   `rate_check.py:18`). The first read waits one interval, so `test_blocking_behavior` keeps its two bounds.
 2. No product code, limit, window or bound changes. `FakeSource` and `PullFakeSource` do not change.
-3. The `alone` markers of Q1620 and Q1625 stay in that lane. A later lane can remove the markers of the `fake_session`
-   tests when CI runs show them green in phase 1. That removal needs its own answer of the user.
+3. The `alone` markers of Q1620 and Q1625 stay. They are already on the base, in `test_bgr_camera.py` and
+   `test_lifecycle.py`: the Q1625 markers from the lane `dom/alone-at-risk`, the Q1620 markers from the lane
+   `dom/ci-alone-marks`. A later lane can remove the markers of the `fake_session` tests when CI
+   runs show them green in phase 1. That removal needs its own answer of the user.
 4. T-CERT-256 keeps its `alone` marker. Its loss comes from a late reader, not from the pacing.
 
 ## Reason
 
 - The mock sleeps from the end of the last read, so each late wake adds to its period and it never gets the time
   back. On this machine at the load nearest to CI (the test and 3 other workers on 4 CPUs), each start-up window at
-  30 fps failed the 3 % limit (mean 27.02 fps). The same mock with an absolute deadline held 29.89 to 30.05 fps.
+  30 fps failed the 3 % limit (mean 27.02 fps). The same mock with an absolute deadline held 29.89 to 30.05 fps there, and 29.96 to 30.04 fps
+  in a second run of the design of item 1.
 - The push fake (`FakeSource`) already uses an absolute schedule, and its start-up check stays exact under each load.
   Option a gives the mock the same rule.
 - Option a makes no check looser, so it needs no Q912 answer for a limit. It changes a shared test helper, so it needs

@@ -9,10 +9,11 @@ code, no test code and no limit.
 |---|---|---|---|---|
 | 49645631930 | 1a82d5eac | Windows | T-CERT-256 `[ctrl-c]` | `opencv-rate:auto` `fail` `rate-low`: `measured_fps` 22.29, `startup_fps` 30.1 |
 | 49645631930 | 1a82d5eac | Linux | T-RING-37 (mode change) | "timed out: first new BGR frame"; the log has "declared 30.00 fps, measured 29.09 fps" for camera 0 and camera 1 |
-| 49645631930 | 1a82d5eac | Linux | `test_blocking_behavior` of the mock | 10 reads at 60 fps took 0.263 s; the bound is 0.25 s |
+| 49645631930 | 1a82d5eac | Windows | `test_blocking_behavior` of the mock | 10 reads at 60 fps took 0.263 s; the bound is 0.25 s |
 | 49681976127 | f76925e4f | Linux, shard `rest` | T-RING-47 | "timed out: 10 BGR frames"; the log has "declared 30.00 fps, measured 29.09 fps" |
 
-Each failure came in phase 1 (4 workers of `pytest-xdist`). The start-up rate check (specs/windows-capture.md 10.1)
+T-REC-19 (`test_queue_and_writer.py`) also failed in run 49645631930 on Windows. It is left out: it uses no fake
+camera. Each failure came in phase 1 (4 workers of `pytest-xdist`). The start-up rate check (specs/windows-capture.md 10.1)
 fails a camera outside 3 % of its mode rate: at 30 fps, below 29.10 fps (`rate_check.LIMIT = 0.03`,
 `skellycam/core/camera/capture/rate_check.py:3`). A camera that fails it gives no frame, so the test times out on its
 first frame.
@@ -48,8 +49,15 @@ number is the grab count and the time is the clock after `retrieve()`
 runs the cameras as threads of the test process (`WorkerMode.THREAD`, `skellycam/tests/frame_ring/ring_session.py:106`),
 so the camera threads also share the GIL with the test.
 
-Users: `fake_session` (T-RING-25, 26, 27, 37, 39, 47), `ring_children.py` (T-RING-45), T-CAP-296 (`FocusMock`) and
-the test of the mock.
+Users of the class:
+
+- `ring_session.FakeCapture`, through `fake_session` and `ring_children.py`: T-RING-25, 26, 27, 37, 39, 45 and 47. These
+  tests use the real-time pacing.
+- `capture_session.OpenCVFake` (`capture_session.py:800`), about 15 tests through `OpenCVFakeFactory`. The factory
+  passes `clock=self.clock` (`capture_session.py:917`), so a grab waits on the virtual clock and never calls
+  `MockVideoCapture.read`. Its pacing is not used. T-CAP-296 is one of these tests.
+- `test_focus_gain.FocusMock` (T-CAP-296, through `OpenCVFakeFactory`, so on the virtual clock as above).
+- `skellycam/tests/mocks/test_camera_mock.py`, the test of the mock.
 
 ### 2.2 `FakeSource` on `RealClock` (push): an absolute schedule with catch-up
 
@@ -108,6 +116,19 @@ frame), not the product loop. `n` counts cameras times runs. "Fail" counts the s
 | `pull30` | 4 | 3 | 29.70 | 29.10 | 30.03 | 0 |
 | `push30` | 0 to 4 | 15 | 30.00 | 30.00 | 30.00 | 0 |
 
+The first run (21:27 to 21:33) measured a deadline variant that gave frame 0 at the first read, and frame k one
+interval later each. The proposed design of the entry waits one interval for frame 0 too. The two differ only in frame
+0, which is outside the window 6 to 90, so the numbers above still hold. A second run (22:07 to 22:09, the same
+command with `--kinds mock30-deadline,mock60-deadline`, 3 runs, the exclusive lock) measured the proposed design:
+
+| Kind | Load 0 | Load 1 | Load 2 | Load 3 | Load 4 | Min | Max | Fail |
+|---|---|---|---|---|---|---|---|---|
+| `mock30-deadline` (proposed design), mean of n=6 | 30.00 | 30.00 | 30.10 | 30.00 | 29.96 | 29.75 | 30.33 | 0 of 30 |
+| `mock60-deadline` (proposed design), mean of n=6 | 60.01 | 60.00 | 60.00 | 60.16 | 59.96 | 59.49 | 61.01 | 0 of 30 |
+
+The catch-up in the script has no limit, as in the proposed design. A real driver keeps only a few buffers, so after a
+long stall it loses frames where the mock gives them all at once.
+
 The auto window of the probe (frames 90 to 180) of `pull30` had a mean of 29.84 to 30.02 fps for each load; the lowest
 value was 29.51 at load 4.
 
@@ -129,7 +150,7 @@ Each number is a fact about this machine. For Linux and macOS, and for the CI ru
 
 | Option | What changes | Cost | Risk | The tests that measure rate |
 |---|---|---|---|---|
-| (a) The mock paces by an absolute deadline: frame k is due at the open time plus k intervals; a late read does not sleep | `MockVideoCapture.read` in `skellycam/tests/mocks/camera_mock.py`, about 6 lines; the push fake already works so | One small test lane; the full run checks each user of the mock | After a stall, the mock gives the late frames at once, as a driver with a frame that waits. It does not model a camera that is slow: no test of `fake_session` needs that (a slow camera is a `FakeSource` script with `rate=`) | No limit, window or bound changes. The start-up check of `fake_session` sees the declared rate when the loop keeps up on average. `test_blocking_behavior` keeps its bounds: 10 reads still take 10 intervals |
+| (a) The mock paces by an absolute deadline: the first read is due one interval after it starts, and each next read one interval after the last due time; a late read does not sleep | `MockVideoCapture.read` in `skellycam/tests/mocks/camera_mock.py`, about 6 lines; the push fake already works so | One small test lane; the full run checks each user of the mock | After a stall, the mock gives the late frames at once, as a driver with a frame that waits. The catch-up has no limit, while a real driver keeps a few buffers. It does not model a camera that is slow: no test of `fake_session` needs that (a slow camera is a `FakeSource` script with `rate=`) | No limit, window or bound changes. The start-up check of `fake_session` sees the declared rate when the loop keeps up on average. `test_blocking_behavior` keeps its bounds: 10 reads still take 10 intervals |
 | (b) Keep the mock and the `alone` markers of Q1620 and Q1625 | Nothing | The `fake_session` tests stay in phase 2, one at a time | The mock stays 0.8 % slow at 30 fps and 2.3 % slow at 60 fps with no load, so a busy machine can still fail a test in phase 2 | None |
 | (c) A test reads the delivered rate and judges against it | The tests of `fake_session` set the reference of the start-up check to the delivered rate | A seam in the product check, or a patch of `rate_check` in each test | The check then tests nothing: it is a looser check, and Q912 needs the user for it | The start-up check of these tests stops to test the rate |
 
