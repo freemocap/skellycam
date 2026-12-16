@@ -29,7 +29,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from skellycam.core.certify import opencv_block, phase_g, processes, session_host
+from skellycam.core.certify import children, opencv_block, phase_g, processes, session_host
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, by_name, good, paths, product, run_with
 
@@ -448,26 +448,26 @@ def _loop(scripts, limit_s, step_s=0.5, most=50, ends=False):
 
 
 class FlagFactory:
-    """A picklable fake factory: it writes `marker` at its call, then blocks until the file `flag` exists."""
+    """A picklable fake factory: its call blocks until the file `flag` exists."""
 
-    def __init__(self, marker, flag):
-        self.marker, self.flag = str(marker), str(flag)
+    def __init__(self, flag):
+        self.flag = str(flag)
         self.inner = FakeSourceFactory([good()])
 
     def __call__(self, config):
-        Path(self.marker).write_text("", encoding="utf-8")
         deadline = time.monotonic() + WAIT_S
         while not Path(self.flag).exists() and time.monotonic() < deadline:
             time.sleep(0.02)
         return self.inner(config)
 
 
-def test_t_cert_252_phase_g_starts_again_only_after_an_end_with_no_ready(tmp_path):
+def test_t_cert_252_phase_g_starts_again_only_after_an_end_with_no_ready(monkeypatch, tmp_path):
     """T-CERT-252 (rule 7): (a) two ends with no `ready`, then `healthy`; (b) ends with no `ready` up to the limit:
     `not-restored` at 5 s and at 20 s, no start after it; (c) `ready` then an end: `replug`; (d) `ready`, `restored`;
-    (e) a wait that times out while the child lives: no second start until the end; (f) a real spawn child sends
-    `ready` before the call of the source factory; (g) after an answer the caller waits 1 s for the end of the child,
-    then kills a child that still lives (it is not a daemon: the exit of the caller would wait for it)."""
+    (e) a wait that times out while the child lives: no second start until the end; (f) the child target sends
+    `ready` before the call of the source factory, and a real spawn child sends it while that call blocks; (g) after
+    an answer the caller waits 1 s for the end of the child, then kills a child that still lives (it is not a daemon:
+    the exit of the caller would wait for it)."""
     state, started, _ = _loop([["end"], ["end"], ["ready", "healthy"]], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started)) == ("healthy", 3)
     for limit in (phase_g.RECHECK_LIMIT_S, phase_g.RECHECK_CRASH_LIMIT_S):
@@ -489,10 +489,23 @@ def test_t_cert_252_phase_g_starts_again_only_after_an_end_with_no_ready(tmp_pat
         state, started, _ = _loop([["ready", "healthy"]], phase_g.RECHECK_LIMIT_S, ends=ends)
         assert (state, started[0].end_waits, started[0].killed) == ("healthy", [1.0], not ends), (ends, started[0])
 
-    # (f) a real spawn child
-    marker, flag = tmp_path / "factory-called", tmp_path / "go"
-    factory = FlagFactory(marker, flag)
+    # (f) the order in the child target, in this process: from outside, a fast child can call the factory before the
+    # caller has read `ready`
+    flag = tmp_path / "go"
+    factory = FlagFactory(flag)
     unit = a_unit(factory.inner.device_infos()[0])
+    events = []
+
+    def recording_factory(config):
+        events.append("factory")
+        return factory.inner(config)
+
+    monkeypatch.setattr(children, "_ignore_ctrl_c", lambda: None)  # it would change the handlers of the test process
+    children._recheck_child(recording_factory, unit.camera_id, unit.index, tuple(unit.base), {},
+                            SimpleNamespace(send=events.append))
+    assert events == ["ready", "factory", "healthy"]
+
+    # (f) a real spawn child
     child = phase_g._RecheckChild(factory, unit, {})
     try:
         deadline = time.monotonic() + WAIT_S
@@ -501,12 +514,10 @@ def test_t_cert_252_phase_g_starts_again_only_after_an_end_with_no_ready(tmp_pat
             child.wait(1.0)
             message = child.message()
         assert message == "ready"
-        assert not marker.exists(), "the factory was called before the ready message"
         flag.write_text("", encoding="utf-8")
         while (message := child.message()) is None and time.monotonic() < deadline:
             child.wait(1.0)
         assert message == "healthy"
-        assert marker.exists()
     finally:
         child.wait_end(WAIT_S)
         if not child.ended():
