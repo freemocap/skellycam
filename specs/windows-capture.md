@@ -1033,10 +1033,11 @@ Rules of this spec:
       [31CX 4]: the 409 checks come before the 422 content checks, `adopt_search_results` does not run for a
       request refused here, and the check of `closes` covers an existing group too. A record
       start refuses while `request_runs` is set (`_start_recording`), so no take can start while the request
-      waits. With no group, `creating` is set before the wait, as today, and no take can run. The request puts
-      the group (or the manager, for `creating`) into `flagged` in the same step that sets the flag, with no
-      `await` between them. Thus the `finally` of `create_or_update_camera_group` clears the flag on each exit:
-      a cancelled wait, a refusal, and an HTTP 500 after a second hang. A request refused here gets HTTP 409 with the text
+      waits. With no group, `creating` is set before the wait, as today, and no take can run. After its 409
+      check, the request sets the flag and registers its clear on the `ExitStack` `flags` in the same step, with
+      no `await` and no call that can raise between them. Thus the `ExitStack` of `create_or_update_camera_group`
+      clears the flag on each exit: a cancelled wait, a refusal, and an HTTP 500 after a second hang. A request
+      that this check refuses registers no clear, so it does not clear the flag of the request that runs. A request refused here gets HTTP 409 with the text
       "A recording runs or starts: no change is possible" (D36) and runs no detection. The content checks of 8.3
       (HTTP 422) stay after the detection, because they need its data.
     - A close while the request waits for the lock [K9S3 6]: the request records `closes` before it waits, for a

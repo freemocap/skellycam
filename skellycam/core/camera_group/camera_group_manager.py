@@ -2,6 +2,7 @@ import asyncio
 import logging
 import multiprocessing
 import re
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -195,19 +196,10 @@ class CameraGroupManager:
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
         `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3).
         `unchecked`, `not_now_models`: "Not now" of the gate (certify.md 2.5.1 item 5)."""
-        flagged, opening = [], set()
-        try:
-            return await self._create_or_update(camera_configs, flagged, opening, retry, carry, unchecked,
-                                                not_now_models)
-        finally:
-            self.opening_camera_ids -= opening
-            for camera_group in flagged:
-                if camera_group is self:
-                    self.creating = False
-                else:
-                    camera_group.request_runs = False
+        with ExitStack() as flags:  # each flag of this request is cleared on each exit
+            return await self._create_or_update(camera_configs, flags, retry, carry, unchecked, not_now_models)
 
-    async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list, opening: set,
+    async def _create_or_update(self, camera_configs: CameraConfigs, flags: ExitStack,
                                 retry=(), carry: bool = False, unchecked: str | None = None,
                                 not_now_models=()) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
@@ -228,17 +220,20 @@ class CameraGroupManager:
             raise NotImplementedError("Cannot update multiple camera groups at once (yet).")
         camera_group = self.get_camera_group(next(iter(camera_groups))) if camera_groups else None
         # 2.4a item 7 [Z7F3], windows-capture.md 7.6 item 19 [K9S3 6]: the 409 checks and the flag before any wait, and
-        # the flag into `flagged` in the same step, so that the `finally` clears it on each exit
+        # its clear registered in the same step after the check: a clear registered before it would let a refused
+        # request clear the flag of the request that runs
         if camera_group is None:  # no group yet, so no group flag
             if self.creating:
                 raise RequestRefused(409, REQUEST_RUNS)
             self.creating = True
-            flagged.append(self)
+            flags.callback(setattr, self, "creating", False)
         else:
             _check_busy(camera_group)
             camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
-            flagged.append(camera_group)
+            flags.callback(setattr, camera_group, "request_runs", False)
         closes = self.closes
+        opening = set()
+        flags.callback(lambda: self.opening_camera_ids.difference_update(opening))
         # 7.6 items 12, 17 [U Q1166] [31CX 6]: the lock also with no detection, so a detection that runs ends before a
         # camera opens, and each later one holds the cameras of this request until it ends
         async with self.detect_lock:
@@ -285,7 +280,8 @@ class CameraGroupManager:
             camera_group, failures = await self._create_and_start(
                 {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
                 extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
-            flagged.append(camera_group)  # `_create_and_start` set `request_runs`
+            # `_create_and_start` set `request_runs`; a start that raised keeps it (ADR-GN2W item 8)
+            flags.callback(setattr, camera_group, "request_runs", False)
             if carried:
                 camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
                 failures.update(camera_group.carry_failed(carried))
