@@ -138,6 +138,11 @@ class FrameRingWriter:
         self._counters[_SKIPPED] = count
         self._counter_view[_SKIPPED] = count
 
+    @property
+    def counters(self) -> tuple[int, ...]:
+        """A copy of the counters of table 3.3, in their order."""
+        return tuple(self._counters)
+
     def log_largest_payload(self) -> None:
         """Log the largest frame as a fraction of the slot (5.8)."""
         self._last_log_ns = time.perf_counter_ns()

@@ -170,3 +170,13 @@ def test_t_cap_50_libjpeg_warning_limit_on_windows():
                              cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
     summary = process.stdout.strip().splitlines()[-1] if process.stdout.strip() else process.stderr[-500:]
     assert process.returncode == 0 and re.search(r"\b1 passed\b", summary) and "xfail" not in summary, summary
+
+
+def test_import_of_skellycam_loads_no_opencv():
+    """windows-capture.md 5.6 [D42] (ADR-PR43): `import skellycam` loads no OpenCV. On Windows a camera process must
+    take the warning pipe before OpenCV loads, and `skellycam/__init__.py` imports `warning_pipe` for that. Thus
+    `warning_pipe.py`, which also holds the limit of 8.9, imports only the standard library at its top."""
+    command = [sys.executable, "-c", "import sys, skellycam; print('cv2' in sys.modules)"]
+    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    assert process.returncode == 0, process.stderr[-2000:]
+    assert process.stdout.strip().splitlines()[-1] == "False", "import skellycam loaded cv2"

@@ -36,6 +36,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     bgr_size,
     committed_frame_numbers,
     decode_input,
+    decode_module,
     jpeg_segments,
     junk_before_eoi,
     new_ring,
@@ -104,7 +105,7 @@ def test_t_ring_38_waiting_place_newest_wins():
     """T-RING-38, section 8.3 [A40]: the waiting place holds one frame. A new frame replaces a
     frame that waits, and the replaced frame counts as skipped. A decode thread that waits wakes
     on a put."""
-    fr = ring()
+    fr = decode_module()
     place = fr.WaitingPlace()
     frames = [decode_input(b"\xff\xd8", "JPEG", k) for k in range(4)]
     assert place.take(0.01) is None
@@ -283,6 +284,22 @@ def test_t_ring_41_decode_failure(cleanup, stages):
     assert header["frames_committed"] == 2
 
 
+def test_the_count_line_at_the_stop_of_the_decode_stage(cleanup, stages, caplog):
+    """Section 8.2 (ADR-CE8C, ADR-PR43): `DecodeStage.stop()` logs one INFO line with the name of the BGR ring, the
+    frames committed, the frames skipped and the decode errors, read from the counters of the writer."""
+    import logging
+
+    fr, writer, reader, shm = _bgr_ring(cleanup)
+    stage = start_stage(stages, writer)
+    for k, jpeg in enumerate((synthetic_jpeg(), _jpeg_that_imdecode_rejects())):
+        stage.waiting_place.put(decode_input(jpeg, "JPEG", k))
+        wait_committed(shm, k + 1)
+    with caplog.at_level(logging.INFO, logger=decode_module().__name__):
+        stage.stop()
+    lines = [record.getMessage() for record in caplog.records if record.name == decode_module().__name__]
+    assert lines == [f"BGR ring {writer.name}: 2 frames committed, 0 skipped, 1 decode errors"], lines
+
+
 @pytest.mark.parametrize("sampling", ["420", "422"])
 def test_t_ring_41_valid_jpeg_decodes_to_imdecode_pixels(cleanup, stages, sampling):
     """T-RING-41 control, sections 5.5 and 8.4 (steps 3 and 5) [A41]: a valid synthetic JPEG
@@ -314,7 +331,7 @@ class TimedDecoder(CountingDecoder):
     def __call__(self, payload):
         self.threads.add(threading.get_ident())
         t0 = time.perf_counter_ns()
-        bgr = ring().decode_jpeg(payload)
+        bgr = decode_module().decode_jpeg(payload)
         self.durations_ns.append(time.perf_counter_ns() - t0)
         self.calls += 1
         return bgr
@@ -410,7 +427,7 @@ def test_t_ring_46_libjpeg_warnings_do_not_flood_the_log():
             def emit(self, record):
                 relayed.append(record.getMessage())
 
-        relay_logger = logging.getLogger("skellycam.core.ipc.frame_ring.decode")
+        relay_logger = logging.getLogger("skellycam.core.camera.capture.warning_pipe")
         keep, old_level = Keep(), relay_logger.level
         relay_logger.addHandler(keep)
         relay_logger.setLevel(logging.WARNING)
@@ -443,6 +460,25 @@ def test_t_ring_46_libjpeg_warnings_do_not_flood_the_log():
             forwarded.setdefault(LIBJPEG_WARNING.search(match.group(1)).group(0), []).append(message)
     for line, messages in forwarded.items():
         assert len(messages) <= allowed, f"{len(messages)} log lines for {line!r} in {report['elapsed_s']:.0f} s"
+
+
+def test_t_ring_46_a_second_call_does_nothing():
+    """T-RING-46, section 8.9 and ADR-5MYA item 7 (ADR-PR43): a second `limit_libjpeg_warnings()` in one process does
+    nothing. In THREAD worker mode each camera worker of one process calls it.
+
+    Linux and macOS: one forwarding thread, and the second call changes neither descriptor 2 nor `sys.stderr`.
+    Windows: the call only logs its debug line, one time; it starts no thread and does not touch descriptor 2."""
+    command = [sys.executable, "-c", "from skellycam.tests.frame_ring.ring_children import libjpeg_limit_twice_main;"
+                                     " libjpeg_limit_twice_main()"]
+    process = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    assert process.returncode == 0, process.stderr[-2000:]
+    report = json.loads(process.stdout.strip().splitlines()[-1])
+    debug_lines = [message for message in report["messages"] if message.startswith("libjpeg warnings: on Windows")]
+    assert report["fd2_same"] and report["stderr_same"], report
+    if sys.platform == "win32":
+        assert (len(debug_lines), report["threads"]) == (1, 0), report
+    else:
+        assert (len(debug_lines), report["threads"]) == (0, 1), report
 
 
 # ---------------------------------------------------------------------------

@@ -1,9 +1,6 @@
 """The decode stage of a BGR ring and its waiting place (specs/frame-ring.md, section 8)."""
 import logging
-import os
-import sys
 import threading
-import time
 from dataclasses import dataclass
 
 import cv2
@@ -16,7 +13,6 @@ from skellycam.core.ipc.frame_ring.writer import FrameRingWriter
 logger = logging.getLogger(__name__)
 
 TAKE_TIMEOUT_S = 0.1  # 8.3: at least 100 ms; only for the shutdown check
-WARNING_INTERVAL_S = 60.0  # 8.9: one log line per different line per minute at most
 _YUV_TO_BGR = {"YUY2": cv2.COLOR_YUV2BGR_YUY2, "NV12": cv2.COLOR_YUV2BGR_NV12}  # ADR-467Z item 4
 _LEVELS = np.arange(256, dtype=np.float64)
 # Full range to limited range (BT.601): the default conversion of OpenCV then gives the full-range BGR (V6).
@@ -118,8 +114,8 @@ class DecodeStage:
         if self.waiting_place.take(0.0) is not None:
             self.waiting_place.skipped += 1
         self._writer.set_skipped_count(self.waiting_place.skipped)
-        logger.info(f"BGR ring {self._writer.name}: {self._writer._counters[0]} frames committed, "
-                    f"{self.waiting_place.skipped} skipped, {self._writer._counters[4]} decode errors")
+        logger.info(f"BGR ring {self._writer.name}: {self._writer.counters[0]} frames committed, "
+                    f"{self.waiting_place.skipped} skipped, {self._writer.counters[4]} decode errors")
 
     def _run(self) -> None:
         place, writer, steps = self.waiting_place, self._writer, self.timing_set
@@ -165,55 +161,3 @@ class DecodeStage:
         if item.source == "BGR":  # 8.7 and 8.8: a new array that the writer copies into the slot
             return item.payload
         return raw_to_bgr(item.payload, item.source, item.full_range)
-
-
-_libjpeg_lock = threading.Lock()
-_libjpeg_limited = False
-
-
-def limit_libjpeg_warnings() -> None:
-    """Limit the libjpeg warnings on descriptor 2 (8.9). The camera process calls it at start.
-
-    The log level of OpenCV 5.1.0 does not control these lines. Thus descriptor 2 goes to a pipe,
-    and a thread forwards each different line to the log one time per minute at most, as
-    `<line> (count <n>)`. `sys.stderr` stays on the old descriptor 2, so that the output of
-    Python is not limited. A second call does nothing.
-
-    Windows: no redirect here. The OpenCV wheel has its own C runtime with its own copy of the
-    descriptor 2 handle. A redirect would close that handle, and libjpeg would then write to a
-    closed handle, which the OS can give again to another object (ADR-E817). Instead, the main
-    process gives the camera process a pipe as its standard error before OpenCV loads, and limits
-    the lines (`skellycam/core/camera/capture/warning_pipe.py`, D42).
-    """
-    global _libjpeg_limited
-    with _libjpeg_lock:
-        if _libjpeg_limited:
-            return
-        _libjpeg_limited = True
-        if sys.platform == "win32":
-            logger.debug("libjpeg warnings: on Windows, the main process limits them (warning_pipe, D42)")
-            return
-        sys.stderr.flush()
-        old_stderr = os.dup(2)
-        read_fd, write_fd = os.pipe()
-        os.dup2(write_fd, 2)
-        os.close(write_fd)
-        sys.stderr = open(old_stderr, "w", buffering=1, errors="backslashreplace")
-        threading.Thread(target=_forward_lines, args=(read_fd,), name="libjpeg warnings", daemon=True).start()
-
-
-def _forward_lines(read_fd: int) -> None:
-    """Block on the pipe (8.10). Log a line at its first time, then one time per minute at most."""
-    last_logged: dict[str, float] = {}
-    counts: dict[str, int] = {}
-    with open(read_fd, encoding="utf-8", errors="replace") as pipe:  # UTF-8 on each OS (ADR-PDD3 W7)
-        for line in pipe:
-            line = line.rstrip()
-            if not line:
-                continue
-            counts[line] = counts.get(line, 0) + 1
-            now = time.monotonic()
-            if now - last_logged.get(line, -WARNING_INTERVAL_S) >= WARNING_INTERVAL_S:
-                logger.warning(f"{line} (count {counts[line]})")
-                last_logged[line] = now
-                counts[line] = 0

@@ -16,6 +16,7 @@ from skellycam.tests.frame_ring.ring_spec import (
     lap_payload,
     open_raw,
     paced_payload,
+    decode_module,
     parse_ring_header,
     raw_head,
     ring,
@@ -289,7 +290,9 @@ def libjpeg_flood_main():
         def emit(self, record):
             messages.append(record.getMessage())
 
-    fr = ring()
+    from skellycam.core.camera.capture.warning_pipe import limit_libjpeg_warnings
+
+    fr = decode_module()
     root = logging.getLogger()
     root.handlers[:] = [Keep()]  # no log line goes to descriptor 2
     root.setLevel(logging.DEBUG)
@@ -297,13 +300,44 @@ def libjpeg_flood_main():
     first = cv2.imdecode(np.frombuffer(jpegs[0], np.uint8), cv2.IMREAD_COLOR)  # step 1
     assert first is not None and first.shape == (480, 640, 3)
     start = time.monotonic()
-    fr.limit_libjpeg_warnings()  # step 2
+    limit_libjpeg_warnings()  # step 2
     for i in range(1000):  # step 3
         bgr = fr.decode_jpeg(jpegs[i % 2])
         assert bgr is not None and bgr.shape == (480, 640, 3)
     time.sleep(1.0)  # a forwarding thread reads the pipe
     elapsed = time.monotonic() - start
     print(json.dumps(dict(messages=messages, elapsed_s=elapsed)), flush=True)
+
+
+def libjpeg_limit_twice_main():
+    """T-RING-46, second call (ADR-PR43): a stand-in process that calls `limit_libjpeg_warnings()` two times, as the
+    camera workers of one process do in THREAD mode. Print one JSON line on descriptor 1: the log messages, the
+    threads named "libjpeg warnings", and whether descriptor 2 and `sys.stderr` changed at the second call."""
+    import json
+    import logging
+    import os
+    import sys
+    import threading
+
+    from skellycam.core.camera.capture.warning_pipe import limit_libjpeg_warnings
+
+    messages = []
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            messages.append(record.getMessage())
+
+    root = logging.getLogger()
+    root.handlers[:] = [Keep()]
+    root.setLevel(logging.DEBUG)
+    limit_libjpeg_warnings()
+    fd2, stderr_fd = os.fstat(2), sys.stderr.fileno()
+    limit_libjpeg_warnings()
+    after = os.fstat(2)
+    threads = [thread.name for thread in threading.enumerate() if thread.name == "libjpeg warnings"]
+    print(json.dumps(dict(messages=messages, threads=len(threads),
+                          fd2_same=(fd2.st_dev, fd2.st_ino) == (after.st_dev, after.st_ino),
+                          stderr_same=sys.stderr.fileno() == stderr_fd)), flush=True)
 
 
 def opencv_threads_in_session_main():

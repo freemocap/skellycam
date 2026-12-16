@@ -154,7 +154,7 @@ def test_t_tim_13_the_decode_thread(monkeypatch):
     gives no `bgr_decode` sample."""
     import numpy as np
 
-    from skellycam.core.ipc.frame_ring import DecodeInput, DecodeStage, decode_jpeg
+    from skellycam.core.camera.capture.decode import DecodeInput, DecodeStage, decode_jpeg
 
     module = timings()
     clock = VClock()
