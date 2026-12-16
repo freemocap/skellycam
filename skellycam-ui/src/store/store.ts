@@ -17,7 +17,7 @@ const camerasMatchers: CamerasMatchers = {
 
 export const store = configureStore({
     reducer: {
-        cameras: createCamerasReducer(camerasMatchers),
+        cameras: createCamerasReducer(camerasMatchers, camerasHost.storageKeys),
         recording: recordingSlice.reducer,
         connection: connectionSlice.reducer,
         theme: themeSlice.reducer,

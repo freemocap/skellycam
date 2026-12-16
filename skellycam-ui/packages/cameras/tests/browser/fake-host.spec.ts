@@ -1,4 +1,4 @@
-// T-PKG-6, T-PKG-8 and T-PKG-9 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
+// T-PKG-6, T-PKG-8, T-PKG-9 and the screen part of T-PKG-11 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
 // a host of the FreeMoCap form, the harness page `fake-host` (packages/cameras/tests/harness/fake-host/page.tsx).
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
@@ -128,3 +128,33 @@ test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the b
         await expect(page.locator('[data-testid^="row-end-"]')).toHaveCount(0);
     });
 });
+
+for (const key of ['freemocap:cameras.filterVirtualCameras', 'skellycam-filter-virtual-cameras']) {
+    test(`T-PKG-11 the virtual-camera filter on the screen, stored off under ${key}: the virtual camera is listed with no tick and no settings; a turn-on removes its row with no request; a turn-off detects once with no user_act`, async () => {
+        await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1, virtual: true, filterKey: key}, async page => {
+            expect(await page.evaluate(() => window['fake-host'].filterOn()), 'the stored form of FreeMoCap').toBe(false);
+            await page.evaluate(() => window['fake-host'].detect());
+            await idle(page);
+            expect(await detects(page)).toEqual([{route: 'detect', query: '?user_act=true&filter_virtual=false', body: {filterVirtual: false, userAct: true}}]);
+            const rows = page.locator('.camera-item-row');
+            await expect(rows).toHaveCount(2);
+            const obs = rows.filter({hasText: 'OBS Virtual Camera'});
+            await expect(obs.getByRole('checkbox')).toBeDisabled();
+            await expect(obs.getByRole('checkbox')).not.toBeChecked();
+            await obs.locator('.camera-settings-button').click();
+            await expect(obs.locator('.camera-settings-button'), 'no settings').not.toHaveClass(/selected-camera-settings/);
+
+            await page.evaluate(() => window['fake-host'].toggleFilter());
+            await expect(rows).toHaveCount(1);
+            await expect(rows.filter({hasText: 'OBS Virtual Camera'})).toHaveCount(0);
+            expect(await detects(page), 'no request').toHaveLength(1);
+            expect(await page.evaluate(k => localStorage.getItem(k), key), 'a JSON boolean').toBe('true');
+
+            await page.evaluate(() => window['fake-host'].toggleFilter());
+            await expect(rows).toHaveCount(2);
+            await idle(page);
+            expect((await detects(page)).slice(1)).toEqual([{route: 'detect', query: '?filter_virtual=false', body: {filterVirtual: false}}]);
+            expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe('false');
+        }, page => page.evaluate(k => localStorage.setItem(k, 'false'), key));
+    });
+}

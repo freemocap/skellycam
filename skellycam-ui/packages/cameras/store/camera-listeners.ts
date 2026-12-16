@@ -1,11 +1,11 @@
 import { addListener, type TypedStartListening, type UnsubscribeListener } from '@reduxjs/toolkit';
-import { buildPersistedEntry, savePersistedCameraSettings } from './camera-settings-storage.ts';
+import { buildPersistedEntry, saveFilterVirtual, savePersistedCameraSettings } from './camera-settings-storage.ts';
 import type { Camera, CameraConfig } from './cameras-types.ts';
 import type { CamerasDispatch, CamerasExtra, CamerasHost, CamerasRoot } from '../host-types.ts';
 import { selectIsLoading } from './cameras-selectors.ts';
-import { selectionSettled } from './cameras-slice.ts';
+import { filterVirtualCamerasToggled, selectionSettled } from './cameras-slice.ts';
 import { camerasConnectOrUpdate, detectCameras } from './cameras-thunks.ts';
-import { autoRescanDue, selectionRequest } from './camera-updates.ts';
+import { AUTO_DETECT, autoRescanDue, selectionRequest } from './camera-updates.ts';
 
 /** True when a row was added or removed, or changed its tick or its desired config: the parts that are stored. */
 const storedPartChanged = (now: Camera[], before: Camera[]) => now.length !== before.length
@@ -23,11 +23,19 @@ const saveCameraSettings = () => (_dispatch: CamerasDispatch, getState: () => Ca
  * reducer can forget it; an unchanged list writes nothing, so an empty list before the first detection never wipes the
  * stored settings [ADR-32PN]. */
 export function startCameraListeners(startListening: TypedStartListening<CamerasRoot, CamerasDispatch>): () => void {
-    return startListening({
-        predicate: (_action, current, previous) => storedPartChanged(current.cameras.cameras, previous.cameras.cameras),
-        effect: (_action, api) => { api.dispatch(saveCameraSettings()); },
-    });
+    const stops = [
+        startListening({
+            predicate: (_action, current, previous) => storedPartChanged(current.cameras.cameras, previous.cameras.cameras),
+            effect: (_action, api) => { api.dispatch(saveCameraSettings()); },
+        }),
+        // only the package writes the filter: the host reads it with selectFilterVirtualCameras
+        startListening({ actionCreator: filterVirtualCamerasToggled, effect: (_action, api) => { api.dispatch(saveFilterVirtualSetting()); } }),
+    ];
+    return () => stops.forEach(stop => stop());
 }
+
+const saveFilterVirtualSetting = () => (_dispatch: CamerasDispatch, getState: () => CamerasRoot, { cameras: host }: CamerasExtra) =>
+    saveFilterVirtual(host.storageKeys.filterVirtual, getState().cameras.filterVirtualCameras);
 
 /** A tick opens and an untick closes at once while cameras are open: one request at a time, with the ticks that wait
  * (camera-requests.md 1.8, must 1 of ADR-H6MG) [ADR-6YX0]. Ticks are disabled during a recording (Q1054). */
@@ -45,14 +53,17 @@ function sendSelection(host: CamerasHost, state: CamerasRoot, dispatch: CamerasD
 /** A camera was plugged in or out (windows-capture.md 7.6): the Detect path, with the modes of new cameras only. It
  * waits for a detection, an apply and a recording (Q1062). */
 function sendRescan(host: CamerasHost, state: CamerasRoot, dispatch: CamerasDispatch): void {
-    const { deviceChanges, detectedChanges, deviceChangesSeen } = state.cameras;
-    if (autoRescanDue(deviceChanges, detectedChanges, deviceChangesSeen, selectIsLoading(state) || host.live(state).isRecording)) {
-        dispatch(detectCameras({ filterVirtual: true, newOnly: true }));
-    }
+    const { deviceChanges, detectedChanges, deviceChangesSeen, filterDetectDue } = state.cameras;
+    const blocked = selectIsLoading(state) || host.live(state).isRecording;
+    if (autoRescanDue(deviceChanges, detectedChanges, deviceChangesSeen, blocked)) dispatch(detectCameras({ newOnly: true }));
+    // a turn-off of the virtual-camera filter: one detect in the automatic form, with the locks of the rescan
+    // (specs/shared-packages.md 7); a rescan also sends the setting, so it covers it
+    else if (filterDetectDue && !blocked) dispatch(detectCameras(AUTO_DETECT));
 }
 
 const rescanInputs = (host: CamerasHost, state: CamerasRoot) =>
-    [state.cameras.deviceChanges, state.cameras.detectedChanges, selectIsLoading(state), host.live(state).isRecording];
+    [state.cameras.deviceChanges, state.cameras.detectedChanges, state.cameras.filterDetectDue, selectIsLoading(state),
+     host.live(state).isRecording];
 
 /** The automatic requests of the camera list, while it is shown (the panel starts it at mount; the returned function
  * stops it): after each action, the selection request, then the rescan when one of its inputs changed. The selection

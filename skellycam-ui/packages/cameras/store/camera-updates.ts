@@ -179,13 +179,16 @@ export function selectedAfterDetect(
 
 /** The request of each detection that no click started (the effect that runs Detect when the list is empty): it
  * sends no flag, so the server holds each held camera (windows-capture.md 7.6 item 17) [31CX 1]. */
-export const AUTO_DETECT = { filterVirtual: true };
+export const AUTO_DETECT = {};
 /** The request of a Detect that a click started (the buttons, the menu): only it reads a held camera [U Q1161]. */
-export const USER_DETECT = { filterVirtual: true, userAct: true };
+export const USER_DETECT = { userAct: true };
 
-/** The query of `POST /camera/detect` (camera-requests.md 1.8). */
+/** The query of `POST /camera/detect` (camera-requests.md 1.8). The server filters virtual cameras by default, so only
+ * a filter that is off is sent; it holds for a rescan (`new_only`) and a Detect of a click (`user_act`) alike. */
 export function detectQuery(request: { filterVirtual?: boolean; newOnly?: boolean; userAct?: boolean }): string {
-    return request.newOnly ? '?new_only=true' : request.userAct ? '?user_act=true' : '';
+    const flags = [request.newOnly ? 'new_only=true' : request.userAct ? 'user_act=true' : null,
+                   request.filterVirtual === false ? 'filter_virtual=false' : null].filter(flag => flag !== null);
+    return flags.length > 0 ? `?${flags.join('&')}` : '';
 }
 
 /** The note of a row: a hung camera needs a replug or a restart (Q1159), else a camera whose modes were not read needs

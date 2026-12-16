@@ -9,6 +9,7 @@ export const selectIsPaused = (state: CamerasRoot) => state.cameras.isPaused;
 // a detection or an apply request of this UI runs
 export const selectIsLoading = (state: CamerasRoot) => state.cameras.loadingIds.length > 0;
 export const selectError = (state: CamerasRoot) => state.cameras.error;
+export const selectFilterVirtualCameras = (state: CamerasRoot) => state.cameras.filterVirtualCameras;
 
 // ========== Derived Selectors ==========
 export const selectCameraById = createSelector(

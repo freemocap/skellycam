@@ -1,4 +1,4 @@
-// The harness page `fake-host` of T-PKG-6, T-PKG-8 and T-PKG-9 (specs/shared-packages.md 7, 9): the screens of
+// The harness page `fake-host` of T-PKG-6, T-PKG-8, T-PKG-9 and T-PKG-11 (specs/shared-packages.md 7, 9): the screens of
 // @skellycam/cameras in a host of the FreeMoCap form, with no file of the SkellyCam app. Its server is a client object
 // (as the SDK of FreeMoCap), not fetch; its actions, its storage key and its i18n are its own; its app_state has no
 // device_changes and no detected_changes. The tests call `window['fake-host']`.
@@ -15,8 +15,8 @@ import '@skellycam/style/styles.css';
 import '../../../camera.css';
 import en from '../../../locales/en-english.json';
 import {
-    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, selectError,
-    startCameraListeners, USER_DETECT,
+    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, filterVirtualCamerasToggled,
+    selectError, selectFilterVirtualCameras, startCameraListeners, USER_DETECT,
 } from '../../../index.ts';
 import type {CamerasAppState, CamerasDispatch, CamerasHost, CamerasPreview, CamerasResponse, CamerasRoot} from '../../../index.ts';
 import type {CameraGroupState} from '../../../server-contract.ts';
@@ -27,6 +27,8 @@ export interface StartOptions {
     gridIds?: string[];     // the tiles of the preview; default: each detected camera
     slot?: boolean;         // the host gives bottomLeft
     rowEnd?: boolean;       // the host gives rowEnd
+    filterKey?: string;     // storageKeys.filterVirtual of the host; default: the key of FreeMoCap
+    virtual?: boolean;      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
 }
 
 // The actions of the host: other names and other payloads than the actions of SkellyCam
@@ -51,6 +53,7 @@ const calls: {route: string; query?: string; body?: unknown}[] = [];
 const setTiles: {cameraId: string; tile: boolean; canvas: boolean}[] = [];
 const slotCalls: string[] = [];
 const rowEndCalls: string[] = [];
+let virtualDevice = false;
 let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
 
 // stable functions: CameraView starts its tile again when they change
@@ -65,7 +68,7 @@ function makeStore(host: CamerasHost) {
     const listener = createListenerMiddleware();
     const made = configureStore({
         reducer: {
-            cameras: createCamerasReducer({isServerState: appState.match, isServerGone: serverLost.match, isRecordingStopped: recordingStopped.match}),
+            cameras: createCamerasReducer({isServerState: appState.match, isServerGone: serverLost.match, isRecordingStopped: recordingStopped.match}, host.storageKeys),
             freemocap: hostState.reducer,
         },
         middleware: getDefault => getDefault({thunk: {extraArgument: {cameras: host}}}).prepend(listener.middleware),
@@ -86,12 +89,17 @@ const fakeHost = {
         detected = Array.from({length: options.cameras}, (_, i) => ({
             camera_id: `cam${i}`, index: i, name: `Camera ${i}`, virtual: false, usb_link: 'USB 3', supported_modes: [],
         }));
+        virtualDevice = options.virtual ?? false;
         const preview: CamerasPreview = {
             setTile, tileTimings, connectedCameraIds: [], gridCameraIds: options.gridIds ?? detected.map(c => c.camera_id), isConnected: true,
         };
         const host: CamerasHost = {
             server: {
-                detect: async (query, request) => { calls.push({route: 'detect', query, body: request}); return answer({cameras: detected}); },
+                detect: async (query, request) => {
+                    calls.push({route: 'detect', query, body: request});
+                    const obs = {camera_id: 'obs', index: detected.length, name: 'OBS Virtual Camera', virtual: true, usb_link: '', supported_modes: []};
+                    return answer({cameras: virtualDevice && query.includes('filter_virtual=false') ? [...detected, obs] : detected});
+                },
                 apply: async body => {
                     calls.push({route: 'apply', body});
                     const configs = Object.fromEntries(Object.entries((body as {camera_configs: Record<string, {use_this_camera: boolean}>}).camera_configs)
@@ -104,7 +112,7 @@ const fakeHost = {
             live: root => ({cameraGroups: (root as HostRoot).freemocap.cameraGroups, isRecording: false, serverPid: 7}),
             usePreview: () => preview,
             useGuard: () => ({requestGuardedAction: (_label, action) => action()}),
-            storageKeys: {settings: options.settingsKey, filterVirtual: 'freemocap:cameras.filterVirtualCameras'},
+            storageKeys: {settings: options.settingsKey, filterVirtual: options.filterKey ?? 'freemocap:cameras.filterVirtualCameras'},
             ...(options.slot ? {bottomLeft: (cameraId: string) => {
                 slotCalls.push(cameraId);
                 return <span className="text sm" data-testid={`slot-${cameraId}`}>{cameraId}</span>;
@@ -142,6 +150,8 @@ const fakeHost = {
         const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: false};
         store!.dispatch(appState({state: {camera_groups: {g: group as unknown as CameraGroupState}, ...(counts ?? {})}}));
     },
+    toggleFilter: () => { dispatch(filterVirtualCamerasToggled()); },
+    filterOn: () => selectFilterVirtualCameras(state()),
     lose: () => { store!.dispatch(serverLost()); },
     recordingStopped: () => { store!.dispatch(recordingStopped()); },
 

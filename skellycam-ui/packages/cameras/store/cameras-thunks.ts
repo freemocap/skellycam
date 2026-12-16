@@ -35,9 +35,11 @@ export const detectCameras = createAsyncThunk<
     ThunkApi
 >(
     'cameras/detect',
-    async (request = { filterVirtual: true }, { getState, extra: { cameras: host } }) => {
+    async (asked = {}, { getState, extra: { cameras: host } }) => {
         const state = getState();
         const existingCameras = state.cameras.cameras;
+        // each detection lists the virtual cameras by the setting of the user (specs/shared-packages.md 7)
+        const request = { ...asked, filterVirtual: state.cameras.filterVirtualCameras };
 
         // windows-capture.md 7.6 item 6: the automatic rescan reads the modes only of new cameras (Q1060)
         const response = await host.server.detect(detectQuery(request), request);  // and 7.6 item 17 (user_act)

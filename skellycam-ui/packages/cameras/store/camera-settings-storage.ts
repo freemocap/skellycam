@@ -37,6 +37,21 @@ export function savePersistedCameraSettings(key: string, settings: PersistedCame
     localStorage.setItem(key, JSON.stringify(settings));
 }
 
+/** The virtual-camera filter under `key` (`storageKeys.filterVirtual`): a JSON boolean, the stored form of FreeMoCap, so
+ * a saved choice carries over (specs/shared-packages.md 7). An absent or bad value, or no storage, is true. */
+export function loadFilterVirtual(key: string): boolean {
+    try {
+        const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'true');
+        return typeof value === 'boolean' ? value : true;
+    } catch {
+        return true;
+    }
+}
+
+export function saveFilterVirtual(key: string, on: boolean): void {
+    localStorage.setItem(key, JSON.stringify(on));
+}
+
 /** The desired config of a detected camera from its stored settings: the defaults, then the stored fields, normalized.
  * An entry with no `focusRule: 2` loads with `focus: null`, one time (camera-requests.md 1.8 [T34V 6]). */
 export function storedDesiredConfig(defaultConfig: CameraConfig, saved: Partial<CameraConfig>, focusRule?: number): CameraConfig {

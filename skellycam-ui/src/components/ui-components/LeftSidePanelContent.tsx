@@ -8,9 +8,9 @@ import {useServer} from "@/services/server/ServerContextProvider";
 import {RecordingInfoPanel} from "@/components/recording-info-panel/RecordingInfoPanel";
 import {getTimestampString} from "@/components/recording-info-panel/getTimestampString";
 import {ServerConnectionStatus} from "@/components/ServerConnectionStatus";
-import {anyAdjusting, CameraConfigSidebarPanel} from "@skellycam/cameras";
+import {anyAdjusting, CameraConfigSidebarPanel, filterVirtualCamerasToggled, selectFilterVirtualCameras} from "@skellycam/cameras";
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
-import {ButtonSm, IconButton} from '@skellycam/style';
+import {ButtonSm, IconButton, ToggleComponent} from '@skellycam/style';
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;
@@ -73,6 +73,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
 
     const recordingInfo = useAppSelector((state) => state.recording);
     const isRecording = recordingInfo.isRecording;
+    const filterVirtualCameras = useAppSelector(selectFilterVirtualCameras);
     const {connectedCameraIds} = useServer();
     const noCameras = connectedCameraIds.length === 0;
     const [micDeviceIndex] = useState<number>(-1);
@@ -148,6 +149,11 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
                             <div className="flex-1 min-h-0 overflow-hidden">
                                 <CameraConfigSidebarPanel/>
                             </div>
+                            <ToggleComponent
+                                text={t('showVirtualCameras')}
+                                isToggled={!filterVirtualCameras}
+                                onToggle={() => dispatch(filterVirtualCamerasToggled())}
+                            />
                             <RecordingInfoPanel/>
                         </>
                     )}

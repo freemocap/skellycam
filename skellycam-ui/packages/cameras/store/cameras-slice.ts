@@ -13,7 +13,8 @@ import {
 } from './cameras-thunks.ts';
 import { copyHeldValues, serverStatusOf } from './exposure-row.ts';
 import { clampControls, keepControls } from './control-row.ts';
-import type { CamerasMatchers } from '../host-types.ts';
+import type { CamerasHost, CamerasMatchers } from '../host-types.ts';
+import { loadFilterVirtual } from './camera-settings-storage.ts';
 import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from './camera-state.ts';
 import {
     BUSY_STATES, chosenRate, nextRateChecking, offeredRate, rateCheckingAtResponse, rateChoice, rateFallbackText, replacesDesired,
@@ -71,6 +72,8 @@ const initialState: CamerasState = {
     deviceChangesSeen: null,
     openCameraSettingsId: null,
     openCameraSettingsFrom: null,
+    filterVirtualCameras: true,
+    filterDetectDue: false,
 };
 
 /** The desired config of each named camera; the stored settings follow (camera-requests.md 1.8a, camera-listeners.ts). */
@@ -109,6 +112,12 @@ const reducers = {
         // The camera list shows `error`; a new selection, Detect or Close makes it stale
         cameraErrorCleared(state: CamerasState) {
             state.error = null;
+        },
+        // On: the virtual rows go at once, with no request (they have no tick and no settings). Off: one detect lists them.
+        filterVirtualCamerasToggled(state: CamerasState) {
+            state.filterVirtualCameras = !state.filterVirtualCameras;
+            if (state.filterVirtualCameras) state.cameras = state.cameras.filter(camera => !camera.deviceInfo.virtual);
+            state.filterDetectDue = !state.filterVirtualCameras;
         },
         // ========== Selection ==========
         cameraSelectionToggled: (state: CamerasState, action: PayloadAction<string>) => {
@@ -196,16 +205,19 @@ function addCases(builder: ActionReducerMapBuilder<CamerasState>, host: CamerasM
                 setLoading(state, loadingStarted(state.loadingIds, action.meta.requestId));
                 state.error = null;
                 state.deviceChangesSeen = state.deviceChanges;  // each detection covers the changes so far (1.8)
+                state.filterDetectDue = false;  // each detection sends the setting of the filter
             })
             .addCase(detectCameras.fulfilled, (state, action) => {
                 setLoading(state, loadingEnded(state.loadingIds, action.meta.requestId));
+                // a detection sent with the filter off that ends after a turn-on lists no virtual camera
+                const detected = state.filterVirtualCameras ? action.payload.filter(cam => !cam.deviceInfo.virtual) : action.payload;
                 // 1.8: while cameras are open, a new number or name, and a camera that is gone, go at once [B4CD 18]
-                const groupIds = [...state.cameras, ...action.payload].filter(cam => cam.inGroup).map(cam => cam.id);
-                const sendNow = pendingAfterDetect(action.payload, [...new Set(groupIds)]);
+                const groupIds = [...state.cameras, ...detected].filter(cam => cam.inGroup).map(cam => cam.id);
+                const sendNow = pendingAfterDetect(detected, [...new Set(groupIds)]);
                 state.selectionPending = [...new Set([...state.selectionPending, ...sendNow])];
                 state.noSpareNote = null;
                 // one rate also for a new camera (2.8); a tick made while the detection ran stays (1.8)
-                state.cameras = withChosenRate(state.cameras, keepTicks(action.payload, state.cameras));
+                state.cameras = withChosenRate(state.cameras, keepTicks(detected, state.cameras));
                 setRate(state, chosenRate(state.cameras));  // a saved 60 loads as 30 while the UI offers no 60 fps (2.5)
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
             })
@@ -358,14 +370,17 @@ function addCases(builder: ActionReducerMapBuilder<CamerasState>, host: CamerasM
 }
 
 /** The reducer of the module, for the key `cameras` of the store of the host. `host` gives the three actions of the host
- * that it takes in the same dispatch: the app_state message, the loss of the server and the end of a recording. */
-export function createCamerasReducer(host: CamerasMatchers) {
-    return createSlice({ name: 'cameras', initialState, reducers, extraReducers: builder => addCases(builder, host) }).reducer;
+ * that it takes in the same dispatch: the app_state message, the loss of the server and the end of a recording.
+ * `storageKeys`: those of the host. The stored filter loads when the store is made, so the first render shows it. */
+export function createCamerasReducer(host: CamerasMatchers, storageKeys: Pick<CamerasHost['storageKeys'], 'filterVirtual'>) {
+    const initial = (): CamerasState => ({ ...initialState, filterVirtualCameras: loadFilterVirtual(storageKeys.filterVirtual) });
+    return createSlice({ name: 'cameras', initialState: initial, reducers, extraReducers: builder => addCases(builder, host) }).reducer;
 }
 
 export const {
     displayPauseToggled,
     cameraErrorCleared,
+    filterVirtualCamerasToggled,
     cameraSelectionToggled,
     selectionSettled,
     frameRateChosen,

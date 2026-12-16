@@ -6,7 +6,7 @@ export {CameraViewsGrid} from './camera-views/CameraViewsGrid.tsx';
 export {CameraGridCell} from './camera-views/CameraGridCell.tsx';
 export {CamerasViewSettingsOverlay} from './camera-view-settings-overlay/CamerasViewSettingsOverlay.tsx';
 // The store and the host
-export {createCamerasReducer, displayPauseToggled, cameraErrorCleared, cameraDesiredConfigUpdated} from './store/cameras-slice.ts';
+export {createCamerasReducer, displayPauseToggled, cameraErrorCleared, cameraDesiredConfigUpdated, filterVirtualCamerasToggled} from './store/cameras-slice.ts';
 export {startCameraListeners, startCameraRequests} from './store/camera-listeners.ts';
 export {CamerasHostProvider} from './host.tsx';
 export type {CamerasAppState, CamerasDispatch, CamerasExtra, CamerasHost, CamerasLive, CamerasMatchers, CamerasPreview, CamerasResponse, CamerasRoot, CamerasServer} from './host-types.ts';
@@ -16,7 +16,7 @@ export {applyCameraSettings, camerasConnectOrUpdate, closeCameras, detectCameras
 export {USER_DETECT} from './store/camera-updates.ts';
 export {buildPersistedEntry, loadPersistedCameraSettings} from './store/camera-settings-storage.ts';
 // The selectors
-export {selectCameras, selectConnectedCameras, selectError, selectIsLoading, selectIsPaused, selectSelectedCameraConfigs} from './store/cameras-selectors.ts';
+export {selectCameras, selectConnectedCameras, selectError, selectFilterVirtualCameras, selectIsLoading, selectIsPaused, selectSelectedCameraConfigs} from './store/cameras-selectors.ts';
 export {anyAdjusting} from './store/exposure-row.ts';
 // The labels
 export {cameraLabel, labelText, shortCameraLabel} from './store/camera-labels.ts';

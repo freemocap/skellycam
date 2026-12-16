@@ -121,13 +121,17 @@ export interface CamerasState {
     detectedChanges: number | null;
     deviceChangesSeen: number | null;
     openCameraSettingsId: string | null;
+    // the virtual-camera filter of the user (shared-packages.md 7): each detect sends it; a turn-off makes one detect due,
+    // which waits for a recording and a running request, as the rescan does
+    filterVirtualCameras: boolean;
+    filterDetectDue: boolean;
     // the button that opened the box: one camera settings box is open at a time, from a row or a tile (camera-requests.md 1.8)
     openCameraSettingsFrom: 'row' | 'tile' | null;
 }
 
 // ==================== API Types ====================
 export interface DetectCamerasRequest {
-    filterVirtual?: boolean;
+    filterVirtual?: boolean;  // detectCameras sets it from the state: a caller's value is not read
     newOnly?: boolean;  // the automatic rescan: the server reads the modes only of new cameras (windows-capture.md 7.6)
     userAct?: boolean;  // a click started it: only then does the server read a held camera (7.6 item 17)
 }
