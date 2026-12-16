@@ -7,14 +7,13 @@ import time
 from dataclasses import dataclass
 
 from skellycam.core.capture_timings import OFF_SET, RECORDER_STEPS, StepSet
-from skellycam.core.ipc.frame_ring import NO_SAMPLE_NS
+from skellycam.core.ipc.frame_ring import ERROR_FLAGS, NO_SAMPLE_NS
 from skellycam.core.take_recorder import sidecar
 from skellycam.core.take_recorder.mkv import MkvFile
 from skellycam.core.take_recorder.placeholder import JpegLayout, build_placeholder, parse_sof
 
 logger = logging.getLogger(__name__)
 
-ERROR_MASK = 0x0F  # the error bits of the ring flags [ring 4]: the row is `missing` (7.2)
 FALLBACK_FACTORS = ((2, 1), (1, 1), (1, 1))  # 4:2:2, the layout of all real camera JPEGs of the research (6.4)
 FSYNC_PERIOD_NS = 1_000_000_000  # SFF-788
 
@@ -42,17 +41,23 @@ class CameraTakeResult:
     end_ms: float = 0.0  # the time of `end`: the put of the frame count and the drain of the queue (4.3)
 
 
-_ABANDON = object()  # the queue marker of `abandon`
+@dataclass(frozen=True, slots=True)
+class _Stop:
+    """The last queue item: `end` gives the frame count, `abandon` gives None (no padding, no `# end` line)."""
+
+    frame_count: int | None
+
+
 ALIVE_TICK_S = 0.5  # unix-capture.md 4.10: a wait of the loop here adds to `alive_count` at least this often
 
 
 class CameraTakeWriter:
-    """One camera's MKV and CSV of a take. The camera loop thread calls `give`, `give_missing` and
-    `end`; the writer thread does each file write. Not reusable."""
+    """One camera's MKV and CSV of a take. The camera loop thread calls `give`, `give_missing`, `end` and
+    `abandon`; the writer thread does each file write. Not reusable."""
 
     def __init__(self, spec):
         self.spec = spec
-        # Items: a RecorderFrame; None for a `missing` row with no frame; an int (the frame count) to end.
+        # Items: a RecorderFrame; None for a `missing` row with no frame; a _Stop last.
         self.queue = queue.Queue(maxsize=spec.queue_size)
         self._started = self._ended = False
         self._error = None
@@ -62,7 +67,7 @@ class CameraTakeWriter:
         self._rows = self._blocks = self._gaps = self._missing = 0
         self._last_real = None
         self._last_frame_number = None
-        self._abandoned = False  # set by `end` when the writer made no progress for the stall limit
+        self._abandoned = False  # set by `_stop` when the writer made no progress for the stall limit
         self._shared_progress = None
         self._alive = None  # the shared `alive_count` of the camera (unix-capture.md 4.10)
         # Progress (D1): the time.monotonic() at which a write call on the MKV or the CSV, or an fsync,
@@ -70,6 +75,11 @@ class CameraTakeWriter:
         self._progress_at = time.monotonic()
         self.timing_set = OFF_SET  # capture-timings.md 5.1: `start` gives a measured writer its own set
         self._inner_ns = 0  # the samples of the steps inside `_finish`, for `mkv_close`
+        self._layout = spec.layout
+        self._placeholder = None if spec.layout is None else build_placeholder(spec.layout)
+        self._held = []  # rows that wait for the first good frame when the spec has no layout (6.4)
+        self._layout_warned = self._sof_warned = False
+        self._k, self._pending, self._previous_sfn = 0, None, None
 
     def _progress(self) -> None:
         self._progress_at = time.monotonic()
@@ -113,11 +123,6 @@ class CameraTakeWriter:
         self._shared_progress, self._alive = progress, alive
         self._progress()
         self._clock = clock or time.perf_counter_ns
-        self._layout = spec.layout
-        self._placeholder = None if spec.layout is None else build_placeholder(spec.layout)
-        self._held = []  # rows that wait for the first good frame when the spec has no layout (6.4)
-        self._layout_warned = self._sof_warned = False
-        self._k, self._pending, self._previous_sfn = 0, None, None
         self._mkv = MkvFile(spec.mkv_path, num=spec.num, den=spec.den, width=spec.width, height=spec.height,
                             on_write=self._progress)
         self._csv = None
@@ -174,17 +179,7 @@ class CameraTakeWriter:
         limit, `end` returns with `error="disk stall"` (4.3) [C6]."""
         if not self._started or self._ended:
             raise RuntimeError("end before start or a second end")
-        self._ended = True
-        started = time.monotonic()
-        if not (self._wait_with_progress(started, lambda timeout: self._try_put(frame_count, timeout))
-                and self._wait_with_progress(started, self._try_join)):
-            # The non-daemon writer thread must not wait for ever for the marker, and must not finish
-            # files that the take level completes (7.4): it stops after its current item.
-            self._abandoned = True
-            try:
-                self.queue.put_nowait(frame_count)  # wakes a writer that emptied the queue meanwhile
-            except queue.Full:
-                pass
+        started = self._stop(frame_count)
         stuck = self._thread.is_alive()
         result = CameraTakeResult(
             camera_id=self.spec.camera_id, rows=self._rows, blocks=self._blocks, missing_rows=self._missing,
@@ -203,16 +198,25 @@ class CameraTakeWriter:
         as `end` does, while the writer makes progress (D1). Return the text of a write error, or None."""
         if not self._started or self._ended:
             raise RuntimeError("abandon before start or after end")
-        self._ended = True
+        self._stop(None)
+        return self._error
+
+    def _stop(self, frame_count: int | None) -> float:
+        """Put the stop marker after the queued items, and wait for the writer thread while it makes progress
+        (D1). Return the time of the call."""
+        self._ended = True  # first: a fault in the waits must not allow a second stop
         started = time.monotonic()
-        if not (self._wait_with_progress(started, lambda timeout: self._try_put(_ABANDON, timeout))
+        marker = _Stop(frame_count)
+        if not (self._wait_with_progress(started, lambda timeout: self._try_put(marker, timeout))
                 and self._wait_with_progress(started, self._try_join)):
-            self._abandoned = True  # a stuck writer stops after its current item, as in `end`
+            # The non-daemon writer thread must not wait for ever for the marker, and must not finish
+            # files that the take level completes (7.4): it stops after its current item.
+            self._abandoned = True
             try:
-                self.queue.put_nowait(_ABANDON)
+                self.queue.put_nowait(marker)  # wakes a writer that emptied the queue meanwhile
             except queue.Full:
                 pass
-        return self._error
+        return started
 
     # --- the writer thread ---
 
@@ -222,14 +226,7 @@ class CameraTakeWriter:
             if self._abandoned:
                 self._close_files()
                 return
-            if item is _ABANDON:
-                if self._error is None:
-                    try:
-                        self._finish(None)
-                    except Exception as error:
-                        self._fail(error)
-                return
-            if isinstance(item, int):
+            if isinstance(item, _Stop):
                 break
             if self._error is not None:
                 continue  # after a write error, drain the queue so that `give` never waits
@@ -239,26 +236,27 @@ class CameraTakeWriter:
                 self._fail(error)
         if self._error is None:
             try:
-                self._finish(item)
+                self._finish(item.frame_count)
             except Exception as error:
                 self._fail(error)
 
     def _take(self, item) -> None:
+        payload = None
         if item is None:  # a dead camera: a placeholder with no times and no source frame number (7.3)
             entry = (None, None, None, True, None)
         else:
             start = self.spec.take_start_host_ns
-            damaged = bool(item.flags & ERROR_MASK)
+            damaged = bool(item.flags & ERROR_FLAGS)  # 7.2: the row is `missing`
             sample = None if item.sample_ns == NO_SAMPLE_NS else item.sample_ns - start
-            entry = (item.source_frame_number, item.arrival_ns - start, sample, damaged,
-                     None if damaged else item.payload)
+            payload = None if damaged else item.payload
+            entry = (item.source_frame_number, item.arrival_ns - start, sample, damaged, payload)
         if self._placeholder is not None:
             self._write(entry)
             return
         self._held.append(entry)
-        if entry[4] is not None:
+        if payload is not None:
             try:
-                self._layout = parse_sof(entry[4])
+                self._layout = parse_sof(payload)
                 self._placeholder = build_placeholder(self._layout)
             except ValueError:
                 self._layout = None
