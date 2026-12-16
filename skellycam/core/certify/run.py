@@ -10,6 +10,7 @@ kill of a child in `processes.py`.
 """
 
 import contextlib
+import dataclasses
 import datetime
 import json
 import logging
@@ -142,6 +143,26 @@ class _Context:
     def kiyo_labels(self):
         """5.4.1: the Kiyo Pros, whose focus rows come last."""
         return tuple(c["label"] for c in self.units if catalog.kiyo_pro(c["raw"]))
+
+
+@dataclasses.dataclass(slots=True)
+class _RunState:
+    """What a run knows: the rows and the report parts, and the facts of `wedged_out` (2.4: `ids`, `never`, `held`,
+    `detection`; `_report` reads none of them). Each default is the value before the step that sets it."""
+
+    rows: dict = dataclasses.field(default_factory=lambda: {"detect": None})
+    reasons: list = dataclasses.field(default_factory=list)
+    cleanup: list = dataclasses.field(default_factory=list)
+    notices: list = dataclasses.field(default_factory=list)
+    summary: list = dataclasses.field(default_factory=list)
+    context: _Context | None = None
+    stop: str | None = None
+    ids: dict = dataclasses.field(default_factory=dict)
+    never: set = dataclasses.field(default_factory=set)
+    held: set = dataclasses.field(default_factory=set)
+    detection: tuple | None = None
+    focus: int = 0  # the planned focus rows (5.4.1); `_limits(0)` gives no limits, as the missing key did
+    opencv: dict | None = None  # 10.8: only with the block
 
 
 def _focus_rows(names) -> int:
@@ -367,11 +388,11 @@ def _group_open() -> bool:
     return bool(manager is not None and manager.camera_groups)
 
 
-def _detect(backend, stops, deadline, over, modes=True, out=None):
+def _detect(backend, stops, deadline, over, modes=True, state=None):
     """(the `detect` row or None, the devices). Windows: the product detection, which has its own child (cap 7.1). It
-    ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `out["held"]` gets the camera of a
+    ends at its limit of 20 s, at the end of the budget or at a stop of the caller. `state.held` gets the camera of a
     mode read that hung (2.4 `wedged_out`, Q1604); a hang that names no camera came in the device list, which
-    activates no camera. `out["detection"]` keeps a detection that reads modes, for its kill at the end of the run
+    activates no camera. `state.detection` keeps a detection that reads modes, for its kill at the end of the run
     (`_kill_detection`, Q1621)."""
     if backend != "media-foundation":
         return dict(name="detect", result="not-run", reason="not-built"), []
@@ -385,14 +406,14 @@ def _detect(backend, stops, deadline, over, modes=True, out=None):
                                                                     progress=progress)
         except BaseException as error:
             box["error"] = error
-            if out is not None and getattr(error, "hung_camera_id", None):
-                out["held"].add(error.hung_camera_id)
+            if state is not None and getattr(error, "hung_camera_id", None):
+                state.held.add(error.hung_camera_id)
     t0 = time.monotonic()
     limit = min(DETECT_LIMIT_S, max(0.0, deadline - t0))
     thread = threading.Thread(target=target, name="certify detection", daemon=True)
     thread.start()
-    if out is not None and modes:  # 2.4: a device list activates no camera, so its kill holds nothing
-        out["detection"] = (thread, progress, box)
+    if state is not None and modes:  # 2.4: a device list activates no camera, so its kill holds nothing
+        state.detection = (thread, progress, box)
     while thread.is_alive() and time.monotonic() - t0 < limit and stops.cause() is None:
         thread.join(0.05)
     if "devices" in box:
@@ -551,9 +572,7 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     reporter.send("starting", {})
     stops = _Stops(cancel, abandon)
     limit = budget_s if budget_s is not None else QUICK_BUDGET_S if level == "quick" else FULL_SESSION_LIMIT_S
-    # ids, never, held, detection: only for `wedged_out` (2.4); `_report` reads none of them
-    out = dict(rows={"detect": None}, reasons=[], cleanup=[], notices=[], summary=[], context=None, stop=None,
-               ids={}, never=set(), held=set(), detection=None)
+    state = _RunState()
     work = None
     with contextlib.ExitStack() as stack:
         refused = _run_lock(checks_path, stack)
@@ -561,36 +580,38 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
         try:
             if refused is None:
                 work = _work_folder(recording_folder)
-            _run(out, level, reporter, stops, cameras, devices, manager, source_factory, sleep, checks_path,
-                 evidence_path, os_key, abi, private_terms, backend, work, refused, start + limit,
-                 "over-budget" if level == "quick" else "timed-out", opencv, opencv_checks)
+            _run(state, level=level, reporter=reporter, stops=stops, cameras=cameras, devices=devices,
+                 manager=manager, source_factory=source_factory, sleep=sleep, checks_path=checks_path,
+                 evidence_path=evidence_path, os_key=os_key, abi=abi, private_terms=private_terms, backend=backend,
+                 work=work, refused=refused, deadline=start + limit,
+                 over="over-budget" if level == "quick" else "timed-out", opencv=opencv, opencv_checks=opencv_checks)
             raised = False
         finally:
             try:
                 if wedged_out is not None:  # 2.4: also before the steps that can block, for an interrupt in them
-                    wedged_out.update(_held_ids(out, raised))
-                reporter.send("cleaning-up", out["rows"])  # before the kill step
+                    wedged_out.update(_held_ids(state, raised))
+                reporter.send("cleaning-up", state.rows)  # before the kill step
             finally:
                 if wedged_out is not None:  # 2.4 [U Q1604]: also after a raise, which loses the facts of the session
-                    _kill_detection(out)
-                    wedged_out.update(_held_ids(out, raised))
+                    _kill_detection(state)
+                    wedged_out.update(_held_ids(state, raised))
             if work is not None:
                 shutil.rmtree(work, ignore_errors=True)
                 if work.exists():
-                    out["cleanup"].append(check_rows._row("delete-work-folder", "fail", "not-deleted"))
-    report = _report(level, created, out, backend, skip_git=stops.cause() is not None)
-    reporter.send("done", out["rows"])
+                    state.cleanup.append(check_rows._row("delete-work-folder", "fail", "not-deleted"))
+    report = _report(level, created, state, backend, skip_git=stops.cause() is not None)
+    reporter.send("done", state.rows)
     return report
 
 
-def _kill_detection(out) -> None:
+def _kill_detection(state) -> None:
     """2.4 [U Q1621]: a detection of the run that reads modes and still runs at the end of the run is killed at once
     with its tree (9.3). Only the camera that it was reading at the kill is held; with no read, nothing is held."""
     from skellycam.core.camera.capture.media_foundation import detect
 
-    if out["detection"] is None:
+    if state.detection is None:
         return
-    thread, progress, box = out["detection"]
+    thread, progress, box = state.detection
     if not thread.is_alive():
         return
     progress["kill"] = True  # a child that is still in its start: `in_child` kills it
@@ -600,62 +621,63 @@ def _kill_detection(out) -> None:
     thread.join(DRAIN_S)
     link = progress.get("alive")
     if link and "devices" not in box:
-        out["held"].add(detect.camera_id_of(link))
+        state.held.add(detect.camera_id_of(link))
 
 
-def _held_ids(out, raised) -> set:
+def _held_ids(state, raised) -> set:
     """2.4 `wedged_out` [U Q1604, Q1616]: the cameras that certify never opens again. After a raise or a stop that
     stores no result, each camera of each selected model of the run's own detection and each camera of the OpenCV
     block. `held` (a hung detection, a cancelled OpenCV probe) counts in each case."""
-    ids, context = out["ids"], out["context"]
-    if raised or out["stop"] in ("crashed", "timed-out", "bad-output", "abandoned"):
+    ids, context = state.ids, state.context
+    if raised or state.stop in ("crashed", "timed-out", "bad-output", "abandoned"):
         selected = context.checked_models if context is not None else ()
         cameras = context.cameras if context is not None else ()
-        return {c["raw"].camera_id for c in cameras if c["model"] in selected} | set(ids.values()) | out["held"]
-    wedged = {row["name"].split(":", 1)[1] for row in out["cleanup"]
+        return {c["raw"].camera_id for c in cameras if c["model"] in selected} | set(ids.values()) | state.held
+    wedged = {row["name"].split(":", 1)[1] for row in state.cleanup
               if row["name"].startswith("release:") and row["reason"] == "camera-wedged"}
-    return {ids[label] for label in wedged | out["never"] if label in ids} | out["held"]
+    return {ids[label] for label in wedged | state.never if label in ids} | state.held
 
 
 def _nothing_to_check(level, context) -> bool:
     return level == "quick" and not context.units
 
 
-def _run(out, level, reporter, stops, cameras, devices, manager, source_factory, sleep, checks_path, evidence_path,
-         os_key, abi, private_terms, backend, work, refused, deadline, over, opencv=None, opencv_checks=False):
+def _run(state, *, level, reporter, stops, cameras, devices, manager, source_factory, sleep, checks_path,
+         evidence_path, os_key, abi, private_terms, backend, work, refused, deadline, over, opencv=None,
+         opencv_checks=False):
     unix = backend != "media-foundation"
     refused = refused or ("cameras-busy" if _group_open() else None)
     busy = refused is not None
     block = opencv_on(level, opencv_checks, devices, opencv)
-    reporter.send("running", out["rows"], step="detect")
+    reporter.send("running", state.rows, step="detect")
     t0 = time.monotonic()
     detect_row = None
     if devices is None:
-        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy, out=out)
-    context = out["context"] = _Context(level, devices, cameras, backend, checks_path, evidence_path, os_key, abi,
-                                        private_terms)
+        detect_row, devices = _detect(backend, stops, deadline, over, modes=not busy, state=state)
+    context = state.context = _Context(level, devices, cameras, backend, checks_path, evidence_path, os_key, abi,
+                                       private_terms)
     # 9.1 [U Q1458]: with no camera to check, quick writes no row; a failed or stopped detection is an event and keeps
     # its rows, so the report tells why no camera was found (3.6.1)
     nothing = _nothing_to_check(level, context) and (detect_row is None or detect_row["reason"] == "not-built")
     planned = [] if nothing else catalog.planned_checks(level, context.unit_specs(), backend, context.kiyo_labels())
-    out["focus"] = _focus_rows(name for name, _ in planned)
+    state.focus = _focus_rows(name for name, _ in planned)
     opencv_row, opencv_units = None, []
     if block and not busy:
-        reporter.send("running", out["rows"], step=catalog.OPENCV_DETECT)
+        reporter.send("running", state.rows, step=catalog.OPENCV_DETECT)
         opencv_row, found = _opencv_devices(backend, devices, opencv, stops)
         opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
                                             _opencv_keep(cameras, context))
-        out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=identity.device_key(u["device"]),
-                                           product=u["product"]) for u in opencv_units],
-                             exposure_unit=opencv_rate.UNITS.get(backend), limits=dict(opencv_rate.LIMITS))
+        state.opencv = dict(cameras=[dict(label=u["label"], name=u["name"], device=identity.device_key(u["device"]),
+                                          product=u["product"]) for u in opencv_units],
+                            exposure_unit=opencv_rate.UNITS.get(backend), limits=dict(opencv_rate.LIMITS))
     if block:
         planned += [(name, None) for name in _opencv_planned(opencv_units)]
     modules = dict(planned)
-    rows = out["rows"] = {name: None for name, _ in planned}
+    rows = state.rows = {name: None for name, _ in planned}
     reporter.total = len(rows)  # 3.6.1: also after a failed detection, `done` ends at `total`
     if busy:  # 9.5, 9.7: the run is refused; it opens no camera. No summary item, so no `module` (C 3.4)
-        out["rows"] = {name: check_rows._row(name, "not-run", refused) for name in rows}
-        out["reasons"].append(refused)
+        state.rows = {name: check_rows._row(name, "not-run", refused) for name in rows}
+        state.reasons.append(refused)
         return
     detect = detect_row or _detect_row(devices, time.monotonic() - t0)
     if not nothing:
@@ -666,7 +688,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if detect["reason"] == over:
         stop = over
     if detect["result"] == "pass" and not any(not d.virtual for d in devices):
-        out["reasons"].append("no-camera")
+        state.reasons.append("no-camera")
     if catalog.QUICK_SYNC in rows and stop is None:  # 3.6.2 [U Q879]: also with no camera and after a failed detect
         reporter.send("running", rows, step=catalog.QUICK_SYNC)
         rows[catalog.QUICK_SYNC], stop = _quick_sync(stops)
@@ -678,8 +700,8 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         stop = _quick_sync_rate(rows, stops)
     units = [Unit(label=c["label"], camera_id=c["raw"].camera_id, index=c["raw"].index, base=c["base"],
                   module=c["module"], device=c["raw"]) for c in context.units]
-    out["ids"] = {unit.label: unit.camera_id for unit in units} | {u["label"]: u["device"].camera_id
-                                                                   for u in opencv_units}
+    state.ids = {unit.label: unit.camera_id for unit in units} | {u["label"]: u["device"].camera_id
+                                                                  for u in opencv_units}
     facts = dict(touched=[], before={}, release={}, prior={}, unclosed=[])
     if units and stop is None:
         session = (session_host._ThreadSession(manager, units, work, level, unix, sleep) if manager is not None else
@@ -702,7 +724,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         block_cleanup, block_notices = opencv_block.opencv_block(opencv_units, backend, opencv, stops, reporter, rows,
                                                                  before, source_factory, manager, skip=skip,
                                                                  mapped={unit.camera_id: unit.label for unit in units},
-                                                                 release=facts["release"], held=out["held"])
+                                                                 release=facts["release"], held=state.held)
         stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}
@@ -716,30 +738,30 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     if stop not in check_rows.STOPS:
         check_rows._computed_rows(rows, context, level, reporter)
     check_rows._fill(rows, modules, context, level, stop, facts["prior"], skip=set())
-    out["summary"] = check_rows._summary(rows, context, level, unix)
+    state.summary = check_rows._summary(rows, context, level, unix)
     clean = driven is not None and driven.clean
-    out["never"] |= phase_g._phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager,
-                                     out["cleanup"], out["notices"])
+    state.never |= phase_g._phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager,
+                                    state.cleanup, state.notices)
     # 2.4: G770, a stall counts as a wedge
-    out["never"] |= check_rows._stalled(rows, units) | set(facts.get("unclosed", ()))
+    state.never |= check_rows._stalled(rows, units) | set(facts.get("unclosed", ()))
     names = {c["label"]: c["name"] for c in context.cameras}
     for unit in units if driven is not None else ():  # 5.4.1 [U Q1468]: auto focus can still be off
         if unit.label in driven.windows:
-            out["notices"].append({"code": "camera-focus-off", "values": {"camera": names[unit.label]}})
-    out["cleanup"] += block_cleanup
-    out["notices"] += block_notices
+            state.notices.append({"code": "camera-focus-off", "values": {"camera": names[unit.label]}})
+    state.cleanup += block_cleanup
+    state.notices += block_notices
     if stops.cause() == "abandoned":  # N5: an abandon that came late still stops each store of a result
         stop = "abandoned"
-    out["stop"] = stop
-    if stop in ("cancelled", "abandoned") and "cancelled" not in out["reasons"]:
-        out["reasons"].append("cancelled")
+    state.stop = stop
+    if stop in ("cancelled", "abandoned") and "cancelled" not in state.reasons:
+        state.reasons.append("cancelled")
     if stop in ("crashed", "timed-out", "bad-output", "abandoned"):  # C 1.6.0 2.4; a fault of the run blames no model
         return
     try:
-        _write_record(rows, context, level, out["summary"], checks_path)
+        _write_record(rows, context, level, state.summary, checks_path)
     except Exception as error:  # C 2.5: a failed cleanup step is a row, and the report still returns
         logger.exception("certify: the record of checked models could not be written")
-        out["cleanup"].append(check_rows._row("write-record", "fail", type(error).__name__))
+        state.cleanup.append(check_rows._row("write-record", "fail", type(error).__name__))
 
 
 def _write_record(rows, context, level, summary, checks_path):
@@ -814,9 +836,9 @@ def evidence_reasons(version, commit, tree_modified, tree_check, reasons) -> lis
     return list(dict.fromkeys(common + list(reasons)))
 
 
-def _report(level, created, out, backend, skip_git=False) -> dict:
+def _report(level, created, state, backend, skip_git=False) -> dict:
     version = _version()
-    context = out["context"]
+    context = state.context
     commit, tree_modified, tree_rule, tree_read, rule_sha256 = build_values(BUILD_INFO, skip_git)  # 3.5.16: outside
     # the budget; 3.7: `tree_check` says which source gave the value
     tree_check = "none" if tree_modified is None else "git" if tree_read == "git" else "build-file"
@@ -824,27 +846,27 @@ def _report(level, created, out, backend, skip_git=False) -> dict:
                "tree_check": tree_check}
     if tree_read in ("git", "no-rule"):  # only a read of the commit knows whether it holds a valid rule file
         package["tree_rule"] = rule_sha256
-    evidence = evidence_reasons(version, commit, tree_modified, tree_check, out["reasons"])
+    evidence = evidence_reasons(version, commit, tree_modified, tree_check, state.reasons)
     report = {
         "schema": SCHEMA,
         "package": package,
         "kind": level,
         "created_utc": created,
         "host": _host(),
-        "checks": [r for r in out["rows"].values() if r is not None],
-        "cleanup": out["cleanup"],
+        "checks": [r for r in state.rows.values() if r is not None],
+        "cleanup": state.cleanup,
         "details": {"backend": backend, "os_key": context.os_key if context else None,
                     "abi": context.abi if context else None,
                     "not_built": catalog.not_built(level, context.unit_specs() if context else [], backend),
                     "tree_rule": tree_rule, "tree_read": tree_read,  # 3.5.16: the rule version; 3.7
-                    **_limits(out.get("focus"))},
+                    **_limits(state.focus)},
         "evidence": {"valid": not evidence, "reasons": evidence},
     }
-    if out.get("opencv") is not None:  # 10.8
-        report["details"]["opencv"] = out["opencv"]
-    summary = [{k: v for k, v in item.items() if not k.startswith("_")} for item in out["summary"]]
+    if state.opencv is not None:  # 10.8
+        report["details"]["opencv"] = state.opencv
+    summary = [{k: v for k, v in item.items() if not k.startswith("_")} for item in state.summary]
     if summary:
         report["summary"] = summary
-    if out["notices"]:
-        report["notices"] = out["notices"]
+    if state.notices:
+        report["notices"] = state.notices
     return report
