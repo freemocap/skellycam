@@ -127,7 +127,7 @@ values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
 ui_roots = ["skellycam-ui/src", "skellycam-ui/packages"]
 # The test harness pages and the player benches stand in for a host app and draw test pictures.
 exclude = [
-    "skellycam-ui/src/player/tests",
+    "skellycam-ui/packages/player/tests",
     "skellycam-ui/src/components/camera-config-tree-view/tests",
     "skellycam-ui/src/components/camera-views/tests",
     "skellycam-ui/src/components/playback/tests",
@@ -148,7 +148,7 @@ token_files = ["skellycam-ui/packages/style/styles/color.css"]
 component_dir = "skellycam-ui/packages/style/components"
 # The canvas tile reads the tokens from CSS. Its fallback values must stay literal (decision Q20).
 literal_paths = [
-    "skellycam-ui/src/player/tile/tile.ts",
+    "skellycam-ui/packages/player/tile/tile.ts",
     "skellycam-ui/src/components/languages/custom-flag-icons",
 ]
 # Flags and charts draw SVG.
