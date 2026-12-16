@@ -290,6 +290,8 @@ def libjpeg_flood_main():
         def emit(self, record):
             messages.append(record.getMessage())
 
+    from skellycam.core.camera.capture.warning_pipe import limit_libjpeg_warnings
+
     fr = decode_module()
     root = logging.getLogger()
     root.handlers[:] = [Keep()]  # no log line goes to descriptor 2
@@ -298,7 +300,7 @@ def libjpeg_flood_main():
     first = cv2.imdecode(np.frombuffer(jpegs[0], np.uint8), cv2.IMREAD_COLOR)  # step 1
     assert first is not None and first.shape == (480, 640, 3)
     start = time.monotonic()
-    fr.limit_libjpeg_warnings()  # step 2
+    limit_libjpeg_warnings()  # step 2
     for i in range(1000):  # step 3
         bgr = fr.decode_jpeg(jpegs[i % 2])
         assert bgr is not None and bgr.shape == (480, 640, 3)
@@ -317,6 +319,8 @@ def libjpeg_limit_twice_main():
     import sys
     import threading
 
+    from skellycam.core.camera.capture.warning_pipe import limit_libjpeg_warnings
+
     messages = []
 
     class Keep(logging.Handler):
@@ -326,10 +330,9 @@ def libjpeg_limit_twice_main():
     root = logging.getLogger()
     root.handlers[:] = [Keep()]
     root.setLevel(logging.DEBUG)
-    limit = decode_module().limit_libjpeg_warnings
-    limit()
+    limit_libjpeg_warnings()
     fd2, stderr_fd = os.fstat(2), sys.stderr.fileno()
-    limit()
+    limit_libjpeg_warnings()
     after = os.fstat(2)
     threads = [thread.name for thread in threading.enumerate() if thread.name == "libjpeg warnings"]
     print(json.dumps(dict(messages=messages, threads=len(threads),

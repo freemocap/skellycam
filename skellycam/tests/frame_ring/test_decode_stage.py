@@ -411,7 +411,7 @@ def test_t_ring_46_libjpeg_warnings_do_not_flood_the_log():
             def emit(self, record):
                 relayed.append(record.getMessage())
 
-        relay_logger = logging.getLogger("skellycam.core.camera.capture.decode")
+        relay_logger = logging.getLogger("skellycam.core.camera.capture.warning_pipe")
         keep, old_level = Keep(), relay_logger.level
         relay_logger.addHandler(keep)
         relay_logger.setLevel(logging.WARNING)

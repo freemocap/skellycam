@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from skellycam.core.camera.capture import restore_store as restore_store_module, source, warning_pipe
 from skellycam.core.camera.capture.camera_loop import camera_loop
-from skellycam.core.camera.capture.decode import limit_libjpeg_warnings
+from skellycam.core.camera.capture.warning_pipe import limit_libjpeg_warnings
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
