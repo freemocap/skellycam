@@ -879,7 +879,8 @@ def test_t_cert_294_a_kill_between_the_answer_true_and_the_write(monkeypatch, tm
     def after_answer(name, ok, session):
         if name == af and ok:
             # the kill waits for the write call: a kill before it reaches the fake would pass with no hold
-            deadline = time.monotonic() + 1.5
+            # the 2 s hold starts when the fake counts the call, so a long wait for the call loses no strength
+            deadline = time.monotonic() + 10.0
             while calls.value == at_answer[0] and time.monotonic() < deadline:
                 time.sleep(0.01)
             at_kill.append(calls.value)
