@@ -359,10 +359,12 @@ def test_t_cert_41_the_platform_of_this_system_and_the_report(monkeypatch):
     if sys.platform == "win32":
         assert key in ("windows-10-x86_64", "windows-11-x86_64", "windows-10-arm64", "windows-11-arm64"), key
     assert product(RUN)._host()["os"]["key"] == key
+    assert product("skellycam").platform_key() == key  # 20.6 item 5: the call of freemocap
     monkeypatch.setattr(platform, "machine", lambda: "x64")  # C 3.10: `x64` is `x86_64` in `os.arch` and `os.key`
     host = product(RUN)._host()["os"]
     assert host["arch"] == "x86_64" and (host["key"] is None or host["key"].endswith("-x86_64")), host
-    assert product("skellycam").platform_key() == key  # 20.6 item 5: the call of freemocap
+    # the faked machine type changes the key on an arm64 system, so compare with the faked report and not with `key`
+    assert product("skellycam").platform_key() == host["key"]
 
 
 def test_t_cert_41_the_plan_after_an_update_and_on_a_new_platform(monkeypatch, tmp_path):
