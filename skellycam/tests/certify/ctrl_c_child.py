@@ -119,7 +119,8 @@ def main():
 
     from skellycam.core.camera.capture import bounded, encoder
     from skellycam.core.camera.capture.media_foundation import detect
-    from skellycam.core.certify import catalog, run
+    from skellycam.core.camera import identity
+    from skellycam.core.certify import run
     from skellycam.core.device_detection import device_notifications
     from skellycam.tests.certify.conftest import WORKS, rate_answer
     from skellycam.tests.certify.test_certify import SOURCE_FACTS
@@ -157,8 +158,8 @@ def main():
     run.PROGRESS_GAP_S = 0.0
     run._private_terms = lambda: ()
     run.BUILD_INFO = folder / "installed" / "skellycam" / "build_info.json"
-    catalog.firmware_text = lambda device: device.name
-    catalog.model_product = lambda device, private_terms=(): None
+    identity.firmware_text = lambda device: device.name
+    identity.model_product = lambda device, private_terms=(): None
     device_notifications.interface_links = lambda: []
     encoder.check_quick_sync_rate = lambda *args, **kwargs: rate_answer()
     encoder.check_quick_sync = lambda **kwargs: SimpleNamespace(**WORKS)
@@ -174,7 +175,7 @@ def main():
                               diagnostics=dict(SOURCE_FACTS)) for _ in range(2)]  # `good()` of test_certify.py
         factory = Fakes(scripts, source_class=RecordingSource, folder=str(folder), warm_up_frames=20)
     devices = factory.device_infos()
-    label_of = {device.camera_id: label for label, device, _ in catalog.camera_units(devices, catalog.system_backend(), ())}
+    label_of = {device.camera_id: label for label, device, _ in identity.camera_units(devices, identity.system_backend(), ())}
     first = label_of.get(devices[0].camera_id)
     if case == "phase-g":
         factory.block = devices[0].camera_id

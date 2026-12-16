@@ -11,7 +11,7 @@ import pytest
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.certify.conftest import RATE_ROW, rate_answer
 from skellycam.tests.certify.report_rules import assert_valid
-from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, paths, product, run_with
+from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, paths, product, run_with
 
 ENCODER = "skellycam.core.camera.capture.encoder"
 NAME = "system:quick-sync"
@@ -27,10 +27,10 @@ ANSWERS = {
 
 @pytest.fixture
 def backend(monkeypatch):
-    catalog = product(CATALOG)
+    identity = product(IDENTITY)
 
     def set_backend(name):
-        monkeypatch.setattr(catalog, "system_backend", lambda: name)
+        monkeypatch.setattr(identity, "system_backend", lambda: name)
     set_backend("media-foundation")
     return set_backend
 

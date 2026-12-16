@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
-from skellycam.tests.certify.test_certify import CATALOG, good, product, run_with
+from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, good, product, run_with
 
 REPO = Path(__file__).resolve().parents[3]
 LIST = REPO / "specs" / "certify-checks.yaml"
@@ -72,10 +72,10 @@ def matching(name, built):
 def code_names():
     """{level: (names that the code writes as rows, names of `not_built`)} over the three backends, with a camera
     with a mode of `<base>`, a camera with no `<base>`, and a rate camera and a phone of the OpenCV block (10.8)."""
-    catalog = product(CATALOG)
+    catalog, identity = product(CATALOG), product(IDENTITY)
     out = {level: (set(), set()) for level in LEVELS}
     for backend in BACKENDS:
-        first, second = catalog.label(backend, 0x046D, 0x085C, 0), catalog.label(backend, None, None, 0)
+        first, second = identity.label(backend, 0x046D, 0x085C, 0), identity.label(backend, None, None, 0)
         units = [(first, (1280, 720, 30.0), "Logitech C922"), (second, None, "Camera (no USB id)")]
         for level in LEVELS:
             rows, not_built = out[level]
@@ -84,8 +84,8 @@ def code_names():
                          f"{first}:not-reached"})
             if level == "full":  # the block of 10.8 runs only in full (2.4)
                 rows.add(catalog.OPENCV_DETECT)
-                rows.update(catalog.opencv_names(catalog.label("opencv", 0x046D, 0x085C, 0), "rate"))
-                rows.update(catalog.opencv_names(catalog.label("opencv", 0x05AC, 0x1234, 0), "phone"))
+                rows.update(catalog.opencv_names(identity.label("opencv", 0x046D, 0x085C, 0), "rate"))
+                rows.update(catalog.opencv_names(identity.label("opencv", 0x05AC, 0x1234, 0), "phone"))
             listed = catalog.not_built(level, units, backend)
             not_built.update(listed["run"])
             not_built.update(f"{first}:{c}".replace(":base", ":" + catalog.mode_name(1280, 720, 30.0))

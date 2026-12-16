@@ -20,7 +20,7 @@ import pytest
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSource
 from skellycam.tests.certify.report_rules import assert_valid
-from skellycam.tests.certify.test_certify import CATALOG, by_name, good, labels, run_with
+from skellycam.tests.certify.test_certify import IDENTITY, by_name, good, labels, run_with
 
 RUN = importlib.import_module("skellycam.core.certify.run")
 SESSION = importlib.import_module("skellycam.core.certify.session")
@@ -33,7 +33,7 @@ FIRST, SECOND = "Fake camera 0", "Fake camera 1"  # the camera names of the noti
 def media_foundation(monkeypatch):
     """The step is planned only on the native source of Windows (5.4.1). The backend is patched to `media-foundation`,
     so the step is planned on each system. The session runs in this process, so the patch here is enough."""
-    monkeypatch.setattr(importlib.import_module(CATALOG), "system_backend", lambda: "media-foundation")
+    monkeypatch.setattr(importlib.import_module(IDENTITY), "system_backend", lambda: "media-foundation")
 
 
 def focus(set_log, **changes):

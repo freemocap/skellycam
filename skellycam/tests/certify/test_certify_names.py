@@ -3,7 +3,7 @@ cameras, the record key of a camera with no USB id, and a run that gives no priv
 T-CERT-100, T-CERT-127, T-CERT-216).
 
 Each test gives its own made-up user name and host name in `private_terms`; no test reads the names of the machine.
-The firmware product text is a fake: the seam `catalog.firmware_text`. No test opens or lists a real camera.
+The firmware product text is a fake: the seam `identity.firmware_text`. No test opens or lists a real camera.
 """
 
 import json
@@ -13,7 +13,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.certify.report_rules import assert_valid, markdown_problems
-from skellycam.tests.certify.test_certify import CATALOG, RUN, good, paths, product, run_with
+from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, good, paths, product, run_with
 
 USER, HOST = "someone", "box-42"  # placeholders, not the names of a machine
 TERMS = (USER, HOST)
@@ -29,11 +29,11 @@ def device(name="Display name", vendor=0x1234, product_id=0x5678, firmware=None,
 @pytest.fixture
 def firmware(monkeypatch):
     """The firmware product text of each fake device is its field `firmware` (None: the text cannot be read)."""
-    monkeypatch.setattr(product(CATALOG), "firmware_text", lambda d: d.firmware)
+    monkeypatch.setattr(product(IDENTITY), "firmware_text", lambda d: d.firmware)
 
 
 def name_of(text, terms=TERMS, vendor=0x1234, product_id=0x5678, display="Display name"):
-    return product(CATALOG).camera_name(device(display, vendor, product_id, text), terms)
+    return product(IDENTITY).camera_name(device(display, vendor, product_id, text), terms)
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ def test_t_cert_94_the_apple_words_give_a_fixed_class(firmware, text, expected):
 def test_t_cert_94_rules_1_3_and_4(firmware):
     """T-CERT-94, rules 1, 3 and 4: no USB id; a listed USB id; a shared generic id; a text that cannot be read. The
     display name of the OS is never the name."""
-    camera_name = product(CATALOG).camera_name
+    camera_name = product(IDENTITY).camera_name
     assert camera_name(device("李明的 iPhone", None, None, "李明的 iPhone"), TERMS) == "Camera (no USB id)"
     assert camera_name(device("Kamera von someone", 0x046D, 0x085C, "USB Camera"), TERMS) == "Logitech C922"
     assert camera_name(device("Kamera von Alex", 0x4C4A, 0x4A55, "USB Camera"), TERMS) == "USB Camera"
@@ -253,34 +253,34 @@ def test_t_cert_216_the_list_comes_before_the_class(firmware, monkeypatch):
                                   '{"format": 1, "cameras": {"046d:085c": {"name": 3}}}'])
 def test_t_cert_100_a_bad_or_missing_list_gives_no_list(tmp_path, monkeypatch, caplog, text):
     """T-CERT-100 [ADR-51AH]: a damaged or wrongly formed list gives no list and one log line with no path."""
-    catalog = product(CATALOG)
+    identity = product(IDENTITY)
     path = tmp_path / "list" / "known_cameras.json"
     path.parent.mkdir()
     path.write_text(text, encoding="utf-8")
-    monkeypatch.setattr(catalog, "KNOWN_CAMERAS", path)
-    catalog.known_cameras.cache_clear()
+    monkeypatch.setattr(identity, "KNOWN_CAMERAS", path)
+    identity.known_cameras.cache_clear()
     try:
-        with caplog.at_level("INFO", logger=catalog.__name__):
-            assert catalog.known_cameras() == {}
-            assert catalog.known_cameras() == {}
-        lines = [r.getMessage() for r in caplog.records if r.name == catalog.__name__]
+        with caplog.at_level("INFO", logger=identity.__name__):
+            assert identity.known_cameras() == {}
+            assert identity.known_cameras() == {}
+        lines = [r.getMessage() for r in caplog.records if r.name == identity.__name__]
         assert len(lines) == 1 and str(tmp_path) not in lines[0] and "list" in lines[0], lines
     finally:
-        catalog.known_cameras.cache_clear()
+        identity.known_cameras.cache_clear()
 
 
 def test_t_cert_100_a_missing_list(tmp_path, monkeypatch, caplog, firmware):
     """T-CERT-100 [ADR-51AH]: no file gives no list, one log line with no path, and the firmware name."""
-    catalog = product(CATALOG)
-    monkeypatch.setattr(catalog, "KNOWN_CAMERAS", tmp_path / "no-such-folder" / "known_cameras.json")
-    catalog.known_cameras.cache_clear()
+    identity = product(IDENTITY)
+    monkeypatch.setattr(identity, "KNOWN_CAMERAS", tmp_path / "no-such-folder" / "known_cameras.json")
+    identity.known_cameras.cache_clear()
     try:
-        with caplog.at_level("INFO", logger=catalog.__name__):
+        with caplog.at_level("INFO", logger=identity.__name__):
             assert name_of("USB Camera", vendor=0x046D, product_id=0x085C) == "USB Camera"
-        lines = [r.getMessage() for r in caplog.records if r.name == catalog.__name__]
+        lines = [r.getMessage() for r in caplog.records if r.name == identity.__name__]
         assert len(lines) == 1 and str(tmp_path) not in lines[0] and "no-such-folder" not in lines[0], lines
     finally:
-        catalog.known_cameras.cache_clear()
+        identity.known_cameras.cache_clear()
 
 
 # ---------------------------------------------------------------------------
@@ -295,14 +295,14 @@ def list_problems(data) -> list:
     a product text that a model can have (its own filtered form, with no personal-device word); a name of at most 60
     characters that the filter keeps; `usb3_capable` absent or a bool; no entry for the generic id `4c4a:4a55` alone."""
     import re
-    catalog = product(CATALOG)
-    camera_name = catalog.name_filter
+    identity = product(IDENTITY)
+    camera_name = identity.name_filter
     out = [] if data.get("format") == 1 else ["format"]
     for key, entry in data.get("cameras", {}).items():
         name = entry.get("name")
         ids, bar, text = key.partition("|")
         if not re.fullmatch(KEY_FORM, ids) or key == "4c4a:4a55" or bar and (
-                camera_name(text, ids, ()) != text or catalog.apple_class(text)):
+                camera_name(text, ids, ()) != text or identity.apple_class(text)):
             out.append(f"{key}: key")
         if not isinstance(name, str) or len(name) > 60 or camera_name(name, ids, ()) != name:
             out.append(f"{key}: name")
@@ -314,13 +314,13 @@ def list_problems(data) -> list:
 def test_t_cert_100_the_list_of_known_cameras():
     """T-CERT-100, 9.4: the shipped file has the three entries of 9.4 and no `4c4a:4a55`; the checker takes a key
     with a product text and refuses each bad entry."""
-    catalog = product(CATALOG)
-    data = json.loads(catalog.KNOWN_CAMERAS.read_text(encoding="utf-8"))
+    identity = product(IDENTITY)
+    data = json.loads(identity.KNOWN_CAMERAS.read_text(encoding="utf-8"))
     assert list_problems(data) == []
     assert data["cameras"] == {"046d:085c": {"name": "Logitech C922", "usb3_capable": False},
                                "046d:0843": {"name": "Logitech C930e", "usb3_capable": False},
                                "1532:0e05": {"name": "Razer Kiyo Pro", "usb3_capable": True}}
-    assert catalog.known_cameras() == data["cameras"]
+    assert identity.known_cameras() == data["cameras"]
     for good in ("1234:5678|HD Webcam", "4c4a:4a55|USB Camera"):
         assert list_problems({"format": 1, "cameras": {good: {"name": "Maker A Webcam"}}}) == [], good
     for key in ("1234:5678|", "1234:5678|HD  Webcam", "1234:5678|HD Webcam SN12AB34CD56", "1234:5678|Cam <x>",
@@ -361,7 +361,7 @@ def test_t_cert_127_and_216_a_run_gives_no_private_text_to_any_output(monkeypatc
     hold the user name or the host name. No summary name, `module`, cleanup row, notice, plan item or progress message
     holds any of them; the names follow 9.4; the record keys a camera with no USB id by its raw display name."""
     firmware = {}
-    monkeypatch.setattr(product(CATALOG), "firmware_text", lambda d: firmware.get(d.path))
+    monkeypatch.setattr(product(IDENTITY), "firmware_text", lambda d: firmware.get(d.path))
     messages = []
     with capture_app(monkeypatch, [good(), good(), good(), good()]) as app:
         devices = private_devices(app.factory.device_infos())
@@ -389,9 +389,9 @@ def test_t_cert_216_the_opencv_block_gives_no_private_text(tmp_path, monkeypatch
     path is empty, and the block names follow 9.4 with rule 2 before rule 1 on the detection name."""
     from skellycam.tests.certify.test_certify_opencv_rate import c922_like, fakes
 
-    monkeypatch.setattr(product(CATALOG), "system_backend", lambda: "v4l2")
+    monkeypatch.setattr(product(IDENTITY), "system_backend", lambda: "v4l2")
     firmware = {}
-    monkeypatch.setattr(product(CATALOG), "firmware_text", lambda d: firmware.get(d.path))
+    monkeypatch.setattr(product(IDENTITY), "firmware_text", lambda d: firmware.get(d.path))
     factory = fakes(*(c922_like() for _ in CAMERAS))
     devices = private_devices(factory.device_infos())
     firmware.update({d.path: c[3] for d, c in zip(devices, CAMERAS)})

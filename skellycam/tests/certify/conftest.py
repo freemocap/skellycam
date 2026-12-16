@@ -71,8 +71,8 @@ def fake_camera_links(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fake_firmware_text(monkeypatch):
-    catalog = importlib.import_module("skellycam.core.certify.catalog")
-    monkeypatch.setattr(catalog, "firmware_text", lambda device: device.name)  # a renamed product call fails each test
+    identity = importlib.import_module("skellycam.core.camera.identity")
+    monkeypatch.setattr(identity, "firmware_text", lambda device: device.name)  # a renamed product call fails each test
 
 
 @pytest.fixture(autouse=True)
@@ -80,8 +80,8 @@ def no_product_text_of_the_model(monkeypatch):
     """3.1 [skellyspecs ADR-ABF7]: the product text of a model is `null` in each test, so a label is
     `cam.<backend>.<vid>-<pid>.<n>` and the units of `same_model` are one model. T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322
     give product texts."""
-    catalog = importlib.import_module("skellycam.core.certify.catalog")
-    monkeypatch.setattr(catalog, "model_product", lambda device, private_terms=(): None)
+    identity = importlib.import_module("skellycam.core.camera.identity")
+    monkeypatch.setattr(identity, "model_product", lambda device, private_terms=(): None)
 
 
 @pytest.fixture(autouse=True)

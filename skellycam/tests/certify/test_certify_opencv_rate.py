@@ -15,7 +15,7 @@ import pytest
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import assert_valid
-from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, paths, product, run_with
+from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, paths, product, run_with
 
 RATE = "skellycam.core.certify.opencv_rate"
 MODE = ((1280, 720, 30, 1, "MJPG"),)
@@ -30,10 +30,10 @@ def key(value):
 
 @pytest.fixture
 def backend(monkeypatch):
-    catalog = product(CATALOG)
+    identity = product(IDENTITY)
 
     def set_backend(name):
-        monkeypatch.setattr(catalog, "system_backend", lambda: name)
+        monkeypatch.setattr(identity, "system_backend", lambda: name)
     set_backend("v4l2")
     return set_backend
 
@@ -552,8 +552,7 @@ def test_t_cert_163_the_plan_and_the_run_take_only_the_named_cameras(tmp_path, b
     created."""
     factory = fakes(c922_like(LINUX_UNITS), c922_like(LINUX_UNITS), c922_like(LINUX_UNITS))
     devices = devices_of(factory, (0xFEED, 1, "A"), (0xFEED, 2, "B"), (0xFEED, 3, "C"))
-    catalog = product(CATALOG)
-    native = [label for label, _, _ in catalog.camera_units(devices, "v4l2", ())]
+    native = [label for label, _, _ in product(IDENTITY).camera_units(devices, "v4l2", ())]
     block_labels = [opencv_label(d) for d in devices]
     options = dict(checks_path=tmp_path / "camera_checks.json", opencv=dict(devices=devices, factory=factory),
                    opencv_checks=True)

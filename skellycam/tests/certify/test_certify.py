@@ -24,6 +24,7 @@ from skellycam.tests.certify.report_rules import assert_valid, reason_table
 
 RUN = "skellycam.core.certify.run"
 CATALOG = "skellycam.core.certify.catalog"
+IDENTITY = "skellycam.core.camera.identity"
 OS_KEY, ABI = "11 26H2", "lp64"
 MODE = ((640, 480, 30, 1, "MJPG"),)
 # The diagnostics keys that a native source fills and the fake leaves null (unix-capture.md 4.6.2).
@@ -75,7 +76,7 @@ def by_name(report):
 
 
 def labels(devices):
-    return [label for label, _, _ in product(CATALOG).camera_units(devices, product(CATALOG).system_backend(), ())]
+    return [label for label, _, _ in product(IDENTITY).camera_units(devices, product(IDENTITY).system_backend(), ())]
 
 
 # 3.6.1 (Q593, Q902): the six camera checks of full only; a quick run leaves them out
@@ -132,7 +133,7 @@ def test_t_cert_02_a_wrong_level_raises():
 def test_t_cert_31_the_longest_names():
     """T-CERT-31, 3.1: the longest names match the pattern of C 3.4; the longest has 75 characters."""
     catalog = product(CATALOG)
-    label = catalog.label("media-foundation", None, None, 9)
+    label = product(IDENTITY).label("media-foundation", None, None, 9)
     assert label == "cam.media-foundation.nousb-nousb.9"
     name = f"{label}:auto-exposure:holds-rate:{catalog.mode_name(1920, 1080, 29.97)}"
     assert len(name) == 75 and catalog.NAME.match(name)
@@ -271,7 +272,6 @@ def test_t_cert_41_a_model_is_unchecked_again_only_on_a_new_platform():
     not on another main version, another processor type or a system with no platform key; a Windows or macOS row with
     no `platform` counts by the text of its `os_key` before the first space, and a Linux one on each kernel; the local
     pass keeps the exact OS key (J83M 6)."""
-    catalog = product(CATALOG)
     checks = product("skellycam.core.camera.capture.camera_checks")
     new = checks.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "full", "pass", "2.0.0", "2026-12-14",
                              {"opens": "pass"}, {}, platform_key="windows-11-x86_64")

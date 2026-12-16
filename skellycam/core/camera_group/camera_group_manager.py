@@ -31,7 +31,7 @@ from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
 from skellycam.core.camera_group.camera_group import CLOSING, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
-from skellycam.core.certify import catalog
+from skellycam.core.camera import identity
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 CLOSED_DURING_REQUEST = "The cameras were closed while the request ran. Send the request again."
 CLOSING_REFUSED = "The cameras close: no recording starts"  # recorder.md 9.1 item 7
 NOT_NOW = "not-now"  # certify.md 2.5.1 item 5 [U Q1603]: the one value of the request field `unchecked`
-# certify.md 3.1, `catalog.model_name`: cam.<backend>.<vid>-<pid>[-<6 hex of the product text>].<n>
+# certify.md 3.1, `identity.model_name`: cam.<backend>.<vid>-<pid>[-<6 hex of the product text>].<n>
 LABEL = re.compile(r"cam\.([a-z0-9-]+)\.(?:([0-9a-f]{4})-([0-9a-f]{4})(?:-[0-9a-f]{6})?|nousb-nousb)\.[0-9]+")
 UNCHECKED_TEXT = "Certify did not check these camera models on this computer: {}. Check them, or select Not now."
 
@@ -396,8 +396,8 @@ class CameraGroupManager:
         """host-api.md 6b: one item for each unchecked model of the stored detection, with the certify label of its
         first camera (certify.md 3.1) from the product text that the detection kept. It reads no device."""
         items = {}
-        for label, device, _ in catalog.camera_units(list(self.detected_cameras.values()), catalog.system_backend(),
-                                                     (), product_of=lambda camera: camera.product):
+        for label, device, _ in identity.camera_units(list(self.detected_cameras.values()), identity.system_backend(),
+                                                       (), product_of=lambda camera: camera.product):
             if not _unchecked(device):
                 continue
             key = _model(device)
@@ -424,12 +424,12 @@ class CameraGroupManager:
             match = LABEL.fullmatch(label) if isinstance(label, str) else None
             if match is None:  # a label of no known form names no model: hold each camera (fail closed)
                 return {device.camera_id for device in devices}
-            model, (backend, vendor, product) = catalog.model_of(label), match.groups()
+            model, (backend, vendor, product) = identity.model_of(label), match.groups()
             same = {device.camera_id for device in devices
-                    if catalog.model_name(backend, device.vendor_id, device.product_id, device.product) == model}
+                    if identity.model_name(backend, device.vendor_id, device.product_id, device.product) == model}
             if not same:
                 usb = f"{vendor}:{product}" if vendor else None
-                same = {device.camera_id for device in devices if catalog.device_key(device) == usb}
+                same = {device.camera_id for device in devices if identity.device_key(device) == usb}
             found |= same
         return found
 
@@ -782,13 +782,13 @@ def _unchecked(device) -> bool:
 
 def _model(device) -> tuple:
     """certify.md 2.5: the model of a marked camera, (USB id, product text)."""
-    return catalog.device_key(device), device.product
+    return identity.device_key(device), device.product
 
 
 def _name(device) -> str:
     """certify.md 2.5.1 item 4: the name of the shipped list of 9.4 (rule 1), else the product text, else the name of
-    the detection. Never `catalog.camera_name`, which reads the firmware."""
-    return catalog.known_entry(catalog.device_key(device), device.product).get("name") or device.product or device.name
+    the detection. Never `identity.camera_name`, which reads the firmware."""
+    return identity.known_entry(identity.device_key(device), device.product).get("name") or device.product or device.name
 
 
 def _check_busy(camera_group: CameraGroup) -> None:
