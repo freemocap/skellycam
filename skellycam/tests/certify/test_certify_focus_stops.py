@@ -526,7 +526,8 @@ class _ExitCode:
 def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
     """T-CERT-277: the caller dies 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 4), or
     0.5 s into the write that waits 2 s. The session child closes its group and ends within 15 s; the fake log has the
-    restore set `auto=True` after the death. Held write: the session makes no step 5 (the kill flag is set), so the
+    restore set `auto=True` after the death. Held write: the fake logs the write after the death (the hold); the
+    session makes no step 5 (the kill flag is set), so the
     restore of the close of `_watch_caller` is the one `"auto"` set, and the child ends with exit code 3 (Windows
     only: on POSIX the test process cannot read the exit code of a process that is not its child)."""
     held = dict(live_set_delays=HELD) if where == "held-write" else {}
@@ -565,6 +566,8 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
         if where == "step-4":
             assert [values for t, values in sets if t > info["died"]] == [AUTO], sets
         if where == "held-write":
+            # the fake logs a set after its delay: a write logged before the death was not held over it
+            assert sets[0][0] > info["died"], f"the write was not held at the death: {sets[0][0] - info['died']:.2f} s"
             assert [values for _, values in sets] == [WRITE, AUTO], "a step 5 after the death of the caller"
             assert code in (3, None) and (code is not None) == (sys.platform == "win32"), code
     finally:
@@ -857,24 +860,39 @@ def test_t_cert_293_the_opencv_block_skips_a_camera_still_in_a_window(monkeypatc
 
 def test_t_cert_294_a_kill_between_the_answer_true_and_the_write(monkeypatch, tmp_path):
     """T-CERT-294: a wrapper on `ack` kills the session child tree from outside after it sends `True` to
-    `begin("<label>:auto-off:af")`. The write of the fake waits 2 s (`live_set_delays` `((2, 2),)`), so the kill
-    comes before the write. The fake log has no focus set; the label is in `windows`; the stop is `crashed`; phase G
+    `begin("<label>:auto-off:af")` and the fake has started the write call (the `sets` count of the fake log). The
+    write of the fake waits 2 s (`live_set_delays` `((2, 2),)`), so the kill comes in the held write: the write call
+    started and the fake log has no focus set. The label is in `windows`; the stop is `crashed`; phase G
     makes no `_recheck` call for the camera; `release:<label>` `camera-not-restored`, its notice and
     `camera-focus-off` (a false notice, on the safe side)."""
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 1, live_set_delays=HELD)
     (label,) = labels(factory.device_infos())
     af, _ = names(label)
+    calls = factory.logs[factory.camera_ids[0]].sets  # the fake counts a set call before its delay
+    at_answer, at_kill = [], []
+
+    def before_answer(name, ok, session):
+        if name == af and ok:
+            at_answer.append(calls.value)
 
     def after_answer(name, ok, session):
         if name == af and ok:
+            # the kill waits for the write call: a kill before it reaches the fake would pass with no hold
+            # the 2 s hold starts when the fake counts the call, so a long wait for the call loses no strength
+            deadline = time.monotonic() + 10.0
+            while calls.value == at_answer[0] and time.monotonic() < deadline:
+                time.sleep(0.01)
+            at_kill.append(calls.value)
             seen.kill_tree_from_outside()
+    seen.before_ack.append(before_answer)
     seen.after_ack.append(after_answer)
     before = descendants()
     report = child_run(tmp_path, factory)
     assert_valid_report(report)
     assert seen.ack_for(af)[1] is True
-    assert focus_sets(logs[0]) == []
+    assert at_kill == [at_answer[0] + 1] and focus_sets(logs[0]) == [], \
+        f"the write was not held at the kill: calls {at_answer} -> {at_kill}, sets {focus_sets(logs[0])}"
     assert label in seen.driven.windows and seen.driven.stop == "crashed"
     assert seen.rechecks == [] and factory.logs[factory.camera_ids[0]].opens.value == 1
     assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]

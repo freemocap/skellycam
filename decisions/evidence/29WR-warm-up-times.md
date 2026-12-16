@@ -37,7 +37,8 @@ the three focus files. One run each: the spread is not known. Seconds of the `ca
 | T-CERT-293 (kept, control) | 55.13 | 54.59 |
 
 - The first run with 20 frames for each focus case failed 8 cases, each with a `live_set_delays` script:
-  T-CERT-275 a, f and a2 (`auto-off:af` `pass`, expected `fail` `open-failed`), T-CERT-276 held write
+  T-CERT-275 a and f (`auto-off:af` `pass`, expected `fail` `open-failed`), T-CERT-275 a2 (`control:autofocus`
+  `pass`, expected `fail` `open-failed`), T-CERT-276 held write
   `[cancel]`, `[ctrl-c-handler]`, `[timed-out]` ("the cause did not come while the write was held"), T-CERT-276
   `[held-write]` of the close past its limit, and T-CERT-290 (the cause came after the write ended). The write was
   not held: the fake counted a live change only 90 frames after the read-back. T-CERT-276 `[abandon]`, T-CERT-277 `[held-write]` and T-CERT-294 passed, but
