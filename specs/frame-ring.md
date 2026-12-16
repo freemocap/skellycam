@@ -49,6 +49,13 @@ read path runs on Windows, Linux and macOS [D N:24].
 | 2a | The JPEG ring: layout, writer, reader, lookups, lifecycle, the capture check, the deletion of the old ring classes and frontend-payload code [D P:27-28, P:196]. |
 | 2b | The BGR ring on request, with the decode stage in the camera process [D N:51, N:60, N:72]. |
 
+The ring package `skellycam/core/ipc/frame_ring/` is the shared-memory protocol and the adapter from a camera config
+to a ring. It imports `CameraConfig` and `RotationTypes` of `skellycam.core.camera.config` and the format tuples of
+`skellycam.core.types.type_overloads`. It imports nothing from `skellycam.core.camera.capture`. Thus the decode stage
+and the libjpeg limit, which are capture code, are not in it (see the status at the top)
+([ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md) items 1, 2
+and 5).
+
 ### 1.3 Non-goals
 
 - Native capture (phase 3) [D P:197]. The ring spec states only what the writer receives from

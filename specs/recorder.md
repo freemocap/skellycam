@@ -562,6 +562,10 @@ raw.close()
   `ValueError` [agent 22]. No test camera sends such a frame.
 - The same `bytes` object is muxed for each `missing` row of the file. At 1080p 4:2:2 and 30 fps, one
   hour of placeholders is about 1.8 GB [M2].
+- `parse_sof` (`placeholder.py`) has its own walk of the JPEG markers. It does not share the walk of the capture
+  check `check_jpeg` [ring 5.2]: the recorder imports only the two constants of 4.4 from the ring package, and the
+  ring package does not import the recorder. One shared walker would tie the two layers
+  ([ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md) item 5).
 
 ### 6.5 The timing sidecar (CSV)
 
@@ -905,7 +909,9 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
    and 5.4.
 5. `Take.finish(results, frame_count=...)`:
    1. It completes each short file (7.4).
-   2. It reads each CSV strictly [SFF-746] and checks the row count (7.6).
+   2. It reads each CSV strictly [SFF-746] and checks the row count (7.6). This read stays after step 1, because the
+      completion of 7.4 can write the CSV (CR9 of the user). The completion reads each CSV one time, before it
+      ([ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md) item 1).
    3. It writes the capture info JSON again (6.7) [SFF-801].
    4. It writes the manifest last: `state` `"finished"`, the warnings, the summary [SFF-724,
       SFF-728].
