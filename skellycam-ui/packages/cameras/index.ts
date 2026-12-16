@@ -9,7 +9,7 @@ export {CamerasViewSettingsOverlay} from './camera-view-settings-overlay/Cameras
 export {createCamerasReducer, displayPauseToggled, cameraErrorCleared, cameraDesiredConfigUpdated, filterVirtualCamerasToggled} from './store/cameras-slice.ts';
 export {startCameraListeners, startCameraRequests} from './store/camera-listeners.ts';
 export {CamerasHostProvider} from './host.tsx';
-export type {CamerasAppState, CamerasDispatch, CamerasExtra, CamerasHost, CamerasLive, CamerasMatchers, CamerasPreview, CamerasResponse, CamerasRoot, CamerasServer} from './host-types.ts';
+export type {CamerasAppState, CamerasDispatch, CamerasGroup, CamerasExtra, CamerasHost, CamerasLive, CamerasMatchers, CamerasPreview, CamerasResponse, CamerasRoot, CamerasServer} from './host-types.ts';
 export type {Camera, CameraConfig, CamerasState} from './store/cameras-types.ts';
 export {areConfigsEqual, createDefaultCameraConfig} from './store/cameras-types.ts';
 export {applyCameraSettings, camerasConnectOrUpdate, closeCameras, detectCameras, resetCameraSettings, searchExposure} from './store/cameras-thunks.ts';

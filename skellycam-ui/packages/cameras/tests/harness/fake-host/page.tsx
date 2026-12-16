@@ -18,8 +18,8 @@ import {
     CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, displayPauseToggled, filterVirtualCamerasToggled,
     selectError, selectFilterVirtualCameras, startCameraListeners, USER_DETECT,
 } from '../../../index.ts';
-import type {CamerasAppState, CamerasDispatch, CamerasHost, CamerasPreview, CamerasResponse, CamerasRoot} from '../../../index.ts';
-import type {CameraGroupState} from '../../../server-contract.ts';
+import type {CameraStateName} from '../../../server-contract.ts';
+import type {CamerasAppState, CamerasDispatch, CamerasGroup, CamerasHost, CamerasPreview, CamerasResponse, CamerasRoot} from '../../../index.ts';
 
 export interface StartOptions {
     settingsKey: string;    // storageKeys.settings of the host
@@ -39,7 +39,7 @@ const recordingStopped = createAction('freemocap/recording/stopped');
 
 const hostState = createSlice({
     name: 'freemocap',
-    initialState: {cameraGroups: [] as CameraGroupState[]},
+    initialState: {cameraGroups: [] as CamerasGroup[]},
     reducers: {},
     extraReducers: builder => builder
         .addCase(appState, (state, action) => { state.cameraGroups = Object.values(action.payload.state.camera_groups); })
@@ -154,10 +154,14 @@ const fakeHost = {
      * device_changes and detected_changes, which the app_state of FreeMoCap does not have. */
     liveState(ids: string[], counts: {device_changes: number; detected_changes: number} | null = null, states: Record<string, string> = {}): void {
         const cams = state().cameras.cameras.filter(c => ids.includes(c.id));
-        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
-        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: states[c.id] ?? 'ready', warnings: []}}]));
-        const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: false};
-        store!.dispatch(appState({state: {camera_groups: {g: group as unknown as CameraGroupState}, ...(counts ?? {})}}));
+        // the desired configs of the package stand for the server configs, which have a few wire fields more
+        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig])) as unknown as CamerasGroup['configs'];
+        // only the fields that the package reads (specs/shared-packages.md 7)
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {
+            state: (states[c.id] ?? 'ready') as CameraStateName, failure: null, mode: null, measured_fps: null, warnings: [], exposure_search: null, controls: null,
+        }}]));
+        const group: CamerasGroup = {configs, cameras, recording_in_progress: false};
+        store!.dispatch(appState({state: {camera_groups: {g: group}, ...(counts ?? {})}}));
     },
     pause: () => { dispatch(displayPauseToggled()); },
     /** One update of the tile of `cameraId` with a label and no image; gives the overlay that the tile drew. */

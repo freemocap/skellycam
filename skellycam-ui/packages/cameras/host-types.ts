@@ -3,7 +3,7 @@
 import type { Action, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import type { ReactNode } from 'react';
 import type { Tile, TileTimings } from '@skellycam/player';
-import type { CameraGroupState } from './server-contract.ts';
+import type { CameraGroupState, CameraStatusReport } from './server-contract.ts';
 import type { CamerasState, DetectCamerasRequest } from './store/cameras-types.ts';
 
 /** The answer of a server call, as a fetch Response gives it. */
@@ -23,9 +23,15 @@ export interface CamerasServer {
     closeAll(): Promise<CamerasResponse>;
 }
 
+/** A camera group of the server with only the fields that the module reads, so that a host passes its own group state
+ * with no cast: it can have more fields, not fewer. */
+export type CamerasGroup = Pick<CameraGroupState, 'configs' | 'recording_in_progress'> & {
+    cameras: Record<string, { status: Pick<CameraStatusReport, 'state' | 'failure' | 'mode' | 'measured_fps' | 'warnings' | 'exposure_search' | 'controls'> }>;
+};
+
 /** The host state that the module reads, from the app_state message of the host. */
 export interface CamerasLive {
-    cameraGroups: CameraGroupState[];
+    cameraGroups: CamerasGroup[];
     isRecording: boolean;
     serverPid: number | null;
 }
@@ -80,7 +86,7 @@ export interface CamerasMatchers {
 
 /** The part of the `state` of an app_state message that the reducer reads. A host with no rescan counts leaves them out. */
 export interface CamerasAppState {
-    camera_groups: Record<string, CameraGroupState>;
+    camera_groups: Record<string, CamerasGroup>;
     device_changes?: number | null;
     detected_changes?: number | null;
 }
