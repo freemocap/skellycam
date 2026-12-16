@@ -13,7 +13,7 @@ class MockVideoCapture:
         self._height = 480.0
         self._fps = 30.0
         self._exposure = -5.0  # Common value for default exposure
-        self._last_frame_time = time.time()
+        self._due = None  # the due time of the next frame; the schedule starts at the first read
         self._start_time = time.time()
         
         # Mapping of property IDs to internal attributes
@@ -34,16 +34,14 @@ class MockVideoCapture:
         if not self._is_opened:
             return False, None
 
-        # Simulate blocking behavior to match FPS
-        target_interval = 1.0 / self._fps
-        now = time.time()
-        elapsed = now - self._last_frame_time
-        
-        if elapsed < target_interval:
-            sleep_time = target_interval - elapsed
-            time.sleep(sleep_time)
-            
-        self._last_frame_time = time.time()
+        # An absolute deadline per frame, so a late wake does not slow the rate (ADR-4H48). It starts at the first
+        # read, not at the open: the open comes before the first grab, and an earlier start gives a burst of frames.
+        now = time.perf_counter()
+        if self._due is None:
+            self._due = now + 1.0 / self._fps
+        if now < self._due:
+            time.sleep(self._due - now)
+        self._due += 1.0 / self._fps
         self._frame_count += 1
         
         return True, self._generate_frame()
