@@ -1,6 +1,6 @@
 """The plan, the steps, the choice of the cameras and the caller rules of the auto focus step of certify
 (specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283, T-CERT-288,
-T-CERT-299 and T-CERT-394.
+T-CERT-299, T-CERT-394 and T-CERT-395.
 
 Each test uses fake sources (`skellycam/tests/capture/fake_source.py`) and the certify test seams only. No test opens
 a camera. A run gives the detection result and runs the session in a thread of the test process (`capture_app`:
@@ -819,3 +819,16 @@ def test_t_cert_394_a_quick_budget_that_ends_in_the_close_waits_then_kills():
     assert session.stops == ["kill"], "no kill at the close limit"
     assert session.stop_at[0] >= closing_at + 1.5, "the kill came before the close limit"
     assert session.stop_at[0] < end_at
+
+
+@pytest.mark.parametrize("hold", ["window", "close"])
+def test_t_cert_395_a_crash_wins_over_a_held_stop(hold):
+    """T-CERT-395, 9.3 and 5.4.1 the caller item 6: the session ends with an error while the caller holds a cancel
+    (in a window of the auto focus step, or after `closing`): the stop is `crashed` with the class name of the error,
+    not the held cancel, and the caller sent no kill."""
+    start = ("begin", "c:auto-off:af") if hold == "window" else ("fact", ("closing", None))
+    cancel = Flag()
+    session, out = drive([start, ("until", lambda: cancel.on), ("wait", 0.5), ("end", "RuntimeError")],
+                         cause=_SetAfter(cancel, 0.1))
+    assert (out.stop, out.error) == ("crashed", "RuntimeError"), "the held stop won over the crash"
+    assert session.stops == []
