@@ -315,8 +315,7 @@ each of them at its path and in its form:
 | `RequestRefused` (`skellycam.core.camera_group.camera_group`) | A re-export of `refusals.py`. | [ADR-0M3Y](../decisions/entries/0M3Y-choices-of-the-group-take-lane.md) item 1 |
 | `camera_ring_info`, `create_session_rings`, `CameraRingInfo`, `CameraMode`, `rotation_to_cw_deg` and `check_jpeg` (`skellycam.core.ipc.frame_ring`) | They stay in the ring package. | [ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md) item 5 |
 | `Take(None, ...)` (`skellycam.core.take_recorder`) | `Take` accepts `folder=None` and camera objects that have only `camera_id`. Thus `TakeCameraFiles.camera` has no type annotation: beartype would check it. | [ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md) item 2 |
-| `camera_router` (`skellycam.api.http.cameras.camera_router`) | FreeMoCap mounts it on its own app. Thus a route gives a `RequestRefused` its status and its detail itself: `_http_errors` on detect, apply, record start, record stop and close all, and its own clause on the exposure
-search. A handler on the app does not reach the app of a host. | [ADR-W9YE](../decisions/entries/W9YE-choices-of-the-helpers-review-lane.md) item 3 |
+| `camera_router` (`skellycam.api.http.cameras.camera_router`) | FreeMoCap mounts it on its own app. Thus a route gives a `RequestRefused` its status and its detail itself: `_http_errors` on detect, apply, record start, record stop and close all, and its own clause on the exposure search. A handler on the app does not reach the app of a host. | [ADR-W9YE](../decisions/entries/W9YE-choices-of-the-helpers-review-lane.md) item 3 |
 
 ## 8. Tests
 
