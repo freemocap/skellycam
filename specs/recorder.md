@@ -996,7 +996,7 @@ through that stop request. The behaviour above is the ruling of the user. The tw
   `"ended_with_error"`, the object `{"take_error": <the text of the error>, "camera_id": <the camera of
   the error, or null>, "summary": <the fields of the stop response of 8.2>}`. A NaN statistic of `summary`
   is null, as in the stop response [ADR-QJH6](../decisions/entries/QJH6-choices-of-the-fix-lane.md). The name differs from
-  the attribute `CameraGroup.ended_take` (a `TakeSummary`) on purpose.
+  the attribute `GroupTake.ended_take` (a `TakeSummary`) on purpose.
 - The live state (the `app_state` message of the websocket and `GET /camera/group/state`) carries
   both fields. The server sends the state each second when it changes, so a client sees the change
   within about 1 s.
@@ -1066,8 +1066,9 @@ choices [ADR-M5PJ](../decisions/entries/M5PJ-choices-of-the-shutdown-follow-ups-
 2. **A suppressed reset is visible.** The exception handler of the loop on Windows still suppresses each
    `ConnectionResetError`. It logs one DEBUG line with the message of the context.
 3. **A cancel does not cut a take start or a take stop (Q928).** `CameraGroup.start_recording` and
-   `CameraGroup.stop_recording` run their body as a task under `asyncio.shield`. The task holds `_end_lock`, and the
-   group keeps a reference to it until it ends. A cancel of the caller (a request task that uvicorn cancels, or a
+   `CameraGroup.stop_recording` give the take to `GroupTake` (`group_take.py`), which runs their body as a task under
+   `asyncio.shield`. The task holds `_end_lock` of the `GroupTake`, and the `GroupTake` keeps a reference to it until it
+   ends. A cancel of the caller (a request task that uvicorn cancels, or a
    close that is cancelled while it stops the take) does not cancel the task: the take start or stop runs to its end.
    A later stop waits for `_end_lock` in its own task. `CameraGroupManager.close_all_camera_groups` (the close of the
    lifespan end and of `DELETE /group/close/all`) waits for the take lock of each group (`CameraGroup.await_take_end`)
@@ -1360,7 +1361,7 @@ commit, with the connection tests of 12.2, does these steps:
    camera process parses its SOF (`parse_sof`) and gives the `layout` to the take level (6.4).
 4. **The first frame.** The first frame of a take is one agreed group frame for every camera. The
    rule of today stays: `first_recording_frame_number` is the gate count plus 3
-   (`CameraGroup.start_recording` in `camera_group.py`) [M7, review B4]. Row 0 of each camera is
+   (`GroupTake._start_recording` in `group_take.py`) [M7, review B4]. Row 0 of each camera is
    that group frame.
 5. **Start and end.** The recording-info message to the camera processes carries the
    `CameraTakeSpec`. The camera process calls `start` when it gets it. After the last group frame of
@@ -1386,7 +1387,7 @@ commit, with the connection tests of 12.2, does these steps:
 11. **The stall and the write error.** The loop catches `RecorderStalled` and `RecorderWriteError`,
     reports them, and from then on calls only `end` for that camera (4.3). The main process ends the take (5.3, 5.4) [C5]. The state transitions are those
     of 5.3 and 5.4 [C6]. Section 14 adds them to section 8 of `windows-capture.md`.
-12. **The end of a take.** `CameraGroup.stop_recording` follows 8.1 and calls `Take.finish`. The stop
+12. **The end of a take.** `GroupTake.stop_recording` follows 8.1 and calls `Take.finish`. The stop
     endpoint builds `StopRecordingResponse` from `TakeSummary` (8.2). The old finaliser goes (8.3).
 13. **The start of a take.** The start endpoint calls `start_take`. A `<rec>` that breaks SFF-715 gets
     HTTP 422. A take folder that holds files gets HTTP 409 [agent 16]. A request that names a

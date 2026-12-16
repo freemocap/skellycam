@@ -1561,7 +1561,7 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
 - If a control is still in an auto mode when a recording starts, the recording starts, and the auto
   mode stays on [D37].
 - Step 3c ([ADR-8KWZ](../decisions/entries/8KWZ-choices-of-the-step-3c-focus-and-gain-spec.md), proposed): the
-  check of `CameraGroup._start_recording` (`camera_group.py`) covers exposure only today. It changes to exposure,
+  check of `GroupTake._start_recording` (`group_take.py`) covers exposure only today. It changes to exposure,
   gain and focus, with the texts `Camera a1b2: focus is in auto mode at the start of the recording` and `Camera
   a1b2: gain is in auto mode at the start of the recording`. It leaves out focus and gain of a camera whose status
   gives them `settable: false` (a source with `takes_focus_gain` false, 11.5.1): else each record start of an

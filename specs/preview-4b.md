@@ -1902,7 +1902,7 @@ These notes are not decisions of the user. The supervisor relayed them on 2026-1
     detection response (`cameras-thunks.ts`). The server gives the position of the camera in the
     Media Foundation list on Windows, or the index of `cv2_enumerate_cameras` on Linux and macOS
     (`detect_cameras_devices.py`, `media_foundation/detect.py`).
-  - The take value. `CameraGroup._take_camera` writes
+  - The take value. `GroupTake._take_camera` writes
     `os_index=device.index if device is not None else config.camera_index`, where `device` is
     `CameraGroupManager.detected_cameras[camera_id]`: the last detection of the server.
   - Normal case: equal. The detect route stores the same detection result that it gives to the UI.
@@ -1924,7 +1924,7 @@ The question is worded so that "yes" accepts the recommendation.
 - **Q14.** The take writes the number that the camera list showed when the cameras were applied.
   Two one-line changes, outside 4b: (1) in `cameras-thunks.ts`, `camera_index` and `camera_name`
   of `desiredConfig` always come from the current detection (`index`, `name`), also over a kept or
-  stored `desiredConfig`; (2) in `CameraGroup._take_camera`, `os_index` is `config.camera_index`
+  stored `desiredConfig`; (2) in `GroupTake._take_camera`, `os_index` is `config.camera_index`
   (the number of the apply request), not `device.index`. Yes? Recommendation: yes. Then the
   player label of [Q11] equals the list label at the apply, in the three cases of 12.2. A detection
   after the apply, with no new apply, can still change the list number while the take keeps the
