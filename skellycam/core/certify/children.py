@@ -29,8 +29,8 @@ def _recheck_child(source_factory, camera_id, index, base, before, sender) -> No
     _ignore_ctrl_c()
     sender.send("ready")
     try:
-        from skellycam.core.certify import run
-        sender.send(run.recheck_in_child(source_factory, camera_id, index, base, before))
+        from skellycam.core.certify import phase_g
+        sender.send(phase_g.recheck_in_child(source_factory, camera_id, index, base, before))
     except BaseException:
         sender.send("replug")
 

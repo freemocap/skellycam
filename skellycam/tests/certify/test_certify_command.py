@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import skellycam
+from skellycam.core.certify import phase_g
 from skellycam.system import default_paths
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.certify.test_certify import RUN, good, paths, product, run_with, virtual_sleep
@@ -137,8 +138,8 @@ def test_t_cert_237_plan_with_the_real_plan_function(monkeypatch, tmp_path, caps
     with capture_app(monkeypatch, [good(), good()]) as app:
         devices = app.factory.device_infos()
         monkeypatch.setattr(run, "_enumerate", lambda backend: devices)
-        for name in ("_ChildSession", "_recheck"):
-            monkeypatch.setattr(run, name, refuse)
+        for module, name in ((run, "_ChildSession"), (phase_g, "_recheck")):
+            monkeypatch.setattr(module, name, refuse)
         monkeypatch.setattr(skellycam, "certify", refuse)
         # a stand-in for the module, as in T-CERT-32: its import loads comtypes, which only Windows has
         monkeypatch.setitem(sys.modules, "skellycam.core.camera.capture.media_foundation.source",

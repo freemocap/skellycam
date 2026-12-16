@@ -12,6 +12,7 @@ import cv2
 import psutil
 import pytest
 
+from skellycam.core.certify import phase_g
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import assert_valid
@@ -452,7 +453,8 @@ def test_t_cert_160_windows_also_runs_the_media_foundation_recheck(monkeypatch, 
     backend("media-foundation")
     run = product(RUN)
     calls = []
-    monkeypatch.setattr(run, "_recheck", lambda unit, before, *args: calls.append((unit.camera_id, before)) or "healthy")
+    monkeypatch.setattr(phase_g, "_recheck",
+                        lambda unit, before, *args: calls.append((unit.camera_id, before)) or "healthy")
     factory = fakes(c922_like())
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     before = {"exposure": {"value": -5, "auto": False}}
@@ -524,7 +526,7 @@ def test_t_cert_161_windows_runs_no_recheck_after_a_cancel(monkeypatch, tmp_path
     """T-CERT-161: on Windows a cancelled camera with "before" values gets no re-check of 8.3."""
     run = product(RUN)
     calls = []
-    monkeypatch.setattr(run, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
+    monkeypatch.setattr(phase_g, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
     factory = fakes(c922_like())
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     label = opencv_label(devices[0])
@@ -611,7 +613,7 @@ def test_t_cert_164_the_block_wedge_goes_to_phase_g_and_gets_no_recheck(monkeypa
     values; its code goes to phase G with the session label, and the block gives no row of its own."""
     run = product(RUN)
     calls = []
-    monkeypatch.setattr(run, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
+    monkeypatch.setattr(phase_g, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
     factory = fakes(script(tuple((v, 30) for v in VALUES), stop_at_s=21.5))
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     label, release = opencv_label(devices[0]), {}
@@ -871,7 +873,7 @@ def test_t_cert_169_the_wedge_code_wins_over_an_earlier_code(backend):
 def test_t_cert_169_a_recheck_that_gives_replug_is_a_wedge(monkeypatch, backend):
     """T-CERT-169, review P2: a re-check of 8.3 that gives `replug` gives `camera-wedged`, as in phase G."""
     run = product(RUN)
-    monkeypatch.setattr(run, "_recheck", lambda *args: "replug")
+    monkeypatch.setattr(phase_g, "_recheck", lambda *args: "replug")
     factory = fakes(c922_like())
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     _, _, (cleanup, notices) = one_camera_block(run, factory, devices, before={devices[0].camera_id: BEFORE})
@@ -921,7 +923,7 @@ def test_t_cert_170_an_open_with_no_first_frame_is_one_open_and_a_wedge(monkeypa
     from skellycam.core.camera.config.camera_config import CameraConfig
     run = product(RUN)
     calls = []
-    monkeypatch.setattr(run, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
+    monkeypatch.setattr(phase_g, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
     factory = fakes(c922_like())
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     label, rows = opencv_label(devices[0]), {}
@@ -967,7 +969,7 @@ def test_t_cert_171_a_hung_restore_after_an_error_is_a_wedge(monkeypatch, backen
     """T-CERT-171, review P3: `camera-wedged`, and no re-check of a camera that just reported a hang."""
     run = product(RUN)
     calls = []
-    monkeypatch.setattr(run, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
+    monkeypatch.setattr(phase_g, "_recheck", lambda unit, *args: calls.append(unit.camera_id) or "healthy")
     factory = fakes(c922_like(), source_class=ErrorThenHungRestore)
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     _, rows, (cleanup, _) = one_camera_block(run, factory, devices, before={devices[0].camera_id: BEFORE})

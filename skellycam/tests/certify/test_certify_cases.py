@@ -20,6 +20,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
+from skellycam.core.certify import phase_g
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
@@ -89,14 +90,14 @@ def test_t_cert_31_the_backend_of_each_os_and_each_check_name(monkeypatch, syste
 def test_t_cert_67_two_wedged_cameras_and_one_not_restored_give_three_notices():
     """T-CERT-67, 8.3, C 3.8: three notices with their codes and `values.camera` the cleaned names; at most 8 keys
     each; no free text; each code is in `skellycam/REASON_CODES.md` with its text for the person."""
-    run, session = product(RUN), product("skellycam.core.certify.session")
+    session = product("skellycam.core.certify.session")
     units = [session.Unit(label=f"cam.media-foundation.feed-000{i}.0", camera_id=f"c{i}", index=i,
                           base=(640, 480, 30.0), module=f"Webcam {i}", device=None) for i in range(4)]
     context = SimpleNamespace(cameras=[dict(label=u.label, name=u.module) for u in units])
     release = {units[0].label: "camera-wedged", units[1].label: "camera-not-restored", units[2].label: "camera-wedged"}
     facts = dict(touched=[u.label for u in units], before={}, release=release, prior={})
     cleanup, notices = [], []
-    run._phase_g(context, units, facts, None, set(), True, None, None, cleanup, notices)
+    phase_g._phase_g(context, units, facts, None, set(), True, None, None, cleanup, notices)
     assert notices == [{"code": "camera-wedged", "values": {"camera": "Webcam 0"}},
                        {"code": "camera-not-restored", "values": {"camera": "Webcam 1"}},
                        {"code": "camera-wedged", "values": {"camera": "Webcam 2"}}]
@@ -627,7 +628,7 @@ def test_t_cert_32_certify_uses_the_native_source_of_the_product_factory(monkeyp
         block = dict(devices=factory.device_infos(), thread=True,
                      factory=lambda config: created.append("block") or factory(config))
         rechecks = []  # the re-check of 8.3 after the block: Media Foundation in a child, which a test cannot open
-        monkeypatch.setattr(product(RUN), "_recheck", lambda unit, before, *args: rechecks.append(
+        monkeypatch.setattr(phase_g, "_recheck", lambda unit, before, *args: rechecks.append(
             (unit.camera_id, sorted(before))) or "healthy")
         report = run_with(app, tmp_path, level=level, opencv=block,
                           opencv_checks=True)  # quick: the seam and the request are given, the level decides

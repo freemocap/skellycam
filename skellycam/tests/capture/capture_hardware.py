@@ -307,7 +307,7 @@ def second_restore(test_id, label, camera_id, before, first, make_source=None, l
     `make_source`: a test seam; None for the Media Foundation source."""
     from skellycam.core.camera.camera_worker import media_foundation_process
     from skellycam.core.camera.capture.source import CaptureRequest
-    from skellycam.core.certify.run import recheck
+    from skellycam.core.certify.phase_g import recheck
 
     request = CaptureRequest(camera_id=camera_id, width=1280, height=720, framerate=30.0)
     try:

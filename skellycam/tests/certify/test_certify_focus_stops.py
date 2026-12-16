@@ -26,7 +26,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from skellycam.core.certify import processes
+from skellycam.core.certify import phase_g, processes
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
@@ -145,7 +145,7 @@ def crash_bound(cameras):
     """9.3: after a crash or a time-out, the wait of the camera processes, 20 s for each camera in phase G, and two exit
     waits; 5 s of margin."""
     run = product(RUN)
-    return run.GRACE_S + run.RECHECK_CRASH_LIMIT_S * cameras + 2 * processes.EXIT_LIMIT_S + 5.0
+    return run.GRACE_S + phase_g.RECHECK_CRASH_LIMIT_S * cameras + 2 * processes.EXIT_LIMIT_S + 5.0
 
 
 def _drive_out():
@@ -181,7 +181,7 @@ class Seen:
         self.session = self.driven = None
         self.cause_at = self.cause_wall = None
         well_formed, ack, stop, recheck, drive = (run._well_formed, run._ChildSession.ack, run._ChildSession.stop,
-                                                  run._recheck, run._drive)
+                                                  phase_g._recheck, run._drive)
 
         def spy_well_formed(event, rows):
             out = _drive_out()
@@ -223,7 +223,7 @@ class Seen:
         monkeypatch.setattr(run, "_well_formed", spy_well_formed)
         monkeypatch.setattr(run._ChildSession, "ack", spy_ack)
         monkeypatch.setattr(run._ChildSession, "stop", spy_stop)
-        monkeypatch.setattr(run, "_recheck", spy_recheck)
+        monkeypatch.setattr(phase_g, "_recheck", spy_recheck)
         monkeypatch.setattr(run, "_drive", spy_drive)
 
     def on(self, condition, action, delay_s=0.0):

@@ -20,7 +20,7 @@ import threading
 import psutil
 import pytest
 
-from skellycam.core.certify import processes
+from skellycam.core.certify import phase_g, processes
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, good, product
 from skellycam.tests.certify.test_certify_ctrl_c import BlockingFactory, a_unit, time_limit  # noqa: F401
@@ -64,9 +64,8 @@ class ExitingFactory:
 def test_t_cert_305_a_phase_g_child_is_collected(monkeypatch, case, factory, limit_s, state):
     """T-CERT-305: `_recheck` with a real child leaves no ended child behind: after an answer, after an end with no
     answer, after a `KeyboardInterrupt` with the end of the child by itself, and after the kill at the limit."""
-    run = product(RUN)
     started = []
-    real_init, real_message = run._RecheckChild.__init__, run._RecheckChild.message
+    real_init, real_message = phase_g._RecheckChild.__init__, phase_g._RecheckChild.message
 
     def init(self, *args):
         real_init(self, *args)
@@ -75,14 +74,14 @@ def test_t_cert_305_a_phase_g_child_is_collected(monkeypatch, case, factory, lim
     def interrupted(self):
         if real_message(self) == "ready":
             raise KeyboardInterrupt
-    monkeypatch.setattr(run._RecheckChild, "__init__", init)
+    monkeypatch.setattr(phase_g._RecheckChild, "__init__", init)
     if case == "interrupt":
-        monkeypatch.setattr(run._RecheckChild, "message", interrupted)
+        monkeypatch.setattr(phase_g._RecheckChild, "message", interrupted)
     fakes = FakeSourceFactory([good()])
     unit = a_unit(fakes.device_infos()[0])
     try:
         with pytest.raises(KeyboardInterrupt) if case == "interrupt" else contextlib.nullcontext():
-            got = run._recheck(unit, BEFORE, factory or fakes, None, limit_s)
+            got = phase_g._recheck(unit, BEFORE, factory or fakes, None, limit_s)
         left = not_collected(started)
         assert len(started) == 1 and (case == "interrupt" or got == state), (started, case)
         assert left == [], f"the ended child {left} was not collected"
@@ -156,14 +155,13 @@ def test_t_cert_307_the_collect_has_a_limit(monkeypatch, case):
     `reaped`: `kill_tree` took the exit code, so the pid is gone: no wait. `alive`: the child did not end: no wait. In
     no case a `join` with another timeout than 0: on POSIX that is a `waitpid` with no limit once the sentinel
     shows the end."""
-    run = product(RUN)
     monkeypatch.setattr(processes, "REAP_LIMIT_S", 0.2 if case == "never" else 3600.0)
     gone = subprocess.Popen([sys.executable, "-c", ""])
     gone.wait(60)
     # `close()` kills nothing, so the pid of this process is a safe live pid
     process = FakeProcess(gone.pid if case == "reaped" else os.getpid(), [None, None, -9] if case == "late" else [None],
                           ended=case != "alive")
-    child = object.__new__(run._RecheckChild)
+    child = object.__new__(phase_g._RecheckChild)
     child.receiver, other = multiprocessing.Pipe(duplex=False)
     other.close()
     child.process = process
