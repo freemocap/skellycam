@@ -325,3 +325,25 @@ test('T-PRV-80 the start box: "Camera starting..." in the middle of the tile of 
         await expect(page.locator('[data-tile="cam1"]').getByRole('alert'), 'a failed camera keeps its error box').toBeVisible();
     });
 });
+
+test('T-REQ-214 the USB link chip is next to the camera name, in the shared chip style; the line under the name holds only the settings', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        const row = page.locator('.camera-item-row').first();
+        const chip = row.getByText('USB 3', {exact: true});
+        await expect(chip).toHaveAttribute('title', 'Connected at USB 3 speed (5 Gbit/s or more)');
+        await expect(chip).toHaveClass(/\binfo-chip\b/);
+        const name = (await row.locator('.camera-row-name').boundingBox())!;
+        const gear = (await row.locator('.camera-row-gear').boundingBox())!;
+        const c = (await chip.boundingBox())!;
+        expect(Math.abs(c.y + c.height / 2 - (name.y + name.height / 2)), 'on the line of the name').toBeLessThan(3);
+        expect(c.x, 'right of the name').toBeGreaterThanOrEqual(name.x + name.width - 1);
+        expect(c.x + c.width, 'left of the settings button').toBeLessThanOrEqual(gear.x + 1);
+        const style = await chip.evaluate(el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderTopStyle, s.borderTopLeftRadius, s.whiteSpace]; });
+        expect(style, 'the chip of the old FreeMoCap camera row').toEqual(['1px', 'solid', '4px', 'nowrap']);
+        const values = row.locator('.camera-config-chip');
+        expect(await values.count(), 'the settings').toBeGreaterThan(0);
+        await expect(values.filter({hasText: 'USB 3'}), 'no link chip among the settings').toHaveCount(0);
+    });
+});

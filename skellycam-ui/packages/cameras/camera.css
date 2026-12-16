@@ -405,6 +405,12 @@
   text-overflow: ellipsis;
 }
 
+/* the link chip after the name; with no room it wraps to the hidden second line before the name drops (3.5) */
+.camera-row-chip {
+  align-self: center;
+  margin-left: 4px;
+}
+
 /* at the right end; the first line, and so the row, keeps its old height [ADR-60YZ] */
 .camera-row-gear {
   margin: -2px 0 -2px auto;

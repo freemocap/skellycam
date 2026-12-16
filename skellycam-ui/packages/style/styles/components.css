@@ -1230,6 +1230,18 @@ a.server-api-link {
 .chip.record { background-color: var(--color-status-record-surface); color: var(--color-status-record); }
 .chip.mono { font-family: var(--font-mono); font-weight: 500; }
 
+/* =========================================
+   INFO CHIP (.info-chip)
+   A fact next to a name, not a setting: the camera chip of FreeMoCap before the shared packages (ADR-4XKF).
+========================================= */
+.info-chip {
+  padding: 0 4px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* A working control shown dimmed (ADR-TCW5): the label keeps 4.5:1. */
 .dim-working {
   --color-text-primary: var(--color-text-muted);

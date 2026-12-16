@@ -1043,7 +1043,8 @@ What the OpenCV source can do:
   sidebar; this makes the list scroll [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md)].
 - The settings button of a camera row always stays visible at the right of the row. The chips wrap to a second
   line [U Q1089]. The button stays inside the sidebar at each window width, and no chip covers it. It is at the
-  right end of the first line, after the name. The USB chip is on the line of the other chips. The row shows the
+  right end of the first line, after the name. The USB chip is on the first line, after the name (3.5) [U Q1706]; the
+  other chips are on the lines below it. The row shows the
   number as "Cam <n>" at each width. When the row is too narrow, the row drops the name and keeps the number
   [U Q1157] [[ADR-YK71](../decisions/entries/YK71-decision-of-the-user-on-the-number-of-the-camera-row-q1157.md)].
   The number always shows in full, also with the sidebar at its minimum. The minimum of the sidebar is a width in
@@ -2262,6 +2263,15 @@ each camera:
 - The camera list shows a camera only after a detection returns. The label is part of that row. Thus
   before the first detection ends there is no row and no label.
 - While a new detection runs, each row keeps its old label. The new result replaces it.
+- The chip is on the first line of the row, right after the name, so that it reads as a fact of the camera and not as
+  a setting. The user asked on 2026-12-16: "I liked the previous 'virtual' tag FreeMoCap used to identify virtual
+  cameras. Can we use that style tag for all connection types, which then keeps it next to the camera name? It's then
+  clear it's informational only, not a setting, like the values under the camera name." Each of the five chips below
+  has the style of that tag: the class `info-chip` of `@skellycam/style` (a 1 px border in `--color-border-secondary`,
+  corner 4 px, padding 0 4 px), with `text sm text-gray`. The lines under the name hold only the settings chips of
+  1.8 (resolution, rotation, format, exposure) and the warning chips. When the first line has no room for the chip
+  beside "Cam <n>" and 40 px of the name, the chip wraps to the hidden second line of the label, as the name does
+  [U Q1706] [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md).
 - `USB 3`, `USB 2`, `USB 1`: the value, as a chip after the name, with the tooltip "Connected at USB 3
   speed (5 Gbit/s or more)", "Connected at USB 2 speed (480 Mbit/s)" or "Connected at USB 1 speed
   (12 Mbit/s or less)".
@@ -2280,7 +2290,7 @@ each camera:
 - `CameraDeviceInfo.usb_link` (3.2). `POST /camera/detect` returns it. No other endpoint changes.
 - `cameras-types.ts`: `DetectCamerasResponse.cameras[]` gets `usb_link` and `virtual`;
   `Camera.deviceInfo` gets `usbLink` (it has `virtual` already).
-- `CameraTreeItem.tsx`: the chip of 3.5 after the name, in the "Camera info row".
+- `CameraTreeItem.tsx`: the chip of 3.5 after the name, in the label of the "Camera info row" (3.5) [U Q1706].
 - The camera name is the most prominent text of the row: `text md text-white` (12 px, the primary text
   colour, weight 500, not bold). The number `Cam <n>` and the chips are quieter: `text sm text-gray`
   (11 px, `--color-text-muted`). The chips are the link chip of 3.5 and the size, rotation, format and
@@ -2332,6 +2342,7 @@ No spec and no test now.
 | T-REQ-54 | fake | Extends `skellycam/tests/capture/test_usb_connection.py`. Detection with a lookup that raises, with a virtual camera by its name, and with a camera whose link starts with `\\?\root#` and whose name does not contain "virtual". | The detection returns each camera; the field is `unknown` for each; the two virtual cameras have `virtual: true` and get no lookup call [G9]. |
 | T-REQ-55 | fake | Windows only [U18]: the detection child with a lookup that hangs. | That camera has `unknown`; the detection returns within 9 s: `STEP_LIMIT_S` (7 s, `media_foundation/detect.py`) plus 2 s. |
 | T-REQ-59 | ui-unit | `linkChip` with `USB 3`, `USB 2`, `USB 1`, `unknown`, and `unknown` with `virtual: true`. | The chips `USB 3`, `USB 2`, `USB 1`, `USB ?`, `virtual`, with the tooltips of 3.5. |
+| T-REQ-214 | ui-browser | Added on 2026-12-16 (lane `camera-live-findings`), 3.5 [U Q1706] [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md). The page `fake-host` of [`shared-packages.md`](shared-packages.md) 9, two cameras with `usb_link` `USB 3`, after a detection. | The chip `USB 3` of the first row has the tooltip of 3.5 and the class `info-chip`; it is on the line of the name (centres within 3 px), right of the name and left of the settings button; it has a 1 px solid border, a corner of 4 px and no wrap; the settings chips (`camera-config-chip`) are there, and none of them is the link chip. |
 | T-REQ-102 | ui-browser | The harness page `camera-list` of T-REQ-101, at 1280 x 800, with an `add_light` warning on one camera. | In each row, the font size of the name is larger, and the name is brighter (relative luminance), than the number and each chip that is not a warning chip; the number and each chip that is not a warning chip have a contrast of at least 4.5:1 against the row background and against the hover background; the warning chip has the warning colour (3.6). |
 | T-REQ-56 | hardware | Windows. The Kiyo Pro in a USB 3 port, then the same Kiyo Pro in a USB 2 port (or behind a USB 2 hub); the C922 and the C930e. Compare with the output of the research script. | `USB 3`, then `USB 2`; `USB 2` for the C922 and the C930e; each value agrees with the speed of the research script. |
 | T-REQ-57 | hardware | Linux and macOS (phase 0, the user): the same cameras and ports as T-REQ-56. Compare with `lsusb -t` (Linux) or `system_profiler SPUSBDataType` (macOS). | Each value agrees with the speed that the system tool gives. |

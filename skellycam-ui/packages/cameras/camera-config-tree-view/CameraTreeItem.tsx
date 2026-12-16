@@ -131,6 +131,11 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                             <p className="camera-row-name text md text-white text-nowrap" title={cameraLabel(camera)}>
                                 · {camera.name}
                             </p>
+                            {/* a fact, not a setting, so it stays by the name; on a narrow row it wraps away with
+                                the name (camera-requests.md 3.5) [ADR-4XKF] */}
+                            {chip && (
+                                <span className="camera-row-chip info-chip text sm text-gray" title={t(chip.tooltip)}>{t(chip.text)}</span>
+                            )}
                         </div>
                         {!isVirtual && (
                             // the two sliders also while open: an X looks like "delete the camera" (1.8, ADR-H6MG)
@@ -150,11 +155,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     </div>
 
                     {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
-                    {(chip || configSummary.length > 0) && (
+                    {configSummary.length > 0 && (
                         <div className="flex flex-wrap gap-1">
-                            {chip && (
-                                <span className="camera-config-chip text sm text-gray text-nowrap" title={t(chip.tooltip)}>{t(chip.text)}</span>
-                            )}
                             {configSummary.map(item => (
                                 <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
