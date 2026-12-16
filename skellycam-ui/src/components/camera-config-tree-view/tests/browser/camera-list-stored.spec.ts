@@ -1,7 +1,7 @@
 // ui-browser tests of the stored camera settings (specs/camera-requests.md 1.8a "the stored settings follow"; CR16 of
 // the user, ADR-32PN): T-REQ-210 (a fall back to 30 fps before the first detection keeps the stored settings),
-// T-REQ-211 (the AUTO of an exposure search is stored) and T-REQ-212 (after each kind of change the stored settings
-// equal the rows of the list). The harness page `camera-list`; the detect and apply routes answer only when the test
+// T-REQ-211 (the AUTO of an exposure search is stored) and T-REQ-212 (after each kind of change, also the tick of a
+// camera that was stored unticked, the stored settings equal the rows of the list). The harness page `camera-list`; the detect and apply routes answer only when the test
 // releases them.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -97,5 +97,21 @@ test('T-REQ-212 after a tick, a setting, a refused apply, a detection and a clam
         await page.evaluate(focus => window['camera-list'].liveStatus({cam1: {controls: {focus}}}), FOCUS);
         await expect.poll(async () => (await stored(page)).cam1.desiredConfig.focus, 'the clamped focus').toBe(250);
         await follows(page, 'a clamp');
+    });
+    // A camera stored unticked loads with `use_this_camera` true (not a stored field): its tick changes only `selected`
+    await withPage(async page => {
+        await page.evaluate(() => localStorage.setItem('skellycam-camera-settings', JSON.stringify({
+            cam0: {selected: false, desiredConfig: {exposure_mode: 'MANUAL', exposure: -5}, focusRule: 2},
+        })));
+        await page.evaluate(() => window['camera-list'].start({cameras: 0, can60: false}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(() => window['camera-list'].detect());
+        await expect.poll(async () => (await page.evaluate(() => window['camera-list'].detectUrls)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseDetect(0, {add: [{id: 'cam0', index: 0, name: 'Logitech BRIO'}]}));
+        await idle(page);
+        await expect(box(page, 0)).not.toBeChecked();
+        await box(page, 0).click();
+        await follows(page, 'a tick of a camera that was stored unticked');
+        expect((await stored(page)).cam0.selected, 'the tick is stored').toBe(true);
     });
 });

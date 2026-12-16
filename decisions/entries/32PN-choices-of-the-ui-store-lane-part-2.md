@@ -38,19 +38,26 @@ the user).
 - Item 5: the panel and the tile built the same request in two copies.
 - Item 6: an effect after a render read render values, older than the store; the listener reads the action. With the
   automatic Detect of the list gone, the tick request is the first step, so the state of the action is the fresh
-  state, and a close still goes while the Detect of the overlay runs, as before (finding B1 of the design review).
+  state (finding B1 of the design review). A close that a detection adds now goes first, at the answer of the
+  detection, and the Detect of the overlay goes after the render, while the close runs. Before, the panel's Detect,
+  the close and the overlay's Detect went in that order. In both, the close and a Detect run at the same time.
 - CR17 of the user: two effects sent two full detections one after the other at each connect with an empty list.
 
 ## Consequences
 
 - An action that changes nothing stored writes nothing; before, most actions wrote the same text again.
+- "Update Cameras" reads the store at the click (item 5). When no ticked camera is failed any more at that moment, the
+  request is empty and the error line shows its error; before, the list of the last render went (one frame).
 
 ## Evidence
 
 - Mutants of the predicate of the persist listener (a `camera-list` harness run each): no compare of the desired
-  config fails T-REQ-211 and T-REQ-212; a write at each action fails T-REQ-210. No compare of the tick survives: each
-  change of a tick also makes a new desired config (`use_this_camera`, `keepTicks`, `withChosenRate`), so no reachable
-  action changes only the tick. The compare stays, because the tick is a stored field.
+  config fails T-REQ-211 and T-REQ-212; a write at each action fails T-REQ-210. No compare of the tick fails T-REQ-212 at
+  the tick of a camera that was stored unticked: `use_this_camera` is not stored and loads as `true`, so that tick
+  changes only `selected`, and Immer keeps the desired config.
+- T-REQ-209 mounts the overlay and the list together, so it shows one Detect, not which of the two sends it. One
+  assertion cannot show the sender; a case with only the overlay would need a second harness mode, which this lane
+  did not add.
 - Mutants of the request listener (the `camera-list` browser tests each): the rescan before the tick request, and the
   rescan on the state of the action, fail T-REQ-206; the rescan with no compare of its inputs fails T-REQ-207; no stop
   at unmount fails T-REQ-205 (A) to (E); no first run at the start fails T-REQ-205 (A) to (E); no `selectionSettled`

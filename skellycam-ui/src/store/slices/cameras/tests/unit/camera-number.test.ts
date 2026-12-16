@@ -33,6 +33,7 @@ test('windows-capture.md 8.3 (ADR-Z7F3): only "Update Cameras" names failed came
     assert.match(thunks, /applyConfigs\(all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the close-all fall back makes a new group: no retry');
     // the one sender of a retry list is retryCameras: "Update Cameras" of the panel and Retry of a tile call it [ADR-32PN]
     assert.match(thunks, /camerasConnectOrUpdate\(\{ configs, kind: 'update-cameras', retry \}\)/);
+    assert.match(thunks, /const retry = ids \?\? pendingCameraChanges\(/, 'with no ids: the ticked failed cameras');
     assert.equal((thunks.match(/camerasConnectOrUpdate\(\{[^)]*retry/g) ?? []).length, 1, 'no other apply of the thunks sends a retry list');
     const panel = readFileSync(new URL('../../../../../components/camera-config-tree-view/CameraConfigSidebarPanel.tsx', import.meta.url), 'utf8');
     const tile = readFileSync(new URL('../../../../../components/camera-views/CameraGridCell.tsx', import.meta.url), 'utf8');
