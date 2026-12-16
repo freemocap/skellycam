@@ -21,8 +21,8 @@
    compile-time test checks that each of them equals the generated type.
 7. In the state `adjusting`, the tile shows "Setting exposure…" (`settingExposure`), also while the pause is on. The
    search box in the middle of the tile does not change.
-8. The "N Streaming" count reads a new list `streamingCameraIds`: the streaming states and `adjusting`.
-   `connectedCameraIds` and each of its other users do not change.
+8. A camera in `adjusting` is in `connectedCameraIds`, so it counts as connected for each of its nine users (CR14 of
+   the user, 2026-12-15). It replaced a separate list `streamingCameraIds` for the "N Streaming" count only.
 9. The UI takes `CameraFailure`, `GroupWarning` and the state names from `server-contract.ts`, and checks each list of
    states with `satisfies CameraStateName[]`. A function that reads the app state from the store keeps its
    hand-written parameter type until `store/slices/connection/connection-types.ts` uses the generated types, because
@@ -38,8 +38,8 @@
   state tick (contract-review findings B2, M2, with probes).
 - A `Literal` keeps each comparison `state == "ready"` as it is, and the stored value stays the same string. A
   `StrEnum` adds a guard only where each comparison changes.
-- `adjusting`: the user approved two visible changes only (CR5). `connectedCameraIds` has nine users; a separate
-  list changes only the count.
+- `adjusting`: the camera streams during its search. The user approved the tile text (CR5) and then the change of
+  each user of `connectedCameraIds` (CR14), so one list holds one fact.
 
 ## Consequences
 
@@ -59,6 +59,7 @@ hold, and an eight-state player union.
 
 ## Alternatives rejected
 
-- One `STREAMING` set for `connectedCameraIds` with `adjusting`: five more visible changes, two through keep-off files.
+- A separate list `streamingCameraIds` for the "N Streaming" count only (the limit before CR14): two lists for one
+  fact.
 - "Paused" for `adjusting` while the pause is on: not the approved text.
 - The router models moved into core: more diff in files that other lanes change, for no gain.

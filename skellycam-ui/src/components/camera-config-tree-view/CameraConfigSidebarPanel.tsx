@@ -29,7 +29,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // The error of each apply (Update Cameras, Connect, the menu, the settings) and of Detect: the store keeps it
     const cameraError = useAppSelector(selectError);
     const dispatch = useAppDispatch();
-    const { isConnected, streamingCameraIds } = useServer();
+    const { isConnected, connectedCameraIds } = useServer();
     const { t } = useTranslation();
     const { requestGuardedAction } = useRecordingGuard();
     const cameras = useAppSelector(selectCameras);
@@ -171,12 +171,10 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                     
                      
                                                 <p className="flex flex-row text md text-gray">{t('cameraListCount', { count: cameras.length })}</p>
-                            {/* preview-4b.md 5.5: a camera streams also during its exposure search, but only this count
-                                says so; connectedCameraIds leaves `adjusting` out for its other users (ADR-48PY) */}
-                            {streamingCameraIds.length > 0 && (
+                            {connectedCameraIds.length > 0 && (  // preview-4b.md 5.6: the cameras that stream [Q10]
                                 <span className="text md text-success flex-inline items-center gap-1">
                                     {/* <span className="icon icon-size-20 streaming-icon" /> */}
-                                    {t('streamingCount', { count: streamingCameraIds.length })}
+                                    {t('streamingCount', { count: connectedCameraIds.length })}
                                 </span>
                             )}
                     <div className="flex-1" />

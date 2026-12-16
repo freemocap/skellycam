@@ -30,10 +30,8 @@ interface ServerContextValue {
     getTileTimings: () => TileTimings;
     /** Give the tile of a camera to the preview, or remove it with null (specs/preview-4b.md 5.4). */
     setTile: (cameraId: string, tile: TileLike | null) => void;
-    /** The cameras that stream: `checking`, `too_slow`, `ready` or `recording` (5.5) [Q7, Q10]. */
+    /** The cameras that stream: `checking`, `too_slow`, `ready`, `recording` or `adjusting` (5.5) [Q7, Q10, CR14]. */
     connectedCameraIds: string[];
-    /** `connectedCameraIds` and the cameras in `adjusting`: only for the "N Streaming" count (5.5, ADR-48PY). */
-    streamingCameraIds: string[];
     /** One tile for each camera of `app_state`, in the order of the camera list (5.5) [Q5, Q7]. */
     gridCameraIds: string[];
     /** The camera list label of each camera of the grid (5.4). */
@@ -75,7 +73,6 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
     const [isConnected, setIsConnected] = useState<boolean>(false);
     const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.DISCONNECTED);
     const [connectedCameraIds, setConnectedCameraIds] = useState<string[]>([]);
-    const [streamingCameraIds, setStreamingCameraIds] = useState<string[]>([]);
     const [gridCameraIds, setGridCameraIds] = useState<string[]>([]);
     const [cameraLabels, setCameraLabels] = useState<Record<string, string>>({});
 
@@ -127,7 +124,6 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
             }
             setGridCameraIds(prev => (sameIds(prev, values.gridCameraIds) ? prev : values.gridCameraIds));
             setConnectedCameraIds(prev => (sameIds(prev, values.connectedCameraIds) ? prev : values.connectedCameraIds));
-            setStreamingCameraIds(prev => (sameIds(prev, values.streamingCameraIds) ? prev : values.streamingCameraIds));
             setCameraLabels(prev => (JSON.stringify(prev) === JSON.stringify(labels) ? prev : labels));
         };
 
@@ -152,7 +148,6 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
                 overlaysRef.current = {};
                 framerateStoreRef.current.clear();
                 setConnectedCameraIds([]);
-                setStreamingCameraIds([]);
                 setGridCameraIds([]);
                 setCameraLabels({});
                 // Clear all server-derived Redux state so the UI self-heals on
@@ -266,12 +261,11 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
         getTileTimings,
         setTile,
         connectedCameraIds,
-        streamingCameraIds,
         gridCameraIds,
         cameraLabels,
         updateServerConnection,
         setStreamPaused,
-    }), [isConnected, connectionState, connectedCameraIds, streamingCameraIds, gridCameraIds, cameraLabels, connect, disconnect, send,
+    }), [isConnected, connectionState, connectedCameraIds, gridCameraIds, cameraLabels, connect, disconnect, send,
         getFramerateStore, getLogStore, getPreviewTiles, getTileTimings, setTile, updateServerConnection, setStreamPaused]);
 
     return (

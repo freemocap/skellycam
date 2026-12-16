@@ -19,7 +19,6 @@ export interface AppStateValues {
     overlays: Record<string, CameraOverlay>;
     gridCameraIds: string[];
     connectedCameraIds: string[];
-    streamingCameraIds: string[];
 }
 
 interface GroupState {
@@ -43,7 +42,7 @@ export interface FramerateUpdate {
 }
 
 const STATES: ReadonlySet<string> = new Set(['starting', 'waiting', 'failed', 'checking', 'too_slow', 'ready', 'recording', 'dead', 'adjusting']);
-const STREAMING: ReadonlySet<string> = new Set(['checking', 'too_slow', 'ready', 'recording']);   // [Q7, Q10]
+const STREAMING: ReadonlySet<string> = new Set(['checking', 'too_slow', 'ready', 'recording', 'adjusting']);   // [Q7, Q10, CR14]
 
 /** The camera state of a status: one of the nine states, else null [A4]. */
 export function cameraStateOf(status: {state?: unknown} | null | undefined): CameraStateName | null {
@@ -72,10 +71,7 @@ export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]
     }
     order.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     const gridCameraIds = order.map(([, id]) => id);
-    return {
-        overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] as string)),
-        streamingCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] as string) || states[id] === 'adjusting'),
-    };
+    return {overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] as string))};
 }
 
 /** The state texts that the preview gives each tile (5.4): no label for `ready`; while the display is paused, "Paused"

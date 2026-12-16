@@ -499,26 +499,23 @@ The product never reads a tile canvas back (`getImageData`, `toDataURL`, `toBlob
 
 - `app_state`: as today, `serverStateReceived` goes to the store. Also, for each group and each
   camera id in its `cameras`, with no filter on `alive` (4.5) [Q7]:
-  `setOverlay(id, { label, cameraState: status.state })`, with the label of 5.4, and three lists:
+  `setOverlay(id, { label, cameraState: status.state })`, with the label of 5.4, and two lists:
   - `gridCameraIds`: each camera id in the `cameras` of each group, in the order of the camera
     list: ascending camera list number (5.4), then the camera id [Q5] [agent 21]. The grid shows
     one tile for each [Q7].
   - `connectedCameraIds`: the ids of `gridCameraIds` whose state is `checking`, `too_slow`,
-    `ready` or `recording`: the states that have a preview [cap 8.1] [Q7]. A `too_slow` camera
-    keeps its tile and counts as streaming [Q10].
-  - `streamingCameraIds`: the ids of `connectedCameraIds` and the ids whose state is `adjusting`, in the order of
-    `gridCameraIds`. A camera streams during its exposure search, so only the "N Streaming" count of the camera list
-    reads this list. `connectedCameraIds` leaves `adjusting` out, so that its other users (5.6) do not change during a
-    search ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
+    `ready`, `recording` or `adjusting`: the states that have a preview [cap 8.1] [Q7]. A `too_slow` camera
+    keeps its tile and counts as streaming [Q10]. A camera in `adjusting` streams during its exposure search and
+    counts as connected for each user of 5.6 (CR14 of the user, 2026-12-15) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
 - `framerate_update`: for each camera of `cameras`, `setOverlay(id, { rateText })`, and the
   frame rate store (5.8). The guard checks `message_type` and that `cameras` is an object.
 - `log_record`, `pong`: as today.
 
 `useServer()` also gives `cameraLabels`, the label of each camera of the grid. A new camera list of the
-store computes the overlays and the lists again from the last `app_state` [Q872].
+store computes the overlays and the two lists again from the last `app_state` [Q872].
 
 The functions of `server-messages.ts` [Q824]: `appStateValues(message, cameraList)` gives
-`{overlays, gridCameraIds, connectedCameraIds, streamingCameraIds}`, with `overlays[id]` = `{label, fullLabel, cameraState}` (`fullLabel` is `Camera <n> · <name>`, for the legend of the frame rate viewer [agent Q1368]);
+`{overlays, gridCameraIds, connectedCameraIds}`, with `overlays[id]` = `{label, fullLabel, cameraState}` (`fullLabel` is `Camera <n> · <name>`, for the legend of the frame rate viewer [agent Q1368]);
 `rateTexts(message)` gives the rate text of each camera; `isFramerateUpdate(data)` is the guard.
 
 ### 5.6 The grid and the camera list
@@ -624,7 +621,7 @@ cells of the camera grid have no transition: a tile does not grow or slide into 
 | User | Use |
 |---|---|
 | `CameraTreeItem.tsx` | `isStreaming`, the streaming mark of a camera |
-| `CameraConfigSidebarPanel.tsx` (`CameraConfigModal.tsx` was deleted, ADR-KK0S) | the count "N Streaming" of the camera list. It changes from `selectConnectedCameras` to `connectedCameraIds` [Q10], then to `streamingCameraIds` (5.5), which also counts a camera in `adjusting` ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). |
+| `CameraConfigSidebarPanel.tsx` (`CameraConfigModal.tsx` was deleted, ADR-KK0S) | the count "N Streaming" of the camera list. It changes from `selectConnectedCameras` to `connectedCameraIds` [Q10]. |
 | `CamerasViewSettingsOverlay.tsx` | the count "Connected Cameras" and `getAutoColumns`. The columns change to `gridCameraIds.length`, because they lay out the grid [agent 8]. |
 | `ServerConnectionStatus.tsx` (`ConnectionSettingsModal.tsx` was deleted, ADR-EK6H) | the count of cameras in the status text |
 | `RecordingInfoPanel.tsx`, `LeftSidePanelContent.tsx` | "no camera" checks |
@@ -658,7 +655,7 @@ The user settled the differences on 2026-11-20:
   as streaming. Its row says "Too slow at this exposure: lower the exposure", not "Failed". Update
   Cameras does not reopen it; the remedy is a changed setting." Thus:
   - 4b: the "N Streaming" count uses `connectedCameraIds` (5.6), so it counts `checking`,
-    `too_slow`, `ready` and `recording` [Q7].
+    `too_slow`, `ready` and `recording` [Q7], and since CR14 (2026-12-15) also `adjusting` ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
   - Not 4b: the row text and the rule of "Update Cameras" change the demo commits, which re-add a
     `too_slow` camera and show `Failed: <stage>: <reason>`. That change goes with the demo commits
     onto `dom/integration` [S]. The row of a `too_slow` camera shows the sentence above, not the
@@ -1239,15 +1236,13 @@ order [Q5, Q7].
   `camera_name` `USB Camera`. Give `framerate_update` objects with `delivered_framerate` `null` and
   29.97.
 - Pass: `cameraState` is each state, then `null`, `null`, `null`; for the nine states,
-  `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready` and
-  `recording` [Q10]; `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
+  `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready`,
+  `recording` and `adjusting` (CR14) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
   numbers 2, 4, 6, 9); for the group that is not alive, `connectedCameraIds` holds only `c3`; the
   label of `c3` is
   `Cam 6 · c922 Pro Stream Webcam` [U Q1368]; the label of `c4` is `Cam 4 · USB Camera`; no label holds
   a camera id; `labelText('camera c3 is failed', list)` gives
-  `Camera 6 · c922 Pro Stream Webcam is failed` [Q13]; `rateText` is `null` and `"30.0 fps"`;
-  `streamingCameraIds` holds the camera for the states of `connectedCameraIds` and for `adjusting`
-  ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
+  `Camera 6 · c922 Pro Stream Webcam is failed` [Q13]; `rateText` is `null` and `"30.0 fps"`.
 - Must not: import the store or React.
 
 **T-PRV-41** (unit). The frame rate store keeps each camera and each count apart.
