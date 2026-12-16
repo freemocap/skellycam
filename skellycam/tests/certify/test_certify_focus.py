@@ -1,6 +1,6 @@
 """The plan, the steps, the choice of the cameras and the caller rules of the auto focus step of certify
 (specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283, T-CERT-288,
-T-CERT-299, T-CERT-394 and T-CERT-395.
+T-CERT-299 and T-CERT-394 to T-CERT-396.
 
 Each test uses fake sources (`skellycam/tests/capture/fake_source.py`) and the certify test seams only. No test opens
 a camera. A run gives the detection result and runs the session in a thread of the test process (`capture_app`:
@@ -832,3 +832,16 @@ def test_t_cert_395_a_crash_wins_over_a_held_stop(hold):
                          cause=_SetAfter(cancel, 0.1))
     assert (out.stop, out.error) == ("crashed", "RuntimeError"), "the held stop won over the crash"
     assert session.stops == []
+
+
+def test_t_cert_396_bad_output_in_a_window_stops_with_grace_at_once():
+    """T-CERT-396, 5.4.1 the caller item 8: output that is not a result in a window (a `focus` fact with an item that
+    is not `"on"`) ends `_drive` at once with a `grace` stop and `bad-output`, before the session ends. The label
+    stays in `windows`, which gives the notice `camera-focus-off` (`_run`), and `running` holds it, so phase G does
+    not open the camera."""
+    session, out = drive([("begin", "c:auto-off:af"), ("wait", 0.3), ("fact", ("focus", ("c", "written"))),
+                          ("wait", 3.0), ("end", None)])
+    assert out.stop == "bad-output" and session.stops == ["grace"], "no grace stop at the bad output"
+    assert len(session.put_at) == 2, "the stop waited for the end of the session"
+    assert out.windows == {"c"}, "the label left `windows`"
+    assert CHECK_ROWS._running(out, [SimpleNamespace(label="c"), SimpleNamespace(label="d")], []) == {"c"}
