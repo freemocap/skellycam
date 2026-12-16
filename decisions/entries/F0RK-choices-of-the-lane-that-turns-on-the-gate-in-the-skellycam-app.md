@@ -17,8 +17,11 @@ in [`specs/host-api.md`](../../specs/host-api.md) 6b and in [`specs/camera-reque
 2. `wedged_cameras` reads only `wedged_camera_ids()` and takes its names.
 3. Each job makes one new `wedged_out` set and gives it to `skellycam.certify` and to the `PackageRun`.
 4. `plans` and the quick job pass `cameras` of the start route [U Q1629].
-5. `unchecked_cameras` is `unchecked_models()`. `cameras_checked` has the rule of FreeMoCap, except that it holds
-   before `refresh_checked`, so a fault of the mark does not lose the hold.
+5. `unchecked_cameras` is `unchecked_models()`. `cameras_checked` has the rule of FreeMoCap, with two differences.
+   It holds before `refresh_checked`, so a fault of the mark does not lose the hold. After a stop that is not clean,
+   it takes a `selected` of `[]` as each camera, because "Run quick checks" with no unchecked model checks each camera
+   [U Q1642]. Only a "Check now" run (`run.cameras_only`) with `[]` holds no camera extra. FreeMoCap holds no camera
+   extra for each `[]` (certify.md 22.6 item 6).
 6. The pop-up glue is SkellyCam code (`UncheckedCameraPrompt.tsx`, `unchecked-gate.ts`). No copied file changes, and
    no request to FreeMoCap is needed.
 7. The apply thunk keeps the models of a refusal of the gate in its error (`serializeRefusal`, as FreeMoCap) with the
