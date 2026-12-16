@@ -366,6 +366,7 @@ def test_t_rec_45_stop_response_and_microphone_refusal_over_http(monkeypatch, tm
     # The test client of FastAPI calls the app in this process: no network port. The values of 8.2 are
     # the fields that `stop_stats` computes from the CSVs of the take (T-REC-27 checks them by hand).
     from skellycam.api.http.cameras.camera_router import StopRecordingResponse
+    from skellycam.core.take_recorder.sidecar import read_strict
     from skellycam.core.take_recorder.stop_stats import stop_response_fields
 
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
@@ -379,7 +380,8 @@ def test_t_rec_45_stop_response_and_microphone_refusal_over_http(monkeypatch, tm
                                         "mic_device_index": 0})
     assert set(summary) == set(StopRecordingResponse.model_fields), sorted(summary)
     paths = [tmp_path / "take" / item["timing"] for item in take_manifest(tmp_path)["cameras"]]
-    expected = stop_response_fields(paths, recording_name="take", recording_path=tmp_path / "take",
+    expected = stop_response_fields([read_strict(path).rows for path in paths], recording_name="take",
+                                    recording_path=tmp_path / "take",
                                     frame_count=len(take_rows(tmp_path, app.factory.camera_ids[0])))
     assert summary["number_of_frames"] >= 60 and summary["number_of_cameras"] == 2
     assert summary["total_duration_sec"] > 0, "the take start and the arrivals are on two clocks"

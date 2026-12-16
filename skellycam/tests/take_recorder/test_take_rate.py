@@ -11,7 +11,7 @@ import math
 import pytest
 
 from skellycam.tests.take_recorder.rec_api import rec_module
-from skellycam.tests.take_recorder.test_review_fixes import write_sidecar
+from skellycam.tests.take_recorder.test_review_fixes import rows_of, write_sidecar
 
 GRID_NS = 16_000_000  # the arrival times of a generic camera fall on a grid of about 16 ms
 
@@ -23,7 +23,7 @@ def fields_of(tmp_path, cameras):
         path = tmp_path / f"c{index}.csv"
         write_sidecar(path, rows)
         paths.append(path)
-    return stop_stats.stop_response_fields(paths, recording_name="t", recording_path=tmp_path,
+    return stop_stats.stop_response_fields(rows_of(paths), recording_name="t", recording_path=tmp_path,
                                            frame_count=max(len(rows) for rows in cameras))
 
 

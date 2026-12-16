@@ -382,7 +382,8 @@ def test_t_rec_27_stop_statistics_from_the_csvs(tmp_path):
         "inter_camera_grab_range_ms_stats": hand_stats(ranges),
     }
     stop_stats = rec_module("stop_stats")
-    got = stop_stats.stop_response_fields(paths, recording_name="take", recording_path=folder, frame_count=frames)
+    rows = [rec_module("sidecar").read_strict(path).rows for path in paths]
+    got = stop_stats.stop_response_fields(rows, recording_name="take", recording_path=folder, frame_count=frames)
     assert set(got) == set(expected)
     for key, value in expected.items():
         if isinstance(value, dict):
@@ -408,9 +409,12 @@ def test_the_mean_frame_rate_is_frames_over_the_elapsed_time(tmp_path):
     path = folder / MEDIA / "take.aaaaaa.csv"
     write_sidecar(path, 0, [(t, False) for t in times])
     stop_stats = rec_module("stop_stats")
-    got = stop_stats.stop_response_fields([path], recording_name="take", recording_path=folder, frame_count=len(times))
+    read = rec_module("sidecar").read_strict
+    got = stop_stats.stop_response_fields([read(path).rows], recording_name="take", recording_path=folder,
+                                          frame_count=len(times))
     assert got["mean_framerate"] == round((len(times) - 1) / (times[-1] / 1e9), 2)
     single = folder / MEDIA / "take.bbbbbb.csv"
     write_sidecar(single, 0, [(0, False)])
-    one = stop_stats.stop_response_fields([single], recording_name="take", recording_path=folder, frame_count=1)
+    one = stop_stats.stop_response_fields([read(single).rows], recording_name="take", recording_path=folder,
+                                          frame_count=1)
     assert math.isnan(one["mean_framerate"])

@@ -18,6 +18,11 @@ from skellycam.tests.take_recorder.rec_api import (
     T0, Frames, Run, camera_key, camera_label, rec, rec_module, recorder_frame, simple_take, take_camera, warnings_of)
 
 
+def rows_of(paths):
+    """The rows of the strict read of each sidecar: the input of `stop_response_fields` (8.1 step 5.5)."""
+    return [rec_module("sidecar").read_strict(path).rows for path in paths]
+
+
 def strip_end_line(path):
     """The sidecar as a killed camera process leaves it: no `# end` line."""
     data = path.read_bytes()
@@ -120,11 +125,11 @@ def test_item_3_completion_memory_does_not_grow_with_the_file(tmp_path, runs):
     strip_end_line(run.csv("0a1b"))
     size = run.mkv("0a1b").stat().st_size
     assert size > 39_000_000
-    completion = rec_module("completion")
+    completion, sidecar = rec_module("completion"), rec_module("sidecar")
     tracemalloc.start()
-    try:
+    try:  # the strict read of the caller is part of the completion
         kept = completion.complete_pair(run.mkv("0a1b"), run.csv("0a1b"), 40, "skellycam 2.0.0",
-                                        run.take.camera_spec("0a1b").header)
+                                        run.take.camera_spec("0a1b").header, csv=sidecar.read_strict(run.csv("0a1b")))
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
@@ -195,14 +200,16 @@ def test_item_6_and_11_stop_statistics_never_fail(tmp_path):
     stop_stats = rec_module("stop_stats")
     equal = tmp_path / "equal.csv"
     write_sidecar(equal, [(1000, False), (1000, False), (34_001_000, False)])
-    fields = stop_stats.stop_response_fields([equal], recording_name="t", recording_path=tmp_path, frame_count=3)
-    assert fields["framerate_stats"]["max"] == pytest.approx(1e9 / 34_000_000)
-    absent = stop_stats.stop_response_fields([tmp_path / "absent.csv"], recording_name="t", recording_path=tmp_path,
+    fields = stop_stats.stop_response_fields(rows_of([equal]), recording_name="t", recording_path=tmp_path,
                                              frame_count=3)
+    assert fields["framerate_stats"]["max"] == pytest.approx(1e9 / 34_000_000)
+    # The read of a sidecar that is gone fails in `finish` (test_a_sidecar_that_finish_cannot_read_gives_null_statistics)
+    absent = stop_stats.stop_response_fields([None], recording_name="t", recording_path=tmp_path, frame_count=3)
     assert math.isnan(absent["mean_framerate"]) and math.isnan(absent["total_duration_sec"])
     no_time = tmp_path / "no_time.csv"
     write_sidecar(no_time, [(None, True), (None, True)])
-    fields = stop_stats.stop_response_fields([no_time], recording_name="t", recording_path=tmp_path, frame_count=2)
+    fields = stop_stats.stop_response_fields(rows_of([no_time]), recording_name="t", recording_path=tmp_path,
+                                             frame_count=2)
     assert math.isnan(fields["total_duration_sec"])
     StopRecordingResponse(**fields)
 
@@ -223,7 +230,7 @@ def test_a_burst_of_one_camera_does_not_make_the_frame_rate_of_the_group(tmp_pat
         path = tmp_path / f"c{camera}.csv"
         write_sidecar(path, [(t, False) for t in times])
         paths.append(path)
-    fields = stop_stats.stop_response_fields(paths, recording_name="t", recording_path=tmp_path, frame_count=4)
+    fields = stop_stats.stop_response_fields(rows_of(paths), recording_name="t", recording_path=tmp_path, frame_count=4)
     assert fields["framerate_stats"]["max"] == pytest.approx(30.0, rel=1e-6)
     assert fields["frame_duration_stats"]["min"] == pytest.approx(period / 1e6, rel=1e-6)
     StopRecordingResponse(**fields)
