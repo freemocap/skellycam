@@ -90,7 +90,7 @@ const defaultLoop: FrameLoop = {
 };
 
 /** The text on the tile (Q1368 of ADR-WAD0): "Camera <n> · <name>" shows as "Cam <n> · <name>"; `camera_label` stays.
- * `shortCameraLabel` of `src/store/slices/cameras/camera-labels.ts` makes the same text: the player imports no store. */
+ * `shortCameraLabel` of `packages/cameras/store/camera-labels.ts` makes the same text: the player imports no store. */
 const tileLabelText = (label: string): string => label.replace(/^Camera (\d+) · /, 'Cam $1 · ');
 
 export async function openTake(files: TakeFiles, options: OpenTakeOptions = {}): Promise<TakePlayer> {
