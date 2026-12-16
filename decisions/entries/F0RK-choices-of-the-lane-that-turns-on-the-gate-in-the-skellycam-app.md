@@ -1,7 +1,7 @@
 # F0RK — Choices of the lane that turns on the gate in the SkellyCam app
 
 **Status:** proposed, 2026-12-15 (agent, lane `dom/certify-gate-on`; the design review of the supervisor). Q1628,
-Q1629 and Q1637 to Q1642 are decisions of the user (items 11 to 17). The other items are choices of the agent.
+Q1629, Q1637 to Q1642 and Q1647 are decisions of the user (items 11 to 17). The other items are choices of the agent.
 
 ## Decision
 
@@ -40,8 +40,9 @@ in [`specs/host-api.md`](../../specs/host-api.md) 6b and in [`specs/camera-reque
 16. **Q1642 (user, "(a)").** "When no model is unchecked, 'Run quick checks' checks every camera, as it does today." The
     quick job and `plans` give `cameras` `None` for `[]` (not for "Check now"), so the start check record has a row of
     the cameras and the full benchmark is not refused (`start-check-not-passed`). No copied file changes.
-17. **HTTP clients (agent).** With the switch on, an HTTP client of the SkellyCam server gets the 409 for an unchecked
-    model on Windows. It sends `unchecked: "not-now"` with the models (host-api.md 6b).
+17. **Q1647 (user, "yes").** "With the gate on, a script that applies cameras through the SkellyCam server's HTTP API
+    gets a 409 `camera-unchecked` for a camera of an unchecked model on Windows. To open it anyway, the script sends
+    `unchecked: "not-now"`." Accept the 409 for HTTP clients, and document it in host-api.md 6b.
 18. **The hook thread (agent).** host-api.md 6b allows `refresh_checked` and `hold_hung` in another thread while the
     host refuses each apply and Detect, as the hook of the copy runs. A removal that comes during the hold can be lost
     (certify.md 23.3).

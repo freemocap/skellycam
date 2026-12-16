@@ -252,7 +252,7 @@ certify.md 22.6 item 6 does so ([ADR-F0RK](../decisions/entries/F0RK-choices-of-
 - **The switch.** `ask_unchecked` is `False` by default. A host sets `True` only when its screen shows the pop-up
   for the 409 of certify.md 2.5.1 item 4. The SkellyCam app sets it while it has its check manager (certify.md 2.5.1
   item 1). With the switch on, an HTTP client of the server that opens a camera of an unchecked model gets the 409.
-  It sends `unchecked: "not-now"` with the models to go on.
+  It sends `unchecked: "not-now"` with the models to go on [U Q1647].
 - **The turn-on.** The host passes `unchecked` and `not_now_models` to `create_or_update_camera_group` on each path
   that opens a camera, and the same values to `unchecked_refusal` when it checks before it starts a pipeline. The
   gate inside the create is the guard; `unchecked_refusal` only lets the host refuse early.

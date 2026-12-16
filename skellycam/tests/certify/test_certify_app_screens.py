@@ -84,9 +84,9 @@ def installed(manager):
         certify_checks.set_check_manager(None)
 
 
-def a_running_check():
+def a_running_check(cameras_only: bool = False):
     from skellycam.certify_app.state import CertificationRun
-    return CertificationRun(level="quick", seconds_estimate=30)
+    return CertificationRun(level="quick", seconds_estimate=30, cameras_only=cameras_only)
 
 
 @contextmanager
@@ -665,8 +665,8 @@ def test_t_cert_373_each_job_passes_one_wedged_out_set(monkeypatch, tmp_path, ra
 
 def test_t_cert_374_the_hook_holds_the_wedged_cameras(monkeypatch, tmp_path):
     """22.6 item 6 (6M27, Q1604): the ids of certify, else rule (a) for the wedged labels; after a stop that is not
-    clean also each camera of the selected models (None: each camera; []: none). The hold comes before
-    `refresh_checked`, so a fault of the mark does not lose it."""
+    clean also each camera of the selected models (None: each camera; []: each camera, except after "Check now"
+    [U Q1642]). The hold comes before `refresh_checked`, so a fault of the mark does not lose it."""
     values, shared = values_env(monkeypatch, tmp_path)
     cameras = stand_in_cameras()
     cameras.camera_ids_for_labels = MagicMock(
@@ -682,13 +682,19 @@ def test_t_cert_374_the_hook_holds_the_wedged_cameras(monkeypatch, tmp_path):
         assert names[-1] == "refresh_checked", names  # the hold first
         return held
 
-    with installed(make_manager(cameras)):
+    with installed(make_manager(cameras)) as manager:
         assert hook(wedged_ids=["c1"]) == [{"c1"}]
         assert not cameras.camera_ids_for_labels.called  # the ids of certify name the camera itself
         assert hook(wedged_labels=["L"]) == [{"id-L"}]
         assert hook(wedged_labels=["L"], stopped_badly=True, selected=["L2"]) == [{"id-L", "id-L2"}]
-        assert hook(stopped_badly=True, selected=[]) == []
         assert hook(stopped_badly=True, selected=None) == [{"each"}]
+        # "Run quick checks" with no unchecked model sends [] and checks each camera [U Q1642]; no run: the safe side
+        assert hook(stopped_badly=True, selected=[]) == [{"each"}]
+        manager.run = a_running_check()
+        assert hook(stopped_badly=True, selected=[]) == [{"each"}]
+        manager.run = a_running_check(cameras_only=True)  # "Check now" of no camera opened none
+        assert hook(stopped_badly=True, selected=[]) == []
+        manager.run = None
         assert hook(wedged_ids=[]) == []
         cameras.refresh_checked.side_effect = OSError("the record cannot be read")
         with pytest.raises(OSError):
@@ -700,7 +706,7 @@ def test_t_cert_374_the_hook_holds_the_wedged_cameras(monkeypatch, tmp_path):
 def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(monkeypatch, tmp_path, record):
     """22.6 item 6: `refresh()` of the check manager runs the hook with the real camera group manager while `run` is
     still set: the wedged id of a clean end; after a crash each camera of the selected model, or of each model for
-    no selection. The device list of rule (a) is a stand-in."""
+    no selection or for [] of "Run quick checks" [U Q1642]. The device list of rule (a) is a stand-in."""
     import skellycam.core.camera_group.camera_group_manager as cgm_module
     from skellycam.core.certify import catalog
     from skellycam.tests.certify.test_certify_gate import BACKEND, cam
@@ -721,14 +727,14 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
 
     monkeypatch.setattr(values, "_cameras_checked", watched)
 
-    def ended(result, selected):
+    def ended(result, selected, cameras_only=False):
         cameras.hung_camera_ids.clear()
         manager.job = SimpleNamespace(
             cancel=threading.Event(), packages={}, cancelled={}, drain_progress=lambda: None,
             poll_result=lambda: result, is_alive=False, cameras=True, end=lambda: None, record={}, pair=None,
-            level="quick", progress_received=0, worker=SimpleNamespace(exitcode=1), cameras_only=True,
+            level="quick", progress_received=0, worker=SimpleNamespace(exitcode=1), cameras_only=cameras_only,
             selected_cameras=selected)
-        manager.run = a_running_check()
+        manager.run = a_running_check(cameras_only)
         manager.refresh()
         assert manager.run is None
         return set(cameras.hung_camera_ids)
@@ -740,5 +746,6 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
         assert ended(clean, [label_of_m]) == {m2.camera_id}
         assert ended(None, [label_of_m]) == {m1.camera_id, m2.camera_id}  # a crash: each camera of the model
         assert ended(None, None) == {m1.camera_id, m2.camera_id, n1.camera_id}
-        assert ended(None, []) == set()
-    assert run_during_hook == [True, True, True, True]
+        assert ended(None, []) == {m1.camera_id, m2.camera_id, n1.camera_id}  # "Run quick checks", none unchecked
+        assert ended(None, [], cameras_only=True) == set()  # "Check now" of no camera
+    assert run_during_hook == [True, True, True, True, True]

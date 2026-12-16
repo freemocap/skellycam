@@ -6258,8 +6258,8 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-371 | 3 OS, no camera [U Q1628; 2.5.1 item 1, 22.6]. The lifespan of the app with a worker registry; then with no registry. | In the lifespan with a registry, `ask_unchecked` of the manager of the server is `True`; after its end it is `False`. With no registry it stays `False`. |
 | T-CERT-372 | 3 OS, fakes [U Q1628; 2.5.1 items 3 to 5, 22.6]. The SkellyCam app with the real camera group manager, its check manager made by `certify_checks.start`, a marked fake of an unchecked model, and a stand-in for the open. An apply; then the apply with `unchecked` `"not-now"` and the model. | The first apply gets 409 `camera-unchecked` with the camera, and nothing opens. The second passes the gate, and the set holds the model. After `stop`, the switch is `False`. |
 | T-CERT-373 | 3 OS, no camera [U Q1628; 2.4, 22.2 `jobs`]. The quick job and the full job with a stand-in certify that adds a camera to `wedged_out`, and returns or raises. | `camera_end["wedged_ids"]` holds the camera in each case; after the raise, `stopped_badly` is true. Certify and the `PackageRun` get the same set; two jobs get two sets. |
-| T-CERT-374 | 3 OS, no camera [P; 22.6 item 6]. `cameras_checked` with a stand-in manager: IDs of certify; wedged labels; a stop that is not clean with labels, with `[]` and with `None`; nothing wedged; a `refresh_checked` that raises. | The IDs alone; rule (a) for the labels; the selected models added after a bad stop, none for `[]`, each camera for `None`; no hold for nothing. The hold comes before `refresh_checked`, also when it raises. |
-| T-CERT-375 | 3 OS, fakes [P; 22.6 item 6]. `refresh()` of the check manager with the real camera group manager and an ended stand-in job: a clean end with a wedged ID; a crash with the label of model M; a crash with no selection; a crash with `[]`. | `hung_camera_ids` holds the ID; each camera of M; each camera; none. `run` is still set while the hook runs, and `None` after `refresh()`. |
+| T-CERT-374 | 3 OS, no camera [P; 22.6 item 6]. `cameras_checked` with a stand-in manager: IDs of certify; wedged labels; a stop that is not clean with labels, with `None`, and with `[]` with no run, in a start check and in "Check now"; nothing wedged; a `refresh_checked` that raises. | The IDs alone; rule (a) for the labels; the selected models added after a bad stop, each camera for `None` and for `[]` [U Q1642], none for `[]` of "Check now"; no hold for nothing. The hold comes before `refresh_checked`, also when it raises. |
+| T-CERT-375 | 3 OS, fakes [P; 22.6 item 6]. `refresh()` of the check manager with the real camera group manager and an ended stand-in job: a clean end with a wedged ID; a crash with the label of model M; a crash with no selection; a crash with `[]` of "Run quick checks"; a crash with `[]` of "Check now". | `hung_camera_ids` holds the ID; each camera of M; each camera; each camera [U Q1642]; none. `run` is still set while the hook runs, and `None` after `refresh()`. |
 | T-CERT-376 | UI unit, Node [P; 22.4 item 6]. `uncheckedRefusal` and `withNotNow` of `skellycam-ui/src/store/slices/cameras/unchecked-gate.ts`. | The models of a 409 `camera-unchecked`; `null` for another 409, a 422, no body and no model. The "Not now" fields only with models. |
 | T-CERT-377 | UI unit, Node [P; 22.6 item 5, camera-requests.md 1.8]. `pendingAfterReject` with the code `camera-unchecked`, and `errorDetail` of the refusal. | Each sent camera but the refused ones goes again, and a refused tick does not; another 409 goes again as before. The error line is the `message`. |
 | T-CERT-378 | UI unit, Node [P; 22.4 item 6]. `promptAfterEvent`, `promptClosed`, `turnOnRequest`, `uncheckedEventDetail`; the source of `AppContent.tsx`. | A new key for each refusal; the close keeps the key with no model; the turn-on is a Connect with the "Not now" models; an obsolete request gives no pop-up. The prompt is inside the provider of the copy and outside the `inert` part. |
@@ -7018,7 +7018,10 @@ the pop-up (22.4 item 6). The choices of the lane are in [ADR-F0RK](../decisions
 6. **The hook `cameras_checked`** [P]. It holds first, then calls `refresh_checked()`: a fault of the mark does not
    lose the hold. It holds the IDs that certify gave (`wedged_ids`); with none, each camera of the wedged labels by
    rule (a) (`camera_ids_for_labels`); after a stop that is not clean also each camera of the selected models (`None`:
-   each camera, also after a crash of "Check all cameras again" or of the full benchmark [U Q1639]; `[]`: none). The copy runs it in the thread of the refresh, while `run` is still set, so the admission
+   each camera, also after a crash of "Check all cameras again" or of the full benchmark [U Q1639]). `[]` is each
+   camera too, because "Run quick checks" with no unchecked model checks each camera (22.4 item 5) [U Q1642]. Only a
+   run of `cameras_only` ("Check now") with `[]` opened no camera and holds none extra; with no `run`, the hook takes
+   `[]` as each camera. The copy runs it in the thread of the refresh, while `run` is still set, so the admission
    refuses each apply and Detect until the hold is in place.
 
 ### 22.7 Build plan
@@ -7099,6 +7102,10 @@ Each item is word for word. An item that names another source came from that sou
   `end_check()` waits for it. The hook calls `hold_hung` in the thread of the refresh, while a device notification
   can call `_release` on the event loop: both change `hung_camera_ids` in place, and a removal that comes during the
   hold can be lost, so that camera stays held until the next replug.
+- **A refused tick goes again with the next tick** (22.6 item 5) [U Q1637]. A camera C of an unchecked model stays
+  ticked after the 409. When the person then ticks a camera D and the group has no spare place, the thunk sends a
+  Connect of each ticked camera, C too (`cameras-thunks.ts`). The gate refuses the whole request, so each camera stays
+  closed until the person answers the pop-up. This is safe and does not loop.
 
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.
