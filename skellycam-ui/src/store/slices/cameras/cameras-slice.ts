@@ -297,7 +297,7 @@ export const cameraSlice = createSlice({
                 state.rateChecking = false;
                 if (action.meta.arg?.kind !== 'select') return;
                 if (state.closeCount === state.applyCloseCount) {  // a 409 goes again at the next live state; else not again
-                    state.selectionPending = pendingAfterReject(state.selectionPending, state.selectionSending, action.error.code);
+                    state.selectionPending = pendingAfterReject(state.selectionPending, state.selectionSending, action.error.code, action.error.models);
                     state.selectionWaitsForState = action.error.code === '409';
                 }
                 if (running) state.selectionSending = [];  // also when the request failed after a close: no "Opening…" stays

@@ -47,12 +47,14 @@ def check_manager() -> SkellyCamCheckManager:
 
 def start(app: FastAPI) -> SkellyCamCheckManager:
     """Make the check manager of the server (after the base folder exists: it reads a crash record of the last
-    session) and start the outbox retry of the relay."""
+    session), turn on the gate of an unchecked model, and start the outbox retry of the relay."""
     from skellycam.certify_app.relay import start_outbox_retry
     manager = SkellyCamCheckManager(global_kill_flag=app.state.global_kill_flag,
                                     worker_registry=app.state.worker_registry,
                                     camera_group_manager=get_or_create_camera_group_manager(app))
     set_check_manager(manager)
+    # specs/certify.md 2.5.1 item 1 [U Q1628]: on only while this manager exists, because the pop-up needs it
+    manager.camera_group_manager.ask_unchecked = True
     start_outbox_retry()
     return manager
 
@@ -128,10 +130,12 @@ async def end_check() -> None:
 
 
 async def stop(task: asyncio.Task | None) -> None:
-    """The end of the lifespan: end the check, stop the refresh loop, and drop the manager."""
+    """The end of the lifespan: end the check, stop the refresh loop, turn off the gate, and drop the manager."""
     await end_check()
     if task is not None:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+    if _manager is not None:
+        _manager.camera_group_manager.ask_unchecked = False
     set_check_manager(None)
