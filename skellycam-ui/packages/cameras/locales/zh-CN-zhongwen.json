@@ -1,0 +1,13 @@
+{
+  "columns": "列数",
+  "auto": "自动",
+  "resumeStreaming": "恢复流媒体",
+  "pauseStreaming": "暂停流媒体",
+  "closeAllCameras": "关闭所有摄像头",
+  "gridColumns": "网格列数",
+  "closeSettings": "关闭设置",
+  "gridSettings": "网格设置",
+  "noCamerasDetected": "未检测到摄像头",
+  "clickRefreshToScan": "点击刷新以搜索可用摄像头",
+  "trackingLimitedByResolution": "在此分辨率下，手部和面部跟踪会受到限制。1280 × 720 或更高可获得最佳跟踪效果。"
+}

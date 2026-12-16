@@ -12,7 +12,7 @@ import { buildPersistedEntry, storedDesiredConfig } from '../../store/camera-set
 import { applyRequestBody } from '../../store/camera-number.ts';
 
 const source = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
-const en: Record<string, string> = JSON.parse(source('src/i18n/locales/en-english.json'));
+const en: Record<string, string> = JSON.parse(source('packages/cameras/locales/en-english.json'));
 
 const range = { present: true, auto: false, value: 30, min: 0, max: 250, step: 5, default: 0 };
 const manual = { exposure_mode: 'MANUAL', focus: null, gain: null };

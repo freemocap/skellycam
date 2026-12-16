@@ -70,7 +70,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     const groups = useAppSelector(state => host.live(state).cameraGroups);
     const isRecording = useAppSelector(state => host.live(state).isRecording);
     const { connectedCameraIds } = host.usePreview();
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const isLoading = useAppSelector(selectIsLoading);
     const applyingIds = useAppSelector(state => state.cameras.applyingIds);
     const [askResetAll, setAskResetAll] = useState(false);

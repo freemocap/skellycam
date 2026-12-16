@@ -1,0 +1,12 @@
+{
+  "columns": "Cột",
+  "auto": "Tự động",
+  "resumeStreaming": "Tiếp tục phát trực tiếp",
+  "pauseStreaming": "Tạm dừng phát trực tiếp",
+  "closeAllCameras": "Đóng tất cả camera",
+  "gridColumns": "Cột lưới",
+  "closeSettings": "Đóng cài đặt",
+  "gridSettings": "Cài đặt lưới",
+  "noCamerasDetected": "Không phát hiện camera nào",
+  "clickRefreshToScan": "Nhấn làm mới để tìm camera có sẵn"
+}

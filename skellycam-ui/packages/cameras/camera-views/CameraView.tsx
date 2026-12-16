@@ -21,7 +21,7 @@ export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, ma
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { setTile, tileTimings: getTileTimings } = useCamerasHost().usePreview();
     const isPaused = useAppSelector(selectIsPaused);
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const tileRef = useRef<Tile | null>(null);
     // the Tile merges these texts with its defaults (specs/player.md 8.3), so the partial object is enough
     const texts = useMemo(() => previewStateTexts(isPaused, {

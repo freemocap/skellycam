@@ -1,0 +1,12 @@
+{
+  "columns": "Kolumny",
+  "auto": "Auto",
+  "resumeStreaming": "Wznów strumieniowanie",
+  "pauseStreaming": "Wstrzymaj strumieniowanie",
+  "closeAllCameras": "Zamknij wszystkie kamery",
+  "gridColumns": "Kolumny siatki",
+  "closeSettings": "Zamknij ustawienia",
+  "gridSettings": "Ustawienia siatki",
+  "noCamerasDetected": "Nie wykryto kamer",
+  "clickRefreshToScan": "Kliknij odśwież, aby wyszukać dostępne kamery"
+}

@@ -31,7 +31,7 @@ const getConfigSummary = (config: any): string[] => {
 
 export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const dispatch = useAppDispatch();
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const host = useCamerasHost();
     const { connectedCameraIds } = host.usePreview();
     const [modalPos, setModalPos] = useState<{ top: number; left: number }>({ top: 80, left: 40 });

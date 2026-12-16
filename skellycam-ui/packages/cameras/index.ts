@@ -28,3 +28,5 @@ export {previewStateTexts} from './camera-views/preview-state-texts.ts';
 export {errorDetail} from './error-detail.ts';
 export {autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor} from './tile-grid.ts';
 export type {Tiling} from './tile-grid.ts';
+// The texts (8.1)
+export {CAMERAS_LOCALES} from './locales.ts';

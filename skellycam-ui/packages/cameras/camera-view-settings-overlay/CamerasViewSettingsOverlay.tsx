@@ -22,7 +22,7 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
     inline = false,
 }) => {
     const { connectedCameraIds, gridCameraIds, isConnected } = useCamerasHost().usePreview();
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const dispatch = useAppDispatch();
     const cameras = useAppSelector(selectCameras);
 

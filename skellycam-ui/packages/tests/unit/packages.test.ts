@@ -170,3 +170,29 @@ test('T-PKG-4 app code imports a package only by its name, never by a path into 
     }
     assert.deepEqual(problems, []);
 });
+
+test('T-PKG-7 the texts of cameras: en has each key that a module file uses, no other language has a key that en lacks, no app locale has a key of the package', () => {
+    const cameras = byName.get('@skellycam/cameras')!;
+    const appLocales = path.join(UI, 'src', 'i18n', 'locales');
+    const pkgLocales = path.join(cameras.dir, 'locales');
+    const en: Record<string, string> = readJson(path.join(pkgLocales, 'en-english.json'));
+    const app = readdirSync(appLocales).map(file => ({file, keys: Object.keys(readJson(path.join(appLocales, file)))}));
+    const appKeys = new Set(app.flatMap(a => a.keys));
+    const problems: string[] = [];
+    assert.deepEqual(readdirSync(pkgLocales).sort(), app.map(a => a.file).sort(), 'one package locale file for each app locale file');
+    for (const file of walk(cameras.dir, /\.(ts|tsx)$/).filter(f => !/^tests[\\/]/.test(path.relative(cameras.dir, f)))) {
+        const where = path.relative(cameras.dir, file).split(path.sep).join('/');
+        const text = readFileSync(file, 'utf8');
+        for (const [, key] of text.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g)) if (!(key in en)) problems.push(`${where}: t('${key}') is not in en`);
+        // A key that a helper gives (a row note, a lock, a chip) is a literal of the file, not an argument of t(): such a
+        // literal that is still an app key would show its key name in the namespace cameras.
+        for (const [, word] of text.matchAll(/['"`]([a-z]+[A-Z][A-Za-z0-9]*)['"`]/g)) {
+            if (appKeys.has(word) && !(word in en)) problems.push(`${where}: '${word}' is an app key, not a key of cameras`);
+        }
+    }
+    for (const file of readdirSync(pkgLocales)) {
+        for (const key of Object.keys(readJson(path.join(pkgLocales, file)))) if (!(key in en)) problems.push(`${file}: ${key} is not in en`);
+    }
+    for (const {file, keys} of app) for (const key of keys) if (key in en) problems.push(`app ${file}: ${key} is a key of cameras`);
+    assert.deepEqual(problems, []);
+});

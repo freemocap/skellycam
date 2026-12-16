@@ -226,7 +226,7 @@ export const RecordingInfoPanel: React.FC = () => {
                     recordingStartTime={recordingStartTime}
                     disabled={(noCamerasConnected || adjusting) && !recordingInfo.isRecording}
                     tooltipText={recordingInfo.isRecording ? undefined : noCamerasConnected ? t('connectCamerasToRecord')
-                        : adjusting ? t('settingExposure') : undefined}
+                        : adjusting ? t('settingExposure', { ns: 'cameras' }) : undefined}
                     onClick={handleRecordButtonClick}
                 />
             </div>

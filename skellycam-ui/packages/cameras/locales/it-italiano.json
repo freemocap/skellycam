@@ -1,0 +1,12 @@
+{
+  "columns": "Colonne",
+  "auto": "Auto",
+  "resumeStreaming": "Riprendi lo streaming",
+  "pauseStreaming": "Metti in pausa lo streaming",
+  "closeAllCameras": "Chiudi tutte le telecamere",
+  "gridColumns": "Colonne griglia",
+  "closeSettings": "Chiudi impostazioni",
+  "gridSettings": "Impostazioni griglia",
+  "noCamerasDetected": "Nessuna telecamera rilevata",
+  "clickRefreshToScan": "Clicca aggiorna per cercare le telecamere disponibili"
+}

@@ -137,6 +137,11 @@ const cameraList = {
         if (!mounted) throw new Error('the page did not mount');
     },
 
+    /** A change of the language, as the language menu makes it: the i18n loader of the app loads its texts. */
+    async language(code: string): Promise<void> {
+        await i18n.changeLanguage(code);
+    },
+
     /** T-REQ-205: unmount (`false`) or mount (`true`) the camera list, as the move to and from the Playback page
      * does (LeftSidePanelContent.tsx). Committed before the call returns. */
     showList(shown: boolean): void {

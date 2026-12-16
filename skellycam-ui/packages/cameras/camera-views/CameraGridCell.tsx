@@ -20,7 +20,7 @@ const stop = (e: React.MouseEvent) => e.stopPropagation();  // a click on a cont
 
 export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     const dispatch = useAppDispatch();
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const camera = useAppSelector(state => selectCameraById(state, cameraId));
     const cameras = useAppSelector(selectCameras);
     const host = useCamerasHost();

@@ -1,0 +1,12 @@
+{
+  "columns": "Колоне",
+  "auto": "Аутоматски",
+  "resumeStreaming": "Настави стримовање",
+  "pauseStreaming": "Паузирај стримовање",
+  "closeAllCameras": "Затвори све камере",
+  "gridColumns": "Колоне мреже",
+  "closeSettings": "Затвори подешавања",
+  "gridSettings": "Подешавања мреже",
+  "noCamerasDetected": "Камере нису откривене",
+  "clickRefreshToScan": "Кликните на освежи за скенирање доступних камера"
+}

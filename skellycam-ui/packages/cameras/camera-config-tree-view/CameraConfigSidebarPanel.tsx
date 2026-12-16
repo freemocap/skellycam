@@ -28,7 +28,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const dispatch = useAppDispatch();
     const host = useCamerasHost();
     const { connectedCameraIds } = host.usePreview();
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const { requestGuardedAction } = host.useGuard();
     const cameras = useAppSelector(selectCameras);
     const connectedCameras = useAppSelector(selectConnectedCameras);

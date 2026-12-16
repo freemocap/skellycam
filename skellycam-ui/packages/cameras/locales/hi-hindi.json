@@ -1,0 +1,12 @@
+{
+  "columns": "स्तंभ",
+  "auto": "स्वचालित",
+  "resumeStreaming": "स्ट्रीमिंग फिर शुरू करें",
+  "pauseStreaming": "स्ट्रीमिंग रोकें",
+  "closeAllCameras": "सभी कैमरे बंद करें",
+  "gridColumns": "ग्रिड स्तंभ",
+  "closeSettings": "सेटिंग्स बंद करें",
+  "gridSettings": "ग्रिड सेटिंग्स",
+  "noCamerasDetected": "कोई कैमरा नहीं मिला",
+  "clickRefreshToScan": "उपलब्ध कैमरों को खोजने के लिए रिफ्रेश पर क्लिक करें"
+}

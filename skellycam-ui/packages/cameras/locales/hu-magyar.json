@@ -1,0 +1,12 @@
+{
+  "columns": "Oszlopok",
+  "auto": "Automatikus",
+  "resumeStreaming": "Streamelés folytatása",
+  "pauseStreaming": "Streamelés szüneteltetése",
+  "closeAllCameras": "Összes kamera bezárása",
+  "gridColumns": "Rács Oszlopok",
+  "closeSettings": "Beállítások bezárása",
+  "gridSettings": "Rács beállítások",
+  "noCamerasDetected": "Nem észlelhetők kamerák",
+  "clickRefreshToScan": "Kattintson a frissítésre az elérhető kamerák kereséséhez"
+}

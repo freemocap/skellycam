@@ -1,0 +1,12 @@
+{
+  "columns": "Stupci",
+  "auto": "Automatski",
+  "resumeStreaming": "Nastavi streamanje",
+  "pauseStreaming": "Pauziraj streamanje",
+  "closeAllCameras": "Zatvori sve kamere",
+  "gridColumns": "Stupci mreže",
+  "closeSettings": "Zatvori postavke",
+  "gridSettings": "Postavke mreže",
+  "noCamerasDetected": "Kamere nisu otkrivene",
+  "clickRefreshToScan": "Kliknite osvježi za skeniranje dostupnih kamera"
+}

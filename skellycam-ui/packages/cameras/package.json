@@ -6,7 +6,9 @@
   "exports": {
     ".": "./index.ts",
     "./camera.css": "./camera.css",
-    "./labels": "./store/camera-labels.ts"
+    "./labels": "./store/camera-labels.ts",
+    "./locales": "./locales.ts",
+    "./locales/en-english.json": "./locales/en-english.json"
   },
   "dependencies": {
     "@skellycam/style": "file:../style",

@@ -35,7 +35,7 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
             finally { setIsConnecting(false); }
         });
     };
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const isRecording = useAppSelector(state => host.live(state).isRecording);
     const containerRef = useRef<HTMLDivElement>(null);
     const [containerWidth, setContainerWidth] = useState<number>(800);

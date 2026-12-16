@@ -1,0 +1,12 @@
+{
+  "columns": "Sloupce",
+  "auto": "Auto",
+  "resumeStreaming": "Pokračovat ve streamování",
+  "pauseStreaming": "Pozastavit streamování",
+  "closeAllCameras": "Zavřít všechny kamery",
+  "gridColumns": "Sloupce mřížky",
+  "closeSettings": "Zavřít nastavení",
+  "gridSettings": "Nastavení mřížky",
+  "noCamerasDetected": "Nebyly detekovány žádné kamery",
+  "clickRefreshToScan": "Klikněte na obnovit pro vyhledání kamer"
+}

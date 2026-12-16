@@ -1,0 +1,12 @@
+{
+  "columns": "Kolommen",
+  "auto": "Auto",
+  "resumeStreaming": "Stream hervatten",
+  "pauseStreaming": "Stream pauzeren",
+  "closeAllCameras": "Alle camera's sluiten",
+  "gridColumns": "Rasterkolommen",
+  "closeSettings": "Instellingen sluiten",
+  "gridSettings": "Rasterinstellingen",
+  "noCamerasDetected": "Geen camera's gedetecteerd",
+  "clickRefreshToScan": "Klik op vernieuwen om te zoeken naar camera's"
+}

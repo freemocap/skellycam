@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sizeAtFloor, trackingLimited } from '../../store/resolution-floor.ts';
 
-const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
+const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../locales/en-english.json', import.meta.url), 'utf8'));
 
 test('T-CAP-165: the size floor of the UI is 640 wide and 360 high (windows-capture.md 22.2, Q887 to Q889)', () => {
     for (const [width, height] of [[640, 480], [640, 360], [1280, 720], [1920, 1080]]) {

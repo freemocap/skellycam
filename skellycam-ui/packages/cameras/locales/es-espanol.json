@@ -1,0 +1,13 @@
+{
+  "columns": "Columnas",
+  "auto": "Automático",
+  "resumeStreaming": "Reanudar transmisión",
+  "pauseStreaming": "Pausar transmisión",
+  "closeAllCameras": "Cerrar todas las cámaras",
+  "gridColumns": "Columnas de cuadrícula",
+  "closeSettings": "Cerrar ajustes",
+  "gridSettings": "Ajustes de cuadrícula",
+  "noCamerasDetected": "No se detectaron cámaras",
+  "clickRefreshToScan": "Haga clic en actualizar para buscar cámaras disponibles",
+  "trackingLimitedByResolution": "El seguimiento de manos y cara estará limitado con esta resolución. 1280 × 720 o más da el mejor seguimiento."
+}

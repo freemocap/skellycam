@@ -1,6 +1,6 @@
 // ui-browser tests of the camera list: T-REQ-101 (the 30/60 fps selector, specs/camera-requests.md 2.8), T-REQ-160
-// (60 fps disabled since 2026-12-08, 2.5) and
-// T-REQ-102 (the classes of the row, 3.6). The harness page `camera-list` mounts the real CameraConfigSidebarPanel
+// (60 fps disabled since 2026-12-08, 2.5), T-REQ-102 (the classes of the row, 3.6) and the camera texts of the
+// package (specs/shared-packages.md 8.1). The harness page `camera-list` mounts the real CameraConfigSidebarPanel
 // in the sidebar of the app with fake cameras in the store, and no server. Each window size is set with
 // setViewportSize, so the test does not depend on the size of the screen.
 import {expect, test} from '@playwright/test';
@@ -190,5 +190,22 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
             }
         }
         expect(faults, 'the faults of the row styles').toEqual([]);
+    });
+});
+
+test('the camera texts come from the namespace cameras: a language shows its own texts and English for the others, and the app reads settingExposure there (shared-packages.md 8.1)', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await start(page, {cameras: 0, can60: false});
+        await page.evaluate(() => window['camera-list'].language('es'));
+        await expect(page.getByText('No se detectaron cámaras'), 'a text that es translates').toBeVisible();
+        await expect(page.getByText('0 Cameras'), 'a text that es does not translate').toBeVisible();
+        await expect(page.getByRole('button', {name: 'Connect Cameras'})).toBeVisible();
+    });
+    await withPage(async page => {
+        await start(page, {cameras: 2, can60: false});
+        await page.evaluate(() => window['camera-list'].collapsedToolbar());
+        await page.evaluate(() => window['camera-list'].liveStatus({cam1: {state: 'adjusting'}}));
+        await expect(page.locator('#collapsed-toolbar').getByText('Setting exposure…'), 'LeftSidePanelContent.tsx').toBeAttached();
     });
 });

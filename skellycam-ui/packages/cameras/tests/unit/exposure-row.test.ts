@@ -16,7 +16,7 @@ test('a stored config with no exposure_mode stays as it is', () => {
     assert.deepEqual(normalizeExposureMode(partial), { exposure: -7 });
 });
 
-const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
+const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../locales/en-english.json', import.meta.url), 'utf8'));
 const texts = (row: { chip: string | null; keys: string[] }) => [row.chip, ...row.keys.map(key => en[key])].filter(Boolean);
 
 test('T-REQ-27: the exposure row texts of 1.8, to the character; no "Found at" text', () => {

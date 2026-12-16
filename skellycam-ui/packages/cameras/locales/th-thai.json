@@ -1,0 +1,12 @@
+{
+  "columns": "คอลัมน์",
+  "auto": "อัตโนมัติ",
+  "resumeStreaming": "กลับมาสตรีมต่อ",
+  "pauseStreaming": "หยุดสตรีมชั่วคราว",
+  "closeAllCameras": "ปิดกล้องทั้งหมด",
+  "gridColumns": "คอลัมน์กริด",
+  "closeSettings": "ปิดการตั้งค่า",
+  "gridSettings": "การตั้งค่ากริด",
+  "noCamerasDetected": "ไม่พบกล้อง",
+  "clickRefreshToScan": "คลิกรีเฟรชเพื่อค้นหากล้องที่ใช้ได้"
+}

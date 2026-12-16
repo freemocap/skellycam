@@ -1,0 +1,12 @@
+{
+  "columns": "列",
+  "auto": "自動",
+  "resumeStreaming": "ストリーミング再開",
+  "pauseStreaming": "ストリーミング一時停止",
+  "closeAllCameras": "全カメラを閉じる",
+  "gridColumns": "グリッド列",
+  "closeSettings": "設定を閉じる",
+  "gridSettings": "グリッド設定",
+  "noCamerasDetected": "カメラが検出されませんでした",
+  "clickRefreshToScan": "更新をクリックして利用可能なカメラを検索"
+}

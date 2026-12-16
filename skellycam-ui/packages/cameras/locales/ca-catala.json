@@ -1,0 +1,12 @@
+{
+  "columns": "Columnes",
+  "auto": "Automàtic",
+  "resumeStreaming": "Reprèn la transmissió",
+  "pauseStreaming": "Pausa la transmissió",
+  "closeAllCameras": "Tanca totes les càmeres",
+  "gridColumns": "Columnes de la graella",
+  "closeSettings": "Tanca la configuració",
+  "gridSettings": "Configuració de la graella",
+  "noCamerasDetected": "No s'han detectat càmeres",
+  "clickRefreshToScan": "Feu clic a actualitzar per escanejar les càmeres disponibles"
+}

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { cameraLabel, failureParts, labelText, linkChip, shortCameraLabel } from '../../store/camera-labels.ts';
 
-const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
+const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../locales/en-english.json', import.meta.url), 'utf8'));
 
 const cameras = [
     { id: 'c3c6', index: 1, name: 'USB Camera' },

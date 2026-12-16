@@ -1,0 +1,12 @@
+{
+  "columns": "Sütunlar",
+  "auto": "Otomatik",
+  "resumeStreaming": "Akışı devam ettir",
+  "pauseStreaming": "Akışı duraklat",
+  "closeAllCameras": "Tüm kameraları kapat",
+  "gridColumns": "Kılavuz sütunları",
+  "closeSettings": "Ayarları kapat",
+  "gridSettings": "Kılavuz ayarları",
+  "noCamerasDetected": "Kamera algılanmadı",
+  "clickRefreshToScan": "Kullanılabilir kameraları aramak için yenile'ye tıklayın"
+}

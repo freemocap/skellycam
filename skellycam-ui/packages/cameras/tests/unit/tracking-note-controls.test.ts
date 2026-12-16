@@ -15,10 +15,10 @@ test('T-CAP-165: the resolution control shows the tracking note and points at it
     }
 });
 
-test('T-CAP-165: the note and the error line texts in the three languages of the docs copies, with the numbers of English (22.2, Q900)', () => {
+// The error line is an app text: its part is in src/store/slices/tests/unit/app-texts.test.ts (shared-packages.md 5.3).
+test('T-CAP-165: the note text in the three languages of the docs copies, with the numbers of English (22.2, Q900)', () => {
     for (const file of ['es-espanol.json', 'zh-CN-zhongwen.json', 'ar-arabic.json']) {
-        const texts: Record<string, string> = JSON.parse(source(`src/i18n/locales/${file}`));
+        const texts: Record<string, string> = JSON.parse(source(`packages/cameras/locales/${file}`));
         assert.ok(texts.trackingLimitedByResolution?.includes('1280 × 720'), `${file}: the note`);
-        assert.ok(texts.smallestSizeIs640x360?.includes('640 × 360'), `${file}: the error line`);
     }
 });

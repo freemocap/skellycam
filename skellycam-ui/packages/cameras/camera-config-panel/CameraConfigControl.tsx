@@ -17,7 +17,7 @@ interface CameraConfigControlProps {
  * the ends and the value under it, or the text of a control that cannot be set.
  */
 export const CameraConfigControl: React.FC<CameraConfigControlProps> = ({ label, row, onCommit, onBackToAuto, showLabel = false }) => {
-    const { t } = useTranslation();
+    const { t } = useTranslation('cameras');
     const reasonId = useId();
     const [draft, setDraft] = useState<number | null>(null);  // the value of a move that is not released yet
     if (row.kind === 'hidden') return null;

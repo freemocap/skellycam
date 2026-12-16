@@ -1,0 +1,12 @@
+{
+  "columns": "Colonnes",
+  "auto": "Auto",
+  "resumeStreaming": "Reprendre le flux",
+  "pauseStreaming": "Suspendre le flux",
+  "closeAllCameras": "Fermer toutes les caméras",
+  "gridColumns": "Colonnes de grille",
+  "closeSettings": "Fermer les paramètres",
+  "gridSettings": "Paramètres de grille",
+  "noCamerasDetected": "Aucune caméra détectée",
+  "clickRefreshToScan": "Cliquez sur actualiser pour rechercher les caméras disponibles"
+}

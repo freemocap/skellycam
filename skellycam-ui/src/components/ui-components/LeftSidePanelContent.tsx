@@ -56,7 +56,7 @@ export const CollapsedToolbar: React.FC<{
                 onClick={onRecordClick}
                 disabled={(noCameras || adjusting) && !isRecording}
                 tooltip={true}
-                tooltipText={isRecording ? t('stopRecording') : adjusting ? t('settingExposure') : t('startRecording')}
+                tooltipText={isRecording ? t('stopRecording') : adjusting ? t('settingExposure', { ns: 'cameras' }) : t('startRecording')}
                 tooltipPosition="pos-right"
                 iconClass={isRecording ? 'close-icon' : 'record-icon'}
                 text=""

@@ -177,7 +177,7 @@ test('T-REQ-112: the row texts "Opening…" and "Closing…"', async () => {
     assert.equal(selectionRowKey(at({ selected: false, connectionStatus: 'connected', state: 'ready' }), true, false), null);
     assert.equal(selectionRowKey(at({ state: 'starting' }), false, true), null);
     const { readFileSync } = await import('node:fs');
-    const en = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
+    const en = JSON.parse(readFileSync(new URL('../../locales/en-english.json', import.meta.url), 'utf8'));
     assert.equal(en.cameraOpening, 'Opening…');
     assert.equal(en.cameraClosing, 'Closing…');
 });

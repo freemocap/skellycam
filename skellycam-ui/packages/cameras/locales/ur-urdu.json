@@ -1,0 +1,12 @@
+{
+  "columns": "کالم",
+  "auto": "خودکار",
+  "resumeStreaming": "اسٹریمنگ دوبارہ شروع کریں",
+  "pauseStreaming": "اسٹریمنگ روکیں",
+  "closeAllCameras": "تمام کیمرے بند کریں",
+  "gridColumns": "گرڈ کالم",
+  "closeSettings": "ترتیبات بند کریں",
+  "gridSettings": "گرڈ ترتیبات",
+  "noCamerasDetected": "کوئی کیمرا نہیں ملا",
+  "clickRefreshToScan": "دستیاب کیمروں کو اسکین کرنے کے لیے تازہ کریں پر کلک کریں"
+}

@@ -50,7 +50,7 @@ test('T-REQ-190 settingsLock: the first row that applies gives the text; the Eng
     for (const state of ['ready', 'checking', 'too_slow', undefined]) {
         assert.equal(settingsLock({ id: 'a', state }, false, false, []), null, String(state));
     }
-    const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
+    const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../locales/en-english.json', import.meta.url), 'utf8'));
     assert.equal(en.stopRecordingToChangeSettings, 'Stop the recording to change camera settings');
     assert.equal(en.applyingSettings, 'Applying…');
     assert.equal(en.otherCameraChangeRuns, 'Another camera change runs. Wait for it to end.');
