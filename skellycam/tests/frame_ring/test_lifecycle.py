@@ -55,7 +55,6 @@ async def _wait_ok(fr, reader):
     return reader.read_newest()
 
 
-@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_25_creation_and_names(monkeypatch, caplog, cleanup):
     """T-RING-25, sections 3.3, 7.1 to 7.3, 7.8 and 9 [A32 to A34, A38, A46, A47]: start a
     session with fake cameras. The total and per-ring sizes are logged; the names are in
@@ -99,7 +98,6 @@ async def test_t_ring_25_creation_and_names(monkeypatch, caplog, cleanup):
     assert re.search(_bytes_pattern(per_ring), log), "per-ring size not logged"
 
 
-@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_26_recreation(monkeypatch, cleanup):
     """T-RING-26, sections 7.2, 7.4 and 7.5 [A17, A33, A35]: change the resolution of a fake
     camera. The ring gets a new name; the old ring has `closed = 1`; old readers get `CLOSED`;
@@ -129,7 +127,6 @@ async def test_t_ring_26_recreation(monkeypatch, cleanup):
         new_reader.close()
 
 
-@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_27_normal_cleanup(monkeypatch):
     """T-RING-27, sections 7.4 and 7.6: session start and stop, on each OS. No ring name is
     left."""
