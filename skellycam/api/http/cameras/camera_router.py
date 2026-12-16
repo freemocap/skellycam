@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import logging
 from pathlib import Path
 
@@ -20,6 +21,21 @@ logger = logging.getLogger(__name__)
 camera_router = APIRouter(prefix="/camera", tags=["Cameras"])
 RETRY_AFTER_S = 2.0  # windows-capture.md 7.6 item 14: the one retry of a new camera whose mode read failed
 RESCAN_IN_TAKE = "A recording runs: the rescan waits until it ends"  # 7.6 item 15 (Q1062)
+
+
+def _http_errors(endpoint):
+    """A refusal (8.3) gives its status and its detail; another error gives 500 with its text. On the route, not on
+    the app: FreeMoCap mounts this router on its own app."""
+    @functools.wraps(endpoint)  # FastAPI reads the signature of `endpoint` (inspect.unwrap): the OpenAPI stays
+    async def route(request: Request, **kwargs):
+        try:
+            return await endpoint(request=request, **kwargs)
+        except RequestRefused as e:
+            raise HTTPException(status_code=e.status_code, detail=e.detail)
+        except Exception as e:
+            logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=str(e))
+    return route
 
 
 class NotNowModel(BaseModel):
@@ -125,6 +141,7 @@ class StopRecordingResponse(BaseModel):
 
 
 @camera_router.post("/detect", summary="Detect available camera devices")
+@_http_errors
 async def cameras_detect_endpoint(
         request: Request,
         filter_virtual: bool = True,
@@ -132,39 +149,33 @@ async def cameras_detect_endpoint(
         new_only: bool = False,
         user_act: bool = False,  # 7.6 item 17 [31CX 1]: a click started this Detect; the default holds each held camera
 ) -> DetectedCamerasResponse:
-    try:
-        manager = get_or_create_camera_group_manager(app=request.app)
-        if new_only and manager.recording():
+    manager = get_or_create_camera_group_manager(app=request.app)
+    if new_only and manager.recording():
+        raise RequestRefused(409, RESCAN_IN_TAKE)
+    async with manager.detect_lock:  # 7.6 item 12: one detection at a time
+        if new_only and manager.recording():  # 7.6 item 15: a take started while the request waited
             raise RequestRefused(409, RESCAN_IN_TAKE)
-        async with manager.detect_lock:  # 7.6 item 12: one detection at a time
-            if new_only and manager.recording():  # 7.6 item 15: a take started while the request waited
-                raise RequestRefused(409, RESCAN_IN_TAKE)
-            if new_only and manager.detected_changes == manager.device_changes:  # another client covered this change
-                return DetectedCamerasResponse(cameras=list(manager.detected_cameras.values()))
-            before, manager.detected_changes = manager.detected_changes, manager.device_changes
-            try:
-                # 7.6 items 6, 13, 14, 16, 17: a rescan reads only new cameras that are not held, with one retry; a
-                # Detect of the user holds the hung and the open cameras (Q1165; `detect_cameras` gives its `known`);
-                # another Detect holds each held camera, which keeps its stored modes
-                user = user_act and not new_only
-                held = manager.held_camera_ids()
-                known = manager.detected_cameras if new_only else None if user else {
-                    camera_id: camera for camera_id, camera in manager.detected_cameras.items() if camera_id in held}
-                cameras = await manager.detect_cameras(
-                    detect_available_cameras, known=known, hold_all=not user,
-                    retry_after_s=RETRY_AFTER_S if new_only else None, backend_id=backend_id,
-                    filter_virtual=filter_virtual)
-            except BaseException:
-                manager.detected_changes = before
-                raise
-            # The last detection result, for the whole-request check of the apply request (7.1, U17)
-            manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
-            return DetectedCamerasResponse(cameras=cameras)
-    except RequestRefused as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
-    except Exception as e:
-        logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        if new_only and manager.detected_changes == manager.device_changes:  # another client covered this change
+            return DetectedCamerasResponse(cameras=list(manager.detected_cameras.values()))
+        before, manager.detected_changes = manager.detected_changes, manager.device_changes
+        try:
+            # 7.6 items 6, 13, 14, 16, 17: a rescan reads only new cameras that are not held, with one retry; a
+            # Detect of the user holds the hung and the open cameras (Q1165; `detect_cameras` gives its `known`);
+            # another Detect holds each held camera, which keeps its stored modes
+            user = user_act and not new_only
+            held = manager.held_camera_ids()
+            known = manager.detected_cameras if new_only else None if user else {
+                camera_id: camera for camera_id, camera in manager.detected_cameras.items() if camera_id in held}
+            cameras = await manager.detect_cameras(
+                detect_available_cameras, known=known, hold_all=not user,
+                retry_after_s=RETRY_AFTER_S if new_only else None, backend_id=backend_id,
+                filter_virtual=filter_virtual)
+        except BaseException:
+            manager.detected_changes = before
+            raise
+        # The last detection result, for the whole-request check of the apply request (7.1, U17)
+        manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
+        return DetectedCamerasResponse(cameras=cameras)
 
 
 @camera_router.get("/microphone/detect", summary="Detect available microphone devices")
@@ -178,34 +189,29 @@ def microphone_detect_endpoint(request: Request) -> DetectedMicrophonesResponse:
 
 
 @camera_router.post("/group/apply", summary="Create/update camera group")
+@_http_errors
 async def camera_group_apply_post_endpoint(
         request: Request,
         request_body: CameraGroupCreateRequest = Body(..., examples=[CameraGroupCreateRequest.example()])
 ) -> CreateCameraGroupResponse:
-    try:
-        raw_body = await request.body()
-        logger.info(f"Request to {request.url}: {raw_body.decode('utf-8')}")
+    raw_body = await request.body()
+    logger.info(f"Request to {request.url}: {raw_body.decode('utf-8')}")
 
-        configs = request_body.camera_configs
-        camera_group, failures, warnings = await get_or_create_camera_group_manager(
-            app=request.app).create_or_update_camera_group(camera_configs=configs,
-                                                           retry=request_body.retry_camera_ids,
-                                                           carry=request_body.carry_failures,
-                                                           unchecked=request_body.unchecked,
-                                                           not_now_models=[model.model_dump() for model in
-                                                                           request_body.not_now_models])
+    configs = request_body.camera_configs
+    camera_group, failures, warnings = await get_or_create_camera_group_manager(
+        app=request.app).create_or_update_camera_group(camera_configs=configs,
+                                                       retry=request_body.retry_camera_ids,
+                                                       carry=request_body.carry_failures,
+                                                       unchecked=request_body.unchecked,
+                                                       not_now_models=[model.model_dump() for model in
+                                                                       request_body.not_now_models])
 
-        return CreateCameraGroupResponse(
-            group_id=camera_group.id,
-            camera_configs=camera_group.configs,
-            camera_failures=failures,
-            warnings=warnings,
-        )
-    except RequestRefused as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
-    except Exception as e:
-        logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    return CreateCameraGroupResponse(
+        group_id=camera_group.id,
+        camera_configs=camera_group.configs,
+        camera_failures=failures,
+        warnings=warnings,
+    )
 
 
 class ExposureSearchRequest(BaseModel):
@@ -242,46 +248,33 @@ async def capture_timings_switch(request: Request, request_body: CaptureTimingsS
 
 
 @camera_router.post("/group/all/record/start", summary="Start recording")
+@_http_errors
 async def start_recording(
         request: Request,
         request_body: StartRecordingRequest = Body(..., examples=[StartRecordingRequest()])
 ) -> StartRecordingResponse:
-    try:
-        if request_body.recording_directory.startswith("~"):
-            request_body.recording_directory = str(
-                Path(request_body.recording_directory.replace("~", str(Path.home()), 1))
-            )
+    if request_body.recording_directory.startswith("~"):
+        request_body.recording_directory = str(
+            Path(request_body.recording_directory.replace("~", str(Path.home()), 1))
+        )
 
-        Path(request_body.recording_directory).mkdir(parents=True, exist_ok=True)
-        warnings = await get_or_create_camera_group_manager(app=request.app).start_recording_all_groups(
-            RecordingInfo(**request_body.model_dump()))
+    Path(request_body.recording_directory).mkdir(parents=True, exist_ok=True)
+    warnings = await get_or_create_camera_group_manager(app=request.app).start_recording_all_groups(
+        RecordingInfo(**request_body.model_dump()))
 
-        return StartRecordingResponse(started=True, warnings=warnings)
-    except RequestRefused as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
-    except Exception as e:
-        logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    return StartRecordingResponse(started=True, warnings=warnings)
 
 
 @camera_router.post("/group/all/record/stop", summary="Stop recording")
+@_http_errors
 async def stop_recording(request: Request) -> list[StopRecordingResponse]:
-    try:
-        summaries = await get_or_create_camera_group_manager(app=request.app).stop_recording_all_groups()
-        # Each field comes from the timing sidecars of the take (recorder.md 8.2) [R5].
-        return [StopRecordingResponse(**summary.stop_response) for summary in summaries]
-    except RequestRefused as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
-    except Exception as e:
-        logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    summaries = await get_or_create_camera_group_manager(app=request.app).stop_recording_all_groups()
+    # Each field comes from the timing sidecars of the take (recorder.md 8.2) [R5].
+    return [StopRecordingResponse(**summary.stop_response) for summary in summaries]
 
 
 @camera_router.delete("/group/close/all", summary="Close all camera groups")
+@_http_errors
 async def close_all_camera_groups(request: Request) -> bool:
-    try:
-        await get_or_create_camera_group_manager(app=request.app).close_all_camera_groups()
-        return True
-    except Exception as e:
-        logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    await get_or_create_camera_group_manager(app=request.app).close_all_camera_groups()
+    return True
