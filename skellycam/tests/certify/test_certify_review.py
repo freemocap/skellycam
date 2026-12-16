@@ -16,7 +16,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from skellycam.core.certify import processes
+from skellycam.core.certify import processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, problems
@@ -277,7 +277,8 @@ class JumpingClock:
         return time.monotonic() + self.offset
 
 
-CLOCK_MODULES = (RUN, "skellycam.core.certify.processes")  # the caller modules that read `time`
+CLOCK_MODULES = tuple(f"skellycam.core.certify.{name}" for name in (  # the caller modules that import `time`
+    "run", "processes", "phase_g", "opencv_block", "session_host"))
 
 
 def patch_clock(monkeypatch, clock):
@@ -350,7 +351,8 @@ def test_review_7_a_cancel_keeps_the_checks_that_had_ended():
         def is_set(self):
             return bool(session.acked)  # set right after the caller let `a` start
     stops = run._Stops(Cancel(), None)
-    result = run._drive(session, rows, run._Progress(None, "quick"), stops, time.monotonic() + 60, "over-budget")
+    result = session_host._drive(session, rows, run._Progress(None, "quick"), stops, time.monotonic() + 60,
+                                 "over-budget")
     assert result.stop == "cancelled"
     assert rows["a"] == {"name": "a", "result": "pass", "reason": None}
     assert rows["b"] is None and session.acked == [True, False]  # `b` is refused: it never starts

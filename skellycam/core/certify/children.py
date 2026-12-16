@@ -4,7 +4,7 @@ A console Ctrl-C (or Ctrl-Break) reaches each process of the console. Only the c
 `cancel` of the contract (rule 6). Thus each target ignores `SIGINT` and, on Windows, `SIGBREAK` as its first
 statement (rule 1). This module imports only the standard library at its top, and the arguments of each child are
 plain data and the source factory (rule 7.1): the start window before the first statement stays short. The work
-of each child is in `run.py`, which the target imports after the ignore.
+of each child is in `session_host.py`, `phase_g.py` or `opencv_block.py`, which the target imports after the ignore.
 """
 
 import signal
@@ -17,10 +17,10 @@ def _ignore_ctrl_c() -> None:
 
 
 def _session_child(events, acks, units, work, level, unix, source_factory) -> None:
-    """The session child (2.1): `units` is a tuple of plain dicts (`run.plain_unit`)."""
+    """The session child (2.1): `units` is a tuple of plain dicts (`session_host.plain_unit`)."""
     _ignore_ctrl_c()
-    from skellycam.core.certify import run
-    run.session_in_child(events, acks, units, work, level, unix, source_factory)
+    from skellycam.core.certify import session_host
+    session_host.session_in_child(events, acks, units, work, level, unix, source_factory)
 
 
 def _recheck_child(source_factory, camera_id, index, base, before, sender) -> None:

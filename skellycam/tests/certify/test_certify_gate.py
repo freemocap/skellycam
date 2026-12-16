@@ -14,7 +14,7 @@ from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-from skellycam.core.certify import catalog, check_rows, opencv_block, processes, run
+from skellycam.core.certify import catalog, check_rows, opencv_block, processes, run, session_host
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 — `hung_setup` is a fixture
     Detection, _camera, _config, hung_setup, real_router)
@@ -342,8 +342,8 @@ def held_run(monkeypatch, tmp_path, drive):
     the report, the record and the progress)."""
     devices = [_camera(role, vendor_id=0xFEED, product_id=n + 1) for n, role in enumerate(ROLES)]
     names = dict(zip(ROLES, (label for label, _, _ in identity.camera_units(devices, BACKEND, ()))))
-    monkeypatch.setattr(run, "_ThreadSession", StandInSession)
-    monkeypatch.setattr(run, "_drive", lambda session, rows, *args, **kwargs: drive(rows, names))
+    monkeypatch.setattr(session_host, "_ThreadSession", StandInSession)
+    monkeypatch.setattr(session_host, "_drive", lambda session, rows, *args, **kwargs: drive(rows, names))
     held, messages = set(), []
     checks = tmp_path / "camera_checks.json"
     try:
@@ -358,8 +358,9 @@ def held_run(monkeypatch, tmp_path, drive):
 
 
 def driven(stop, clean, facts=None, pending=()):
-    return run._Driven(current=None, stop=stop, error=None, pending=list(pending), clean=clean,
-                       facts={**dict(touched=[], before={}, release={}, prior={}, unclosed=[]), **(facts or {})})
+    return session_host._Driven(current=None, stop=stop, error=None, pending=list(pending), clean=clean,
+                                facts={**dict(touched=[], before={}, release={}, prior={}, unclosed=[]),
+                                       **(facts or {})})
 
 
 def opens(rows, names, roles, result="pass", reason=None):
@@ -451,7 +452,8 @@ def test_t_cert_368_the_fact_unclosed_reaches_the_caller():
     from skellycam.tests.certify.test_certify_review import FakeSession
 
     session = FakeSession([("fact", ("unclosed", "cam.x.0")), ("end", None)])
-    out = run._drive(session, {}, run._Progress(None, "quick"), run._Stops(None, None), 10 ** 12, "over-budget")
+    out = session_host._drive(session, {}, run._Progress(None, "quick"), run._Stops(None, None), 10 ** 12,
+                              "over-budget")
     assert out.stop is None and out.facts["unclosed"] == ["cam.x.0"]
 
 
@@ -460,7 +462,7 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
     is a crash, so each camera of each selected model is held."""
     from skellycam.tests.certify.test_certify_close import process_runs, run_close
 
-    seen, facts, real = [], [], run._drive
+    seen, facts, real = [], [], session_host._drive
 
     def spy(*args, **kwargs):
         out = real(*args, **kwargs)
@@ -471,7 +473,7 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
         seen.append(first)
         return process_runs(app, group, first)
 
-    monkeypatch.setattr(run, "_drive", spy)
+    monkeypatch.setattr(session_host, "_drive", spy)
     held = set()
     report, (first, second), error = run_close(monkeypatch, tmp_path, caplog, plant, wedged_out=held)
     assert error == "CamerasNotClosed" and facts[0]["unclosed"] == [first]

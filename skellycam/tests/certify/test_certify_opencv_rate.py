@@ -12,7 +12,7 @@ import cv2
 import psutil
 import pytest
 
-from skellycam.core.certify import opencv_block, phase_g
+from skellycam.core.certify import opencv_block, phase_g, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import assert_valid
@@ -652,7 +652,7 @@ def test_t_cert_164_a_camera_wedged_in_the_session_is_not_opened(monkeypatch, tm
         begin(name)
         done(dict(name=name, result="fail", reason="hung", module=units[0].module))
         fact("release", (units[0].label, "camera-wedged"))
-    monkeypatch.setattr(run, "run_session", hung_session)
+    monkeypatch.setattr(session_host, "run_session", hung_session)
     factory = fakes(c922_like(), good())  # the other camera: no 1280x720 mode, so its probe ends at once (`no-mode`)
     devices = devices_of(factory, (0xFEED, 1, "Cam"), (0xFEED, 2, "Other cam"))
     created = []
@@ -995,7 +995,7 @@ def test_t_cert_172_a_camera_that_stalled_in_the_session_is_not_opened(monkeypat
         name = f"{units[0].label}:opens"
         begin(name)
         done(dict(name=name, result="fail", reason="stalled", module=units[0].module))
-    monkeypatch.setattr(run, "run_session", stalled_session)
+    monkeypatch.setattr(session_host, "run_session", stalled_session)
     factory = fakes(c922_like(LINUX_UNITS))
     devices = devices_of(factory, (0xFEED, 1, "Cam"))
     created = []

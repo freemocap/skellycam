@@ -11,7 +11,7 @@ import time
 import psutil
 import pytest
 
-from skellycam.core.certify import processes
+from skellycam.core.certify import processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid
@@ -144,7 +144,7 @@ def test_review2_n4_a_crash_of_the_session_child_during_the_open(monkeypatch, tm
     """8.3: the session child dies while the camera opens: no check blames the camera, the camera is not opened
     again, it gets `camera-not-restored`, and no record row is written. `GRACE_S` 0.5: the stop kills the camera
     process, which no assert needs to end by itself (test_review_9 keeps the real grace)."""
-    monkeypatch.setattr(product(RUN), "GRACE_S", 0.5)
+    monkeypatch.setattr(session_host, "GRACE_S", 0.5)
     factory = FakeSourceFactory([good(open_delay_s=4.0)])
     (label,) = labels(factory.device_infos())
     known = {child.pid for child in psutil.Process().children()}  # e.g. the resource tracker of an earlier test
@@ -247,8 +247,8 @@ def test_t_cert_218_a_crash_ends_the_camera_processes_that_the_caller_did_not_se
     of the lookup, the parent pid, protects it, not rule 2) is not touched. `GRACE_S` 0.5: on Windows only the
     lookup ends the camera process before the return; it cannot end by itself at its heartbeat limit of 10 s."""
     run = product(RUN)
-    monkeypatch.setattr(run._ChildSession, "remember", lambda self: None)  # the caller sees no camera process
-    monkeypatch.setattr(run, "GRACE_S", 0.5)
+    monkeypatch.setattr(session_host._ChildSession, "remember", lambda self: None)  # the caller sees no camera process
+    monkeypatch.setattr(session_host, "GRACE_S", 0.5)
     factory = FakeSourceFactory([good(open_delay_s=4.0)])
     (label,) = labels(factory.device_infos())
     known = {child.pid for child in psutil.Process().children()}
@@ -340,7 +340,6 @@ LOOKUP_AFTER_THE_END = sys.platform == "win32"
 def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited=True, alive=False):
     """A `_ChildSession` of a session child D (pid 1000, created at T = 500.0) with no spawn, over a fake table.
     `alive`: D still lives after its kill."""
-    run = product(RUN)
     table = {1000: (1, 500.0, []),
              1001: (1000, 499.0, []),  # an old orphan of a reused pid D
              1004: (1000, None, []),  # ends before the lookup reads its create time; before 1002, so an error of it
@@ -355,7 +354,7 @@ def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited
     monkeypatch.setattr(psutil, "_ppid_map", snapshot)
     monkeypatch.setattr(psutil, "Process", lambda pid: _FakeProcess(table, killed, pid))
     monkeypatch.setattr(psutil, "wait_procs", lambda processes, timeout=None: ([], list(processes)))
-    session = object.__new__(run._ChildSession)
+    session = object.__new__(session_host._ChildSession)
     session.process = process or _D()
     session.tree, session.born, session.waited, session.closed = {}, born, waited, False
     monkeypatch.setattr(session, "alive", lambda: alive)

@@ -12,6 +12,7 @@ import time
 
 import pytest
 
+from skellycam.core.certify import session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid
@@ -247,8 +248,8 @@ def test_t_cert_103_the_plan_total_counts_no_session_exit(monkeypatch, tmp_path,
     must end by itself within `EXIT_LIMIT_S` after its result, so it gets no `session:exit` row."""
     run = product(RUN)
     if hang:
-        finish = run._ThreadSession.finish
-        monkeypatch.setattr(run._ThreadSession, "finish", lambda self: finish(self) or True)
+        finish = session_host._ThreadSession.finish
+        monkeypatch.setattr(session_host._ThreadSession, "finish", lambda self: finish(self) or True)
     messages = []
     if session == "child":
         factory = FakeSourceFactory([good()], warm_up_frames=20)

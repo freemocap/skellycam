@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from skellycam.core.certify import phase_g
+from skellycam.core.certify import phase_g, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
@@ -28,7 +28,7 @@ from skellycam.tests.certify.test_certify import (
     CATALOG, IDENTITY, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
 from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, patch_clock, record
 
-SESSION_CHILD = "skellycam certify session"  # the process name of run._ChildSession
+SESSION_CHILD = "skellycam certify session"  # the process name of session_host._ChildSession
 
 
 # ---------------------------------------------------------------------------
@@ -489,8 +489,8 @@ class ChildFault(FakeSourceFactory):
         if self.fault == "no-exit":
             threading.Thread(target=time.sleep, args=(60,), name="certify test: no exit").start()  # not a daemon
             return
-        from skellycam.core.certify import run as child_run
-        real, fault = child_run.run_session, self.fault
+        from skellycam.core.certify import session_host as child_host
+        real, fault = child_host.run_session, self.fault
 
         async def faulty(manager, units, work, level, unix, begin, done, fact, sleep=time.sleep):
             def begin_then(name):
@@ -500,7 +500,7 @@ class ChildFault(FakeSourceFactory):
                         os._exit(5)
                     done(b"\x00\xff not a result")
             await real(manager, units, work, level, unix, begin_then, done, fact, sleep)
-        child_run.run_session = faulty
+        child_host.run_session = faulty
 
 
 @pytest.mark.certify_slow
@@ -546,8 +546,8 @@ def test_t_cert_15_drive_refuses_a_value_that_is_not_a_result():
         else:
             session.events.put(bad)
         session.events.put(("begin", "b"))
-        out = run._drive(session, rows, run._Progress(None, "quick"), run._Stops(None, None), time.monotonic() + 60,
-                         "over-budget")
+        out = session_host._drive(session, rows, run._Progress(None, "quick"), run._Stops(None, None),
+                                  time.monotonic() + 60, "over-budget")
         assert out.stop == "bad-output" and session.stopped is not None, bad
         assert rows == {"a": {"name": "a", "result": "pass", "reason": None}, "b": None}, bad
 
@@ -572,7 +572,6 @@ def test_the_session_child_sets_the_native_source(monkeypatch, tmp_path):
     """2.1, T-CERT-32: the session child calls `_native_capture` with its source factory before it builds anything;
     `_native_capture` sets the native source with no factory, leaves the setting with a factory, and its callable
     puts the old value back."""
-    run = product(RUN)
 
     class Called(Exception):
         pass
@@ -580,19 +579,19 @@ def test_the_session_child_sets_the_native_source(monkeypatch, tmp_path):
     def stop_here(source_factory):
         raise Called(source_factory)
     with monkeypatch.context() as patch:
-        patch.setattr(run, "_native_capture", stop_here)
+        patch.setattr(session_host, "_native_capture", stop_here)
         with pytest.raises(Called) as called:
-            run.session_in_child(queue.Queue(), queue.Queue(), [], str(tmp_path), "quick", False, None)
+            session_host.session_in_child(queue.Queue(), queue.Queue(), [], str(tmp_path), "quick", False, None)
     assert called.value.args == (None,)
     monkeypatch.setenv("SKELLYCAM_WINDOWS_CAPTURE", "opencv")
-    run._native_capture(FakeSourceFactory([good()]))()
+    session_host._native_capture(FakeSourceFactory([good()]))()
     assert os.environ["SKELLYCAM_WINDOWS_CAPTURE"] == "opencv"
-    restore = run._native_capture(None)
+    restore = session_host._native_capture(None)
     assert os.environ["SKELLYCAM_WINDOWS_CAPTURE"] == "media_foundation"
     restore()
     assert os.environ["SKELLYCAM_WINDOWS_CAPTURE"] == "opencv"
     monkeypatch.delenv("SKELLYCAM_WINDOWS_CAPTURE")
-    run._native_capture(None)()
+    session_host._native_capture(None)()
     assert "SKELLYCAM_WINDOWS_CAPTURE" not in os.environ
 
 

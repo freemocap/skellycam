@@ -2,7 +2,7 @@
 through the product `OpenCVSource`, at its own auto exposure and at each search value; or, for an iPhone or an iPad
 used as a camera, its auto rate and the controls that its OpenCV capture accepts.
 
-`measure` runs in a spawn probe child (`run._opencv_child`), or in a test in a thread. It gives each event with
+`measure` runs in a spawn probe child (`children._opencv_child`), or in a test in a thread. It gives each event with
 `send`: ("stage", name) before each step, ("row", suffix, result, reason, numbers), ("cleanup", code) and
 ("end", None). It keeps no frame: it reads only the brightness.
 """

@@ -29,7 +29,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from skellycam.core.certify import opencv_block, phase_g, processes
+from skellycam.core.certify import opencv_block, phase_g, processes, session_host
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, by_name, good, paths, product, run_with
 
@@ -117,7 +117,7 @@ def test_t_cert_248_each_child_ignores_ctrl_c(tmp_path):
     `SIG_IGN` for `SIGINT` and, on Windows, `SIGBREAK`. The target of `in_child` with `ignore_ctrl_c=True` still gets
     its arguments and its `sender`, and its answer comes back. With no flag (the server, Q1372) the child of `in_child`
     keeps the default handlers: `default_int_handler` for `SIGINT` and `SIG_DFL` for `SIGBREAK`."""
-    children, run = product(CHILDREN), product(RUN)
+    children = product(CHILDREN)
     factory = FakeSourceFactory([good()])
     unit = a_unit(factory.device_infos()[0])
     context = multiprocessing.get_context("spawn")
@@ -125,7 +125,7 @@ def test_t_cert_248_each_child_ignores_ctrl_c(tmp_path):
 
     receiver, sender = context.Pipe(duplex=False)
     seen["_session_child"], _ = _first_message(
-        children._session_child, (SignalReport(sender), None, (run.plain_unit(unit),), str(tmp_path / "work"),
+        children._session_child, (SignalReport(sender), None, (session_host.plain_unit(unit),), str(tmp_path / "work"),
                                   "quick", False, factory), receiver)
     receiver, sender = context.Pipe(duplex=False)
     seen["_opencv_child"], _ = _first_message(
@@ -238,8 +238,8 @@ class SilentSession:
 def _drive(session, cancel):
     run = product(RUN)
     rows = {"cam.x.0:opens": None}
-    return run._drive(session, rows, run._Progress(None, "quick"), run._Stops(cancel, None), time.monotonic() + 60,
-                      "over-budget")
+    return session_host._drive(session, rows, run._Progress(None, "quick"), run._Stops(cancel, None),
+                               time.monotonic() + 60, "over-budget")
 
 
 def _probe_case(monkeypatch, cancel, first):
@@ -320,7 +320,7 @@ def test_t_cert_249_a_child_with_no_message_at_a_cancel_is_cancelled(monkeypatch
     # the session child in a run: the rows of the report
     cancel = threading.Event()
     factory = FakeSourceFactory([good()])
-    monkeypatch.setattr(run, "_ChildSession", lambda *args: SilentSession(cancel))
+    monkeypatch.setattr(session_host, "_ChildSession", lambda *args: SilentSession(cancel))
     report = run.run("quick", None, cancel, devices=factory.device_infos(), source_factory=factory, **paths(tmp_path))
     assert "cancelled" in report["evidence"]["reasons"], report["evidence"]
     reasons = {check["reason"] for check in report["checks"] if check["result"] == "not-run"}
@@ -866,7 +866,6 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
     `import skellycam`, unpickles them (with each object of `multiprocessing` left out: it pickles only while a child
     starts) and imports `children`: each new module is of the standard library, or the package
     `skellycam.core.certify` (a docstring only) and `children`."""
-    run = product(RUN)
     context = multiprocessing.get_context("spawn")
     captured = {}
 
@@ -882,7 +881,7 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
     device = FakeSourceFactory([good()]).device_infos()[0]
     unit = a_unit(device)
     with pytest.raises(Captured):
-        run._ChildSession([unit], tmp_path, "quick", False, None)
+        session_host._ChildSession([unit], tmp_path, "quick", False, None)
     with pytest.raises(Captured):
         phase_g._recheck(unit, {"exposure": {"auto": False, "value": -6}}, None, None, phase_g.RECHECK_LIMIT_S)
     config, request = phase_g._config_and_request(device.camera_id, device.index, opencv_block.OPENCV_BASE,

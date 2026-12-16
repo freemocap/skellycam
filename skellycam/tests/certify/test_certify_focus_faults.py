@@ -5,7 +5,7 @@ Each test uses fake sources (`skellycam/tests/capture/fake_source.py`) and the c
 a camera. The session runs in a thread of the test process with the `CameraGroupManager` of `capture_app`: THREAD
 workers on the virtual clock for a set fault or a delay, PROCESS workers on the real clock for a hang, an exit, a
 removal, a stall or a give-up of the product. A test reads the sets of a fake from its `set_log` file (also across
-processes), and the events of the session from a wrapper on `run._well_formed`.
+processes), and the events of the session from a wrapper on `session_host._well_formed`.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import IDENTITY, by_name, good, labels, run_with
 
 RUN = importlib.import_module("skellycam.core.certify.run")
+SESSION_HOST = importlib.import_module("skellycam.core.certify.session_host")
 SESSION = importlib.import_module("skellycam.core.certify.session")
 FOCUS_ON = (("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, True, 30))
 AF, AUTOFOCUS = "auto-off:af", "control:autofocus"
@@ -65,7 +66,7 @@ class Spy:
 
     def __init__(self, monkeypatch, app, set_log):
         self.events, self.requests, self.scans, self.marks, self.triggers = [], [], [], {}, []
-        well_formed = RUN._well_formed
+        well_formed = SESSION_HOST._well_formed
 
         def spy(event, rows):
             if isinstance(event, tuple) and len(event) == 2:
@@ -75,7 +76,7 @@ class Spy:
                     trigger[1]()
                     self.marks["armed"] = len(logged(set_log))
             return well_formed(event, rows)
-        monkeypatch.setattr(RUN, "_well_formed", spy)
+        monkeypatch.setattr(SESSION_HOST, "_well_formed", spy)
         close_step, step_scan, focus_close = (SESSION.Session.close_step, SESSION.Session.step_scan,
                                               SESSION.Session.focus_close)
 

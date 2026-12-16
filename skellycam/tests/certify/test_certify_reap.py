@@ -20,9 +20,9 @@ import threading
 import psutil
 import pytest
 
-from skellycam.core.certify import phase_g, processes
+from skellycam.core.certify import phase_g, processes, session_host
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.test_certify import RUN, good, product
+from skellycam.tests.certify.test_certify import good
 from skellycam.tests.certify.test_certify_ctrl_c import BlockingFactory, a_unit, time_limit  # noqa: F401
 from skellycam.tests.certify.test_certify_review2 import _lookup_session
 
@@ -98,10 +98,9 @@ def test_t_cert_306_a_stopped_session_child_is_collected(monkeypatch, tmp_path, 
     """T-CERT-306: `stop()` alone collects the session child: 9.3.1 rule 9.1 calls no `finish()`. A second
     `KeyboardInterrupt`, in the wait of `GRACE_S`, comes after the collect. Windows: the lookup of 9.3 runs, before
     the collect. POSIX: the child ended, so there is no lookup."""
-    run = product(RUN)
     factory = FakeSourceFactory([good()])
     at_lookup = []
-    real_lookup = run._ChildSession._find_unseen
+    real_lookup = session_host._ChildSession._find_unseen
 
     def lookup(session):
         at_lookup.append(session.process._popen.returncode)
@@ -109,10 +108,10 @@ def test_t_cert_306_a_stopped_session_child_is_collected(monkeypatch, tmp_path, 
 
     def interrupted(processes, timeout=None):
         raise KeyboardInterrupt
-    session = run._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
+    session = session_host._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
     try:
         with monkeypatch.context() as patch:
-            patch.setattr(run._ChildSession, "_find_unseen", lookup)
+            patch.setattr(session_host._ChildSession, "_find_unseen", lookup)
             if case == "second-interrupt":
                 patch.setattr(psutil, "wait_procs", interrupted)
             with pytest.raises(KeyboardInterrupt) if case == "second-interrupt" else contextlib.nullcontext():
@@ -227,10 +226,9 @@ def test_t_cert_309_a_stop_after_a_failed_snapshot(monkeypatch):
 def test_t_cert_310_the_next_stop_collects_after_an_interrupt(monkeypatch, tmp_path, where):
     """T-CERT-310: a `KeyboardInterrupt` in the first wait of a stop for the end of the session child, or while that
     stop asks for the exit code. The next stop (the `finally` of `_run`) collects the child."""
-    run = product(RUN)
     factory = FakeSourceFactory([good()])
     real_wait = processes._sentinels
-    session = run._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
+    session = session_host._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
 
     def interrupted_wait(objects, timeout):
         got = real_wait(objects, timeout)

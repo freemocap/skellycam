@@ -6,8 +6,8 @@ the step.
 
 Each test uses fake sources only (`skellycam/tests/capture/fake_source.py`); no test opens a camera. Most tests use
 the child seam: a spawn session child with real camera processes and a picklable fake factory. The caller sees the
-session only through its events, so the tests watch `run._well_formed` (the caller calls it for each event, before
-`handle`) and set each cause at an event, plus a delay where a step has no event. The fake logs its sets in its
+session only through its events, so the tests watch `session_host._well_formed` (the caller calls it for each event,
+before `handle`) and set each cause at an event, plus a delay where a step has no event. The fake logs its sets in its
 `set_log` file, also from a camera process. The backend is patched to `media-foundation`, so the step is planned on
 each system.
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from skellycam.core.certify import phase_g, processes
+from skellycam.core.certify import phase_g, processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
@@ -136,16 +136,14 @@ def no_over_budget(report):
 def cancel_bound(cameras):
     """9.3: a cancel returns in about 1 s plus 6.5 s (phase G) for each touched camera; a cause in a window adds at most
     `FOCUS_RESTORE_LIMIT_S` and the close limit; then the exit wait. 5 s of margin for a loaded machine."""
-    run = product(RUN)
-    return (1.0 + 6.5 * cameras + run.FOCUS_RESTORE_LIMIT_S + run.CLOSE_BASE_S + run.CLOSE_PER_CAMERA_S * cameras
-            + processes.EXIT_LIMIT_S + 5.0)
+    return (1.0 + 6.5 * cameras + session_host.FOCUS_RESTORE_LIMIT_S + session_host.CLOSE_BASE_S
+            + session_host.CLOSE_PER_CAMERA_S * cameras + processes.EXIT_LIMIT_S + 5.0)
 
 
 def crash_bound(cameras):
     """9.3: after a crash or a time-out, the wait of the camera processes, 20 s for each camera in phase G, and two exit
     waits; 5 s of margin."""
-    run = product(RUN)
-    return run.GRACE_S + phase_g.RECHECK_CRASH_LIMIT_S * cameras + 2 * processes.EXIT_LIMIT_S + 5.0
+    return session_host.GRACE_S + phase_g.RECHECK_CRASH_LIMIT_S * cameras + 2 * processes.EXIT_LIMIT_S + 5.0
 
 
 def _drive_out():
@@ -175,13 +173,13 @@ class Seen:
     callables `(name, ok, session)` around each answer of a child session."""
 
     def __init__(self, monkeypatch):
-        run = product(RUN)
         self.events, self.acks, self.stops, self.rechecks, self.hooks = [], [], [], [], []
         self.before_ack, self.after_ack = [], []
         self.session = self.driven = None
         self.cause_at = self.cause_wall = None
-        well_formed, ack, stop, recheck, drive = (run._well_formed, run._ChildSession.ack, run._ChildSession.stop,
-                                                  phase_g._recheck, run._drive)
+        well_formed, ack, stop, recheck, drive = (session_host._well_formed, session_host._ChildSession.ack,
+                                                  session_host._ChildSession.stop, phase_g._recheck,
+                                                  session_host._drive)
 
         def spy_well_formed(event, rows):
             out = _drive_out()
@@ -220,11 +218,11 @@ class Seen:
             self.session = session
             self.driven = drive(session, *args, **kwargs)
             return self.driven
-        monkeypatch.setattr(run, "_well_formed", spy_well_formed)
-        monkeypatch.setattr(run._ChildSession, "ack", spy_ack)
-        monkeypatch.setattr(run._ChildSession, "stop", spy_stop)
+        monkeypatch.setattr(session_host, "_well_formed", spy_well_formed)
+        monkeypatch.setattr(session_host._ChildSession, "ack", spy_ack)
+        monkeypatch.setattr(session_host._ChildSession, "stop", spy_stop)
         monkeypatch.setattr(phase_g, "_recheck", spy_recheck)
-        monkeypatch.setattr(run, "_drive", spy_drive)
+        monkeypatch.setattr(session_host, "_drive", spy_drive)
 
     def on(self, condition, action, delay_s=0.0):
         self.hooks.append((condition, action, delay_s))
@@ -421,9 +419,8 @@ def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, 
     counts as running and phase G makes no `_recheck` call; `camera-not-restored` and its notice for each touched
     camera (the close facts cover none); no `camera-focus-off` (step 5 sent `"on"`). Step 6 (no refused `begin`):
     the rule of today: phase G re-checks the touched camera with no step running."""
-    run = product(RUN)
-    monkeypatch.setattr(run, "CLOSE_BASE_S", 0.5)
-    monkeypatch.setattr(run, "CLOSE_PER_CAMERA_S", 0.0)
+    monkeypatch.setattr(session_host, "CLOSE_BASE_S", 0.5)
+    monkeypatch.setattr(session_host, "CLOSE_PER_CAMERA_S", 0.0)
     seen = Seen(monkeypatch)
     held = dict(live_set_delays=HELD) if where == "held-write" else {}
     factory, logs = fakes(tmp_path, 2, **held, close_delay_s=2.0)
@@ -480,7 +477,7 @@ def _caller_that_dies_in_the_step(factory, folder, info_path, trigger, delay_s):
     import os
     _as_the_test_fixtures()
     run = product(RUN)
-    well_formed = run._well_formed
+    well_formed = session_host._well_formed
 
     def die():
         time.sleep(delay_s)
@@ -498,7 +495,7 @@ def _caller_that_dies_in_the_step(factory, folder, info_path, trigger, delay_s):
         if event == tuple(trigger):
             threading.Thread(target=die, daemon=True).start()
         return well_formed(event, rows)
-    run._well_formed = spy
+    session_host._well_formed = spy
     run.run("full", devices=factory.device_infos(), source_factory=factory, **paths(Path(folder)))
 
 
@@ -555,7 +552,7 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
         while _same(session) and time.time() < info["died"] + 30:
             time.sleep(0.1)
         ended = time.time() - info["died"]
-        assert ended < product(RUN).CALLER_GONE_CLOSE_S + 2.0, f"the session child ended {ended:.1f} s after the death"
+        assert ended < session_host.CALLER_GONE_CLOSE_S + 2.0, f"the session child ended {ended:.1f} s after the death"
         code = exit_code.get(5.0)
         deadline = time.monotonic() + 30
         while (left := [k for k in info["kids"] if _same(k)]) and time.monotonic() < deadline:
@@ -722,7 +719,8 @@ def test_t_cert_286_a_keyboard_interrupt_in_step_4(monkeypatch, tmp_path):
     assert seen.ack_for(autofocus)[1] and seen.first(on(label)) is None, "the interrupt did not come in step 4"
     stopped_at, mode, _ = seen.stops[0]
     assert mode == "grace" and stopped_at - raised_at < 1.0
-    assert returned - raised_at < run.GRACE_S + processes.EXIT_LIMIT_S, "the camera process did not end by itself"
+    assert returned - raised_at < session_host.GRACE_S + processes.EXIT_LIMIT_S, (
+        "the camera process did not end by itself")
     sets = focus_sets(logs[0])
     assert [values for t, values in sets if t < raised_wall] == [WRITE], sets
     assert [values for t, values in sets if t >= raised_wall] == [AUTO], "no restore set after the interrupt"
@@ -764,7 +762,6 @@ def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_pat
     `((2, 2), (3, 60))`). The stop applies at 23 s plus 1 s after the cause (a kill), with the real
     `FOCUS_RESTORE_LIMIT_S`; the label is still in `windows`, so it is in `running`, and phase G makes no `_recheck`
     call; `release:<label>` `camera-not-restored` with its notice, and `camera-focus-off`."""
-    run = product(RUN)
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 1, live_set_delays=((2, 2), (3, 60)))
     (label,) = labels(factory.device_infos())
@@ -778,7 +775,8 @@ def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_pat
     assert seen.ack_for(autofocus)[1] is False and seen.first(on(label)) is None
     killed_at, mode, _ = seen.stops[0]
     waited = killed_at - seen.cause_at
-    assert mode == "kill" and run.FOCUS_RESTORE_LIMIT_S <= waited < run.FOCUS_RESTORE_LIMIT_S + 1.0, waited
+    limit_s = session_host.FOCUS_RESTORE_LIMIT_S
+    assert mode == "kill" and limit_s <= waited < limit_s + 1.0, waited
     assert label in seen.driven.windows and seen.rechecks == []
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
     assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]
