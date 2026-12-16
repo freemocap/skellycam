@@ -838,9 +838,11 @@ def test_t_cert_406_a_stop_outside_a_window_waits_for_the_next_begin(cause):
     """(a) The cause comes between two checks: no stop of the session, the next `begin` gets `False` and is not in
     `pending`, `refused` stays false (5.4.1 item 5: only a refusal in a window counts), and the run stop is the cause
     at the clean end."""
-    flag = Flag()
-    session, out = _outside(cause, flag, delay=0.2)
+    flag, steps = Flag(), []
+    session, out = _outside(cause, flag, delay=0.2,
+                            progress=lambda message: steps.append((message.get("step") or {}).get("name")))
     assert session.acked == [True, False] and session.stops == []
+    assert "c:rate" not in steps  # a held stop: the refused check is not named (no progress message)
     assert out.refused is False and out.pending == [] and out.current == "c:opens"
     assert out.stop == ("cancelled" if cause == "cancel" else "abandoned") and out.clean
 
