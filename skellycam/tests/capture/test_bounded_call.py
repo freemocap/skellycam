@@ -97,11 +97,12 @@ def test_a_bounded_call_gives_the_value_or_the_error_of_the_function():
     assert late.wait(2.0)
 
 
-def test_t_cap_343_a_quick_control_call_writes_no_log_line(caplog):
-    """T-CAP-343 (6.6 [U Q1707]): a control call of stage `set controls` that returns in less than 100 ms writes no
-    line; one of 100 ms or more writes its time; a one-off step (an open, a control call of the close) and a failed
-    control call keep their lines."""
+def test_t_cap_343_a_quick_control_read_of_each_second_writes_no_log_line(caplog, monkeypatch):
+    """T-CAP-343 (6.6 [U Q1707]): the control read of each second (`_ControlThread`) that returns in less than 100 ms
+    writes no line; a read of 100 ms or more writes its time; a control call of the start-up or of a live change, and
+    each other step, keep their lines however quick; a failed read keeps its WARNING line."""
     bounded, source = product(BOUNDED_MODULE), product("skellycam.core.camera.capture.source")
+    loop_module = product("skellycam.core.camera.capture.camera_loop")
     caplog.set_level("DEBUG", logger=BOUNDED_MODULE)
 
     def lines():
@@ -109,17 +110,36 @@ def test_t_cap_343_a_quick_control_call_writes_no_log_line(caplog):
         caplog.clear()
         return found
 
-    bounded.call("set controls", "a control call", lambda: 1)
-    assert lines() == []
-    bounded.call("set controls", "a control call", lambda: time.sleep(0.12))
+    def control_call(seconds=0.0):
+        return bounded.call("set controls", "a control call", lambda: time.sleep(seconds) or {})
+
+    # the wiring: the control thread reads after its timeout, inside the quiet block
+    reads = []
+    loop = loop_module.CameraLoop.__new__(loop_module.CameraLoop)  # the type hint of `_ControlThread`; no camera
+    loop.camera_id, loop.search, loop._publish_controls = "cam", None, lambda readback: reads.append(1)
+    loop.source = type("Source", (), dict(set_controls=lambda self, changes: control_call()))()
+    monkeypatch.setattr(loop_module, "CONTROL_READ_INTERVAL_S", 0.02)
+    thread = loop_module._ControlThread(loop)
+    deadline = time.monotonic() + 5.0
+    while len(reads) < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    thread.stop.set()
+    thread.requests.put(None)
+    thread.thread.join(5.0)
+    assert len(reads) >= 3 and lines() == []
+
+    with bounded.quiet_below(loop_module.QUIET_READ_MS):
+        control_call(0.12)
     assert [line.split(" ok in ")[0] for line in lines()] == ["set controls: a control call:"]
+    control_call()  # a set of the start-up or a live change: no quiet block
     bounded.call("open", "ActivateObject", lambda: 1)
-    bounded.call("close", "a control call", lambda: 1)
-    assert [line.split(" ok in ")[0] for line in lines()] == ["open: ActivateObject:", "close: a control call:"]
-    with pytest.raises(source.CaptureFailure):
+    assert [line.split(" ok in ")[0] for line in lines()] == ["set controls: a control call:", "open: ActivateObject:"]
+    with pytest.raises(source.CaptureFailure), bounded.quiet_below(loop_module.QUIET_READ_MS):
         bounded.call("set controls", "a control call", lambda: (_ for _ in ()).throw(
             source.CaptureFailure("set controls", "no gain control", code="control-failed")))
     assert [line.split(" after ")[0] for line in lines()] == ["set controls: a control call: no gain control"]
+    control_call()
+    assert len(lines()) == 1, "the block ends with its call, also after a failure"
 
 
 MTA_CHILD = """

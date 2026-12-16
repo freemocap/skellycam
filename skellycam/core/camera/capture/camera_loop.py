@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 
 from skellycam.core import capture_timings
+from skellycam.core.camera.capture import bounded
 from skellycam.core.camera.capture import encoder as capture_encoder
 from skellycam.core.camera.capture import rate_check
 from skellycam.core.camera.capture.controls import (  # `grid_value`: certify/session.py imports it from here
@@ -87,6 +88,7 @@ perf_counter_ns = time.perf_counter_ns
 STALL_NS = 2_000_000_000  # 9.5, D38
 READY_LIMIT_NS = 15_000_000_000  # 9.3, D21
 CONTROL_READ_INTERVAL_S = 1.0  # 11.4, U16
+QUIET_READ_MS = 100.0  # 6.6 [U Q1707]: a quicker read of each second writes no log line
 RECENT_FRAMES = 1024  # 10.2 [ADR-0R76]: the taken frames that a check gets: a set of 5 s (the bounded call) at 200 fps
 JPEG_Q90 = [int(cv2.IMWRITE_JPEG_QUALITY), 90]  # ring 2.3, 8.8
 DIAGNOSTICS_INTERVAL_NS = 1_000_000_000  # unix-capture.md 4.2 item 2: one dict each second
@@ -1405,7 +1407,9 @@ class _ControlThread:
                 elif request:
                     self._live_change(*request)
                 elif loop.search is None:  # camera-requests.md 1.3 [A4]: no read while the search runs
-                    loop._publish_controls(loop.source.set_controls({}))
+                    with bounded.quiet_below(QUIET_READ_MS):
+                        readback = loop.source.set_controls({})
+                    loop._publish_controls(readback)
             except CaptureFailure as failure:
                 if failure.hung:
                     loop._fail(failure)

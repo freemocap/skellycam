@@ -44,9 +44,12 @@ The choices of the lane, which the user did not decide:
    It gives way to the whole name: when both do not fit, the chip goes to the hidden second line. Thus the name keeps
    the rules of T-REQ-129 (not cut at the default sidebar at 1280 px), and "Cam <n>" and the settings button keep their
    room. The cost: on a narrow row, or with a long name, the chip does not show.
-8. The quiet rule is on the pair stage `set controls` and call "a control call" in `capture/bounded.py`. Thus the
-   control calls of the start-up and of a live change are quiet too under 100 ms. The restore of the close (stage
-   `close`) keeps its line.
+8. Only the control read of each second is quiet: `_ControlThread._run` (`camera_loop.py`) makes that
+   `set_controls({})` inside `bounded.quiet_below(100)`, a flag of the caller thread, which logs the call. The control
+   sets of the start-up, the live changes of the user and the restore of the close are one-off steps and keep their
+   lines (correction of the coordinator, 2026-12-16). The flag needs no change of the sources: Media Foundation makes
+   its control calls through `bounded.call` on the caller thread, and the OpenCV source writes no line for a control
+   call.
 
 ## Reason
 
