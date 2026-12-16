@@ -5,6 +5,8 @@ on:
     branches: [dom/native-jpeg]
     paths:
       - "skellycam/core/ipc/frame_ring/**"
+      - "skellycam/core/camera/capture/decode.py"
+      - "skellycam/core/camera/capture/warning_pipe.py"
       - "skellycam/tests/frame_ring/**"
       - "specs/frame-ring.md"
       - "pyproject.toml"
