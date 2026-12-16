@@ -21,11 +21,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
   skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
   (Q1511). This item is open until the change lands.
-- **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md), `specs/frame-ring.md`).
-  - The BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on 2026-11-19
-    that the reader does not change in phase 2. A read into a reader buffer waits for the first BGR consumer.
-  - Fact, 2026-11-18: the four-camera timing of step 2a ([evidence](evidence/four-camera-timing-of-step-2a-20261118.md)).
-  - M4 and M8 of 11.3 come before a performance number is fixed. Open questions: section 13.
+- **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md)): `specs/frame-ring.md` 13
+  states the open work.
 - **Phase 3 (Windows native capture)** ([ADR-2GS1](entries/2GS1-step-3a-choices-of-the-capture-code-and-its-fixes.md),
   `specs/windows-capture.md`).
   - Section 15 must name the macOS timing step (BM73 7); item 90 of section 18 is stale.
@@ -83,23 +80,18 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - The skellycertify contract must learn `opencv_checks`. Its owner has the request, and the request is open (Q1511).
     FreeMoCap gives the argument now (freemocap ADR-Z7EQ)
     ([ADR-V87Y](entries/V87Y-decisions-of-the-user-the-opencv-block-of-certify-runs-only-on-request-q1221-to-q1224.md)).
-- **Linux CI** ([ADR-X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). Not verified until a CI run [NV]: the
-  collect of `specs/certify.md` 2.1.1 (22.2 there), one browser worker, the test fixes of 58a1ecea7.
+- **Linux CI** ([ADR-X9DC](entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)): `specs/certify.md`
+  23.2 states the open work.
 - **Camera names of 9.4** ([ADR-4P4M](entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
-  [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)). Open: the record-only check
-  `<label>:firmware-text` (the [NV] firmware read on each system); `name_usb` and `details.cameras` (T-CERT-95);
-  T-CERT-146 needs the contract file in the tests.
+  [ADR-51AH](entries/51AH-choices-of-the-camera-name-filter-lane.md)): `specs/certify.md` 23.1 states the open work.
 - **Git in a source checkout and the tree rule** (spec 3.5.16; [ADR-Y80S](entries/Y80S-decisions-of-the-user-on-the-tree-rule.md),
   [ADR-QW2Z](entries/QW2Z-choices-of-the-certify-git-identity-and-tree-rule-spec.md) and
   [ADR-F1AB](entries/F1AB-choices-of-the-untracked-gitignore-lane.md)).
   Owed outside: `freemocap/skellycam` (Q1196), `package.tree_rule` (Q1193); freemocap takes the kit units;
   freemocap, skellyforge, skellysync, skellylogs take the line-ends block (Q1188); the other sibling repos wait
   (Q1190). Here: tester steps in the docs (Q1185). [NV]: 3.5.16.
-- **Certify test lane** ([ADR-ZRA6](entries/ZRA6-choices-of-the-certify-test-lane.md)). Q821, for the self-check
-  lane (Q48), test first: the product key `rate_luma_mean` (3.5.15 P5), and why certify gets no diagnostics dict of
-  a camera that fails its start-up rate check; then T-CERT-09 (a strict `xfail`) passes. The run parts of T-CERT-23
-  (Auto checks of `full`) and T-CERT-121 (`details.cameras`) wait for that code. T-CERT-32 runs on Windows only
-  until phase 7 (Q777). The frozen case of T-CERT-18 waits for T-CERT-90 on a real build (ZRA6 item 14).
+- **Certify test lane** ([ADR-ZRA6](entries/ZRA6-choices-of-the-certify-test-lane.md)): `specs/certify.md` 23.1
+  states the open work.
 - **Certify for freemocap** ([ADR-CQ2X](entries/CQ2X-decisions-of-the-user-on-the-overlaps-with-freemocap.md),
   [ADR-13BB](entries/13BB-decisions-of-the-user-on-the-dark-rule-the-light-data-and-the-phase-7-items.md)). The Q772
   lane takes `is_model_checked`, the progress state, `CameraGroup.create_without_cameras` (freemocap names the
@@ -166,9 +158,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
   restarts no camera; a safe restart must take `detect_lock`, after a design review.
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry`
   tests leave a `WorkerRegistry` running. The user decides on a fix.
-- **The tile draw callback** ([ADR-ASB7](entries/ASB7-choices-of-the-tile-draw-callback-lane.md)): T-PLAY-106 ran one time on
-  2026-12-08 (callback p95 0.2 ms, 8 tiles at 1080p; not a quiet machine); its numbers are in no tracked file.
-  Open: item 6 (`capture-timings.md` 7) and `rotationCwDeg` (`player.md` 8.3).
+- **The tile draw callback** ([ADR-ASB7](entries/ASB7-choices-of-the-tile-draw-callback-lane.md)): `specs/player.md`
+  14.2 states the open work.
 - **The shared packages** ([ADR-8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md)):
   `shared-packages.md` 9 and 10. Q1443 and Q1450
   ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)): `player.md` 4.5.

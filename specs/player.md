@@ -1585,7 +1585,10 @@ cold disk; a low-end laptop; a file that a writer still writes; real clock align
   `UiServer` of `preview-kit.ts` (the port that `ui_server.py` bound); the preview bench registers the port of its
   config. The fetch of each harness page refuses each server URL that the page did not allow. The close of the app
   fails the test with each blocked or refused request; the check runs before the close, so a close that fails does
-  not hide it. The preview bench run fails with the same list at its end.
+  not hide it. The preview bench run fails with the same list at its end. A request that starts during the close is
+  not checked. The page `camera-list` sets the server URL of the app to `no-server.invalid:9` at load, with the public
+  setters of `serverUrls` (RFC 2606 reserves `.invalid`, so the name never resolves). The page `preview` sets its own
+  host and port. The pages `harness` and `host` use no server URL. No product code changes for these guards.
 - **benchmark**: timed runs on the Windows test machine, started by hand. They record results and
   compare them with the targets of 11.3. They do not run in CI.
 
@@ -1970,6 +1973,10 @@ Section 14.2 lists the cases that the format still leaves open.
    result (`../skellyspecs/recording-files/golden/README.md`). The conformance run against them comes with 6c
    [L2]. G18 holds `missing` rows, placeholders, short files and a camera file with no block (the case
    `no_block`). G1 to G16 hold no placeholder.
+8. **The tile draw callback** ([ADR-ASB7](../decisions/entries/ASB7-choices-of-the-tile-draw-callback-lane.md)):
+   T-PLAY-106 ran one time on 2026-12-08 (callback p95 0.2 ms, 8 tiles at 1080p; not a quiet machine); its numbers
+   are in no tracked file. Open: item 6 of ADR-ASB7 ([`capture-timings.md`](capture-timings.md) 7) and
+   `rotationCwDeg` (8.3).
 
 ### 14.3 Weak points
 

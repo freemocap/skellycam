@@ -1,6 +1,6 @@
 # NXJ2 — Decisions of the user of 2026-12-09: Q1370 to Q1381
 
-**Status:** accepted, 2026-12-09 (user). Q1370 to Q1378 and Q1379 to Q1381: "agree". Q1374: "always try the Kiyo Pro. Log when it wedges, ask the user for a replug."
+**Status:** absorbed into [`specs/player.md#91-prefetch-during-play`](../../specs/player.md#91-prefetch-during-play), [`specs/camera-requests.md#13b-the-search-at-an-open`](../../specs/camera-requests.md#13b-the-search-at-an-open), [`specs/camera-requests.md#13d-gain-in-the-search-step-3c-item-2`](../../specs/camera-requests.md#13d-gain-in-the-search-step-3c-item-2), [`specs/camera-requests.md#15-api`](../../specs/camera-requests.md#15-api), [`specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4`](../../specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4), [`specs/windows-capture.md#168-tests-of-step-3c-items-1-and-2-focus-and-gain`](../../specs/windows-capture.md#168-tests-of-step-3c-items-1-and-2-focus-and-gain), 2026-12-16 (commit to dom/absorb-entries; was accepted, 2026-12-09 (user)). Q1370 to Q1378 and Q1379 to Q1381: "agree". Q1374: "always try the Kiyo Pro. Log when it wedges, ask the user for a replug."
 
 ## Decision
 

@@ -1104,6 +1104,15 @@ Not verified [NV]:
   PR to `development`
   ([ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md)).
 
+Open work and weak points of phase 2
+([ADR-50G8](../decisions/entries/50G8-phase-2-frame-ring-spec.md)):
+
+- The BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on 2026-11-19
+  that the reader does not change in phase 2. A read into a reader buffer waits for the first BGR consumer.
+- Fact, 2026-11-18: the four-camera timing of step 2a
+  ([evidence](../decisions/evidence/four-camera-timing-of-step-2a-20261118.md)).
+- M4 and M8 of 11.3 come before a performance number is fixed.
+
 Conflicts between the sources, and how this spec resolves them:
 
 | Conflict | Resolution |
