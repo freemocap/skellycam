@@ -53,7 +53,9 @@ the decision CR15 of the user).
 ## Consequences
 
 - A new source, also a test fake, must state each member, or its open fails.
-- The frame path gets one more attribute read for each frame that the take records (`self.take.writer`), about 1 ns.
+- The frame path gets one more attribute read on each frame (`self.take.writer` in `_feed_block`) and one on each
+  recorded frame (`self.take.give`), each about 1 ns. A bench of one pass shows no change above its resolution
+  (Evidence).
 - The log lines of the take writer and the clamp line of 11.5.4 get the logger name of their new module. Their text
   does not change.
 
