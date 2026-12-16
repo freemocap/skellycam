@@ -25,6 +25,8 @@ from skellycam.core.camera.capture.exposure_search import GAIN_LIMIT_NS
 from skellycam.core.camera.config.camera_config import CameraConfigs, CameraConfig, validate_camera_configs
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import FRAME_LOCK_WAIT_S
+# Re-exported: FreeMoCap and the manager import these names from this module.
+from skellycam.core.camera_group.refusals import CLOSING, REQUEST_RUNS, RequestRefused  # noqa: F401
 from skellycam.core.camera_group.camera_status import FAILED_STATES, SETTLED_STATES
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes, close_camera_group_pubsub_manager
 from skellycam.core.ipc.pubsub.pubsub_topics import (
@@ -80,19 +82,8 @@ STALL_HEAD_START_S = 0.5
 STALL_REASON = f"no loop pass for {STALL_WATCH_S + STALL_HEAD_START_S:g} s"
 KILL_AFTER_S = 1.0
 STALL_WATCH_SETTING = "SKELLYCAM_STALL_WATCH"  # "0" turns the watch off; read when a group is made
-CLOSING = "The close of the cameras runs now or failed. Close the cameras, then send the request again."  # 2.4a 7
-REQUEST_RUNS = "Another change of the cameras runs now. Send the request again when the cameras are ready."  # 2.4a 7
 MICROPHONE_REFUSED = "audio recording returns in step 5b; start again with no microphone"  # recorder.md 10 item 13
 WRITER = f"skellycam {__version__.lstrip('v')}"  # SFF-712
-
-
-class RequestRefused(Exception):
-    """A request that the whole-request check refuses (8.3): 422 by its content, 409 by the camera states. A dict
-    `detail` is the JSON detail of certify.md 2.5.1 item 4."""
-
-    def __init__(self, status_code: int, detail: str | dict):
-        super().__init__(detail)
-        self.status_code, self.detail = status_code, detail
 
 
 def no_auto_focus(config: CameraConfig) -> CameraConfig:
