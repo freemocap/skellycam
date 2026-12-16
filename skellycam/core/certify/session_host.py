@@ -20,7 +20,9 @@ from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
 
-GRACE_S = 12.0  # 9.3: after a time-out, the camera processes get this long to finish and restore
+# 9.3 [U CR32]: after a grace stop, the camera processes get this long to finish and restore: the heartbeat lapse
+# (up to 10 s), one stall read (2 s) and the restore and close of the Kiyo Pro (up to 1.3 s, measured 2026-12-16)
+GRACE_S = 14.0
 ACK_POLL_S = 1.0  # the session child looks for a dead caller at least this often
 CALLER_GONE_CLOSE_S = 15.0  # the session child closes its group within this time after its caller died
 FOCUS_RESTORE_LIMIT_S = 23.0  # 5.4.1: a stop cause in a window of the auto focus step waits at most this long
@@ -195,7 +197,7 @@ class _ChildSession:
         return [p for p in self.tree.values() if p.is_running()]
 
     def stop(self, mode="kill"):
-        """`kill`: the tree at once (a cancel, the end of the budget, C 2.4). `grace`: 9.3, the main process of the
+        """`kill`: the tree at once (the end of the budget of quick, C 2.4). `grace`: 9.3, the main process of the
         child first; each camera process sees the dead server, finishes its files and restores its camera; after
         GRACE_S the rest of the tree is killed. Nothing is left after a stop."""
         self.remember()
@@ -330,12 +332,17 @@ def _well_formed(event, rows) -> bool:
 def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_BASE_S) -> _Driven:
     """Serve the session until its end, a stop of the caller or the end of the time (9.3). A stop cause in a window of
     the auto focus step is held (5.4.1, "The caller"): it applies when the windows are empty and no `begin` was
-    refused in them, at `closing` (then the close rule N3), or `FOCUS_RESTORE_LIMIT_S` after the cause."""
+    refused in them, at `closing` (then the close rule N3), or `FOCUS_RESTORE_LIMIT_S` after the cause. A cancel or
+    an abandon before the deadline is held in the same way outside a window too (9.3 [U CR29]): the next `begin` gets
+    `False`, and the session closes its group itself."""
     out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}, unclosed=[]), [])
     stopped = False
     deadline = [deadline]  # 5.4.1: it grows for each camera of the auto focus step
     held_at = [None]  # the time at which the caller saw a cause in a window
     granted = set()  # the labels whose af begin added FOCUS_STEP_S
+
+    def held():  # 9.3 [U CR29]: a cancel or an abandon waits for the next check boundary; a passed deadline does not
+        return stops.cause() is not None and time.monotonic() <= deadline[0]
 
     def hold(cause):
         nonlocal deferred
@@ -348,16 +355,16 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
             if out.stop is not None:
                 session.ack(False)
                 return
-            if deferred is not None and (out.windows or out.refused):  # a held stop: no check starts
-                out.refused = True
+            if deferred is not None and (out.windows or out.refused or held()):  # a held stop: no check starts
+                out.refused = out.refused or bool(out.windows)  # 5.4.1 item 5: only a refusal in a window counts
                 session.ack(False)
                 return
             current, out.current = out.current, value
             reporter.send("running", rows, step=value)
             cause = stops.cause() or (over if time.monotonic() > deadline[0] else None)  # a passed deadline: no window
-            if cause is not None and out.windows:  # 5.4.1 item 3: held, the check does not start
+            if cause is not None and (out.windows or held()):  # 5.4.1 item 3, 9.3: held, the check does not start
                 hold(cause)
-                out.current, out.refused = current, True
+                out.current, out.refused = current, out.refused or bool(out.windows)
                 session.ack(False)
                 return
             if cause is not None:  # a stop during the progress call: the check does not start
@@ -400,9 +407,9 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
             cause = stops.cause() or (over if time.monotonic() > deadline[0] else None)
             if cause is not None and closing_at[0] is not None and time.monotonic() < closing_at[0] + close_limit_s:
                 deferred = cause  # N3: never kill a camera in the middle of its restore; wait for the close
-            elif cause is not None and closing_at[0] is None and (out.windows or out.refused) and (
+            elif cause is not None and closing_at[0] is None and (out.windows or out.refused or held()) and (
                     held_at[0] is None or time.monotonic() < held_at[0] + FOCUS_RESTORE_LIMIT_S):
-                hold(cause)  # 5.4.1: step 5 turns auto focus on again first
+                hold(cause)  # 5.4.1: step 5 turns auto focus on again first; 9.3: the session closes its group
             elif cause is not None:
                 out.stop = cause
         if out.stop is not None and not stopped:
@@ -415,7 +422,7 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
                 if not _well_formed(event, rows) or event[0] == "end":
                     break
                 handle(*event, before_stop=True)
-            session.stop("grace" if out.stop == "timed-out" else "kill")
+            session.stop("kill" if out.stop == "over-budget" else "grace")  # 9.3.1 rule 10: a kill only for the budget
         if time.monotonic() - last_seen > 1.0:
             session.remember()
             last_seen = time.monotonic()
