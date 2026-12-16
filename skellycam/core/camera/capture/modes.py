@@ -12,6 +12,7 @@ from fractions import Fraction
 from pydantic import BaseModel
 
 from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
+from skellycam.core.types.type_overloads import NEVER_OPENED_FORMATS, UNCOMPRESSED_FORMATS
 
 FLOOR_FPS = 30000 / 1001  # U11: 29.97 counts as 30
 NO_FLOOR_MODE = "no mode at 30 fps or more"
@@ -24,8 +25,6 @@ def small_request_text(width: int, height: int) -> str:
     return f"the requested size {width}x{height} is below the smallest size 640x360"
 RAW_FORMATS = ("YUY2", "NV12")  # 13.1: the uncompressed formats that skellycam opens
 RAW_ORDER = ("YUY2", "NV12")  # 22.2 [N72V 1, Q845]: the raw mode that an MJPG request opens when the size has no MJPG
-UNCOMPRESSED = ("YUY2", "NV12", "RAW")  # 7.4
-NEVER_OPENED = ("H264", "RAW")  # 7.4 [D4, U8]
 
 
 class CaptureMode(BaseModel):
@@ -123,14 +122,15 @@ def capture_modes(native: list[NativeMode]) -> list[CaptureModeEntry]:
             kept[mode] = index
     order = sorted(kept, key=lambda m: (-m.width * m.height, -m.width, round(m.fps, 2), m.format != "MJPG", kept[m]))
     return [CaptureModeEntry(width=m.width, height=m.height, fps_num=m.fps_num, fps_den=m.fps_den,
-                             framerate=round(m.fps, 2), format=m.format, uncompressed=m.format in UNCOMPRESSED,
+                             framerate=round(m.fps, 2), format=m.format,
+                             uncompressed=m.format in UNCOMPRESSED_FORMATS,
                              selectable=_reason(m) is None, reason=_reason(m))
             for m in order]
 
 
 def _reason(mode: NativeMode) -> str | None:
     """7.4: why a mode of `capture_modes` is not selectable; the size before the rate [YQN1 2]."""
-    if mode.format in NEVER_OPENED:
+    if mode.format in NEVER_OPENED_FORMATS:
         return "never opened"
     if not size_at_floor(mode.width, mode.height):
         return "below 640x360"

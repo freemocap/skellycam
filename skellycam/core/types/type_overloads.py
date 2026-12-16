@@ -38,3 +38,7 @@ BYTES_PER_MONO_PIXEL = np.dtype(IMAGE_DATA_DTYPE).itemsize
 class WorkerStrategy(enum.Enum):
     THREAD = threading.Thread
     PROCESS = multiprocessing.Process
+
+# The one copy of two labels of a mode (ADR-PR43): ring 9 (`CameraMode`) and windows-capture.md 7.4 (`capture_modes`).
+UNCOMPRESSED_FORMATS = ("YUY2", "NV12", "RAW")  # 7.4, ring 9
+NEVER_OPENED_FORMATS = ("H264", "RAW")  # 7.4 [D4, U8], ring 9: `selectable` is false for each

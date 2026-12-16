@@ -28,15 +28,13 @@ from skellycam.core.ipc.frame_ring.layout import (
     slot_capacity,
     slot_count,
 )
+from skellycam.core.types.type_overloads import NEVER_OPENED_FORMATS, UNCOMPRESSED_FORMATS
 
 logger = logging.getLogger(__name__)
 
 NAME_PREFIX = "skc"
 LINUX_SHM_DIR = "/dev/shm"
 CREATOR_PID_OFFSET = RING_HEADER_DTYPE.fields["creator_pid"][1]
-
-UNCOMPRESSED_FORMATS = ("YUY2", "NV12", "RAW")
-UNSELECTABLE_FORMATS = ("H264", "RAW")
 
 # The next generation of each camera index in this process. It never resets, so a name is never
 # used again while the app runs (A54).
@@ -72,7 +70,7 @@ def camera_ring_info(config: CameraConfig, creator: "FrameRingCreator") -> Camer
     mode = CameraMode(width=config.resolution.width, height=config.resolution.height,
                       fps_num=fps.numerator, fps_den=fps.denominator, format=fourcc,
                       uncompressed=fourcc in UNCOMPRESSED_FORMATS,
-                      selectable=fourcc not in UNSELECTABLE_FORMATS)
+                      selectable=fourcc not in NEVER_OPENED_FORMATS)
     return CameraRingInfo(camera_id=config.camera_id, camera_index=config.camera_index, mode=mode,
                           jpeg_ring_name=creator.name,
                           bgr_ring_name=creator.bgr.name if creator.bgr else None,
