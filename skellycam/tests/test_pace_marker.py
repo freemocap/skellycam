@@ -9,8 +9,11 @@ machine it runs strict. Each workflow runs it in a step of its own with `continu
 
 import ast
 import importlib
+import os
 import re
 import shlex
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -294,3 +297,29 @@ def test_the_tests_of_one_shared_run_are_in_one_phase():
                     phases.setdefault(ast.unparse(call.args[0]), {})[function.name] = bool(marks & PHASE_2)
         split += [(path.name, key, tests) for key, tests in phases.items() if len(set(tests.values())) > 1]
     assert not split, split
+
+
+def test_the_time_limit_covers_each_test_of_the_quick_set():
+    """ADR-9NRJ: the limit leaves out exactly the markers that the quick set of AGENTS.md leaves out."""
+    from skellycam.tests import conftest
+
+    agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+    quick = re.search(r'The quick set is\n`uv run pytest -m "([^"]+)"`', agents).group(1)
+    assert set(re.findall(r"not (\w+)", quick)) == conftest.NOT_QUICK
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8"))
+    assert workflow["env"][conftest.QUICK_LIMIT_SETTING] == "30"
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "1"]], ids=["one process", "a worker"])
+@pytest.mark.parametrize(("marker", "limit", "code"), [("", "0.1", 1), ("certify_slow", "0.1", 0), ("", "", 0)],
+                         ids=["quick", "slow marker", "no limit"])
+def test_a_quick_test_over_the_time_limit_fails_the_run(tmp_path, marker, limit, code, workers):
+    """ADR-9NRJ: with the setting, a passed test with no slow marker that takes longer than the limit fails the run."""
+    (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers = certify_slow\n", encoding="utf-8")
+    mark = f"@pytest.mark.{marker}\n" if marker else ""
+    (tmp_path / "test_one.py").write_text(f"import time\nimport pytest\n{mark}def test_a():\n    time.sleep(0.3)\n", encoding="utf-8")
+    process = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "skellycam.tests.conftest", "-p", "no:cacheprovider",
+                              *workers, str(tmp_path)], capture_output=True, text=True, timeout=120, cwd=str(tmp_path),
+                             env={**os.environ, "SKELLYCAM_QUICK_LIMIT_S": limit})
+    assert process.returncode == code, process.stdout[-2000:]
+    assert ("test_one.py::test_a" in process.stdout) == bool(code)
