@@ -692,6 +692,37 @@ def test_t_cert_370_an_interrupt_in_the_kill_step_loses_no_held_camera(monkeypat
     assert held == {"3e2f"}
 
 
+def test_t_cert_390_an_interrupt_in_the_cleaning_up_message_still_kills_the_detection(monkeypatch, tmp_path):
+    """T-CERT-390, 2.4 and 9.3 [U Q1621]: a progress callable that raises KeyboardInterrupt at "cleaning-up" while the
+    detection still reads: the kill step and the second update of `wedged_out` still run, so the detection is killed
+    and the camera that it read is held; the interrupt goes to the caller."""
+    from skellycam.core.camera.capture.media_foundation import detect
+
+    held, kills = set(), []
+
+    def progress(message):
+        if message["state"] == "cleaning-up":
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        hang_run(monkeypatch, tmp_path, held, hang_s=30.0, kills=kills, cancel=stop_soon(), progress=progress)
+    assert kills == [4000]
+    assert held == {detect.camera_id_of(LINK)}
+
+
+def test_t_cert_391_the_cleaning_up_message_after_an_early_raise(monkeypatch, tmp_path):
+    """T-CERT-391, 9.6 and C 2.3: a raise of the run before it planned its checks: the "cleaning-up" message still
+    comes, with the one `detect` check and no result, and no "done" message follows."""
+    messages = []
+    monkeypatch.setattr(run, "_Context", Mock(side_effect=RuntimeError("the run failed")))
+    result = hang_run(monkeypatch, tmp_path, set(), progress=messages.append)
+    assert isinstance(result, RuntimeError), result
+    assert [m["state"] for m in messages] == ["starting", "running", "cleaning-up"]
+    assert messages[-1] == {"package": "skellycam", "kind": "quick", "state": "cleaning-up", "step": None,
+                            "checks": [{"section": None, "name": "detect", "result": None}], "done": 0,
+                            "total": None, "seconds_left": None}
+
+
 def opencv_run(monkeypatch, tmp_path, outcomes):
     """A full `run()` with no native camera and an OpenCV block of one camera for each item of `outcomes` (the
     outcome of its probe, its codes, or an error that the probe raises). Returns (report or error, held, devices)."""
