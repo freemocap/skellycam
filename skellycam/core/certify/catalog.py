@@ -12,14 +12,12 @@ import getpass
 import hashlib
 import json
 import logging
-import os
 import platform
 import re
 import socket
 import unicodedata
 from pathlib import Path
 
-from skellycam.core.camera.capture import camera_checks
 from skellycam.core.device_detection import usb_connection
 from skellycam.core.camera.capture.modes import at_floor, auto_rate
 
@@ -470,10 +468,7 @@ def gate_rows(model: str, units: list, module: str | None) -> list:
     return rows
 
 
-# ----- the local record camera_checks.json (2.5) -----
-
-ROW_FIELDS = ("device", "backend", "os_key", "abi", "level", "item", "skellycam", "date")
-
+# ----- the rows of the local record camera_checks.json (2.5) -----
 
 def writes_row(item: str, opens_results: list) -> bool:
     """2.5: `pass` or `fail`, or `partial` with at least one unit whose `opens` judged."""
@@ -488,44 +483,6 @@ def control_result(readback: str, holds: str, image: dict) -> str | None:
         return "works" if image["result"] == "pass" else "unproven" if image["reason"] not in (
             "prior-check-failed", "prior-failure", "cancelled", "over-budget", "not-built") else None
     return None
-
-
-RECORD_KEY = ("device", "product", "backend", "os_key", "abi", "level")  # 2.5: `product` absent is `null`
-
-
-def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls, product=None,
-               platform_key=None) -> dict:
-    row = dict(device=device, backend=backend, os_key=os_key, abi=abi, level=level, item=item, skellycam=version,
-               date=date)
-    if product is not None:  # 2.5 [skellyspecs ADR-ABF7]: a row with no `product` has the product `null`
-        row["product"] = product
-    if platform_key is not None:  # 2.5 [ADR-99EA]: a system with no platform key writes none
-        row["platform"] = platform_key
-    if level == "full":
-        row["gate"] = gate
-    if controls:
-        row["controls"] = controls
-    return row
-
-
-def write_record(path: Path, rows: list) -> None:
-    """Replace the rows of the same key (device, product, backend, OS key, ABI, level); keep the other good rows. A
-    damaged file or a row with a missing field counts as no row; a row with no `product` has the product `null`
-    (2.5)."""
-    path = Path(path)
-    keys = {tuple(row.get(f) for f in RECORD_KEY) for row in rows}
-    kept = [row for row in camera_checks.read_rows(path)
-            if all(isinstance(row.get(f), str) for f in ROW_FIELDS)
-            and isinstance(row.get("product"), (str, type(None)))
-            and tuple(row.get(f) for f in RECORD_KEY) not in keys]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        temporary.write_text(json.dumps({"format": 1, "rows": kept + list(rows)}, indent=1), encoding="utf-8")
-        os.replace(temporary, path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
 
 
 # ----- camera names (9.4) -----

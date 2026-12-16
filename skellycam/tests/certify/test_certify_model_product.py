@@ -139,12 +139,12 @@ def test_t_cert_303_the_record_and_the_evidence_by_product_text(catalog, tmp_pat
     assert checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform_key=None)
     assert not checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform_key=None, product="HD Webcam")
     for text, item in (("HD Webcam", "pass"), ("Laptop Camera", "fail"), ("HD Webcam", "fail")):
-        catalog.write_record(path, [catalog.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", item, "2.0.0",
+        checks.write_record(path, [checks.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", item, "2.0.0",
                                                        "2026-12-14", None, {}, product=text)])
     rows = checks.read_rows(path)
     assert [(r.get("product"), r["item"]) for r in rows] == [(None, "pass"), ("Laptop Camera", "fail"),
                                                              ("HD Webcam", "fail")]
-    assert "product" not in catalog.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", "pass", "2.0.0",
+    assert "product" not in checks.record_row("1234:5678", "v4l2", OS_KEY, ABI, "quick", "pass", "2.0.0",
                                                "2026-12-14", None, {})
     assert all(checks.checked(rows, "1234:5678", "v4l2", OS_KEY, ABI, platform_key=None, product=t)
                for t in (None, "HD Webcam", "Laptop Camera"))
@@ -221,8 +221,8 @@ def test_t_cert_320_the_detection_marks_a_model_by_its_product_text(catalog, mon
     monkeypatch.setattr(detection, "platform", SimpleNamespace(system=lambda: "Windows"))
     monkeypatch.setattr(default_paths, "get_default_skellycam_base_folder_path", lambda: str(tmp_path))
     monkeypatch.setattr(catalog, "machine_terms", lambda: TERMS)
-    catalog.write_record(tmp_path / "camera_checks.json", [
-        catalog.record_row(usb_id, "media-foundation", checks.current_os_key(), checks.current_abi(), "quick", "pass",
+    checks.write_record(tmp_path / "camera_checks.json", [
+        checks.record_row(usb_id, "media-foundation", checks.current_os_key(), checks.current_abi(), "quick", "pass",
                            "2.0.0", "2026-12-14", None, {}, product=text)
         for usb_id, text in (("1234:5678", "HD Webcam"), ("1234:5679", None))])
     assert [d.checked for d in detection.detect_available_cameras(modes=False)] == [True, False, True]

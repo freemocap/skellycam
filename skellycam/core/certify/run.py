@@ -1783,11 +1783,11 @@ def _write_record(rows, context, level, summary, checks_path):
                                         {"result": settings[2].get("result"), "reason": settings[2].get("reason")})
         controls = {"exposure": {path: result}} if path not in (None, "none") and result else {}
         for record_key in dict.fromkeys(c["record_key"] for c in units):  # 2.5: one row for each raw name with no USB id
-            out.append(catalog.record_row(record_key, context.backend, context.os_key, context.abi, level,
+            out.append(camera_checks.record_row(record_key, context.backend, context.os_key, context.abi, level,
                                           item["result"], _version(), date, gate, controls, product=m["product"],
                                           platform_key=context.platform_key))
     if out:
-        catalog.write_record(checks_path, out)
+        camera_checks.write_record(checks_path, out)
 
 
 def read_build_info(path) -> tuple:

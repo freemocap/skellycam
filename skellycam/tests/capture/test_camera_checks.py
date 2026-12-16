@@ -1,7 +1,7 @@
 """T-UNX-62 and T-UNX-74, the shared part: the reader of the record of checked models and of the shipped
 evidence file (specs/unix-capture.md 4.2 item 8, 4.9; specs/certify.md 2.5, 11.2, 11.3).
 
-Certify owns the writer of `camera_checks.json` and its tests (T-CERT-41). The shipped file
+Certify alone calls the writer of `camera_checks.json`; T-CERT-41 tests it. The shipped file
 `camera_evidence.json` does not exist yet: the reader treats a missing file as no rows. The source selection
 of 4.9 (T-UNX-61) and the native detection of Linux and macOS wait for steps 7a and 7b.
 """

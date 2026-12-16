@@ -201,11 +201,11 @@ def test_review2_n9_a_lock_error_that_is_not_a_held_lock(tmp_path):
 
 def test_review2_n9_a_failed_record_write_leaves_no_temporary_file(tmp_path):
     """2.5: a record write that fails removes its `.tmp` file."""
-    catalog = product(CATALOG)
+    checks = product("skellycam.core.camera.capture.camera_checks")
     target = tmp_path / "camera_checks.json"
     target.mkdir()
     with pytest.raises(OSError):
-        catalog.write_record(target, [catalog.record_row("feed:0000", "media-foundation", "11 26H2", "lp64", "quick",
+        checks.write_record(target, [checks.record_row("feed:0000", "media-foundation", "11 26H2", "lp64", "quick",
                                                          "pass", "2.0.0", "2026-11-21", None, {})])
     assert not (tmp_path / "camera_checks.json.tmp").exists()
 
