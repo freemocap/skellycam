@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[3]
 LIST = REPO / "specs" / "certify-checks.yaml"
 LEVELS = ("quick", "full")
 BACKENDS = ("media-foundation", "v4l2", "avfoundation")
-KEYS = {"name", "level", "built", "device_classes"}
+KEYS = {"name", "level", "built", "device_classes", "failure_facts"}
 DEVICE_CLASSES = {"usb-camera-v4l2", "usb-camera-avfoundation"}  # 3.1
 PLACEHOLDER = re.compile(r"<[a-z]+>")
 ANY = "[A-Za-z0-9_.:@-]+"  # C 5.7: a placeholder matches one or more characters of a check name
@@ -150,3 +150,34 @@ def test_t_cert_262_each_name_that_a_fake_run_writes_matches_a_built_entry(monke
     names = [row["name"] for row in report["checks"] + report.get("cleanup", [])]
     missing = sorted(name for name in names if not [e for e in matching(name, True) if level in e["level"]])
     assert names and not missing, missing
+
+
+def test_failure_facts_of_each_entry_are_facts_of_the_word_list():
+    """C 5.7, format 1.13.0 [new checks Q7]: `failure_facts` is only on a built entry, and each name is a fact that
+    the package can write (`facts.FACT_TYPES`, the names of failure-facts.toml of skellyspecs)."""
+    known = set(product("skellycam.core.certify.facts").FACT_TYPES)
+    for entry in ENTRIES:
+        facts = entry.get("failure_facts")
+        if facts is None:
+            continue
+        assert entry["built"] and isinstance(facts, list) and facts, entry
+        assert set(facts) <= known and len(facts) == len(set(facts)), entry
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_each_fact_that_a_fake_run_writes_is_in_the_list_of_its_check(monkeypatch, tmp_path, level):
+    """C 5.7 [new checks Q7]: a run with a slow camera on a known USB controller writes `fail` rows with facts; each
+    fact key of a row is in `failure_facts` of the entry of its check."""
+    usb = product("skellycam.core.device_detection.usb_connection")
+    monkeypatch.setattr(usb, "usb_place", lambda path: usb.UsbPlace(controller="8086:a36d", hub_depth=1))
+    with capture_app(monkeypatch, [good(rate=25.0), good()]) as app:
+        report = run_with(app, tmp_path, level=level)
+    rows = [row for row in report["checks"] + report.get("cleanup", []) if "facts" in row]
+    assert rows, "the slow camera writes a fail row with facts"
+    wrong = []
+    for row in rows:
+        entries = [e for e in matching(row["name"], True) if level in e["level"]]
+        allowed = set().union(*(e.get("failure_facts", []) for e in entries))
+        if not set(row["facts"]) <= allowed:
+            wrong.append((row["name"], sorted(set(row["facts"]) - allowed)))
+    assert not wrong, wrong

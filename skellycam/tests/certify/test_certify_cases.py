@@ -23,7 +23,7 @@ import pytest
 from skellycam.core.certify import phase_g, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
+from skellycam.tests.certify.report_rules import camera_items, assert_valid, known_codes, problems, reason_table
 from skellycam.tests.certify.test_certify import (
     CATALOG, IDENTITY, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
 from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, patch_clock, record
@@ -47,18 +47,20 @@ def test_t_cert_30_the_product_codes_and_each_reason_of_a_report_are_in_the_list
     product_codes = [c for c in failure_codes.CODES if c != "process-ended"]
     assert not [c for c in product_codes if c not in catalog.REASON_CODES], "a product code is not in REASON_CODES"
     assert not [c for c in (*catalog.REASON_CODES, *catalog.NOTICE_CODES, "crashed") if c not in codes]
-    base = {"schema": "skellycertify.report/1.13.0-alpha.1",
+    base = {"schema": "skellycertify.report/1.13.0-alpha.3",
             "package": {"name": "skellycam", "version": "2.0.0", "commit": None, "tree_modified": None},
             "kind": "quick", "created_utc": "2026-11-25T00:00:00Z", "host": {"os": None, "cpu": None},
             "checks": [{"name": "detect", "result": "fail", "reason": "timed-out"},
-                       {"name": "x", "result": "not-run", "reason": "KeyboardInterrupt"}],
+                       {"name": "x", "result": "not-run", "reason": "raised",
+                        "facts": {"error": "KeyboardInterrupt"}}],
             "evidence": {"valid": False, "reasons": ["no-commit", "modified-tree"]}}
     assert problems(base) == []
     unknown = [dict(checks=[{"name": "detect", "result": "fail", "reason": "made-up"}]),
                dict(cleanup=[{"name": "release:x", "result": "fail", "reason": "made-up"}]),
                dict(notices=[{"code": "made-up", "values": {"camera": "C"}}]),
                dict(evidence={"valid": False, "reasons": ["no-commit", "modified-tree", "made-up"]}),
-               dict(notices=[{"code": "KeyboardInterrupt", "values": {"camera": "C"}}])]
+               dict(notices=[{"code": "KeyboardInterrupt", "values": {"camera": "C"}}]),
+               dict(checks=[{"name": "x", "result": "not-run", "reason": "KeyboardInterrupt"}])]  # ADR-9BCA
     for change in unknown:
         assert any("REASON_CODES.md" in p for p in problems({**base, **change})), change
 
@@ -139,7 +141,7 @@ def test_t_cert_28_the_work_folder_goes_at_each_end(monkeypatch, tmp_path, end):
                           cancel=cancel)
     assert_valid(report)
     reasons = {c["reason"] for c in report["checks"]}
-    assert {"pass": None, "crash": "KeyboardInterrupt", "time-out": "timed-out", "cancel": "cancelled"}[end] in reasons
+    assert {"pass": None, "crash": "raised", "time-out": "timed-out", "cancel": "cancelled"}[end] in reasons  # 9BCA
     assert len(made) == 1 and not made[0].exists()
     assert not [c for c in report.get("cleanup", []) if c["reason"] == "not-deleted"]
 
@@ -372,14 +374,15 @@ def test_t_cert_121_and_122_the_not_built_lists_after_q598_to_q624():
     Linux and macOS (3.6.13); `group:preview-during-take` is not in the plan (T-CERT-122)."""
     catalog = product(CATALOG)
     units = [("cam.x.0001-0002.0", (640, 480, 30.0), "C")]
-    quick_run = {"system:recording-space", "system:memory", "system:camera-access", "group:in-step", "report:rules"}
+    quick_run = {"system:memory", "system:camera-access", "group:in-step", "report:rules"}
     for backend in ("media-foundation", "v4l2", "avfoundation"):
         quick, full = catalog.not_built("quick", units, backend), catalog.not_built("full", units, backend)
         assert quick_run <= set(quick["run"]) and quick["camera"] == ["records:mkv-opens"]
         assert quick_run <= set(full["run"]) and set(quick["camera"]) <= set(full["camera"])
         assert {"group:take-30:finished", "group:take-30:rate", "group:take-60:finished", "group:take-60:rate",
                 "group:cycles", "group:restore-after-kill", "group:take-again", "group:preview-during-take",
-                "system:power", "system:timer", "system:disk", "system:usb"} <= set(full["run"])
+                "system:power", "system:timer", "system:usb"} <= set(full["run"])
+        assert not {"system:recording-space", "system:disk"} & (set(quick["run"]) | set(full["run"]))  # new checks Q2
         assert not [n for n in full["run"] if n.startswith(("group:take-30:", "group:take-60:"))
                     and not n.endswith((":finished", ":rate"))]
         assert "system:disk-benchmark" not in full["run"]
@@ -414,7 +417,7 @@ def assert_slow_in_the_dark(monkeypatch, tmp_path, scripts):
     assert (checks[f"{dark}:rate"]["result"], checks[f"{dark}:rate"]["reason"]) == ("not-run", "too-dark")
     assert checks[f"{dark}:rate"]["numbers"]["luma_mean"] < 24
     assert (checks[f"{bright}:rate"]["result"], checks[f"{bright}:rate"]["reason"]) == ("fail", "rate-low")
-    assert [i["result"] for i in report["summary"]] == ["partial", "fail"]
+    assert [i["result"] for i in camera_items(report)] == ["partial", "fail"]
 
 
 def test_t_cert_13_the_image_check_in_the_dark(monkeypatch, tmp_path):
@@ -520,7 +523,7 @@ def test_t_cert_15_the_session_child_ends_badly(tmp_path, fault):
     assert checks[f"{label}:opens"]["result"] == "pass"
     take = checks["group:take:finished"]
     if fault == "exit":
-        assert (take["result"], take["reason"], take.get("numbers")) == ("not-run", "crashed", {"exit_code": 5})
+        assert (take["result"], take["reason"], take.get("facts")) == ("not-run", "crashed", {"exit_code": 5})
         assert "session:exit" not in checks and record(tmp_path) == []
     elif fault == "no-exit":
         assert take["result"] == "pass"

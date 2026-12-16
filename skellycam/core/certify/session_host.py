@@ -1,5 +1,6 @@
-"""The host of the certify session: the session in a spawn child or in a thread of a test, and the drive of its
-events into the rows of the report (specs/certify.md 2.1, 5.4.1, 9.3, 9.3.1)."""
+"""The host of the certify session: the session in a spawn child or in a thread of a test, the drive of its events
+into the rows of the report, and the log windows of the checks that did not pass (specs/certify.md 2.1, 3.5.11,
+5.4.1, 9.3, 9.3.1)."""
 
 import asyncio
 import contextlib
@@ -18,7 +19,16 @@ import psutil
 from skellycam.core.certify import catalog, children, processes
 from skellycam.core.certify.session import Stopped, Unit, run_session
 
+try:  # 3.5.11 [U Q9 of the new checks]: the log window of skellylogs; an older skellylogs has none, and then the run
+    # writes no window
+    from skellylogs import LogWindow, Scrubber, prune_windows
+except ImportError:  # pragma: no cover - depends on the installed skellylogs
+    LogWindow = Scrubber = prune_windows = None
+
 logger = logging.getLogger(__name__)
+
+PACKAGE = "skellycam"
+WINDOW_REASONS = ("crashed", "timed-out", "hung", "bad-output")  # 3.5.11: a `not-run` row with a window
 
 # 9.3 [U CR32]: after a grace stop, the camera processes get this long to finish and restore: the heartbeat lapse
 # (up to 10 s), one stall read (2 s) and the restore and close of the Kiyo Pro (up to 1.3 s, measured 2026-12-16)
@@ -75,6 +85,46 @@ def _unit_of_plain(item: dict) -> Unit:
     return Unit(**{**item, "device": getattr(importlib.import_module(module), name).model_validate(fields)})
 
 
+def _window(devices):
+    """3.5.11 [U Q9 of the new checks]: a log window of skellylogs (the warnings and above, the last 200 lines) whose
+    scrubber knows the names and the device paths of `devices` (units or detected devices). None when the installed
+    skellylogs has no window."""
+    if LogWindow is None:
+        return None
+    devices = [getattr(d, "device", d) for d in devices or ()]
+    return LogWindow(Scrubber.for_this_system(camera_names=[d.name for d in devices if getattr(d, "name", None)],
+                                              device_paths=[d.path for d in devices if getattr(d, "path", None)]))
+
+
+def _wants_window(row) -> bool:
+    """3.5.11: a check that did not pass writes a window: each `fail`, and a `not-run` of a fault of the run."""
+    return row.get("result") == "fail" or (row.get("result") == "not-run" and row.get("reason") in WINDOW_REASONS)
+
+
+def write_windows(window, rows, child_lines, data_folder, report_id, devices=()) -> list:
+    """3.5.11: one file `<data folder>/certify/logs/<report id>/skellycam/<check>.log` for each check row that did not
+    pass: the lines that the session child sent for that check, then the lines of this process (the window keeps the
+    last 200). Then only the windows of the 5 newest reports stay. Returns the written paths. Never raises: a window
+    is a help for a failure issue, not a part of the result."""
+    if window is None or LogWindow is None:
+        return []
+    written = []
+    try:
+        own = window.lines()
+        for row in rows:
+            if not _wants_window(row):
+                continue
+            one = _window(devices) or LogWindow(window.scrubber)  # scrubbed again with the camera names
+            one.extend(list(child_lines.get(row["name"], [])) + own)
+            path = one.write(data_folder, report_id, PACKAGE, row["name"])
+            if path is not None:
+                written.append(path)
+        prune_windows(data_folder, protect=(report_id,))
+    except Exception as error:  # noqa: BLE001 - 3.5.11: a window never breaks the report
+        logger.warning(f"certify: the log windows were not written: {type(error).__name__}")
+    return written
+
+
 def session_in_child(events, acks, units, work, level, unix, source_factory) -> None:
     """The work of the session child (`children._session_child`): one `CameraGroupManager` with real camera processes
     and the native source (2.1). `units` are plain dicts (`plain_unit`)."""
@@ -124,10 +174,18 @@ def session_in_child(events, acks, units, work, level, unix, source_factory) -> 
             if not ok:
                 raise Stopped()
 
+        window = _window(units)
+
+        def done(result):  # 3.5.11: the window of the session child goes before the row of a check that did not pass
+            if window is not None and _wants_window(result):
+                events.put(("fact", ("log", (result["name"], window.lines()))))
+            events.put(("done", result))
+
         async def main():
             loop_box["loop"] = asyncio.get_running_loop()
-            await run_session(manager, units, work, level, unix, begin, lambda r: events.put(("done", r)),
-                              lambda kind, value: events.put(("fact", (kind, value))), time.sleep)
+            with window.capture() if window is not None else contextlib.nullcontext():
+                await run_session(manager, units, work, level, unix, begin, done,
+                                  lambda kind, value: events.put(("fact", (kind, value))), time.sleep)
 
         asyncio.run(main())
     except Stopped:
@@ -310,7 +368,11 @@ _PAIR = lambda item: isinstance(item, tuple) and len(item) == 2 and isinstance(i
 FACTS = {"closing": lambda item: item is None, "touched": lambda item: isinstance(item, list),
          "before": _PAIR, "release": _PAIR, "prior": _PAIR,
          "focus": lambda item: _PAIR(item) and item[1] == "on",  # 5.4.1
-         "unclosed": lambda item: isinstance(item, str)}  # 2.4 `wedged_out`: a camera whose close did not end
+         "unclosed": lambda item: isinstance(item, str),  # 2.4 `wedged_out`: a camera whose close did not end
+         # 3.7 "USB controller": the rate of each camera in the group take; 3.5.11: the log window of a check that
+         # did not pass
+         "take_fps": lambda item: _PAIR(item) and (item[1] is None or isinstance(item[1], (int, float))),
+         "log": lambda item: _PAIR(item) and isinstance(item[1], list) and all(isinstance(x, str) for x in item[1])}
 
 
 def _well_formed(event, rows) -> bool:
@@ -335,7 +397,8 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
     refused in them, at `closing` (then the close rule N3), or `FOCUS_RESTORE_LIMIT_S` after the cause. A cancel or
     an abandon before the deadline is held in the same way outside a window too (9.3 [U CR29]): the next `begin` gets
     `False`, and the session closes its group itself."""
-    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}, unclosed=[]), [])
+    out = _Driven(None, None, None, dict(touched=[], before={}, release={}, prior={}, unclosed=[], take_fps={},
+                                                log={}), [])
     stopped = False
     deadline = [deadline]  # 5.4.1: it grows for each camera of the auto focus step
     held_at = [None]  # the time at which the caller saw a cause in a window
@@ -393,6 +456,8 @@ def _drive(session, rows, reporter, stops, deadline, over, close_limit_s=CLOSE_B
                 out.facts["touched"] += item
             elif name in ("before", "release", "prior"):
                 out.facts[name].setdefault(item[0], item[1])
+            elif name in ("take_fps", "log"):
+                out.facts[name][item[0]] = item[1]
             elif name == "focus":
                 out.windows.discard(item[0])
             elif name == "unclosed":

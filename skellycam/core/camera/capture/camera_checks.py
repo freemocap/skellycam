@@ -9,6 +9,7 @@ A missing file, a file that cannot be read and a file that does not parse count 
 logs that one time for each file, and never raises for the file.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -162,14 +163,62 @@ def current_os_key() -> str:
     return ".".join(platform.release().split(".")[:2])
 
 
+# IMAGE_FILE_MACHINE_* of the native machine that IsWow64Process2 gives (Windows 10 1709 and later)
+WINDOWS_MACHINES = {0xAA64: "arm64", 0x8664: "x86_64", 0x014C: "x86", 0x01C4: "arm"}
+
+
+def native_machine(system: str | None = None, *, machine: str | None = None, rosetta=None, windows_native=None) -> str:
+    """The architecture of the CPU, not of the Python process (report-format 3.10), as skellytracker makes it: an
+    x86_64 Python under Rosetta 2 (`sysctl.proc_translated` is 1) or under the x64 emulation of Windows on Arm (the
+    native machine of `IsWow64Process2` is ARM64) gives arm64 [U new checks, OS key]. `rosetta` and `windows_native`
+    are the seams of the tests. Falls back to `platform.machine()` when the OS gives no answer. Drop this helper when
+    the copy script brings the same code from FreeMoCap."""
+    system = system or platform.system()
+    machine = machine if machine is not None else platform.machine()
+    if system == "Darwin":
+        with contextlib.suppress(Exception):
+            if (rosetta or _rosetta)() == 1:
+                return "arm64"
+    elif system == "Windows":
+        with contextlib.suppress(Exception):
+            native = WINDOWS_MACHINES.get((windows_native or _windows_native)())
+            if native is not None:
+                return native
+    return machine
+
+
+def _rosetta() -> int | None:
+    """The sysctl value `sysctl.proc_translated`: 1 for a process under Rosetta 2, 0 for a native process, None on an
+    Intel Mac, which has no such name [NV]."""
+    import ctypes
+
+    value, size = ctypes.c_int(0), ctypes.c_size_t(ctypes.sizeof(ctypes.c_int))
+    libc = ctypes.CDLL(None)
+    if libc.sysctlbyname(b"sysctl.proc_translated", ctypes.byref(value), ctypes.byref(size), None, 0) != 0:
+        return None
+    return value.value
+
+
+def _windows_native() -> int | None:
+    """The native machine of IsWow64Process2: arm64 (0xAA64) on Windows on Arm, also in an emulated x64 process [NV]."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    process, native = wintypes.USHORT(0), wintypes.USHORT(0)
+    if not kernel32.IsWow64Process2(kernel32.GetCurrentProcess(), ctypes.byref(process), ctypes.byref(native)):
+        return None
+    return native.value
+
+
 def current_platform() -> str | None:
     """certify.md 2.5, ADR-99EA: the OS key of the certify contract (report-format 3.10, `host.os.key`),
     `<id>-<version>-<arch>`, for example `windows-11-x86_64`. None (the whole key null, 3.10) when a part cannot be
     read: no `ID` in `/etc/os-release`, a Windows build that is not a number, a processor type outside 3.10. It never
     raises."""
     try:
-        arch = ARCHES.get(platform.machine().lower())
         system = platform.system()
+        arch = ARCHES.get(native_machine(system).lower())
         if system == "Windows":
             name, version = "windows", "11" if int(platform.version().split(".")[2]) >= 22000 else "10"
         elif system == "Darwin":

@@ -658,7 +658,7 @@ def test_t_cert_257_each_child_target_ignores_ctrl_c_first():
         assert (path != "bounded.py" and target in rule_1) or (path, target) == ("bounded.py", "_child_entry"), (
             path, target)
     assert {target for path, target in targets if path != "bounded.py"} == rule_1
-    # the callers of `in_child`: each child of the detection and of Quick Sync starts through `in_child`, which wraps
+    # the callers of `in_child`: each child of the detection, of Quick Sync and of the JPEG encode rate starts through `in_child`, which wraps
     # its target; these files start no other child
     capture = ROOT / "skellycam" / "core" / "camera" / "capture"
     calls = []
@@ -680,10 +680,11 @@ def test_t_cert_257_each_child_target_ignores_ctrl_c_first():
                 assert flag is not None and ast.unparse(flag) == "False", (path.name, function.name)
                 calls.append((path.name, node.args[0].value, ast.unparse(node.args[2])))
     assert sorted(calls) == [("detect.py", "detection", "_detect_in_child"),
+                             ("encoder.py", "jpeg encode rate", "_cpu_rate_in_child"),
                              ("encoder.py", "quick sync", "_check_in_child"),
                              ("encoder.py", "quick sync rate", "_rate_in_child")], calls
     # the callers: each call of a certify run asks for the ignore; the detection of the server does not (Q1372)
-    asks = {"detect_media_foundation_cameras", "check_quick_sync", "check_quick_sync_rate"}
+    asks = {"detect_media_foundation_cameras", "check_quick_sync", "check_quick_sync_rate", "check_jpeg_encode_rate"}
     for path, flag in ((ROOT / "skellycam" / "core" / "certify" / "run.py", "True"),
                        (ROOT / "skellycam" / "core" / "device_detection" / "detect_cameras_devices.py", None)):
         found = []

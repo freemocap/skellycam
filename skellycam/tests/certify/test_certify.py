@@ -20,7 +20,7 @@ import pytest
 
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid, reason_table
+from skellycam.tests.certify.report_rules import camera_items, assert_valid, reason_table
 
 RUN = "skellycam.core.certify.run"
 CATALOG = "skellycam.core.certify.catalog"
@@ -434,12 +434,13 @@ def test_t_cert_01_the_plan(tmp_path):
         # to check quick checks nothing
         assert quick["total"] == len(quick["details"]["checks"])
         assert bool(quick["details"]["checks"]) == bool(to_check)
-        assert quick["seconds_estimate"] == (min(30, -(-(20 * 4 + len(to_check)) // 4) + 10) if to_check else 0)
+        assert quick["seconds_estimate"] == (min(34, -(-(20 * 4 + len(to_check)) // 4) + 14) if to_check else 0)
         assert full["total"] == len(full["details"]["checks"])
         # no check with no code; `system:quick-sync`, `system:camera-links` and the rate rows have code (3.6.2, Q879,
         # Q1146) and T-CERT-152, T-CERT-185 and T-CERT-175 check their places
         assert not [n for n in quick["details"]["checks"] + full["details"]["checks"]
-                    if n not in (catalog.QUICK_SYNC, catalog.CAMERA_LINKS, *catalog.QUICK_SYNC_RATE)
+                    if n not in (catalog.QUICK_SYNC, catalog.CAMERA_LINKS, *catalog.QUICK_SYNC_RATE,
+                                 *catalog.JPEG_ENCODE_RATE, catalog.RECORDING_SPACE, catalog.DISK)
                     and (n.startswith(("self:", "group:open", "group:take-30", "system:")) or n.endswith(":cycles"))]
         if count == 4:
             by_device = {c["device"]: c for c in cameras}
@@ -476,7 +477,7 @@ def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
 @pytest.mark.alone  # Q1625: the real progress gap of 9.6 (each gap >= 0.095 s of time.monotonic) over a whole quick run
 def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap, caplog):
     """T-CERT-03, T-CERT-07, T-CERT-17, T-CERT-26: three good fakes, two of one model. The report obeys the
-    rules of the contract (schema `skellycertify.report/1.13.0-alpha.1`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
+    rules of the contract (schema `skellycertify.report/1.13.0-alpha.3`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
     detection order, with `<model>:units`; no row would be in the table of the checks that did not pass, except
     the checks that are not built; the work folder is gone; no cleanup row and no notice; one record row for each
     model; the progress names each check before its result; at most 10 messages each second."""
@@ -488,7 +489,7 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
         report = run_with(app, tmp_path, devices=devices,
                           progress=lambda m: messages.append((time.monotonic(), json.loads(json.dumps(m)))))
     assert_valid(report)
-    assert report["schema"] == "skellycertify.report/1.13.0-alpha.1"
+    assert report["schema"] == "skellycertify.report/1.13.0-alpha.3"
     checks = by_name(report)
     a0, a1, b0 = labels(devices)
     assert a0.endswith(".0") and a1.endswith(".1") and b0.endswith(".0")
@@ -503,8 +504,8 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
     assert checks["detect"]["result"] == "pass" and checks["detect"]["numbers"]["cameras"] == 3
     model_a = a0.rsplit(".", 1)[0]
     assert checks[f"{model_a}:units"]["result"] == "record-only" and checks[f"{model_a}:units"]["numbers"]["units"] == 2
-    assert [(i["device"], i["result"]) for i in report["summary"]] == [("feed:0000", "pass"), ("feed:0002", "pass")]
-    assert all("gate" not in i for i in report["summary"])
+    assert [(i["device"], i["result"]) for i in camera_items(report)] == [("feed:0000", "pass"), ("feed:0002", "pass")]
+    assert all("gate" not in i for i in camera_items(report))
     # `no-sequence`: Linux and macOS quick have `sequence`; the fake gives no sequence number (10.2)
     assert {c["reason"] for c in report["checks"] if c["result"] in ("fail", "not-run")} <= {"not-built", "no-sequence"}
     assert not report.get("cleanup") and not report.get("notices")
@@ -567,7 +568,7 @@ def test_t_cert_08_and_17_a_slow_camera_and_a_progress_that_raises(monkeypatch, 
     assert [(r["device"], r["item"], "controls" in r) for r in record if r["device"] == "feed:0000"] == [
         ("feed:0000", "fail", False)]
     assert not [c for c in report.get("cleanup", []) if c["name"] == "write-record"]
-    assert [i["result"] for i in report["summary"]] == ["fail", "pass"], [
+    assert [i["result"] for i in camera_items(report)] == ["fail", "pass"], [
         c for c in report["checks"] if c["name"].startswith(fine) and c["result"] != "pass"]
     assert checks[f"{fine}:records:rows-complete"]["result"] == "pass"
     assert checks["group:take:finished"]["result"] == "pass"
@@ -608,9 +609,9 @@ def test_t_cert_10_a_camera_in_use(monkeypatch, tmp_path):
         check = checks[f"{busy}:{name}"]
         assert check["result"] == "not-run" and check["reason"] == "camera-in-use", check
     assert checks[f"{busy}:not-reached"]["numbers"] == {"checks": planned_count(busy) - 5}
-    assert report["summary"][0] == {"group": "camera", "name": "Fake camera 0", "device": "feed:0000",
+    assert camera_items(report)[0] == {"group": "camera", "name": "Fake camera 0", "device": "feed:0000",
                                     "product": None, "result": "skipped", "reason": "busy"}
-    assert report["summary"][1]["result"] == "pass"
+    assert camera_items(report)[1]["result"] == "pass"
     assert "cameras-busy" not in report["evidence"]["reasons"]
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
     record = json.loads((tmp_path / "camera_checks.json").read_text(encoding="utf-8"))["rows"]
@@ -640,12 +641,12 @@ def test_t_cert_13_settings_stick(monkeypatch, tmp_path, level):
         assert result(none, name) == ("not-run", "no-manual-exposure")
     if level == "quick":
         assert not [c for c in report["checks"] if c["name"].endswith(":settings-stick:image-effect")]
-        assert [i["result"] for i in report["summary"]] == ["partial", "pass", "pass", "partial"]
+        assert [i["result"] for i in camera_items(report)] == ["partial", "pass", "pass", "partial"]
         return
     assert result(flat, "image-effect") == ("fail", "no-image-effect")
     assert result(bright, "image-effect") == ("not-run", "too-bright")
     assert result(none, "image-effect") == ("not-run", "no-manual-exposure")
-    assert [i["result"] for i in report["summary"]] == ["partial"] * 4
+    assert [i["result"] for i in camera_items(report)] == ["partial"] * 4
 
 
 @pytest.mark.parametrize("level", ["quick", "full"])
@@ -742,14 +743,14 @@ def test_t_cert_153_a_quick_run_leaves_out_the_six_full_checks(monkeypatch, tmp_
     if level == "quick":
         assert not six & set(plan["details"]["checks"]), six & set(plan["details"]["checks"])
         assert not six & set(checks) and not six & named
-        assert [i["result"] for i in report["summary"]] == ["pass", "pass"]
+        assert [i["result"] for i in camera_items(report)] == ["pass", "pass"]
         assert [r.get("controls") for r in record] == [{"exposure": {"iam": "unproven"}}] * 2
-        assert plan["seconds_estimate"] == min(30, -(-(80 + 2) // 4) + 10)
+        assert plan["seconds_estimate"] == min(34, -(-(80 + 2) // 4) + 14)
         return
     assert six <= set(checks) and six <= set(plan["details"]["checks"])
     assert (checks[f"{flat}:settings-stick:image-effect"]["result"],
             checks[f"{flat}:settings-stick:image-effect"]["reason"]) == ("fail", "no-image-effect")
-    assert [i["result"] for i in report["summary"]] == ["pass", "partial"]
+    assert [i["result"] for i in camera_items(report)] == ["pass", "partial"]
     assert [r.get("controls") for r in record] == [{"exposure": {"iam": "works"}}, {"exposure": {"iam": "no"}}]
 
 
@@ -783,7 +784,7 @@ def test_t_cert_153_a_fault_in_a_left_out_check_shows_on_the_next_check(monkeypa
     assert_valid(report)
     own_rows = [c for c in report["checks"] if c["name"].startswith(label + ":")]
     first = next(c for c in own_rows if c["result"] != "pass" and c["result"] != "record-only")
-    assert (first["result"], first["reason"]) == ("not-run", "RuntimeError"), own_rows
+    assert (first["result"], first["reason"], first["facts"]["error"]) == ("not-run", "raised", "RuntimeError"), own_rows
     assert first["name"] in plan["details"]["checks"], first
     assert not [c for c in own_rows if c["name"].split(":", 1)[1] in FULL_ONLY]
     assert {"name": f"release:{label}", "result": "fail", "reason": "camera-not-restored",
@@ -832,7 +833,8 @@ def test_t_cert_153_a_fault_in_the_image_effect_of_one_of_two_cameras(monkeypatc
     (quick, quick_plan), (full, full_plan) = runs["quick"], runs["full"]
     own_rows = [c for c in quick["checks"] if c["name"].startswith(first + ":")]
     failed = next(c for c in own_rows if c["result"] not in ("pass", "record-only"))
-    assert (failed["result"], failed["reason"]) == ("not-run", "RuntimeError"), own_rows
+    assert (failed["result"], failed["reason"], failed["facts"]["error"]) == ("not-run", "raised", "RuntimeError"), \
+        own_rows
     assert failed["name"] in quick_plan["details"]["checks"], failed
     assert camera_results(quick, quick_plan, second) == {
         k: v for k, v in camera_results(full, full_plan, second).items() if k not in FULL_ONLY}
@@ -974,7 +976,7 @@ def test_t_cert_47_a_full_run_and_the_local_pass(monkeypatch, tmp_path):
                                                              c["name"].startswith(model_fine + ":gate")]
     assert checks[f"{bad}:clock:before-arrival"]["reason"] == "sample-after-arrival"
     assert checks[f"{model_bad}:gate"]["result"] == "fail"
-    assert [i["gate"] for i in report["summary"]] == [f"{model_fine}:gate", f"{model_bad}:gate"]
+    assert [i["gate"] for i in camera_items(report)] == [f"{model_fine}:gate", f"{model_bad}:gate"]
     assert f"{fine}:cycles" not in checks and "cycles" in report["details"]["not_built"]["camera"]
     checks_module = product("skellycam.core.camera.capture.camera_checks")
     rows = checks_module.read_rows(tmp_path / "camera_checks.json")

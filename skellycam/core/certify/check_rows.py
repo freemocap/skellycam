@@ -1,10 +1,12 @@
-"""The check rows of a certify report: their form, the reasons of the rows with no result and the computed rows
-(specs/certify.md 3.4, 3.6.1, 11.3)."""
+"""The check rows of a certify report: their form, the reasons of the rows with no result, the computed rows and the
+summary items (specs/certify.md 3.4, 3.6.1, 11.3; 3.7 of the format)."""
 
 from skellycam.core.certify import catalog
 
 
 STOPS = {"cancelled": "cancelled", "abandoned": "cancelled", "over-budget": "over-budget"}  # stop: reason
+HELD = 0.99  # 3.7 "USB controller": a camera held its rate in the take of the group at 99 % of its mode rate or more
+CAPACITY_MAX = 8  # 3.7 "USB controller": at most 8 loads in `capacity`
 
 
 def _stalled(rows, units) -> set:
@@ -160,3 +162,48 @@ def _summary(rows, context, level, unix) -> list:
             item["gate"] = f"{model}:gate"
         items.append(item)
     return items
+
+
+def _mode(base) -> str:
+    width, height, rate = base
+    return f"{width}x{height}@{round(float(rate), 3):g}/MJPG"
+
+
+def _usb_controller_items(rows, units, places, take_fps) -> list:
+    """3.7 "USB controller" [new checks Q5]: one item for each controller with a camera in the take of the group.
+    The load is the take of the group: all the cameras of the controller at their modes. A camera held its rate
+    alone when its rate check passed, and together when its rate in the take is 99 % of its mode rate or more.
+    `pass`: each camera of the controller held its rate together. `fail`: each held its rate alone but not each
+    together, so the controller is the limit. `partial`: each other case, for example a camera that cannot hold its
+    rate alone. One `capacity` entry for each mode in the load, with the count of cameras at that mode."""
+    groups = {}
+    for unit in units:
+        controller = getattr(places.get(unit.label), "controller", None)
+        if controller is not None and unit.base is not None and take_fps.get(unit.label) is not None:
+            groups.setdefault(controller, []).append(unit)
+    items = []
+    for controller, members in groups.items():
+        alone = all((rows.get(f"{u.label}:rate") or {}).get("result") == "pass" for u in members)
+        together = all(take_fps[u.label] >= HELD * u.base[2] for u in members)
+        by_mode = {}
+        for unit in members:
+            by_mode.setdefault(_mode(unit.base), []).append(take_fps[unit.label])
+        capacity = [dict(cameras=len(fps), mode=mode, fps_held=round(max(0.0, min(fps)), 1))
+                    for mode, fps in by_mode.items()][:CAPACITY_MAX]
+        items.append(dict(group="usb-controller", name=catalog.USB_CONTROLLER_NAME, device=controller,
+                          result="pass" if together else "fail" if alone else "partial", capacity=capacity))
+    return items
+
+
+def _codec_items(rows) -> list:
+    """3.7 "Codec" [new checks Q6]: the item of the CPU JPEG encode (`libjpeg-turbo`, on no device), from its paced
+    rows (`@30` and `@60`): `pass` when each judged row passed, `fail` when none passed, else `partial`. No item when
+    no paced row was judged. The Quick Sync encode gives no item yet: its `device` must be a GPU of `host.gpus`, and
+    skellycam does not write `host.gpus`."""
+    names = [name for case in catalog.JPEG_ENCODE_RATE_CASES for name in catalog.jpeg_encode_rate_names(case)[:2]]
+    results = [rows[name]["result"] for name in names if rows.get(name) and rows[name]["result"] in ("pass", "fail")]
+    if not results:
+        return []
+    result = "pass" if all(r == "pass" for r in results) else "fail" if "pass" not in results else "partial"
+    return [dict(group="codec", name="JPEG encode", device=None, codec="jpeg", direction="encode",
+                 implementation=catalog.JPEG_ENCODE_IMPLEMENTATION, result=result)]

@@ -688,6 +688,11 @@ class Session:
                        rate=_finite(stop.get("mean_framerate")), file_system=folder_files.file_system(self.work),
                        spread_p50_ms=round(spreads[len(spreads) // 2], 2) if spreads else None,
                        spread_p95_ms=round(spreads[min(len(spreads) - 1, len(spreads) * 95 // 100)], 2) if spreads else None)
+        for unit in takers:  # 3.7 of the format, "USB controller": the rate of each camera in the load of the group
+            arrivals = [r.arrival_ns for r in (files.get(unit.camera_id) or ((),))[0]
+                        if r.arrival_ns is not None and not r.flags & sidecar.MISSING]
+            span = (max(arrivals) - min(arrivals)) if len(arrivals) > 1 else 0
+            self.fact("take_fps", (unit.label, round((len(arrivals) - 1) * 1e9 / span, 2) if span > 0 else None))
         errors = [w.get("detail") or "" for w in warnings if w.get("code") == "take_error"]
         if manifest.get("state") == "finished" and not errors:
             finished = ("pass", None)

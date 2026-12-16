@@ -15,7 +15,7 @@ import pytest
 from skellycam.core.certify import session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import camera_items, assert_valid
 from skellycam.tests.certify.test_certify import (
     CATALOG, RUN, SOURCE_FACTS, InUseFactory, by_name, good, labels, paths, product, run_with, same_model)
 from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants
@@ -86,9 +86,8 @@ def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
     for index, (label, (check, reason)) in enumerate(expected.items()):
         row = checks[f"{label}:{check}"]
         assert (row["result"], row["reason"], row["module"]) == ("fail", reason, f"Fake camera {index}"), row
-        numbers = row.get("numbers", {})
-        assert numbers.get("stage") == "streaming", row
-        assert all(value is not None for key, value in numbers.items() if key != "exit_code"), row
+        assert row.get("facts", {}).get("stage") == "streaming", row  # format 1.13.0: a failure fact
+        assert all(value is not None for value in row.get("numbers", {}).values()), row
         own = [c for c in report["checks"] if c["name"].startswith(label + ":")]
         assert [c["name"] for c in own if c["result"] == "fail"] == [row["name"]], own
         reached = [c for c in own if c["name"] == f"{label}:not-reached"]
@@ -97,7 +96,7 @@ def test_t_cert_93_b1_a_camera_that_leaves_the_run_between_two_steps(tmp_path):
         # M1 of the review: no filled row outside the `not-reached` row, also before the fail row
         assert not [c["name"] for c in own if c["result"] == "not-run" and c is not reached[0]
                     and c["name"] not in named], own
-    assert checks[f"{crash}:settings-stick:readback"]["numbers"]["exit_code"] == 3
+    assert checks[f"{crash}:settings-stick:readback"]["facts"]["exit_code"] == 3
     for label, result in ((stall, "fail"), (crash, "fail"), (error, "pass"), (removed, "pass"),
                           (ready_error, "pass")):
         assert checks[f"{label.rsplit('.', 1)[0]}:gate:no-hang"]["result"] == result, label
@@ -224,7 +223,7 @@ def test_t_cert_91_a_check_with_no_code_has_no_row(monkeypatch, tmp_path, level)
     if level == "quick":  # Q822: with the quick checks of 3.6.11 and 3.6.12
         assert not_built == {"camera": ["records:mkv-opens"], "run": [
             "group:in-step", "group:open", "report:rules", "self:hang-100ms:gap", "self:hang-100ms:hard-end",
-            "system:camera-access", "system:memory", "system:recording-space"]}
+            "system:camera-access", "system:memory"]}  # new checks Q2: `system:recording-space` is built
     else:
         assert {"cycles", "exposure:base", "auto-exposure:searched:base", "records:mkv-opens", "bursts"} <= set(
             not_built["camera"])  # Q624: no `timings`
@@ -360,7 +359,7 @@ def test_t_cert_92_17_one_not_reached_row_for_a_camera_that_cannot_go_on(monkeyp
     assert [c["name"] for c in report["checks"] if c["name"].startswith(no_mjpg + ":")] == [
         f"{no_mjpg}:detect", f"{no_mjpg}:detect:mjpg-mode", f"{no_mjpg}:not-reached"]
     assert checks[f"{slow}:rate"]["reason"] == "rate-low"
-    assert [i["result"] for i in report["summary"]] == ["skipped", "partial", "fail", "pass"]
+    assert [i["result"] for i in camera_items(report)] == ["skipped", "partial", "fail", "pass"]
 
 
 @pytest.mark.capture_timing
@@ -609,15 +608,15 @@ def test_t_cert_133_a_camera_that_leaves_after_its_take_checks_or_at_the_close(t
         row = checks[f"{label}:live-at-close"]
         assert row["result"] == "fail" and row["reason"] in reasons and row["module"] == f"Fake camera {index}", row
         if row["reason"] == "crashed":
-            assert "exit_code" in row["numbers"], row
+            assert "exit_code" in row["facts"], row  # format 1.13.0: a failure fact
         assert all(value is not None for key, value in row.get("numbers", {}).items() if key != "exit_code"), row
         assert checks[f"{label}:records:rows-complete"]["result"] == "pass"  # a written result does not change
         model = label.rsplit(".", 1)[0]
         assert checks[f"{model}:gate:no-hang"]["result"] == "fail", label
         assert checks[f"{model}:gate"]["result"] != "pass", label
-        item = next(i for i in report["summary"] if i["name"] == f"Fake camera {index}")
+        item = next(i for i in camera_items(report) if i["name"] == f"Fake camera {index}")
         assert item["result"] != "pass", item
-    assert checks[f"{exits}:live-at-close"]["numbers"]["exit_code"] == 3
+    assert checks[f"{exits}:live-at-close"]["facts"]["exit_code"] == 3
     assert checks[f"{fine}:live-at-close"]["result"] == "pass"
     # P2-S2 of the review: a camera that hangs at the close is wedged (2.3): the cleanup row and the replug notice
     assert {"name": f"release:{hangs}", "result": "fail", "reason": "camera-wedged", "module": "Fake camera 2"}         in report["cleanup"]

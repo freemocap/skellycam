@@ -169,3 +169,30 @@ def test_t_unx_74_windows_detection_gives_the_fields(monkeypatch, tmp_path):
     found = detection.detect_available_cameras()
     assert [(d.backend, d.id_source, d.evidence, d.checked) for d in found] == [
         ("media-foundation", "mf-link", "unknown", True), ("media-foundation", "mf-link", "unknown", False)]
+
+
+def test_t_unx_74_the_os_key_names_the_cpu_and_not_the_python_process():
+    """report-format 3.10, as skellytracker: an x86_64 Python under Rosetta 2 or under the x64 emulation of Windows on
+    Arm gives the architecture of the CPU, arm64. With no answer of the OS, `platform.machine()` stays."""
+    checks = product(CHECKS_MODULE)
+    assert checks.native_machine("Darwin", machine="x86_64", rosetta=lambda: 1) == "arm64"
+    assert checks.native_machine("Darwin", machine="x86_64", rosetta=lambda: None) == "x86_64"  # an Intel Mac
+    assert checks.native_machine("Darwin", machine="arm64", rosetta=lambda: 0) == "arm64"  # a native process
+    assert checks.native_machine("Windows", machine="AMD64", windows_native=lambda: 0xAA64) == "arm64"
+    assert checks.native_machine("Windows", machine="AMD64", windows_native=lambda: 0x8664) == "x86_64"
+    assert checks.native_machine("Windows", machine="AMD64", windows_native=lambda: None) == "AMD64"
+
+    def fails():
+        raise OSError("no such call")
+    assert checks.native_machine("Windows", machine="AMD64", windows_native=fails) == "AMD64"
+    assert checks.native_machine("Linux", machine="aarch64") == "aarch64"
+
+
+def test_t_unx_74_the_platform_key_uses_the_architecture_of_the_cpu(monkeypatch):
+    """ADR-99EA with the real architecture: a Mac with an x86_64 Python under Rosetta 2 has the key `macos-15-arm64`."""
+    checks = product(CHECKS_MODULE)
+    monkeypatch.setattr(checks.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(checks.platform, "mac_ver", lambda: ("15.2", ("", "", ""), "x86_64"))
+    monkeypatch.setattr(checks, "native_machine", lambda system=None, **_: "arm64")
+    assert checks.current_platform() == "macos-15-arm64"
+

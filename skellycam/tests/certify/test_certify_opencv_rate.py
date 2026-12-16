@@ -15,7 +15,7 @@ import pytest
 from skellycam.core.certify import opencv_block, phase_g, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory, PullFakeSource, VirtualClock
-from skellycam.tests.certify.report_rules import assert_valid
+from skellycam.tests.certify.report_rules import assert_valid, camera_items
 from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, paths, product, run_with
 
 RATE = "skellycam.core.certify.opencv_rate"
@@ -285,7 +285,7 @@ def test_t_cert_156_a_kiyo_pro_like_camera_and_a_c922_like_camera(tmp_path, back
     assert checks[f"{c922}:opencv-rate:chosen"]["result"] == "pass"
     block_rows = [c for c in report["checks"] if c["name"].startswith(("opencv:", "cam.opencv."))]
     assert block_rows and not [c for c in block_rows if "module" in c]
-    assert not report.get("summary") and not [c for c in report["checks"] if ":gate" in c["name"]]
+    assert not camera_items(report) and not [c for c in report["checks"] if ":gate" in c["name"]]
     assert not (tmp_path / "camera_checks.json").exists()
     details = report["details"]["opencv"]
     assert [c["label"] for c in details["cameras"]] == [kiyo, c922]
@@ -385,7 +385,7 @@ def test_t_cert_159_a_stall_at_minus_8(tmp_path, backend):
     label = opencv_label(devices[0])
     sweep = checks[f"{label}:opencv-rate:sweep"]
     assert (sweep["result"], sweep["reason"]) == ("fail", "stalled"), sweep
-    assert sweep["numbers"]["stage"] == "sweep" and sweep["numbers"]["value"] == -8
+    assert sweep["facts"]["stage"] == "sweep" and sweep["numbers"]["value"] == -8
     chosen = checks[f"{label}:opencv-rate:chosen"]
     assert (chosen["result"], chosen["reason"]) == ("not-run", "prior-failure")
     assert report["cleanup"] == [{"name": f"release:{label}", "result": "fail", "reason": "camera-wedged"}]
@@ -901,7 +901,8 @@ def test_t_cert_166_a_plain_error_names_its_class_and_still_restores(tmp_path, b
     checks = by_name(report)
     label = opencv_label(devices[0])
     sweep = checks[f"{label}:opencv-rate:sweep"]
-    assert (sweep["result"], sweep["reason"], sweep["numbers"]["stage"]) == ("fail", "RuntimeError", "sweep"), sweep
+    assert (sweep["result"], sweep["reason"], sweep["facts"]["stage"]) == ("fail", "raised", "sweep"), sweep
+    assert sweep["facts"]["error"] == "RuntimeError", sweep  # ADR-9BCA
     chosen = checks[f"{label}:opencv-rate:chosen"]
     assert (chosen["result"], chosen["reason"]) == ("not-run", "prior-check-failed")
     settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
@@ -1218,7 +1219,7 @@ def test_t_cert_173_a_change_that_stops_the_stream_is_a_wedge(tmp_path, backend)
     report = block("full", tmp_path, factory, devices)
     label = opencv_label(devices[0])
     row = by_name(report)[f"{label}:opencv-controls"]
-    assert (row["result"], row["reason"], row["numbers"]["stage"]) == ("fail", "stalled", "controls"), row
+    assert (row["result"], row["reason"], row["facts"]["stage"]) == ("fail", "stalled", "controls"), row
     assert [c["reason"] for c in report["cleanup"]] == ["camera-wedged"]
     settings = [s for s in factory.logs[factory.camera_ids[0]].settings if s.get("exposure") is not None]
     assert not settings or not settings[-1]["exposure"].auto

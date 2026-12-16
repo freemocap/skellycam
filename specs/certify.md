@@ -2928,6 +2928,64 @@ facts in `facts` [U Q1553].
    labels and the models of the older tests do not change. T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322
    give product texts.
 
+### 3.10 The new certification checks, format 1.13.0-alpha.3 [U new checks Q2 to Q10, P]
+
+Status: built on the branch `agent/certify-new-checks`, on `dom/native-jpeg`. The user answered the questions of the task
+"Add the new certification checks to SkellyCam" on 2026-12-14 ("Q2-Q10 yes", "Yes to both"). The format is
+skellyspecs ADR-26W6 and ADR-9BCA (branch `agent/certify-new-checks-spec-fixes`). [U] marks an answer of the user,
+[P] marks a choice of this branch that waits for the review of the user
+([ADR-7HHJ](../decisions/entries/7HHJ-choices-of-the-new-certification-checks.md), proposed).
+
+1. **The format.** The report has the schema `skellycertify.report/1.13.0-alpha.3` and the field `id`, a version 4
+   UUID. The log windows (item 9) use this `id`. This replaces 1.13.0-alpha.1 of 3.9: skellycam now writes the
+   failure facts in `facts` (item 7). The pin of 3.9 moves when skellyspecs publishes ADR-9BCA.
+2. **The OS key** [U Q3, U new checks OS key]. `host.os.key` and the platform key of 2.5 are
+   `camera_checks.current_platform()` (ADR-99EA), for example `ubuntu-24.04-x86_64`. The kernel version stays in
+   `host.os.release`. The architecture of the key and of `host.os.arch` is the architecture of the CPU, not of the
+   Python process: Python under Rosetta and Python for x64 on Windows on Arm give `arm64`, as in skellytracker
+   (`camera_checks.native_machine`). [P] The helper is marked to drop when the copy script of FreeMoCap brings the
+   same code (item 12).
+3. **The place of a camera on USB** [U Q5]. `usb_connection.usb_place(path)` gives the USB controller and the hub
+   depth of a camera. Linux reads sysfs. Windows reads the device tree of the configuration manager. macOS reads the
+   IOKit registry: a built-in port of Apple silicon has the IOKit class name of its controller, for example
+   `AppleT8103USBXHCI` [U]. A check of a camera that fails gets the facts `controller` and `hub_depth`.
+4. **The USB controller items** [U Q5]. The summary has one item of the group `usb-controller` for each controller
+   with a camera of the run. The item records the load of the group take of the run. It is `pass` when each camera
+   on that controller held its rate together (the take rate is at least 0.99 of the mode rate), `fail` when the
+   cameras held their rate alone and not together, and `partial` in each other case, for example when a camera
+   cannot hold its rate alone. `capacity` has one entry for each mode, at most 8. [P] The format text of the item
+   ("pass when each planned load held") is not the rule of the user; this branch obeys the rule of the user.
+5. **The JPEG encode rate** [U Q6]. The rows `system:jpeg-encode-rate:<format>:<w>x<h>@30`, `@60` and `:max` measure
+   the CPU JPEG encoder (libjpeg-turbo) in a child process, with the cases of the Quick Sync rate rows. Quick runs
+   only the two 1080p `@30` rows (about 3 s). Full runs all rows. The summary has one `codec` item `JPEG encode`
+   with the implementation `libjpeg-turbo` and no device, judged from the `@30` and `@60` rows. [P] The item of
+   Quick Sync is not written: its device must be a GPU of `host.gpus`, and skellycam writes no `host.gpus`.
+6. **The recording disk** [U Q2]. `system:recording-space` (quick and full, `record-only`) records the kind of the
+   disk of the recording folder: `nvme`, `ssd`, `hdd`, `usb`, `network` or `unknown`. `system:disk` (full) runs the
+   real recorder on test frames, 20 s at the load of the cameras of the run, then 10 s at twice that load, and
+   writes `host.recording_disk` with `kind` and `write_mib_s`. Its reasons are `fat-disk`, `disk-stall`,
+   `disk-slow` and `write-error` (`fail`), and `no-camera`, `cancelled` and `disk-full` (`not-run`). [P] `disk-full`
+   is a new code.
+7. **Reason codes and facts** [U Q7, ADR-9BCA]. A reason code is lower case only. An error with no code of skellycam
+   has the common code `raised`. The class name goes in the fact `error`, and the error number in `errno` or
+   `hresult`. Each check names its facts in `failure_facts` of `specs/certify-checks.yaml`. A check with the
+   result `fail`, or with a reason, writes its facts in `facts`, not in `numbers` (`facts.with_facts`).
+8. **The reason code of a controller item.** The item has no reason. A failure issue of the item uses the code
+   `usb-controller-limit` [P].
+9. **The log windows** [U Q8, Q9]. Each check that does not pass writes
+   `<data folder>/certify/logs/<report id>/skellycam/<check>.log` with skellylogs: warnings and above, the last 200
+   lines, with the private values replaced. The run keeps the windows of the 5 newest reports. This replaces the
+   folder `certify_logs/`. [P] The windows hold the log of the run and of the session child, not the log of the
+   camera processes. The windows need skellylogs with `LogWindow`; until the pin of `pyproject.toml` moves, the run
+   writes no window.
+10. **The templates** [U Q10]. `certify-templates.toml` is at format `skellycertify.templates/1.0.0-alpha.2` and has
+    an entry for each code of skellycam. The CI job "Certify templates" checks out skellyspecs at a pinned commit
+    and runs its checker. [P] The job is marked to drop when the copy script brings the same job.
+11. **The time of quick** [P]. The two JPEG encode rows need about 4 s, so the budget of quick is 34 s, not 30 s.
+12. **The copy script** [U, 2026-12-14]. SkellyCam copies the shared certify code from FreeMoCap with a copy script.
+    This branch builds only the checks of skellycam (items 3 to 6). Items 2 and 10 are marked to drop when the copy
+    runs.
+
 ## 4. Level `quick`
 
 ### 4.1 The rules [U]
@@ -7199,6 +7257,7 @@ Each item is word for word. An item that names another source came from that sou
   [ADR-51AH](../decisions/entries/51AH-choices-of-the-camera-name-filter-lane.md)): the record-only check
   `<label>:firmware-text` (the [NV] firmware read on each system); `name_usb` and `details.cameras` (T-CERT-95);
   T-CERT-146 needs the contract file in the tests.
+- 3.10 item 5: the `codec` item of Quick Sync (it needs `host.gpus`).
 
 ### 23.2 Not verified
 
@@ -7222,6 +7281,8 @@ Each item is word for word. An item that names another source came from that sou
 - The gate of 2.5.1 on Linux and macOS when their native detection marks cameras; the order of the devices of the
   server detection and of the certify child, which gives the labels of `unchecked_models()` (host-api.md 6b)
   ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)).
+- 3.10 items 2 and 3 on Windows and macOS: the architecture of the CPU (`native_machine`), the device tree of Windows and the IOKit
+  registry of macOS have tests with fakes only. No run on a real Windows or Mac computer checked them.
 
 ### 23.3 Weak points
 
