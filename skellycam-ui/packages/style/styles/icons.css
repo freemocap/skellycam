@@ -322,8 +322,11 @@ Study the codebase HTML structure carefully. You will notice that whenever icons
   background-color: var(--color-icon-idle);
 }
 
+/* a mask, so that .primary>.icon can colour it: the three opacities of the SVG stay as three alpha steps of one ink */
 .stream-icon {
-  background-image: var(--stream-icon);
+  -webkit-mask-image: var(--stream-icon);
+  mask-image: var(--stream-icon);
+  background-color: var(--color-on-primary);
 }
 
 .stopstreaming-icon {

@@ -243,3 +243,24 @@ test('T-PKG-12 a tile with showLabel: false draws no label (the label of a FreeM
         });
     }
 });
+
+test('the stream icon of the primary Connect Cameras button is a mask in the on-primary colour, with no image painted behind it (ADR-B56B)', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        const icon = page.locator('.primary > .stream-icon');
+        await expect(icon).toHaveCount(1);
+        const style = await icon.evaluate(el => {
+            const s = getComputedStyle(el);
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--color-on-primary)';
+            document.body.append(probe);
+            const onPrimary = getComputedStyle(probe).color;
+            probe.remove();
+            return {image: s.backgroundImage, mask: s.maskImage || s.webkitMaskImage, colour: s.backgroundColor, onPrimary};
+        });
+        expect(style.image, 'no image under the mask: the colour fills only the shape').toBe('none');
+        expect(style.mask, 'the icon is a mask (the build inlines the SVG)').toMatch(/^url\(/);
+        expect(style.colour).toBe(style.onPrimary);
+    });
+});
