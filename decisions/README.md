@@ -48,6 +48,7 @@ These entries are `accepted`.
 | [KK0S](entries/KK0S-choices-of-the-ui-clean-up-lane.md) | UI clean-up: nine dead panel and tree view files deleted, `loading` counter becomes a list of request ids, refused resolution pick test | accepted |
 | [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
 | [VE43](entries/VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md) | The two certify folders are a pulled copy of FreeMoCap: `tools/certify_copy.py`, the pin `certify-copy.toml`, no edit here; Q1569 | accepted |
+| [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
 
 ### Proposed
 
@@ -78,7 +79,6 @@ These entries wait for a decision of the user. Section is the section or area of
 | [6M27](entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md) | The gate of an unchecked model, "Not now", `wedged_out` of certify, `hold_hung` and the Detect hold (Q1603, Q1604, Q1614 to Q1617) | `certify` | proposed |
 | [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 | [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
-| [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | none | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

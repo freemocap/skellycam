@@ -1,7 +1,18 @@
 # 4H48 — Pace the mock camera by an absolute deadline
 
-**Status:** proposed, 2026-12-15 (agent). The study is the answer of the user to Q1632. The recommendation is a choice
-of the agent.
+**Status:** accepted, 2026-12-15 (user, Q1646; commit to dom/fake-rate-study; was proposed, 2026-12-15 (agent)). The
+study is the answer of the user to Q1632. The question, word for word: "Q1646 (corrected) - Make the mock camera keep
+its rate under load: The ring tests' mock camera (`skellycam/tests/mocks/camera_mock.py:38-46`) sleeps from the end of
+its last read, so every late wake makes it slower. On this machine, with CPU load like CI on 4 CPUs, it gave 27.0 fps at
+a set 30 fps, and every start-up check failed. With a deadline per frame it gave 30.00 fps at every load. The fix
+changes about 6 lines: the schedule starts at the first read, and frame 1 is due one interval after it; each later frame
+is due one interval after the one before; a late read doesn't sleep. `test_blocking_behavior` keeps both its bounds. No
+limit, window or check changes. The `alone` markers stay, and T-CERT-256 keeps its `alone` marker. It needs a new
+branch, `dom/mock-deadline`. Yes: make `dom/mock-deadline` from the integration head, change the mock with a red-first
+test, run the quick set, do one review round, then merge and push under Q1624." The answer of the user, word for word:
+"Q1646 yes". The user decided item 1, and items 2 to 4 as the question states them. The measurement method and the
+options table of the evidence stay choices of the agent. It stays accepted: no absorb document states item 1 (a code
+comment in `camera_mock.py` is not an absorb document), and the change is not built yet.
 
 ## Decision
 
@@ -12,7 +23,7 @@ under 4 workers. Two tests then failed on timing, not on a fault. The study meas
 change to product code or limits. The timed runs take the test lock alone, and only outside 23:00–04:00. ➡️ Yes: make
 branch `dom/fake-rate-study`, start it now, and bring back the report as a question."
 
-Proposed (option a of the [evidence](../evidence/4H48-fake-rate-under-load.md#4-options)):
+The decision (option a of the [evidence](../evidence/4H48-fake-rate-under-load.md#4-options)):
 
 1. `MockVideoCapture.read` (`skellycam/tests/mocks/camera_mock.py`) paces by an absolute deadline. The schedule starts
    at the first read: that read is due one interval later (`_due = now + 1/fps`). After each read, `_due += 1/fps`. A
