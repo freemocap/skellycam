@@ -291,7 +291,7 @@ CamerasHost {
   server: { detect(query, request), apply(body, signal), searchExposure(cameraIds), closeAll() }
                          // detect: the query text of POST /camera/detect, and the request as the JSON body
                          // each gives { ok, status, statusText, json() }, as a fetch Response does
-  live(root): { cameraGroups, isRecording, serverPid }      // read-only host state, from the app_state message
+  live(root): { cameraGroups, isRecording, serverPid, detectBlocked? }   // read-only host state (below)
   usePreview(): { setTile(cameraId, tile | null, canvas | null), tileTimings(), connectedCameraIds, gridCameraIds,
                   isConnected }
                          // a React hook; SkellyCam gives the values of useServer()
@@ -300,7 +300,8 @@ CamerasHost {
   bottomLeft?(cameraId): ReactNode    // the slot of the preview tile: a layer over the image
   rowEnd?(cameraId): ReactNode        // the slot of the camera row: at the end of the row
 }
-createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // three action matchers of the host
+createCamerasReducer({ isServerState, isServerGone, isRecordingStopped }, storageKeys)
+                         // three action matchers of the host, and its storage keys (the stored filter loads at once)
 ```
 
 - **Store.** The host mounts `createCamerasReducer(...)` under the key `cameras`. The reducer reacts to three actions
@@ -313,6 +314,12 @@ createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // t
   `detected_changes`. When a field is absent, the reducer takes it as null: no automatic detect and no error. FreeMoCap
   adds the two fields to its message at its switch (FreeMoCap work). T-PKG-6 checks the absent fields with the fake
   host of the FreeMoCap form.
+- **A blocked detect**. `detectBlocked` is true while the server of the host refuses a detect (FreeMoCap:
+  while a camera check runs). The automatic rescan and the turn-off detect of the filter then wait, as they wait for a
+  recording, and the end of the block sends the waiting one one time. A host with no field (SkellyCam) behaves as
+  today. A block that starts between the last app_state and the request gets a refusal; the user can press Detect.
+  `cameraGroups` and `camera_groups` have a type of only the fields that the module reads, so that the compiler
+  checks a host with no cast.
 - **Listeners.** `startCameraListeners(startListening)` starts the listeners of today (the saved settings, the
   automatic detect) on the listener middleware of the host. `startCameraRequests` stays a thunk that the camera list
   starts at its mount.
@@ -381,10 +388,14 @@ createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // t
   both apps: the wheel zooms at the cursor (1 to 100 times), a drag pans while zoomed, two fingers pinch, a double
   click resets. The hook gives its transform as the CSS custom properties `--zoom`, `--pan-x` and `--pan-y`, and a
   class of `camera.css` applies them, because `check_ui_style.py` refuses an inline style that sets other properties.
-  The package exports the hook: the tiles of the FreeMoCap player (`TakeTile.tsx`, `ZoomableVideoTile.tsx`) import it.
-  At zoom 1 a drag moves the tile in the grid, as today. While zoomed, a drag pans and does not move the tile. The
-  hook stops the `pointerdown` event, but `react-grid-layout` starts its drag on `mousedown`, so the cell must also
-  stop the grid drag while zoomed (for example with the `cancel` selector of `dragConfig`). T-PKG-12 checks it.
+  The hook returns `{ zoomStyle, isZoomed, cursor, containerHandlers }`: `zoomStyle` holds only the three custom
+  properties, the class `camera-zoom-content` (with `zoomed` while `isZoomed`) goes on the element that zooms, and the
+  classes `camera-zoom-grab` and `camera-zoom-grabbing` give the cursor. A pinch that ends at zoom 1 also sets the pan
+  to 0, as the wheel does. The package exports the hook: the tiles of the FreeMoCap player (`TakeTile.tsx`,
+  `ZoomableVideoTile.tsx`) import it and change to this form. At zoom 1 a drag moves the tile in the grid, as today.
+  While zoomed, a drag pans and does not move the tile: the hook calls `preventDefault` on a mouse `pointerdown`, so
+  Chromium sends no `mousedown` and `react-grid-layout` starts no drag. For touch, the hook does not stop the
+  `pointerdown`, so the grid has `dragConfig.cancel: '.camera-zoomed'` while zoomed. T-PKG-12 checks the mouse path.
   The zoomed element holds the canvas only [S3 22]. The close and settings buttons, the search box, the error text
   with its buttons, the pause icon and the `bottomLeft` slot stay outside it, so a zoom does not scale or move them.
   The tile draws its label, its rate text, its state text and its mark on the canvas, so these zoom with the image
@@ -433,7 +444,8 @@ createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // t
   of `cameras` (3).
   `camera.css` loads through `App.css` (`@import './camera.css';`), in the cascade of the app. The package exports it as `./camera.css`, and the host imports it at the same place of its
   cascade, so that no rule changes its order [S3 11]. Step 3 moves the classes of `camera.css` that no module file
-  uses to an app CSS file [NV: whether there are such classes].
+  uses to an app CSS file: 66 rules, now in `src/styles/camera-app.css`, which `App.css` imports right after
+  `camera.css`.
 - `tools/check_ui_style.py`: `[check_ui_style]` of `kit.toml` adds `skellycam-ui/packages` to `ui_roots`, changes
   `token_files`, `component_dir`, `literal_paths` and `exclude` to the new paths, and loses `copy_record`. The rules
   of the check do not change.
@@ -537,6 +549,9 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 
 ### 11.2 Not verified
 
+- [NV] Touch pinch and touch pan on the live tile, and the `cancel` selector of the grid drag for touch: no test runs
+  a touch path.
+
 - [NV] Linux and macOS CI with the linked packages.
 - [NV] An electron-builder package with the linked packages. In dev, Vite pre-bundles a linked package, so an edit of
   a package needs a restart of the dev server.
@@ -545,6 +560,12 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
   `84d997cc`). [NV] on Linux and macOS.
 
 ### 11.3 Weak points
+
+- The turn-off detect of the virtual-camera filter and the rescan run only while the camera list is shown, because
+  `startCameraRequests` starts at its mount. A host that shows the switch on another screen gets the detect when the
+  list shows again.
+- A rescan (`new_only`) can get the cached list of the server when another client already covered the change
+  (`camera_router.py`). That list follows the filter of the other detect. This is the server of today.
 
 
 - The tile draws its texts (label, rate text, state text, mark) on the canvas, so a zoom scales them with the image and
