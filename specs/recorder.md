@@ -160,7 +160,7 @@ level in the main process and the camera level in each camera process [agent 2]:
 | `skellycam/core/take_recorder/sidecar.py` | Header, row, footer and CRC of the CSV; the strict read of a CSV (6.5, 8.1). |
 | `skellycam/core/take_recorder/completion.py` | The completion of a short file (7.4). |
 | `skellycam/core/take_recorder/folder_files.py` | Manifest, capture info, the whole-file write and the lock (6.6 to 6.8); `FORMAT_FIELD`, the first member name `skellyspecs` (6.5 to 6.7). |
-| `skellycam/core/take_recorder/stop_stats.py` | The fields of the stop response, from the CSVs (8.2). |
+| `skellycam/core/take_recorder/stop_stats.py` | The fields of the stop response, from the rows of the strict reads of the CSVs (8.1 step 5.2, 8.2). |
 | `skellycam/tests/take_recorder/` | The tests of section 12, the synthetic JPEG source, the child-process writer of the kill and stall tests (`child_writer.py`) and the conformance adapter (12.3). |
 
 Dependencies: only what `pyproject.toml` pins today. `av==19.0.2` writes the MKV.
@@ -276,17 +276,18 @@ error = writer.abandon() -> str | None
   of the frame count and the drain of the queue; the log line of `end` holds it too; it is read only and
   changes no behaviour; Q1002, [ADR-JY8E](../decisions/entries/JY8E-choices-of-the-bound-of-the-trip-during-a-take.md)).
 - The writer is not reusable. A call of `give` or `give_missing` before `start` or after `end`, or a
-  second `end`, raises `RuntimeError`.
+  second `end`, raises `RuntimeError`. A call of `abandon` before `start` or after `end` also raises it.
 
 ### 4.4 Threads
 
 | Thread | Calls |
 |---|---|
-| Camera loop thread (camera process) | `start`, `give`, `give_missing`, `end` |
+| Camera loop thread (camera process) | `start`, `give`, `give_missing`, `end`, `abandon` |
 | Writer thread (camera process) | The MKV mux, the row writes, the fsync (5.6). Nothing else. |
 | Main process, the task of the camera group | `start_take`, `camera_spec`, `finish` |
 
-The module does not depend on the gate, the ring or IPC. Tests call all three levels in one
+The module uses no gate, ring or IPC object. It imports only two constants of the ring layout, `NO_SAMPLE_NS`
+and `ERROR_FLAGS` ([ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md)). Tests call all three levels in one
 process [R10]. The kill and stall tests run the camera level in a child process (12.2).
 
 ## 5. Writer thread and queue
@@ -908,7 +909,9 @@ A frame with no bit of the error mask 0x0F gives one block and one row. `flags` 
    3. It writes the capture info JSON again (6.7) [SFF-801].
    4. It writes the manifest last: `state` `"finished"`, the warnings, the summary [SFF-724,
       SFF-728].
-   5. It computes the stop response fields from the CSVs (8.2).
+   5. It computes the stop response fields from the rows of the strict reads of step 2 (8.2), with no new read.
+      When step 2 cannot read a CSV, each statistic is null (NaN)
+      ([ADR-D33H](../decisions/entries/D33H-choices-of-the-recorder-review-lane.md)).
 
 The manifest is written last. Thus `state` `"finished"` means that every file of the take is
 finished [SFF-724].
@@ -1557,7 +1560,7 @@ Each test of the kinds unit and process uses at least two cameras unless it says
 | T-REC-29 | unit | Inject the clock of the writer thread. | One fsync of the MKV and one of the CSV for each second with a row, on the writer thread only; one fsync of each at `end` [SFF-788, agent 9]. |
 | T-REC-30 | process | A camera process is killed before its first block reaches the file. | The MKV holds only the header of 6.3 (the test's own EBML parser finds the EBML header, the Segment and the Tracks, and no Cluster); the CSV holds only `missing` rows with empty byte fields; `camera_file_short` with `blocks=0`; `stored_px` from the mode size [F-2, review S5]. |
 | T-REC-31 | unit | Open each finished MKV of T-REC-12 and T-REC-23 with PyAV 19.0.2, with OpenCV 5.1.0 (`CAP_PROP_FRAME_COUNT`, 11 `POS_FRAMES` seeks, over and after the placeholders) and with `SequentialVideoReader`. | The counts equal the rows; each seek gives the expected row; placeholders decode to 0; `SequentialVideoReader` reads every frame [M `RS/mkv_black_placeholder/FINDINGS.md`, M10]. |
-| T-REC-32 | unit | Call `give` and `give_missing` before `start` and after `end`; call `end` twice. | Each raises `RuntimeError` (4.3). |
+| T-REC-32 | unit | Call `give` and `give_missing` before `start` and after `end`; call `end` twice; call `abandon` before `start` and after `end`. | Each raises `RuntimeError` (4.3). |
 | T-REC-33 | unit | Search the module for PyAV calls. | Only the calls of 6.3; no `add_stream_from_template`, no `add_stream(`; `add_mux_stream` with `rate`, `width` and `height` as keywords; the container options hold `flush_packets` `"1"` and `cluster_size_limit` `"1"`; `start_encoding` in `start` [M `RU/results/jpeg_passthrough/FINDINGS.md` §2.1, review B1, S5, S6]. |
 | T-REC-34 | unit | Hand-built placeholders for 4:2:2, 4:2:0, 4:4:4, 4:4:0, 4:1:1 and grey, at 640x480, 1920x1080 and 1278x719; and a layout of 4 components. | The size, component count and H/V factors of each placeholder SOF equal the layout; each decodes to Y = 0 in PyAV and in OpenCV, with the same pixel format as an OpenCV JPEG of that layout; 1920x1080 4:2:2 is at most 16,353 bytes plus 1 %; the 4-component layout is refused by `start_take` [M2, agent 21, agent 22]. |
 | T-REC-35 | unit | A take whose spec has a layout and whose frames 0 to 2 are damaged; a spec with `layout` `None` and damaged frames 0 to 2, then good frames; a spec with `layout` `None` and only damaged frames for longer than the queue size. | Case 1: rows 0 to 2 are on disk before frame 3 is given, with the spec's placeholder; case 2: rows 0 to 2 wait and get the layout of frame 3; case 3: after the queue size of rows, the held rows are written with a 4:2:2 placeholder of the mode size and one warning [M2, M7, agent 22]. |
