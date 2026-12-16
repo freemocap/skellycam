@@ -51,9 +51,11 @@ order readable with no change of order.
 
 ## Evidence
 
-Tests that each moved patch reaches its new place, the new test of a third create after a refused second one
-(T-REQ-96), the assert of `request_runs` in T-CAP-334, a test of `_clamp` and `_hung`, and one mutant for each
-moved exit with the test that kills it. The lane log holds the runs.
+New checks: a third create after a refused second one (T-REQ-96), the assert of `request_runs` in T-CAP-334, and a
+test of `_clamp` and `_hung`. A grep shows that the product reads each name that a carried test patch sets at the
+patched object. The lane ran 19 mutants of the moved and changed code, each against named tests. 18 fail an
+assertion of their tests. `started` after the create survives: no test gives a USB disconnect between its old and its
+new place, and `started` did not move.
 
 ## Alternatives rejected
 
