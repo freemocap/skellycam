@@ -584,9 +584,8 @@ def _host(recording_disk=None) -> dict:
     if system == "Windows":
         with contextlib.suppress(ValueError):
             os_info["build"] = int(platform.version().split(".")[-1])
-        # Only the registry error: a blanket suppress here once hid a call of a missing helper, and the label was null
-        with contextlib.suppress(OSError):
-            os_info["label"] = f"Windows {camera_checks.current_os_key()}"
+        # No suppress: `current_os_key` gives "unknown" itself for a registry miss, so a fault here is a bug to see
+        os_info["label"] = f"Windows {camera_checks.current_os_key()}"
         with contextlib.suppress(Exception):
             import winreg
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:

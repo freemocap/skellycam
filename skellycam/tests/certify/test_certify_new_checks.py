@@ -7,6 +7,8 @@ the place of each camera (unknown). A test gives other values itself.
 """
 
 import importlib
+import sys
+import types
 
 import pytest
 
@@ -261,10 +263,16 @@ def test_the_windows_label_has_the_feature_release(monkeypatch):
     assert os_info["build"] == 26200
 
 
-def test_a_failed_registry_read_gives_no_label_and_no_raise(monkeypatch):
-    """`_host` never raises into the report: an OS error of the registry read leaves the label null."""
-    def broken():
+def test_a_failed_registry_read_gives_the_feature_unknown_and_no_raise(monkeypatch):
+    """`_host` never raises into the report: through the real `current_os_key`, a registry read that fails gives
+    the feature release `unknown` (certify.md 11.2). A fake `winreg` lets the test run on each OS."""
+    checks = importlib.import_module("skellycam.core.camera.capture.camera_checks")
+    real = checks.current_os_key
+
+    def fail(*args, **kwargs):
         raise OSError("no key")
 
-    os_info = windows_host(monkeypatch, broken)
-    assert os_info["label"] is None and os_info["build"] == 26200
+    monkeypatch.setitem(sys.modules, "winreg", types.SimpleNamespace(HKEY_LOCAL_MACHINE=0, OpenKey=fail,
+                                                                     QueryValueEx=fail))
+    os_info = windows_host(monkeypatch, real)
+    assert os_info["label"] == "Windows 11 unknown" and os_info["build"] == 26200
