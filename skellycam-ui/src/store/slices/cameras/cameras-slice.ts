@@ -110,13 +110,20 @@ function setLoading(state: CamerasState, ids: string[]): void {
     state.loading = ids.length;
 }
 
-/** No selection change waits or runs (a close, a lost server). */
-function clearSelection(state: CamerasState): void {
+/** The UI no longer has a camera group (a close of all cameras, a lost server): no row is live, and no selection
+ * change waits or runs. */
+function resetLive(state: CamerasState): void {
     state.selectionPending = [];
     state.selectionSending = [];
     state.selectionWaitsForState = false;
     state.selectionAnswered = {};
     state.noSpareNote = null;
+    state.cameras.forEach(camera => {
+        Object.assign(camera, NOT_IN_GROUP);
+        camera.metrics = undefined;
+        camera.hasConfigMismatch = false;
+    });
+    state.isPaused = false;
 }
 
 export const cameraSlice = createSlice({
@@ -316,13 +323,7 @@ export const cameraSlice = createSlice({
                 state.error = action.error.message || 'Failed to close cameras';  // 1.8 [U Q1174]
             })
             .addCase(closeCameras.fulfilled, (state) => {
-                clearSelection(state);
-                state.cameras.forEach(camera => {
-                    Object.assign(camera, NOT_IN_GROUP);
-                    camera.metrics = undefined;
-                    camera.hasConfigMismatch = false;
-                });
-                state.isPaused = false;
+                resetLive(state);
             })
 
             // ========== Server state snapshot (authoritative) ==========
@@ -376,17 +377,11 @@ export const cameraSlice = createSlice({
                 state.applyRestore = null;
                 state.applyingIds = [];
                 setLoading(state, []);
-                clearSelection(state);
+                resetLive(state);
                 state.ringNote = null;  // not at a Close All: the memory is still held (1.8) [ADR-VV21]
                 state.deviceChanges = null;
                 state.detectedChanges = null;
                 state.deviceChangesSeen = null;
-                state.cameras.forEach(camera => {
-                    Object.assign(camera, NOT_IN_GROUP);
-                    camera.metrics = undefined;
-                    camera.hasConfigMismatch = false;
-                });
-                state.isPaused = false;
             });
     },
 });

@@ -17,6 +17,8 @@
    file reads are deleted (the four mismatch selectors, `getConfigDifferences`, `selectActualCameraConfigs`,
    `selectCameraCount` and `selectHasConnectedCameras`). The fields `loading`, the per-camera `hasConfigMismatch` and
    `metrics` stay until part 2 changes `cameras-thunks.ts`, which reads or writes them.
+4. One helper `resetLive(state)` of the cameras slice clears the live part of each row and the selection. A close of
+   all cameras and a lost server use it. The lost server also clears its other fields, as before.
 
 ## Reason
 
