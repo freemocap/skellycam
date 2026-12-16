@@ -5,7 +5,8 @@
 ## Decision
 
 The lane removes the repeated reads and the parallel lists of the take recorder. Behaviour, files and the stop
-response stay the same.
+response stay the same, with two accepted differences. A camera whose process still runs gets its statistics from
+read 3 in place of the later read 4. A passing read fault can change which read fails.
 
 1. **Two sidecar reads, not four, for each camera in `Take.finish`.** `_complete` reads the CSV strictly one time
    and gives the read to `complete_pair` (keyword `csv`; None when the CSV has no usable header).
@@ -48,10 +49,7 @@ response stay the same.
 
 ## Evidence
 
-- Walk cost, one 1080p JPEG, best of 7 x 20,000 calls, one machine, measured while other lanes ran tests:
-  today's walk 1.870 µs, a generator walker 1.995 µs, today's walk with the SOF offset 1.820 µs. The script was a
-  design probe outside the repository and is not kept; these numbers decide nothing: the choice of item 5 rests
-  on the layering.
+- No measurement. The choice of item 5 rests on the layering (Reason 5).
 
 ## Alternatives rejected
 
