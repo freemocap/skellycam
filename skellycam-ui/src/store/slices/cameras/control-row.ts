@@ -3,7 +3,7 @@
 /** One control of the live status (`controls.<name>`, windows-capture.md 8.4, 11.5.4). */
 export interface ControlStatus {
     present?: boolean;
-    auto?: boolean;
+    auto?: boolean | null;  // null for a control that the camera does not have (8.4)
     value?: number | null;
     min?: number | null;
     max?: number | null;

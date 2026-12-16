@@ -145,17 +145,24 @@ class CameraGroupState(TypedDict):
 
 @with_config(CLOSED)
 class AppState(TypedDict):
-    """The body of `GET /camera/group/state` and `state` of `app_state` (`to_state_dict`)."""
+    """The body of `GET /camera/group/state` (`to_state_dict`)."""
     camera_groups: dict[str, CameraGroupState]
     device_changes: int
     detected_changes: int | None
 
 
 @with_config(CLOSED)
+class WebsocketAppState(AppState):
+    """`state` of `app_state`: `to_state_dict` and the certify state (websocket_server.py, certify.md 22.3 item 6).
+    The certify copy of FreeMoCap owns the shape of `certification`."""
+    certification: dict[str, Any] | None
+
+
+@with_config(CLOSED)
 class AppStateMessage(TypedDict):
     message_type: Literal["app_state"]
     server_pid: int
-    state: AppState
+    state: WebsocketAppState
 
 
 @with_config(CLOSED)
@@ -232,6 +239,7 @@ class ServerContract(BaseModel):
     camera_state_name: CameraStateName
     warning_kind: WarningKind
     app_state_message: AppStateMessage
+    group_state_response: AppState
     capture_timings_message: CaptureTimingsMessage
     detect_response: DetectedCamerasResponse
     create_camera_group_response: CreateCameraGroupResponse
@@ -246,6 +254,13 @@ class _NoFieldTitles(GenerateJsonSchema):
 
     def field_title_should_be_set(self, schema) -> bool:
         return False
+
+    def field_is_required(self, field, total) -> bool:
+        """A model field with a default is still in each body that the server sends (no route excludes a field), so
+        the UI type must not make it optional."""
+        if field["type"] == "typed-dict-field":
+            return super().field_is_required(field, total)
+        return field.get("serialization_exclude_if") is None
 
 
 def _for_json2ts(node):

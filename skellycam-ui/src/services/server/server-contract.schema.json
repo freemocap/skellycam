@@ -2,7 +2,7 @@
   "$defs": {
     "AppState": {
       "additionalProperties": false,
-      "description": "The body of `GET /camera/group/state` and `state` of `app_state` (`to_state_dict`).",
+      "description": "The body of `GET /camera/group/state` (`to_state_dict`).",
       "properties": {
         "camera_groups": {
           "additionalProperties": {
@@ -43,7 +43,7 @@
           "type": "integer"
         },
         "state": {
-          "$ref": "#/$defs/AppState"
+          "$ref": "#/$defs/WebsocketAppState"
         }
       },
       "required": [
@@ -174,6 +174,26 @@
           "type": "string"
         }
       },
+      "required": [
+        "camera_id",
+        "camera_index",
+        "camera_name",
+        "use_this_camera",
+        "resolution",
+        "color_channels",
+        "pixel_format",
+        "exposure_mode",
+        "exposure",
+        "exposure_found_at_fps",
+        "focus",
+        "gain",
+        "framerate",
+        "rotation",
+        "capture_fourcc",
+        "writer_fourcc",
+        "bgr_ring",
+        "input_range"
+      ],
       "title": "CameraConfig",
       "type": "object"
     },
@@ -323,6 +343,23 @@
       "required": [
         "index",
         "name",
+        "vendor_id",
+        "product_id",
+        "path",
+        "backend_id",
+        "backend_name",
+        "supported_modes",
+        "capture_modes",
+        "virtual",
+        "modes_read",
+        "needs_detect",
+        "hung",
+        "usb_link",
+        "backend",
+        "id_source",
+        "has_serial",
+        "evidence",
+        "checked",
         "camera_id"
       ],
       "title": "CameraDeviceInfo",
@@ -1403,6 +1440,50 @@
         "start_failure"
       ],
       "type": "string"
+    },
+    "WebsocketAppState": {
+      "additionalProperties": false,
+      "description": "`state` of `app_state`: `to_state_dict` and the certify state (websocket_server.py, certify.md 22.3 item 6).\nThe certify copy of FreeMoCap owns the shape of `certification`.",
+      "properties": {
+        "camera_groups": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraGroupState"
+          },
+          "type": "object"
+        },
+        "device_changes": {
+          "type": "integer"
+        },
+        "detected_changes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certification": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "camera_groups",
+        "device_changes",
+        "detected_changes",
+        "certification"
+      ],
+      "title": "WebsocketAppState",
+      "type": "object"
     }
   },
   "description": "Each shape of the contract: the export makes one schema of it, and each field type becomes a named type.",
@@ -1415,6 +1496,9 @@
     },
     "app_state_message": {
       "$ref": "#/$defs/AppStateMessage"
+    },
+    "group_state_response": {
+      "$ref": "#/$defs/AppState"
     },
     "capture_timings_message": {
       "$ref": "#/$defs/CaptureTimingsMessage"
@@ -1442,6 +1526,7 @@
     "camera_state_name",
     "warning_kind",
     "app_state_message",
+    "group_state_response",
     "capture_timings_message",
     "detect_response",
     "create_camera_group_response",

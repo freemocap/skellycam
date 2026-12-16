@@ -24,9 +24,11 @@
 8. A camera in `adjusting` is in `connectedCameraIds`, so it counts as connected for each of its nine users (CR14 of
    the user, 2026-12-15). It replaced a separate list `streamingCameraIds` for the "N Streaming" count only.
 9. The UI takes `CameraFailure`, `GroupWarning` and the state names from `server-contract.ts`, and checks each list of
-   states with `satisfies CameraStateName[]`. A function that reads the app state from the store keeps its
-   hand-written parameter type until `store/slices/connection/connection-types.ts` uses the generated types, because
-   the store gives a `string` state.
+   states with `satisfies CameraStateName[]`. `store/slices/connection/connection-types.ts` aliases the generated
+   types of `app_state`. A function that reads a few fields keeps its own narrow parameter type.
+10. The export marks each field of a run-time model as required, because no route excludes a field. The alias showed
+   three UI types that did not match the server: `CameraConfig` fields optional, `auto` of a control never null, and
+   `take_error` never null. The UI types now accept the server values.
 
 ## Reason
 

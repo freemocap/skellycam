@@ -779,9 +779,12 @@ The UI reads the JSON of the server with the types of one generated file
   line ends.
 - A UI file uses the generated types for a server shape. A function that reads a few fields keeps a narrow
   parameter type, and each field type comes from `server-contract.ts`. A guard of untrusted input keeps its run-time
-  check. A list of states in the UI is checked with `satisfies CameraStateName[]`. Until
-  `store/slices/connection/connection-types.ts` uses the generated types, a function that reads the app state from
-  the store keeps its hand-written parameter type, because the store gives a `string` state.
+  check. A list of states in the UI is checked with `satisfies CameraStateName[]`.
+  `store/slices/connection/connection-types.ts` gives the store the generated types of `app_state`; `certification`
+  keeps the type of the certify copy, which owns its shape.
+- The `state` of the websocket message `app_state` is `WebsocketAppState`: the body of `GET /camera/group/state`
+  (`AppState`) and `certification`. A field of a run-time model is required in the export, because each body holds
+  each field.
 - `src/player/` imports nothing outside `src/player/`, so it keeps its own `CameraStateName` and its timing `Summary`.
   The zod schema of the stop response stays. T-PRV-76 checks that each of them equals its generated type.
 - `skellycam/tests/preview/write_server_messages_fixture.py` records the exact text of each message in

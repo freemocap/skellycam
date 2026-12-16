@@ -178,8 +178,8 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
                     framerateStoreRef.current.recordFramerateUpdate(jsonData as never);
                 } else if (isAppState(jsonData)) {
                     store.dispatch(serverStateReceived(jsonData));
-                    lastAppStateRef.current = jsonData as AppStateLike;
-                    framerateStoreRef.current.recordAppState(jsonData as AppStateLike);
+                    lastAppStateRef.current = jsonData;
+                    framerateStoreRef.current.recordAppState(jsonData);
                     applyAppState();
                 } else if (isCaptureTimings(jsonData)) {
                     tileTimingsRef.current.on = jsonData.log_capture_times;   // capture-timings.md 7: the switch

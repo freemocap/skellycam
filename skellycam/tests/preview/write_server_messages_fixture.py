@@ -202,6 +202,7 @@ def _http_cases(state: dict) -> list:
 
 
 def build() -> str:
+    from skellycam.api import certify_checks
     from skellycam.api.websocket.websocket_message_types import WebsocketMessageType
     from skellycam.core import capture_timings
 
@@ -210,7 +211,9 @@ def build() -> str:
         warnings.filterwarnings("error", message="Pydantic serializer warnings")  # a sign of a changed message
         state = _app_state()
         encoder = msgspec.json.Encoder()  # the encoder of websocket_server.py
-        message = {"message_type": WebsocketMessageType.APP_STATE, "server_pid": 4321, "state": state}
+        # as websocket_server.py builds it; `certification` is null with no certify manager
+        message = {"message_type": WebsocketMessageType.APP_STATE, "server_pid": 4321,
+                   "state": {**state, "certification": certify_checks.certification_state()}}
         summary = capture_timings.build_summary(
             source="camera", camera_group_id="g1", camera_id="c1", clock="perf_counter_ns", seq=7,
             window_end_ns=5_000_000_000, window_ns=1_000_400_000, step_ids=list(capture_timings.STEPS)[:2],

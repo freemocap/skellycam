@@ -42,6 +42,7 @@ export interface ServerContract {
   camera_state_name: CameraStateName;
   warning_kind: WarningKind;
   app_state_message: AppStateMessage;
+  group_state_response: AppState;
   capture_timings_message: CaptureTimingsMessage;
   detect_response: DetectedCamerasResponse;
   create_camera_group_response: CreateCameraGroupResponse;
@@ -57,20 +58,24 @@ export interface ServerContract {
 export interface AppStateMessage {
   message_type: "app_state";
   server_pid: number;
-  state: AppState;
+  state: WebsocketAppState;
 }
 /**
- * The body of `GET /camera/group/state` and `state` of `app_state` (`to_state_dict`).
+ * `state` of `app_state`: `to_state_dict` and the certify state (websocket_server.py, certify.md 22.3 item 6).
+ * The certify copy of FreeMoCap owns the shape of `certification`.
  *
  * This interface was referenced by `ServerContract`'s JSON-Schema
- * via the `definition` "AppState".
+ * via the `definition` "WebsocketAppState".
  */
-export interface AppState {
+export interface WebsocketAppState {
   camera_groups: {
     [k: string]: CameraGroupState;
   };
   device_changes: number;
   detected_changes: number | null;
+  certification: {
+    [k: string]: unknown;
+  } | null;
 }
 /**
  * `CameraGroupState` of camera_group.py.
@@ -100,72 +105,72 @@ export interface CameraConfig {
   /**
    * The ID of the camera. May be used for display purposes, must be unique.
    */
-  camera_id?: string;
+  camera_id: string;
   /**
    * The index of the camera in the system. This is used to create the `cv2.VideoCapture` object.
    */
-  camera_index?: number;
+  camera_index: number;
   /**
    * The name of the camera, if known. May be used for display purposes, does not need to be unique.
    */
-  camera_name?: string;
+  camera_name: string;
   /**
    * Whether to use this camera in the camera group. If False, the be removed from the camera group when convient within the frame loop.
    */
-  use_this_camera?: boolean;
-  resolution?: ImageResolution;
+  use_this_camera: boolean;
+  resolution: ImageResolution;
   /**
    * The number of color channels in the image (3 for RGB, 1 for monochrome)
    */
-  color_channels?: number;
+  color_channels: number;
   /**
    * How to interpret the color channels
    */
-  pixel_format?: string;
+  pixel_format: string;
   /**
    * MANUAL sets `exposure`. AUTO: skellycam finds a manual value with its exposure search at each open, at a rate change and on request, and holds it in `exposure` (specs/camera-requests.md 1.1). The camera's own auto exposure is never a mode. RECOMMEND is read as AUTO.
    */
-  exposure_mode?: string;
+  exposure_mode: string;
   /**
    * The exposure of the camera using the opencv convention (the number is the exposure time in ms, raised to the power of -2). https://www.kurokesu.com/main/2020/05/22/uvc-camera-exposure-timing-in-opencv/  (Hint! Set this as low as possible to avoid blur. Mocap likes BRIGHT environments and FAST/LOW exposure settings!)
    */
-  exposure?: number;
+  exposure: number;
   /**
    * The mode rate at which an exposure search found the held value of AUTO; None: no search found a value yet (specs/camera-requests.md 1.3a).
    */
-  exposure_found_at_fps?: number | null;
+  exposure_found_at_fps: number | null;
   /**
    * The manual focus that the user or a host set. None: SkellyCam does not touch the focus, and the camera keeps its own state. "auto": a request value only; the camera turns its own auto focus on, and the config then holds None (specs/windows-capture.md 11.5.2, 11.5.4, ADR-GXE9).
    */
-  focus?: number | "auto" | null;
+  focus: number | "auto" | null;
   /**
    * MANUAL: the gain to set; None leaves the gain as the camera reads it. AUTO: the held gain of the exposure search (specs/windows-capture.md 11.5.5). The config stores the read-back of each open.
    */
-  gain?: number | null;
+  gain: number | null;
   /**
    * The frame rate of the camera (in frames per second), default to `0` to use camera's default framerate and run frame loop as quick as it'll go.
    */
-  framerate?: number;
+  framerate: number;
   /**
    * The rotation to apply to the images of this camera (after they are captured)
    */
-  rotation?: number;
+  rotation: number;
   /**
    * The fourcc code to use for the video codec in the `cv2.VideoCapture` object
    */
-  capture_fourcc?: string;
+  capture_fourcc: string;
   /**
    * The fourcc code to use for the video codec in the `cv2.VideoWriter` object
    */
-  writer_fourcc?: string;
+  writer_fourcc: string;
   /**
    * Whether this camera also gets a BGR frame ring (specs/frame-ring.md, section 8.1)
    */
-  bgr_ring?: boolean;
+  bgr_ring: boolean;
   /**
    * The input range of a YUY2 or NV12 mode (specs/windows-capture.md, section 13.3)
    */
-  input_range?: "auto" | "limited" | "full";
+  input_range: "auto" | "limited" | "full";
 }
 /**
  * This interface was referenced by `ServerContract`'s JSON-Schema
@@ -301,6 +306,19 @@ export interface EndedTakeSummary {
   };
 }
 /**
+ * The body of `GET /camera/group/state` (`to_state_dict`).
+ *
+ * This interface was referenced by `ServerContract`'s JSON-Schema
+ * via the `definition` "AppState".
+ */
+export interface AppState {
+  camera_groups: {
+    [k: string]: CameraGroupState;
+  };
+  device_changes: number;
+  detected_changes: number | null;
+}
+/**
  * capture-timings.md 6.4.
  *
  * This interface was referenced by `ServerContract`'s JSON-Schema
@@ -371,23 +389,23 @@ export interface DetectedCamerasResponse {
 export interface CameraDeviceInfo {
   index: number;
   name: string;
-  vendor_id?: number | null;
-  product_id?: number | null;
-  path?: string | null;
-  backend_id?: number | null;
-  backend_name?: string | null;
-  supported_modes?: CaptureMode[];
-  capture_modes?: CaptureModeEntry[];
-  virtual?: boolean;
-  modes_read?: boolean;
-  needs_detect?: boolean;
-  hung?: boolean;
-  usb_link?: string;
-  backend?: string | null;
-  id_source?: string | null;
-  has_serial?: boolean | null;
-  evidence?: string;
-  checked?: boolean;
+  vendor_id: number | null;
+  product_id: number | null;
+  path: string | null;
+  backend_id: number | null;
+  backend_name: string | null;
+  supported_modes: CaptureMode[];
+  capture_modes: CaptureModeEntry[];
+  virtual: boolean;
+  modes_read: boolean;
+  needs_detect: boolean;
+  hung: boolean;
+  usb_link: string;
+  backend: string | null;
+  id_source: string | null;
+  has_serial: boolean | null;
+  evidence: string;
+  checked: boolean;
   camera_id: string;
 }
 /**
