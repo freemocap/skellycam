@@ -33,7 +33,7 @@ Q1 and Q2 of the lane design answered by the coordinator).
 
 ## Evidence
 
-- Product code: about 36 lines fewer. The OpenAPI of the SkellyCam app and of an app with the FreeMoCap mount (a
+- Product code: 27 lines fewer (`websocket_server.py` 275 to 255, `camera_router.py` 287 to 280). The OpenAPI of the SkellyCam app and of an app with the FreeMoCap mount (a
   prefix and a dependency) is byte for byte the same before and after.
 - Tests: `test_each_task_of_the_connection_ends_by_the_kind_of_its_error` (`preview/test_endpoint.py`, 18 cases) and
   the three tests of the mount in `capture/test_camera_router.py`. They pass before and after the change.
