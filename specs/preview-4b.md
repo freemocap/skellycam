@@ -1389,9 +1389,9 @@ order [Q5, Q7].
 
 - File: `skellycam-ui/src/store/slices/recording/tests/unit/stop-answer.test.ts` (in `npm run test:cameras`).
 - Steps: parse with `StopRecordingResponseSchema` a stop response with null for each statistic of 5.10, the same
-  with a field left out, and with a text in a statistic; run `recordingAfterAppState` with the parse of the slice
+  with a field left out, with a text in a statistic, and with null in `number_of_frames`; run `recordingAfterAppState` with the parse of the slice
   on an `ended_with_error` state whose summary has the null statistics.
-- Pass: the first parse keeps each null; the other two are refused; `completionData` of the ended take is the
+- Pass: the first parse keeps each null; the other three are refused; `completionData` of the ended take is the
   parsed value.
 
 **T-PRV-78** (component). The dialog of a stop response with null statistics (5.10)

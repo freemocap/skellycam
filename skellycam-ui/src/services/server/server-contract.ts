@@ -500,6 +500,9 @@ export interface StopRecordingResponse {
   number_of_cameras: number;
   number_of_frames: number;
   total_duration_sec: number | null;
+  /**
+   * The frame rate of the take: frames divided by the elapsed time (sum of the frames of the cameras over the sum of their times)
+   */
   mean_framerate: number | null;
   mean_inter_camera_sync_ms: number | null;
   framerate_stats: StatsSummary;

@@ -1369,7 +1369,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The frame rate of the take: frames divided by the elapsed time (sum of the frames of the cameras over the sum of their times)"
         },
         "mean_inter_camera_sync_ms": {
           "anyOf": [

@@ -10,9 +10,9 @@ them against the recorded messages of T-PRV-74. Each `TypedDict` forbids a key t
 
 import json
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
-from pydantic import BaseModel, ConfigDict, with_config
+from pydantic import BaseModel, ConfigDict, Field, with_config
 from pydantic.json_schema import GenerateJsonSchema
 
 from skellycam.api.http.cameras.camera_router import (
@@ -241,7 +241,8 @@ class StopRecordingResponse(TypedDict):
     number_of_cameras: int
     number_of_frames: int
     total_duration_sec: float | None
-    mean_framerate: float | None  # the rate of the take; `framerate_stats` holds the rate of each frame interval
+    mean_framerate: Annotated[float | None, Field(description="The frame rate of the take: frames divided by the elapsed time "
+                                                          "(sum of the frames of the cameras over the sum of their times)")]
     mean_inter_camera_sync_ms: float | None
     framerate_stats: StatsSummary
     frame_duration_stats: StatsSummary

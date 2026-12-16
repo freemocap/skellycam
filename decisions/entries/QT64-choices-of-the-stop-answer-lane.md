@@ -33,8 +33,6 @@
 
 - A tile whose camera has no row in the camera list (`CameraGridCell` returns only `CameraView`) now shows no text
   during a search: it has no box. This case is short: the camera leaves at the next detection.
-- After an apply response, a retried or new camera has no state until the next app state, so its box can come one
-  app state later than the tile state did.
 - FreeMoCap has its own recording dialog and zod schema of the stop response. They are not changed here.
 
 ## Evidence
