@@ -1,6 +1,6 @@
 """The plan, the steps, the choice of the cameras and the caller rules of the auto focus step of certify
-(specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283, T-CERT-288 and
-T-CERT-299.
+(specs/certify.md 5.4.1, section 17): T-CERT-265 to T-CERT-270, T-CERT-278 to T-CERT-283, T-CERT-288,
+T-CERT-299 and T-CERT-394.
 
 Each test uses fake sources (`skellycam/tests/capture/fake_source.py`) and the certify test seams only. No test opens
 a camera. A run gives the detection result and runs the session in a thread of the test process (`capture_app`:
@@ -800,3 +800,22 @@ def test_t_cert_288_running():
     assert CHECK_ROWS._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units,
                                ["c", "d", "e"]) == {"c", "e"}
     assert CHECK_ROWS._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-394 to T-CERT-396: the held stops of `_drive` at the end of a quick budget, a crash and bad output
+# ---------------------------------------------------------------------------
+
+def test_t_cert_394_a_quick_budget_that_ends_in_the_close_waits_then_kills():
+    """T-CERT-394, 9.3 (the close of the group is never cut): the budget of quick ends after `closing`: the caller
+    kills nothing before the close limit, it kills at the limit (a quick stop is never `grace`), and the stop stays
+    `over-budget`."""
+    session = Scripted([("fact", ("closing", None)), ("wait", 4.0), ("end", None)])
+    session.alive()
+    out = SESSION_HOST._drive(session, {"c:live-at-close": None}, RUN._Progress(None, "quick"), RUN._Stops(None, None),
+                              time.monotonic() + 0.5, "over-budget", close_limit_s=1.5)
+    (_, closing_at), (_, end_at) = session.put_at
+    assert out.closing and out.stop == "over-budget"
+    assert session.stops == ["kill"], "no kill at the close limit"
+    assert session.stop_at[0] >= closing_at + 1.5, "the kill came before the close limit"
+    assert session.stop_at[0] < end_at
