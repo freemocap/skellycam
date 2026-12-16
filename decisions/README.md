@@ -85,6 +85,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [5XBK](entries/5XBK-choices-of-the-cancel-start-lane.md) | A cancelled start closes its group in a shielded teardown task (CR22); a second close of one group reads no closed queue | `skellycam.core.camera_group` | proposed |
 | [CCQ2](entries/CCQ2-the-ci-gates-list-the-good-results.md) | Q1659: `Tests gate` and `Player gate` read each leg from the API and list the good results; a leg that no runner took passed the old gate | `ci` | proposed |
 | [KK62](entries/KK62-choices-of-the-macos-fake-delivery-lane.md) | The real-clock fake reader delivers due frames (Q1657); one browser worker on macOS CI (Q1658); a timer step (Q1660); T-CERT-256 at 10 fps blocked | `ci` | proposed |
+| [BE76](entries/BE76-a-certify-cancel-waits-for-the-next-check-and-closes-the-cameras.md) | A certify cancel waits for the next check and the session closes its cameras (CR29 b); `GRACE_S` 14 s (CR32); the OpenCV probe drains to its end (CR34) | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

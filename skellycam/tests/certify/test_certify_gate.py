@@ -433,18 +433,23 @@ def test_t_cert_368_a_raise_during_the_session_holds_each_camera_and_goes_on(mon
     assert_no_id(roles, texts)
 
 
-def test_t_cert_368_an_opencv_probe_that_a_cancel_stops_is_held(monkeypatch):
-    """T-CERT-368, 2.4, 10.8: a camera of the OpenCV block whose probe ran at a cancel is held; its row stays
-    `camera-not-restored`."""
+@pytest.mark.parametrize("outcome", ["cancelled", "halted"])
+def test_t_cert_368_an_opencv_probe_that_a_cancel_stops_is_held(monkeypatch, outcome):
+    """T-CERT-368, 2.4, 10.8 [U CR34]: a camera of the OpenCV block whose probe was killed at a cancel (`cancelled`)
+    is held, and its row stays `camera-not-restored`; a probe that ended by itself after its halt (`halted`, no code)
+    holds no camera and gives no row."""
     device = _camera("o", vendor_id=0xFEED, product_id=1)
-    monkeypatch.setattr(opencv_block, "_opencv_camera", lambda *args: ("cancelled", None, []))
+    monkeypatch.setattr(opencv_block, "_opencv_camera", lambda *args: (outcome, None, []))
     held = set()
     unit = dict(label="cam.opencv.feed-0001.0", device=device, name="Fake camera", product=None, kind="rate")
     cleanup, _ = opencv_block.opencv_block([unit], BACKEND, {}, run._Stops(None, None), run._Progress(None, "full"),
                                            {}, {}, held=held)
-    assert held == {device.camera_id}
-    assert [(row["name"], row["reason"]) for row in cleanup] == [("release:cam.opencv.feed-0001.0",
-                                                                  "camera-not-restored")]
+    if outcome == "cancelled":
+        assert held == {device.camera_id}
+        assert [(row["name"], row["reason"]) for row in cleanup] == [("release:cam.opencv.feed-0001.0",
+                                                                      "camera-not-restored")]
+    else:
+        assert held == set() and cleanup == []
 
 
 def test_t_cert_368_the_fact_unclosed_reaches_the_caller():

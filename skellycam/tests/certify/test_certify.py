@@ -1050,10 +1050,11 @@ def test_session_child_runs_the_product_path(tmp_path, monkeypatch, level):
 
 
 @pytest.mark.certify_slow
-def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
-    """T-CERT-16 in part, 9.3: a cancel when the take starts kills the session child with its camera processes;
-    the checks that did not end are `not-run` `cancelled`; phase G opens the touched camera again in a recheck
-    child; no process of the run is left."""
+def test_session_child_a_cancel_closes_the_session_group(tmp_path):
+    """T-CERT-16 in part, 9.3 [U CR29]: a cancel in the progress call of the `begin` of the take: the take does not
+    start, and the session closes its group itself (the close restores the camera), with no kill; the checks that did
+    not end are `not-run` `cancelled`; the end is clean, so phase G opens no camera and gives no cleanup row; no
+    process of the run is left."""
     cancel = threading.Event()
     factory = FakeSourceFactory([good()], warm_up_frames=20)
 
@@ -1070,7 +1071,8 @@ def test_session_child_a_cancel_kills_the_session_tree(tmp_path):
     assert checks[f"{label}:opens"]["result"] == "pass"
     assert checks["group:take:finished"]["reason"] == "cancelled"
     assert "cancelled" in report["evidence"]["reasons"]
-    assert factory.logs[factory.camera_ids[0]].opens.value == 2
+    assert factory.logs[factory.camera_ids[0]].opens.value == 1
+    assert factory.logs[factory.camera_ids[0]].closes.value == 1 and report["cleanup"] == []
     time.sleep(0.5)
     left = {p.pid for p in psutil.Process().children(recursive=True)} - before
     assert not left, left

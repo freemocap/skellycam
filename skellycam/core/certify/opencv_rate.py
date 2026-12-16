@@ -62,7 +62,7 @@ class Wedged(Exception):
 
 
 class Stopped(Exception):
-    """The caller stopped the probe (a cancel, in a thread)."""
+    """The caller halted the probe (a cancel, 9.3)."""
 
 
 def exposure_value(value: int, backend: str):
@@ -220,6 +220,8 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
                 row(suffix, "not-run", reason)
 
     def begin(stage):
+        if stage != "restore" and should_stop():  # 9.3: no check with camera writes starts after a halt
+            raise Stopped()
         where["stage"] = stage
         send(("stage", stage))
 
@@ -248,6 +250,26 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
         return values, done
 
     restore, restored = None, False
+
+    def put_back():
+        """One restore and the close, after a halt or an error of the open source. A hung call is a wedge: no close,
+        and no re-check after it."""
+        if restore is None or restored:
+            return
+        try:
+            back = restore()
+        except Exception as failure:
+            if getattr(failure, "hung", False):
+                cleanup("camera-wedged")
+                return
+            back = False
+        if not back:
+            cleanup("camera-not-restored")
+        try:
+            source.close(restore=False)
+        except Exception:
+            pass
+
     try:
         begin("open")
         if isinstance(source, OpenCVSource):  # G770 item 11: one open, no retry of a camera with no first frame
@@ -325,26 +347,13 @@ def measure(source, request, kind, backend, send, clock=time.perf_counter_ns, sh
             row(running, "fail", wedge.reason, **facts)
         rest("prior-failure")
         cleanup("camera-wedged")
-    except Stopped:
-        pass
+    except Stopped:  # 9.3 [U CR34]: the rows that did not end stay with the caller (`cancelled`)
+        put_back()
     except Exception as error:  # another error (a cv2.error, a bug): name its class; the camera is not wedged
         running = stage_row(where["stage"], kind)
         if running is not None and running not in sent:
             row(running, "fail", type(error).__name__, stage=where["stage"])
         rest("prior-check-failed")
-        if restore is not None and not restored:  # one restore: the close of the normal path can raise after it
-            try:
-                back = restore()
-            except Exception as failure:
-                if getattr(failure, "hung", False):  # a hung call is a wedge: no close, and no re-check after
-                    cleanup("camera-wedged")
-                    return
-                back = False
-            if not back:
-                cleanup("camera-not-restored")
-            try:
-                source.close(restore=False)
-            except Exception:
-                pass
+        put_back()  # one restore: the close of the normal path can raise after it
     finally:
         send(("end", None))
