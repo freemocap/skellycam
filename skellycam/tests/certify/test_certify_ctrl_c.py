@@ -130,7 +130,8 @@ def test_t_cert_248_each_child_ignores_ctrl_c(tmp_path):
     receiver, sender = context.Pipe(duplex=False)
     seen["_opencv_child"], _ = _first_message(
         children._opencv_child, (SignalReport(sender), unit.camera_id, unit.index, (1280, 720, 30.0), "rate",
-                                 "media-foundation", context.Pipe(duplex=False)[1]), receiver)
+                                 "media-foundation", context.Pipe(duplex=False)[1], context.Pipe(duplex=False)[0]),
+        receiver)
     receiver, sender = context.Pipe(duplex=False)
     answers, answer_sender = context.Pipe(duplex=False)
     seen["_recheck_child"], _ = _first_message(
@@ -809,8 +810,8 @@ def test_t_cert_258_the_wait_at_a_keyboard_interrupt_ends_at_the_limit(monkeypat
 
 
 def test_t_cert_259_the_opencv_probe_stops_at_a_keyboard_interrupt(monkeypatch):
-    """T-CERT-259 (rule 9.3): a `KeyboardInterrupt` from `get` of the probe: `stop()` and `finish()` one time each, and
-    the `KeyboardInterrupt` goes to the caller."""
+    """T-CERT-259 (rule 9.3): a `KeyboardInterrupt` from `get` of the probe: `halt()`, then `finish(GRACE_S)`, one time
+    each, and no `stop()`; the `KeyboardInterrupt` goes to the caller."""
     run = product(RUN)
     calls = []
 
@@ -824,11 +825,14 @@ def test_t_cert_259_the_opencv_probe_stops_at_a_keyboard_interrupt(monkeypatch):
         def alive(self):
             return True
 
+        def halt(self):
+            calls.append("halt")
+
         def stop(self):
             calls.append("stop")
 
-        def finish(self):
-            calls.append("finish")
+        def finish(self, limit_s=None):
+            calls.append(("finish", limit_s))
 
     device = FakeSourceFactory([good()]).device_infos()[0]
     unit = dict(device=device, kind="rate", label="cam.opencv.0", name="Cam")
@@ -837,7 +841,7 @@ def test_t_cert_259_the_opencv_probe_stops_at_a_keyboard_interrupt(monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         opencv_block._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(None, None),
                                     run._Progress(None, "full"), {n: None for n in names}, names)
-    assert sorted(calls) == ["finish", "stop"], calls
+    assert calls == ["halt", ("finish", session_host.GRACE_S)], calls
 
 
 # ---------------------------------------------------------------------------
@@ -1236,9 +1240,10 @@ def test_t_cert_255_in_child_ignores_a_ctrl_break_with_no_handler(tmp_path):
 @pytest.mark.parametrize("kind", KINDS)
 def test_t_cert_256_an_interrupt_in_the_opencv_probe(tmp_path, kind):
     """T-CERT-256 (rules 1 and 10): `opencv_checks=True` at `full` with the fake factory of the block; the interrupt
-    comes during the probe after the fake set its manual exposure. The rows of the block `not-run` `cancelled`; no
-    `camera-wedged`; the probe child is killed (the fake records no close), and the camera gets
-    `camera-not-restored` and its notice; no process is left."""
+    comes during the probe after the fake set its manual exposure. The running row and the later rows of the block
+    `not-run` `cancelled`; no `camera-wedged`; the probe child gets the halt, closes its camera (the fake records the
+    close in the probe child) and ends, so no cleanup row and no notice come (10.8 [U CR34]); no process is left.
+    T-CERT-161 and T-CERT-404 test a probe that does not end in the grace."""
     with a_script(tmp_path, "opencv", kind) as script:
         script.wait_for(lambda: (script.folder / "manual.flag").exists(), what="the manual exposure of the probe")
         _interrupt(script.process, kind)
@@ -1248,7 +1253,7 @@ def test_t_cert_256_an_interrupt_in_the_opencv_probe(tmp_path, kind):
     for name in ("opencv-rate:sweep", "opencv-rate:chosen", "opencv-controls"):  # the running row and the later
         assert (block[name]["result"], block[name]["reason"]) == ("not-run", "cancelled"), block
     assert not [c for c in block.values() if c["result"] == "fail"], block
-    assert [(c["name"].split(":")[0], c["reason"]) for c in report["cleanup"]] == [("release", "camera-not-restored")]
-    assert [n["code"] for n in report["notices"]] == ["camera-not-restored"]
-    assert not list(script.folder.glob("close-*.json")), "the probe closed its camera: it was not killed"
+    assert report["cleanup"] == [] and not report.get("notices"), report["cleanup"]
+    closes = [json.loads(path.read_text(encoding="utf-8")) for path in script.folder.glob("close-*.json")]
+    assert [c["process"] for c in closes] == ["skellycam certify opencv probe"], closes
     assert _no_crash(report) == []
