@@ -116,6 +116,11 @@
   --overlay-50: rgba(6, 6, 6, 0.5);
   --overlay-65: rgba(6, 6, 6, 0.65);
   --overlay-75: rgba(6, 6, 6, 0.75);
+  /* Pure white and black, for parts drawn on a camera image, as the tile canvas draws them (player.md 8.2, 8.4). */
+  --color-white: #fff;
+  --color-black: #000;
+  --color-black-alpha-75: rgba(0, 0, 0, 0.75);
+  --color-black-alpha-88: rgba(0, 0, 0, 0.88);
 
   /* Status alpha. Pooya's names, on the Skull status colours. */
   --color-success-alpha-08: rgba(112, 210, 105, 0.08);
@@ -224,6 +229,11 @@
   --color-scrim: var(--overlay-50);
   /* Text boxes over video, such as the player tile labels */
   --color-scrim-strong: var(--overlay-75);
+  /* Parts on a camera image. Pure black, not the Skull overlay, as the tile canvas draws them (player.md 8.2, 8.4). */
+  --color-video-letterbox: var(--color-black);
+  --color-video-text: var(--color-white);
+  --color-video-text-box: var(--color-black-alpha-75);   /* T-PRV-64 of preview-4b.md */
+  --color-video-frame-box: var(--color-black-alpha-88);
   --color-link: var(--color-info-text);
   --color-banner-update: var(--color-bg-warning);
   --color-banner-ok: var(--green-500);
