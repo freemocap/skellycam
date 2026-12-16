@@ -363,7 +363,8 @@ def test_t_cert_41_the_platform_of_this_system_and_the_report(monkeypatch):
     monkeypatch.setattr(platform, "machine", lambda: "x64")  # C 3.10: `x64` is `x86_64` in `os.arch` and `os.key`
     host = product(RUN)._host()["os"]
     assert host["arch"] == "x86_64" and (host["key"] is None or host["key"].endswith("-x86_64")), host
-    # the faked machine type changes the key on an arm64 system, so compare with the faked report and not with `key`
+    # the faked machine type changes only the arch part of the key (on an arm64 system); the id and version stay
+    assert key is None or host["key"] == key.rsplit("-", 1)[0] + "-x86_64", host
     assert product("skellycam").platform_key() == host["key"]
 
 
