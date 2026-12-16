@@ -1,7 +1,6 @@
 # W9YE — Choices of the helpers review lane: two helpers, five repeated-code items stay as they are
 
-**Status:** proposed, 2026-12-15 (agent; the rest of finding 7 of the code review, which the user approved under CR4;
-Q1 and Q2 of the lane design answered by the coordinator).
+**Status:** absorbed into [`specs/preview-4b.md#41-the-connection-of-previewrelay-to-the-endpoint`](../../specs/preview-4b.md#41-the-connection-of-previewrelay-to-the-endpoint), [`skellycam/tests/preview/test_endpoint.py`](../../skellycam/tests/preview/test_endpoint.py), [`specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list`](../../specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent; the rest of finding 7 of the code review, which the user approved under CR4; Q1 and Q2 of the lane design answered by the coordinator)).
 
 ## Decision
 

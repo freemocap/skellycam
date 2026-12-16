@@ -852,6 +852,39 @@ at 1080p, one thread; 3.17 and 7.11 ms with 8 processes at the same time
 - Tests: T-RING-31 (idle) and T-RING-44 (decode speed under load).
 - Status of the 2a code: T-RING-31 fails, and it stays a known failure until phase 3 [A65].
 
+### 8.11 The Python names of step 2b
+
+The tests of step 2b (T-RING-36 to 47) use these names. Items 3 to 6 are in
+`skellycam.core.camera.capture.decode`, and item 7 is in `skellycam.core.camera.capture.warning_pipe`
+([ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md), which
+restates [ADR-5MYA](../decisions/entries/5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md)).
+
+1. `CameraConfig.bgr_ring: bool = False` (8.1). `create_session_rings` reads it from each config. It logs the size of
+   each BGR ring, adds it to the session total, and makes the BGR ring the `bgr` of the JPEG creator of its camera.
+   `CameraRingInfo.bgr_ring_name` is the name of that ring, or `None`.
+2. The BGR writer is `FrameRingWriter`, with the `write` call of the JPEG ring. The writer reads `pixel_format` from
+   the header. On a BGR ring, `payload` is a C-contiguous uint8 array of the ring shape `(height, width, 3)`, or `None`
+   for a flagged frame (5.6). The BGR reader is `FrameRingReader`. Its `FrameRead.payload` is
+   `bytes | numpy.ndarray | None`; on a BGR ring it is the array of 6.6.
+3. `DecodeInput`: a frozen dataclass with the fields `payload`, `source`, `frame_number`, `arrival_ns`, `sample_ns`,
+   `source_frame_number`, `flags`, `rotation_cw_deg`, `full_range` (the input range of 8.7) and `first_group_frame`
+   (7.9). `source` is `"JPEG"` (`payload` is `bytes`), `"BGR"` (`(h, w, 3)` uint8), `"YUY2"` (`(h, w, 2)` uint8) or
+   `"NV12"` (`(h * 3 // 2, w)` uint8). `flags` are the flags of the JPEG frame.
+4. `WaitingPlace()` with `put(item) -> None`, `take(timeout_s) -> DecodeInput | None` and the int `skipped` (the
+   replacements of 8.3).
+5. `decode_jpeg(payload) -> numpy.ndarray | None`: the call of 8.4, step 3.
+6. `DecodeStage(writer, *, decode=decode_jpeg, timing=None)` with `waiting_place`, `start()` and `stop()`. `start()`
+   starts the one decode thread. `stop()` stops and joins it, counts a frame that still waits as skipped and does not
+   decode it, and does not close the writer. The stage gets the shape from the ring header. After each frame, and
+   one time at `stop()`, the stage copies `skipped` to `skipped_count`. `decode` is an argument, because T-RING-38,
+   39 and 44 need a decoder stub or a timed decoder.
+7. `limit_libjpeg_warnings() -> None`: the call of 8.9 at the start of the camera process. A forwarded log line is
+   `<line> (count <n>)`. `n` is the number of times that the line came since the last log line for it.
+8. The camera loop (`CameraLoop.bgr_ring_writer`): when the ring message of its camera names a BGR ring, the loop makes
+   and starts a `DecodeStage` on it. After each JPEG ring write, it puts one `DecodeInput` with the flags of the
+   capture check and the input of the frame format (8.7, 8.8). At its end it stops the stage, then closes the BGR
+   writer.
+
 ## 9. Mode list and per-camera info
 
 This section gives only what the ring needs. Native capture (phase 3) makes the mode list.
