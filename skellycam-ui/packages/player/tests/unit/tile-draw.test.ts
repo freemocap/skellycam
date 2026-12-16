@@ -1,4 +1,5 @@
-// T-PLAY-101 to T-PLAY-104: the draw callback of a host (specs/player.md 8.3, 7.3; ADR-7HA2 rule 1, ADR-ASB7). The
+// T-PLAY-101 to T-PLAY-104: the draw callback of a host (specs/player.md 8.3, 7.3; ADR-7HA2 rule 1, ADR-ASB7); T-PLAY-125:
+// the drawn signal (specs/shared-packages.md 5.2). The
 // canvas double records the calls of the tile; the callback adds a `host` call to the same list.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -219,4 +220,44 @@ test('T-PLAY-104 the player gives the camera-file row of the image that the tile
         }
         assert.ok(withImage > 0, `camera ${c} got images`);
     }
+});
+
+test('T-PLAY-125 onDrawn is called once for each drawn image, mark or blank, and not for a superseded update', async () => {
+    const {Tile} = await player();
+    const {canvas} = fakeCanvas(640, 320);
+    const waiting: {resolve: (i: DecodedImage) => void; reject: (e: Error) => void}[] = [];
+    const decode = (_: Uint8Array) => new Promise<DecodedImage>((resolve, reject) => void waiting.push({resolve, reject}));
+    const drawn: TileUpdate[] = [];
+    const tile = new Tile(canvas, {onDrawn: u => void drawn.push(u)}, {decode});
+    const tick = () => new Promise(r => setTimeout(r, 0));
+
+    const a: TileUpdate = {...none, jpeg: new Uint8Array([1])};
+    const b: TileUpdate = {...none, jpeg: new Uint8Array([2])};
+    const pa = tile.update(a);
+    const pb = tile.update(b);
+    waiting.shift()!.resolve(image());
+    assert.equal(await pa, 'superseded');
+    await tick();
+    waiting.shift()!.resolve(image());
+    assert.equal(await pb, 'drawn', 'the return value does not change');
+    await tick();
+    assert.deepEqual(drawn, [b], 'the drawn image, not the superseded update');
+
+    const bad: TileUpdate = {...none, jpeg: new Uint8Array([3])};
+    const pc = tile.update(bad);
+    await tick();
+    waiting.shift()!.reject(new Error('not a JPEG'));
+    assert.equal(await pc, 'drawn');
+    const mark: TileUpdate = {...none, jpeg: null, mark: {kind: 'no_frame'}};
+    const blank: TileUpdate = {...none, jpeg: null, blank: true};
+    const overlay: TileUpdate = {...none, jpeg: null, rateText: '30 fps'};
+    const decoded: TileUpdate = {...none, jpeg: new Uint8Array([4]), image: image()};
+    for (const u of [mark, blank, overlay, decoded]) assert.equal(await tile.update(u), 'drawn');
+    await tick();
+    assert.deepEqual(drawn, [b, bad, mark, blank, decoded], 'once for each jpeg, mark or blank; not for an overlay-only update');
+
+    tile.close();
+    assert.equal(await tile.update({...none, jpeg: null, blank: true}), 'superseded');
+    await tick();
+    assert.equal(drawn.length, 5, 'a closed tile draws nothing');
 });

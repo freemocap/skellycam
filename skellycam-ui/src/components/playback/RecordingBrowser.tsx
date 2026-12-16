@@ -10,7 +10,7 @@ import { serverUrls } from "@/services/server/server-helpers/server-urls";
 import { backendFetch } from "@/services/electron-ipc/backend-fetch";
 import { useElectronIPC } from "@/services";
 import { folderNameOf, recentOpenMessage, routeTake, trimFolder } from "./take-route";
-import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "../../player/index.ts";
+import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "@skellycam/player";
 import { useTranslation } from "react-i18next";
 import {ButtonSm, SubactionHeader, NameDropdownSelector} from '@skellycam/style';
 import { fpsText } from "@/components/playback/fps-text";

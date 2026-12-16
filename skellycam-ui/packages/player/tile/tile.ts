@@ -67,6 +67,8 @@ export interface TileOptions {
     timeFormat: 'seconds' | 'timecode';
     texts: TileTexts;
     draw?: TileDraw;
+    /** Called after update() resolves 'drawn' for an update with `jpeg`, `mark` or `blank` (specs/shared-packages.md 5.2). */
+    onDrawn?: (update: TileUpdate) => void;
 }
 
 export interface TileOverlay {
@@ -196,6 +198,13 @@ export class Tile {
 
     /** Newest wins: an update supersedes an update whose decode has not ended (8.3). */
     update(u: TileUpdate): Promise<'drawn' | 'superseded'> {
+        const result = this.#update(u);
+        // The caller handles a rejection of `result`; this side chain must not report it a second time.
+        if (u.jpeg || u.mark || u.blank) void result.then(r => { if (r === 'drawn') this.#options.onDrawn?.(u); }, () => {});
+        return result;
+    }
+
+    #update(u: TileUpdate): Promise<'drawn' | 'superseded'> {
         if (this.#closed) {
             u.image?.close();
             return Promise.resolve('superseded');

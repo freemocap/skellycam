@@ -1,10 +1,10 @@
 // T-PKG-1 to T-PKG-4: the package files and the boundary rule of specs/shared-packages.md sections 3 and 6, for each
-// folder of packages/ that has a package.json.
+// folder of packages/ that has a package.json. The player part of T-PKG-1 replaces T-PLAY-35.
 import assert from 'node:assert/strict';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const PACKAGES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UI = path.dirname(PACKAGES);
@@ -40,6 +40,10 @@ function specifiers(file: string): string[] {
         ...text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(m => m[1]);
 }
 
+// shortcut: this url() names public/images/ of the host app at run time, not a file of the package; remove the entry
+// when the rule or the image moves (a question of step 2 to the user).
+const HOST_FILES = new Set(['@skellycam/style/styles/components.css: ../images/splashmodal_art.webp']);
+
 const packageName = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
 function exported(manifest: Manifest, spec: string): boolean {
@@ -47,8 +51,9 @@ function exported(manifest: Manifest, spec: string): boolean {
     return Object.keys(manifest.exports ?? {}).some(key => key === sub || (key.endsWith('*') && sub.startsWith(key.slice(0, -1))));
 }
 
-test('T-PKG-1 a package file imports only its own files, an export of a dependency, or a peer dependency', () => {
+test('T-PKG-1 a package file imports only its own files, an export of a dependency, or a peer dependency', async () => {
     assert.ok(byName.has('@skellycam/style'));
+    assert.ok(byName.has('@skellycam/player'));
     const problems: string[] = [];
     for (const {dir, manifest} of packages) {
         for (const file of walk(dir, /\.(ts|tsx|mts|mjs|js|css)$/)) {
@@ -59,7 +64,7 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
                 if (spec.startsWith('.')) {
                     const target = path.resolve(path.dirname(file), spec.replace(/[?#].*$/, ''));
                     if (!target.startsWith(dir + path.sep)) problems.push(`${where}: ${spec} is outside the package`);
-                    else if (!file.endsWith('.css') && !existsSync(target)) problems.push(`${where}: ${spec} does not name a file with its extension`);
+                    else if (!existsSync(target) && !HOST_FILES.has(`${where}: ${spec}`)) problems.push(`${where}: ${spec} does not name a file with its extension`);
                     continue;
                 }
                 if (spec.startsWith('@/')) { problems.push(`${where}: ${spec} uses the app alias @/`); continue; }
@@ -85,6 +90,13 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
         }
     }
     assert.deepEqual(problems, []);
+
+    // Rule 4: the Node test runner loads each .ts file of the player. A type import without `import type` fails at the
+    // load. The files of main/ import electron, which Node cannot load.
+    const player = byName.get('@skellycam/player')!;
+    for (const file of walk(player.dir, /\.ts$/).filter(f => !/^(main|tests)[\\/]/.test(path.relative(player.dir, f)))) {
+        await import(pathToFileURL(file).href);
+    }
 });
 
 test('T-PKG-2 one version, file: links for the packages, and exact peer versions equal to the app', () => {
@@ -141,6 +153,12 @@ test('T-PKG-4 app code imports a package only by its name, never by a path into 
             const target = spec.startsWith('.') ? path.resolve(path.dirname(file), spec)
                 : spec.startsWith('@/') ? path.join(UI, 'src', spec.slice(2)) : null;
             if (target?.startsWith(PACKAGES + path.sep)) problems.push(`${path.relative(UI, file)}: ${spec}`);
+            const pkg = spec.startsWith('@skellycam/') ? byName.get(packageName(spec)) : undefined;
+            if (pkg && !exported(pkg.manifest, spec)) problems.push(`${path.relative(UI, file)}: ${spec} is not an export`);
+            // The export ./tests/* is test code: only a file in a tests/ folder imports it (5.2).
+            if (pkg && spec.startsWith(`${pkg.manifest.name}/tests/`) && !/[\\/]tests[\\/]/.test(file)) {
+                problems.push(`${path.relative(UI, file)}: ${spec} is test code`);
+            }
         }
     }
     assert.deepEqual(problems, []);

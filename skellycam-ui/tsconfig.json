@@ -33,7 +33,7 @@
     "packages"
   ],
   "exclude": [
-    "src/player/tests",
+    "packages/player/tests",
     "src/components/playback/tests",
     "src/components/camera-views/tests",
     "src/components/camera-config-tree-view/tests",

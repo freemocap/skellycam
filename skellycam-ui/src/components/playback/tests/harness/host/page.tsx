@@ -1,6 +1,6 @@
 // The host-view page of the test Electron app: it mounts `CanvasTakePlayer` (specs/player.md section
 // 10) with today's controls, and gives the route of L1. The tests call `window.host`.
-import '../../../../../player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
+import '@skellycam/player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
 import ReactDOM from 'react-dom/client';
 import '@/index.css';
 import '@/i18n/i18n';

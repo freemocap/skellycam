@@ -113,8 +113,8 @@ test('T-PRV-66 the state texts of the preview: no label for ready; "Paused" whil
     assert.deepEqual(previewStateTexts(false, words), {ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking'});
     assert.deepEqual(previewStateTexts(true, words), {ready: 'Paused', starting: 'Paused', waiting: 'Paused', checking: 'Paused'},
         'failed, too_slow, dead and recording keep the texts of the tile');
-    const {Tile} = await import('../../../../../player/index.ts');
-    const {fakeCanvas} = await import('../../../../../player/tests/unit/helpers.ts');
+    const {Tile} = await import('@skellycam/player');
+    const {fakeCanvas} = await import('@skellycam/player/tests/unit/helpers.ts');
     const texts = (paused: boolean) => previewStateTexts(paused, words) as never;
     const drawn = async (state: 'ready' | 'too_slow' | 'recording', paused: boolean) => {
         const {canvas, calls} = fakeCanvas(640, 320);

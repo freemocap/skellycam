@@ -11,8 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
-import {launch, logEndRate} from '../../../../player/tests/browser/harness.ts';
-import {observe, readings} from '../../../../player/tests/harness/observer.ts';
+import {launch, logEndRate} from '@skellycam/player/tests/browser/harness.ts';
+import {observe, readings} from '@skellycam/player/tests/harness/observer.ts';
 import type {PreviewApi, SeedCamera, ViewerMode} from '../harness/preview/page.tsx';
 
 declare global {

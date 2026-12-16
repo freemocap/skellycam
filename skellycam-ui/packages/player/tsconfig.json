@@ -7,8 +7,8 @@
   },
   "include": [
     "./**/*",
-    "../vite-env.d.ts",
-    "../components/playback/tests/**/*"
+    "../../src/vite-env.d.ts",
+    "../../src/components/playback/tests/**/*"
   ],
   "exclude": []
 }

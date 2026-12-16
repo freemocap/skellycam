@@ -2,7 +2,7 @@
 // the test, so a missing module fails only the tests that use it, with "product module missing: <path>".
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import type {TileUpdate} from '../../../../../player/index.ts';
+import type {TileUpdate} from '@skellycam/player';
 
 const SERVER = new URL('../../../', import.meta.url); // src/services/server/
 

@@ -2,7 +2,7 @@
 // and with the FreeMoCap skeleton callback and its drawData for each frame (tests/bench/freemocap/). It runs by hand
 // on the Windows test machine (playwright.player-bench.config.ts), not in CI and not in a test tier:
 // `npx vite build -c vite.player-harness.config.ts`, then
-// `npx playwright test -c playwright.player-bench.config.ts src/player/tests/bench/tile-overlay.bench.ts`.
+// `npx playwright test -c playwright.player-bench.config.ts packages/player/tests/bench/tile-overlay.bench.ts`.
 // It writes its result as JSON to PLAYER_BENCH_OUT. A missed limit is a soft failure: it goes to the user.
 //
 // The tiles alone: no server and no websocket, so Playwright stays attached (the overflow of Q869 came from the

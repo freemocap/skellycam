@@ -6,8 +6,8 @@ import {defineConfig} from '@playwright/test';
 import os from 'node:os';
 
 export default defineConfig({
-    testDir: './src',
-    testMatch: ['player/tests/browser/**/*.spec.ts', 'components/playback/tests/**/*.spec.ts', 'components/camera-views/tests/browser/**/*.spec.ts', 'components/camera-config-tree-view/tests/browser/**/*.spec.ts', 'components/ui-components/tests/browser/**/*.spec.ts'],
+    testDir: '.',
+    testMatch: ['packages/player/tests/browser/**/*.spec.ts', 'src/components/playback/tests/**/*.spec.ts', 'src/components/camera-views/tests/browser/**/*.spec.ts', 'src/components/camera-config-tree-view/tests/browser/**/*.spec.ts', 'src/components/ui-components/tests/browser/**/*.spec.ts'],
     timeout: 60_000,
     expect: {timeout: 10_000},
     // Each test launches its own Electron app with its own temporary folders, so tests run in parallel (276 s at 1 worker, 48 s at 8).

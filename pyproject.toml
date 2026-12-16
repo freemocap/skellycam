@@ -140,6 +140,7 @@ push = true
 "skellycam/__init__.py" = ['__version__ = "{version}"']
 "skellycam-ui/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
 "skellycam-ui/packages/style/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/player/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
 "skellycam-docs/src/components/download/data/downloads.ts" = ["DEFAULT_VERSION = 'MAJOR.MINOR.PATCH[-TAG.NUM]'"]
 
 

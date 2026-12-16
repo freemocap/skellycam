@@ -15,7 +15,7 @@ import electron from 'vite-plugin-electron/simple';
 const UI = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(UI, 'src');
 const OUT = path.join(UI, 'dist-player-harness');
-const HARNESS = path.join(SRC, 'player', 'tests', 'harness');
+const HARNESS = path.join(UI, 'packages', 'player', 'tests', 'harness');
 const MISSING = '\0player-harness-missing:';
 
 function missingProduct(): Plugin {
@@ -38,7 +38,9 @@ function missingProduct(): Plugin {
 }
 
 export default defineConfig({
-    root: SRC,
+    // The root holds src/ and packages/, so each page keeps its folder below renderer/. No public folder, as with root src/.
+    root: UI,
+    publicDir: false,
     base: './',
     resolve: {alias: {'@': SRC}, preserveSymlinks: true},
     plugins: [

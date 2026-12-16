@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import { APP_PATHS } from './app-paths';
-import type { TakeHandler } from '../../src/player/main/take-scheme.ts';
+import type { TakeHandler } from '@skellycam/player/main';
 
 // The take handler of the player remembers each folder that the user picks in the dialog (specs/player.md 5.3)
 let takeHandler: TakeHandler | null = null;
