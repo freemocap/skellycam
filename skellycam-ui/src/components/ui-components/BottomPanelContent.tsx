@@ -16,7 +16,7 @@ export default function BottomPanelContent({ isCollapsed = false }: { isCollapse
                     <LogTerminal isCollapsed={isCollapsed} />
                 </div>
             ) : (
-                <PanelGroup className="console-area p-0" direction="horizontal" style={{direction: "ltr"}}>
+                <PanelGroup className="console-area p-0 dir-ltr" direction="horizontal">
                     <Panel className="camera-performance-metric-container bg-middark bg-darkgray p-1 br-1" defaultSize={30} minSize={15}>
                         <FramerateViewerPanel isCollapsed={isCollapsed} />
                     </Panel>

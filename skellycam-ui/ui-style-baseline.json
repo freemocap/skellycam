@@ -1,16 +1,1 @@
-{
-  "inline-style": {
-    "skellycam-ui/src/components/LogTerminal.tsx": 3,
-    "skellycam-ui/src/components/camera-views/CameraGridSettingsModal.tsx": 1,
-    "skellycam-ui/src/hooks/floatingOnboarding.tsx": 1
-  },
-  "literal-colour": {
-    "skellycam-ui/src/styles/camera.css": 3,
-    "skellycam-ui/src/styles/playback.css": 2
-  },
-  "raw-element": {
-    "skellycam-ui/src/components/framerate-viewer/FrameRateViewer.tsx": 1,
-    "skellycam-ui/src/components/languages/LanguageSwitcher.tsx": 2,
-    "skellycam-ui/src/components/recording-info-panel/recording-subcomponents/StartStopRecordingButton.tsx": 1
-  }
-}
+{}

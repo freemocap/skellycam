@@ -9,7 +9,7 @@ import FramerateHistogramView from "./FramerateHistogramView"
 import FramerateStatisticsView from "./FramerateStatisticsView"
 import { useTranslation } from "react-i18next"
 import { useServer } from "@/services/server/ServerContextProvider"
-import { DISPLAYED_DASH, SERIES, SERIES_KEY, useViewerCameras } from "./viewer-cameras"
+import { SERIES, SERIES_KEY, useViewerCameras } from "./viewer-cameras"
 import type { ViewerCamera } from "./viewer-cameras"
 import {ButtonSm} from '@skellycam/style';
 
@@ -53,17 +53,13 @@ const FramerateCollapsedView = () => {
 /** The legend of the timeline and the histogram: one colour for each camera, and the line of each series. */
 const FramerateLegend = ({cameras}: {cameras: ViewerCamera[]}) => {
     const { t } = useTranslation()
-    const line = (colour: string, dash: string | undefined) => (
-        <svg width="18" height="6" aria-hidden="true">
-            <line x1="0" y1="3" x2="18" y2="3" stroke={colour} strokeWidth="2" strokeDasharray={dash}/>
-        </svg>
-    )
+    const line = (dashed: boolean) => <span aria-hidden="true" className={clsx("framerate-legend-line", dashed && "dashed")}/>
     return (
         <div className="framerate-legend flex flex-row gap-2 text sm text-gray">
             {cameras.map(camera => (
-                <span key={camera.id} className="flex items-center gap-1">
-                    {line(camera.colour, undefined)}{camera.label}: {t("capturedFramerate")}
-                    {line(camera.colour, DISPLAYED_DASH)}{t("displayedFramerate")}
+                <span key={camera.id} className="flex items-center gap-1" style={{"--camera-colour": camera.colour} as CSSProperties}>
+                    {line(false)}{camera.label}: {t("capturedFramerate")}
+                    {line(true)}{t("displayedFramerate")}
                 </span>
             ))}
         </div>

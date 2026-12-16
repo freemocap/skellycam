@@ -9,11 +9,10 @@ export const Footer = function () {
            
         <p className="pos-abs footer-content text sm text-gray text-center">
             <a
-                className="text-gray flex flex-row gap-1"
+                className="footer-link text-gray flex flex-row gap-1"
                 href={EXTERNAL_URLS.GITHUB_ORG}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ textDecoration: 'none' }}
             >
             {t('footerWith') + ' '}
             <span className="flex-inline icon icon-size-20 donate-icon"></span>
