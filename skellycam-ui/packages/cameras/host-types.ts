@@ -41,7 +41,10 @@ export interface CamerasPreview {
 
 export interface CamerasHost {
     server: CamerasServer;
-    // a method, so that a host can declare its own root state type for the argument
+    // A method, so that a host can declare its own root state type for the argument. `cameraGroups` must be the array
+    // that the store of the host holds: the same reference until the next server state, and a new array for each
+    // server state. groupGoneAfter compares it by reference, and the components select it with useAppSelector, so an
+    // array built at each call would re-render them at each action.
     live(root: CamerasRoot): CamerasLive;
     /** A React hook: the values of the preview of the host. */
     usePreview(): CamerasPreview;
@@ -51,6 +54,9 @@ export interface CamerasHost {
     /** The slot at the bottom left of the image of a preview tile, as a layer over it; none: no layer. Called in the
      * render of the tile, so a hook belongs in a component that it returns. */
     bottomLeft?(cameraId: string): ReactNode;
+    /** The slot at the end of the first line of a camera row; none: nothing. Called in the render of the row, as
+     * bottomLeft. */
+    rowEnd?(cameraId: string): ReactNode;
 }
 
 /** The state of the module: the host mounts its reducer under the key `cameras`. */

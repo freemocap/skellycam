@@ -26,6 +26,7 @@ export interface StartOptions {
     cameras: number;        // the cameras that the fake server detects, `cam0` to `cam<n-1>`
     gridIds?: string[];     // the tiles of the preview; default: each detected camera
     slot?: boolean;         // the host gives bottomLeft
+    rowEnd?: boolean;       // the host gives rowEnd
 }
 
 // The actions of the host: other names and other payloads than the actions of SkellyCam
@@ -49,6 +50,7 @@ const answer = (json: unknown): CamerasResponse => ({ok: true, status: 200, stat
 const calls: {route: string; query?: string; body?: unknown}[] = [];
 const setTiles: {cameraId: string; tile: boolean; canvas: boolean}[] = [];
 const slotCalls: string[] = [];
+const rowEndCalls: string[] = [];
 let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
 
 // stable functions: CameraView starts its tile again when they change
@@ -76,7 +78,7 @@ const state = () => store!.getState();
 const dispatch = (action: Parameters<CamerasDispatch>[0]) => (store!.dispatch as CamerasDispatch)(action);
 
 const fakeHost = {
-    calls, setTiles, slotCalls,
+    calls, setTiles, slotCalls, rowEndCalls,
 
     /** Make the store and the host, and mount the camera list and the grid (once). */
     async start(options: StartOptions): Promise<void> {
@@ -106,6 +108,10 @@ const fakeHost = {
             ...(options.slot ? {bottomLeft: (cameraId: string) => {
                 slotCalls.push(cameraId);
                 return <span className="text sm" data-testid={`slot-${cameraId}`}>{cameraId}</span>;
+            }} : {}),
+            ...(options.rowEnd ? {rowEnd: (cameraId: string) => {
+                rowEndCalls.push(cameraId);
+                return <span className="text sm" data-testid={`row-end-${cameraId}`}>{cameraId}</span>;
             }} : {}),
         };
         store = makeStore(host);

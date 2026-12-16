@@ -1,4 +1,4 @@
-// T-PKG-6, T-PKG-8 and T-PKG-9 (bottomLeft part) of specs/shared-packages.md 9: the screens of @skellycam/cameras in
+// T-PKG-6, T-PKG-8 and T-PKG-9 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
 // a host of the FreeMoCap form, the harness page `fake-host` (packages/cameras/tests/harness/fake-host/page.tsx).
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
@@ -88,8 +88,8 @@ for (const [key, other] of [['skellycam-camera-settings', 'freemocap-camera-sett
     });
 }
 
-test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row', async () => {
-    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, gridIds: ['cam0', 'cam1', 'ghost'], slot: true}, async page => {
+test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row; the rowEnd slot is at the end of the row', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, gridIds: ['cam0', 'cam1', 'ghost'], slot: true, rowEnd: true}, async page => {
         await page.evaluate(() => window['fake-host'].detect());
         await idle(page);
         for (const id of ['cam0', 'cam1']) {
@@ -109,12 +109,22 @@ test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the b
         await expect(page.locator('canvas[data-camera-id="ghost"]')).toBeAttached();
         await expect(page.getByTestId('slot-ghost')).toHaveCount(0);
         expect(await page.evaluate(() => window['fake-host'].slotCalls)).not.toContain('ghost');
+
+        for (const [i, id] of ['cam0', 'cam1'].entries()) {
+            const line = page.locator('.camera-item-row').nth(i).locator('.camera-row-group');
+            await expect(line.locator(':scope > :last-child'), `${id}: the last item of the first line of its row`).toHaveAttribute('data-testid', `row-end-${id}`);
+            const end = (await line.getByTestId(`row-end-${id}`).boundingBox())!;
+            const settings = (await line.locator('.camera-settings-button').boundingBox())!;
+            expect(end.x, `${id}: right of the camera button`).toBeGreaterThanOrEqual(settings.x + settings.width - 1);
+        }
     });
-    // a host with no bottomLeft (SkellyCam): no layer
+    // a host with no bottomLeft and no rowEnd (SkellyCam): no layer, and the first line of a row ends with its camera button
     await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
         await page.evaluate(() => window['fake-host'].detect());
         await idle(page);
         await expect(page.locator('[data-tile="cam0"]')).toBeVisible();
         await expect(page.locator('.camera-tile-bottom-left')).toHaveCount(0);
+        await expect(page.locator('.camera-item-row').first().locator('.camera-row-group > :last-child')).toHaveClass(/camera-settings-button/);
+        await expect(page.locator('[data-testid^="row-end-"]')).toHaveCount(0);
     });
 });

@@ -203,6 +203,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         <p id={`${rowId}-hint`} className="text sm text-gray">{t('clickUpdateCamerasToRetry')}</p>
                     )}
                 </div>
+                {host.rowEnd?.(camera.id)}
             </div>
 
             {settingsOpen && !isVirtual && ReactDOM.createPortal(
