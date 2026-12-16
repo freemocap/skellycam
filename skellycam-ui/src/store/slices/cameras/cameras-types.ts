@@ -1,5 +1,6 @@
 // cameras-types.ts
 import { z } from 'zod';
+import type { GroupWarning } from '@/services/server/server-contract';
 import type { CameraFailure } from './camera-state';
 
 // ==================== Constants ====================
@@ -162,7 +163,7 @@ export interface CamerasConnectOrUpdateRequest {
 export interface ConnectCamerasResponse {
     camera_configs: Record<string, CameraConfig>;
     camera_failures?: Record<string, CameraFailure>;
-    warnings?: { kind: string; camera_ids: string[]; text: string }[];  // windows-capture.md 11.3, host-api.md 6
+    warnings?: GroupWarning[];  // windows-capture.md 11.3, host-api.md 6
 }
 
 // ==================== Helper Functions ====================

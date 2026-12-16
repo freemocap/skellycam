@@ -1,4 +1,5 @@
-// No imports: the node unit test loads this file directly.
+// Type imports only: the node unit test loads this file directly.
+import type { CameraStateName } from '../../../services/server/server-contract.ts';
 
 interface CameraForUpdate {
     id: string;
@@ -235,9 +236,9 @@ export function selectionRowKey(
 // ---------- Each setting applies at once (camera-requests.md 1.8a, 1.8b) [ADR-1P9T] ----------
 
 /** The states of a camera that take no changed config: the server answers 409 (agent 45, 1.8b item 2). */
-const NO_CHANGE_STATES = ['starting', 'waiting', 'adjusting'];
+const NO_CHANGE_STATES: readonly string[] = ['starting', 'waiting', 'adjusting'] satisfies CameraStateName[];
 /** The states in which a camera streams and takes a setting at once (1.8a). */
-const SETTING_STATES = ['ready', 'checking', 'too_slow', 'recording'];
+const SETTING_STATES: readonly string[] = ['ready', 'checking', 'too_slow', 'recording'] satisfies CameraStateName[];
 
 /** The requests of the UI that run, by thunk request id. A request that ends after a lost server (which cleared the list)
  * is not in the list and changes nothing: a counter would go below zero or end the lock of the next request early. */
