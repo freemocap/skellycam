@@ -93,6 +93,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [H3MQ](entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) | Spec of step 4 of the shared packages: the exports of `@skellycam/certify`, its tests from FreeMoCap, and `SKELLYCAM_CERTIFY_VALUES` for the values of the host | `skellycam_ui` | proposed |
 | [B2R0](entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md) | The certify auto focus step and `focus_close` move to `focus.py` as free functions; no one stop mechanism (D1, D3, D6); T-CERT-394 to T-CERT-402 | `certify` | proposed |
 | [QT64](entries/QT64-choices-of-the-stop-answer-lane.md) | Null statistics of a stop: contract-only nullable types, a blank in the dialog (CR21); no state text for `adjusting` (CR20) | `skellycam_ui` | proposed |
+| [5XBK](entries/5XBK-choices-of-the-cancel-start-lane.md) | A cancelled start closes its group in a shielded teardown task (CR22); a second close of one group reads no closed queue | `skellycam.core.camera_group` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
