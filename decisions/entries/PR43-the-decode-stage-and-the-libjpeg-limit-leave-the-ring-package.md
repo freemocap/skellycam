@@ -14,9 +14,9 @@
 4. This changes one sentence of [ADR-5MYA](5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md):
    "Items 3 to 7 are in `skellycam.core.ipc.frame_ring`". Items 3 to 6 are now in
    `skellycam.core.camera.capture.decode`, and item 7 is in `skellycam.core.camera.capture.warning_pipe`. Items 1 to 8
-   of 5MYA and their signatures stay in force with no change. This entry does not change the status or the text of
-   5MYA. The user decides that when this entry is accepted. At acceptance, 5MYA becomes `superseded by PR43`, and this
-   entry then links or restates each kept item (skill `change-decision-log`, Rules).
+   of 5MYA and their signatures stay in force. This entry does not change the status or the text of 5MYA: the user
+   decides that at the acceptance of this entry. Then 5MYA becomes `superseded by PR43`, and this entry restates or
+   links each kept item.
 5. These names stay in the ring package, with no change: `camera_ring_info`, `create_session_rings`,
    `CameraRingInfo`, `CameraMode`, `rotation_to_cw_deg` and `check_jpeg`
    ([ADR-9G2W](9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) items 5, 10 and 12; spec items 31, 46
@@ -31,6 +31,8 @@
    `skellycam.core.camera.capture.decode`), and each forwarded libjpeg line and the Windows debug line of
    `limit_libjpeg_warnings` (now `skellycam.core.camera.capture.warning_pipe`). The skellylogs format prints the logger
    name, so the user sees the new origin.
+9. Two new tests: a second `limit_libjpeg_warnings()` in one process does nothing, and `import skellycam` loads no
+   OpenCV.
 
 ## Reason
 
@@ -40,17 +42,21 @@
   `capture/decode.py` imports `layout` and `writer` of the ring package. Item 7 replaces its one private read.
 - Item 5: FreeMoCap calls `camera_ring_info(config, creator)` and `create_session_rings(configs)` with `CameraConfig`
   objects from the ring package, and reads `info.mode.width` and `info.mode.height`. 9G2W fixes the names and the
-  signature `rotation_to_cw_deg(rotation: RotationTypes)`. `CameraMode` is the ring record of spec 9. `NativeMode` has
-  no `uncompressed` and no `selectable` field, and `test_lifecycle.py` asserts both.
-- Item 6, the place: the ring package costs 43 to 46 ms in a Media Foundation detection process that imports `modes`,
-  and an import of `modes` from `lifecycle.py` adds an edge from the ring package to `camera.capture`.
-  `type_overloads` costs 0 ms in each process that imports `modes` (it is already loaded there).
+  signature `rotation_to_cw_deg(rotation: RotationTypes)`. `CameraMode` is the ring record of spec 9.
+- Item 6, the place: each process that imports `modes` already has `type_overloads` (0 ms; Alternatives).
 - Item 6, the name: `NEVER_OPENED_FORMATS` says what the tuple means. In 7.4, `selectable` is also false below the
   floors, so a name with "selectable" says more than the tuple.
-- Item 7: the user asked for one small public read with no change of behaviour (review L4). The fake writer of the
-  timing tests is a subclass of `FrameRingWriter`, so it gets the property with no change.
+- Item 7: one small public read with no change of behaviour (review L4). The fake writer of the timing tests is a
+  subclass of `FrameRingWriter`, so it gets the property.
 - Item 8: no spec fixes a logger name. No code in skellycam, skellylogs or FreeMoCap filters on these names, or sets
   their level.
+
+## Consequences
+
+- `.github/workflows/ring-arm64.yml` starts on `skellycam/core/ipc/frame_ring/**` only. A change of only
+  `capture/decode.py` or `warning_pipe.py` does not start it. A separate CI change adds the two paths.
+- The POSIX branch of the limit runs in the Linux CI on each push. macOS runs it only on a PR to `development`: [NV]
+  on macOS until then.
 
 ## Evidence
 
@@ -70,7 +76,6 @@ systems.
   process.
 - The tuples in `modes.py`, with `lifecycle.py` importing them: a new edge from the ring package to `camera.capture`.
 - The tuples in `camera_config.py`: 17 to 18 ms in the detection process, and 45 to 49 ms after `com`.
-- `check_jpeg` to `camera.capture`: spec item 31 and 9G2W item 5 put it in the ring package.
 
 ## Open work
 
