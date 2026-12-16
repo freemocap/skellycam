@@ -25,7 +25,7 @@ from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
 from skellycam.tests.certify.test_certify import (
     CATALOG, IDENTITY, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
-from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, record
+from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, patch_clock, record
 
 SESSION_CHILD = "skellycam certify session"  # the process name of run._ChildSession
 
@@ -120,8 +120,8 @@ def test_t_cert_28_the_work_folder_goes_at_each_end(monkeypatch, tmp_path, end):
     make = run._work_folder
     monkeypatch.setattr(run, "_work_folder", lambda folder: made.append(make(folder)) or made[-1])
     cancel = threading.Event()
-    jump = [0.0]  # the time-out: the clock of `run` jumps past the session limit when the take starts
-    monkeypatch.setattr(run, "time", SimpleNamespace(monotonic=lambda: time.monotonic() + jump[0], sleep=time.sleep))
+    jump = [0.0]  # the time-out: the clock of the caller jumps past the session limit when the take starts
+    patch_clock(monkeypatch, SimpleNamespace(monotonic=lambda: time.monotonic() + jump[0], sleep=time.sleep))
 
     def progress(message):
         if (message.get("step") or {}).get("name") == "group:take:finished":

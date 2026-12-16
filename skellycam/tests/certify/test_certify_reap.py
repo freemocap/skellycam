@@ -20,6 +20,7 @@ import threading
 import psutil
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, good, product
 from skellycam.tests.certify.test_certify_ctrl_c import BlockingFactory, a_unit, time_limit  # noqa: F401
@@ -156,7 +157,7 @@ def test_t_cert_307_the_collect_has_a_limit(monkeypatch, case):
     no case a `join` with another timeout than 0: on POSIX that is a `waitpid` with no limit once the sentinel
     shows the end."""
     run = product(RUN)
-    monkeypatch.setattr(run, "REAP_LIMIT_S", 0.2 if case == "never" else 3600.0, raising=False)
+    monkeypatch.setattr(processes, "REAP_LIMIT_S", 0.2 if case == "never" else 3600.0)
     gone = subprocess.Popen([sys.executable, "-c", ""])
     gone.wait(60)
     # `close()` kills nothing, so the pid of this process is a safe live pid
@@ -230,12 +231,12 @@ def test_t_cert_310_the_next_stop_collects_after_an_interrupt(monkeypatch, tmp_p
     stop asks for the exit code. The next stop (the `finally` of `_run`) collects the child."""
     run = product(RUN)
     factory = FakeSourceFactory([good()])
-    real_wait = run._sentinels
+    real_wait = processes._sentinels
     session = run._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
 
     def interrupted_wait(objects, timeout):
         got = real_wait(objects, timeout)
-        if timeout == run.EXIT_LIMIT_S:  # not the questions of `alive()`
+        if timeout == processes.EXIT_LIMIT_S:  # not the questions of `alive()`
             assert got, "the killed child did not end"
             raise KeyboardInterrupt
         return got
@@ -245,7 +246,7 @@ def test_t_cert_310_the_next_stop_collects_after_an_interrupt(monkeypatch, tmp_p
     try:
         with monkeypatch.context() as patch:
             if where == "wait":
-                patch.setattr(run, "_sentinels", interrupted_wait)
+                patch.setattr(processes, "_sentinels", interrupted_wait)
             else:  # `exitcode` asks `poll` of the `Popen`
                 patch.setattr(session.process._popen, "poll", interrupted_question)
             with pytest.raises(KeyboardInterrupt):

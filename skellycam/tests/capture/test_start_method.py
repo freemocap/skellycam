@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.capture_session import capture_app, capture_logs, product, ready_app_steps
 from skellycam.tests.capture.fake_source import FakeScript
 
@@ -139,7 +140,7 @@ def test_the_certify_session_sees_the_end_of_a_child_that_psutil_reaped():
     session.process.start()
     try:
         assert session.alive()
-        run.kill_tree(session.process.pid)
+        processes.kill_tree(session.process.pid)
         deadline = time.monotonic() + 10
         while session.alive() and time.monotonic() < deadline:
             time.sleep(0.05)

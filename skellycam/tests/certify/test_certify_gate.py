@@ -14,7 +14,7 @@ from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-from skellycam.core.certify import catalog, run
+from skellycam.core.certify import catalog, processes, run
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 — `hung_setup` is a fixture
     Detection, _camera, _config, hung_setup, real_router)
@@ -534,7 +534,7 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
             failure.hung_camera_id = detect.camera_id_of(progress["alive"])
         raise failure
 
-    def kill_tree(pid, real=run.kill_tree):
+    def kill_tree(pid, real=processes.kill_tree):
         if pid not in children:  # a real child of the run, for example of its git read
             return real(pid)
         kills.append(pid)
@@ -544,7 +544,7 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
             children[pid].ended.set()
 
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", hang)
-    monkeypatch.setattr(run, "kill_tree", kill_tree)
+    monkeypatch.setattr(processes, "kill_tree", kill_tree)
     monkeypatch.setattr(identity, "system_backend", lambda: "media-foundation")
     monkeypatch.setattr(run, "_group_open", lambda: busy)
     if events is not None:

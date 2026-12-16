@@ -26,11 +26,13 @@ from pathlib import Path
 import psutil
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
 from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, labels, paths, product, run_with
-from skellycam.tests.certify.test_certify_review import JumpingClock, _same, assert_no_new_process, descendants
+from skellycam.tests.certify.test_certify_review import (JumpingClock, _same, assert_no_new_process, descendants,
+                                                        patch_clock)
 
 pytestmark = pytest.mark.certify_slow  # each test runs a full run with real clocks (10 s to 60 s)
 
@@ -136,14 +138,14 @@ def cancel_bound(cameras):
     `FOCUS_RESTORE_LIMIT_S` and the close limit; then the exit wait. 5 s of margin for a loaded machine."""
     run = product(RUN)
     return (1.0 + 6.5 * cameras + run.FOCUS_RESTORE_LIMIT_S + run.CLOSE_BASE_S + run.CLOSE_PER_CAMERA_S * cameras
-            + run.EXIT_LIMIT_S + 5.0)
+            + processes.EXIT_LIMIT_S + 5.0)
 
 
 def crash_bound(cameras):
     """9.3: after a crash or a time-out, the wait of the camera processes, 20 s for each camera in phase G, and two exit
     waits; 5 s of margin."""
     run = product(RUN)
-    return run.GRACE_S + run.RECHECK_CRASH_LIMIT_S * cameras + 2 * run.EXIT_LIMIT_S + 5.0
+    return run.GRACE_S + run.RECHECK_CRASH_LIMIT_S * cameras + 2 * processes.EXIT_LIMIT_S + 5.0
 
 
 def _drive_out():
@@ -285,15 +287,15 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     camera; no cleanup row and no notice; the stop is `cancelled` (`control:autofocus` `not-run` `cancelled`) or
     `timed-out` (`prior-check-failed`); no `over-budget`. A second camera of another model that the step did not reach
     gets no focus set. The Ctrl-C case installs the handler of `command.py` and calls it, as a console Ctrl-C does
-    (no real signal). The time-out case jumps the clock of run.py past the session limit (`JumpingClock`)."""
-    run, command = product(RUN), product("skellycam.core.certify.command")
+    (no real signal). The time-out case jumps the caller clock past the session limit (`JumpingClock`)."""
+    command = product("skellycam.core.certify.command")
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 2, live_set_delays=HELD)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel, abandon, clock = threading.Event(), threading.Event(), JumpingClock()
     if cause == "timed-out":
-        monkeypatch.setattr(run, "time", clock)
+        patch_clock(monkeypatch, clock)
     actions = {"cancel": cancel.set, "abandon": abandon.set,
                "ctrl-c-handler": lambda: signal.getsignal(signal.SIGINT)(signal.SIGINT, None),
                "timed-out": lambda: setattr(clock, "offset", 1e6)}
@@ -577,12 +579,12 @@ def test_t_cert_277_the_caller_dies_in_the_step(tmp_path, where):
 @pytest.mark.parametrize("where", ["step-1", "step-6"])
 def test_t_cert_277_a_time_out_in_step_1_or_step_6(monkeypatch, tmp_path, where):
     """T-CERT-277: the end of the time limit of the session child in step 1 (1 s after the last row before the step)
-    or in step 6 (0.5 s after `"on"`); the clock of run.py jumps past the limit (`JumpingClock`). Both: a `grace` stop
+    or in step 6 (0.5 s after `"on"`); the caller clock jumps past the limit (`JumpingClock`). Both: a `grace` stop
     with no window, no `camera-focus-off`. Step 1: no focus set, phase G gives the plain open, no cleanup row from the
     step. Step 6: the fake log has the `"auto"` set of step 5; `control:autofocus` `fail` `timed-out` (`_blame`); phase
     G does not open the camera; `release:<label>` `camera-not-restored` and its notice."""
-    run, clock = product(RUN), JumpingClock()
-    monkeypatch.setattr(run, "time", clock)
+    clock = JumpingClock()
+    patch_clock(monkeypatch, clock)
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 1)
     (label,) = labels(factory.device_infos())
@@ -720,7 +722,7 @@ def test_t_cert_286_a_keyboard_interrupt_in_step_4(monkeypatch, tmp_path):
     assert seen.ack_for(autofocus)[1] and seen.first(on(label)) is None, "the interrupt did not come in step 4"
     stopped_at, mode, _ = seen.stops[0]
     assert mode == "grace" and stopped_at - raised_at < 1.0
-    assert returned - raised_at < run.GRACE_S + run.EXIT_LIMIT_S, "the camera process did not end by itself"
+    assert returned - raised_at < run.GRACE_S + processes.EXIT_LIMIT_S, "the camera process did not end by itself"
     sets = focus_sets(logs[0])
     assert [values for t, values in sets if t < raised_wall] == [WRITE], sets
     assert [values for t, values in sets if t >= raised_wall] == [AUTO], "no restore set after the interrupt"
@@ -790,9 +792,9 @@ def test_t_cert_291_a_cause_in_the_progress_call_of_the_autofocus_check(monkeypa
     `begin("<label>:control:autofocus")`, in the window. The `begin` gets `False`; `out.stop` stays None; `current` is
     back to `<label>:auto-off:af`; no kill before `closing`; step 5 runs; the end is clean; no `camera-focus-off`.
     The time-out: `control:autofocus` `not-run` `prior-check-failed`, not `fail` `timed-out`."""
-    run, clock = product(RUN), JumpingClock()
+    clock = JumpingClock()
     if cause == "timed-out":
-        monkeypatch.setattr(run, "time", clock)
+        patch_clock(monkeypatch, clock)
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 1)
     (label,) = labels(factory.device_infos())

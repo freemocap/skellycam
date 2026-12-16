@@ -29,6 +29,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, by_name, good, paths, product, run_with
 
@@ -735,8 +736,8 @@ def test_t_cert_258_recheck_waits_for_its_child_at_a_keyboard_interrupt(monkeypa
     factory = SlowSetFactory(tmp_path)
     unit = a_unit(factory.inner.device_infos()[0])
     killed = []
-    real_kill = run.kill_tree
-    monkeypatch.setattr(run, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
+    real_kill = processes.kill_tree
+    monkeypatch.setattr(processes, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
     real_wait = run._RecheckChild.wait
 
     def wait(self, timeout):
@@ -766,8 +767,8 @@ def test_t_cert_258_the_wait_at_a_keyboard_interrupt_ends_at_the_limit(monkeypat
     run = product(RUN)
     unit = a_unit(FakeSourceFactory([good()]).device_infos()[0])
     killed = []
-    real_kill = run.kill_tree
-    monkeypatch.setattr(run, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
+    real_kill = processes.kill_tree
+    monkeypatch.setattr(processes, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
     real_message = run._RecheckChild.message
 
     def message(self):

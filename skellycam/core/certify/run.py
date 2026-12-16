@@ -32,7 +32,7 @@ import psutil
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera import identity
 from skellycam.core.camera.capture.source import CaptureRequest, ControlSetting
-from skellycam.core.certify import catalog, children, opencv_rate, source_tree
+from skellycam.core.certify import catalog, children, opencv_rate, processes, source_tree
 from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
@@ -48,8 +48,6 @@ RECHECK_LIMIT_S = 5.0  # 8.3: after a cancel, at most 5 s for each touched camer
 RECHECK_CRASH_LIMIT_S = 20.0  # 8.3: after a crash or a time-out, at most 20 s for each camera
 ANSWER_END_S = 1.0  # 9.3.1 rule 7.4: after its answer a phase G child gets this long to end, then the kill
 GRACE_S = 12.0  # 9.3: after a time-out, the camera processes get this long to finish and restore
-EXIT_LIMIT_S = 5.0
-REAP_LIMIT_S = 1.0  # 2.1.1: an ended child gets this long to give its exit code
 ACK_POLL_S = 1.0  # the session child looks for a dead caller at least this often
 CALLER_GONE_CLOSE_S = 15.0  # the session child closes its group within this time after its caller died
 FOCUS_RESTORE_LIMIT_S = 23.0  # 5.4.1: a stop cause in a window of the auto focus step waits at most this long
@@ -268,41 +266,6 @@ class _Progress:
 # The session in a spawn child, or in a thread (2.1)
 # ---------------------------------------------------------------------------
 
-def kill_tree(pid: int) -> None:
-    """Kill a process and each of its children (C 2.4, C 2.5)."""
-    try:
-        parent = psutil.Process(pid)
-        processes = parent.children(recursive=True) + [parent]
-    except psutil.NoSuchProcess:
-        return
-    _kill(processes)
-
-
-def _kill(processes) -> None:
-    for process in processes:
-        with contextlib.suppress(psutil.NoSuchProcess):
-            process.kill()
-    psutil.wait_procs(processes, timeout=5)
-
-
-def _sentinels(objects, timeout) -> list:
-    """`multiprocessing.connection.wait`. Windows: a console Ctrl-C with a handler in the caller ends a wait of the
-    main thread with `InterruptedError` (9.3.1): that wait then gives nothing, and the caller looks again."""
-    from multiprocessing.connection import wait
-    try:
-        return wait(objects, timeout)
-    except InterruptedError:
-        return []
-
-
-def _reap(process) -> None:
-    """2.1.1: collect a child whose sentinel shows its end: else a zombie stays on Linux and macOS. The sentinel can
-    show the end a moment before the exit code is there, so ask again, at most `REAP_LIMIT_S`. `exitcode` never blocks;
-    `join` with a timeout above 0 waits with no limit there. A child that `kill_tree` collected has no pid any more."""
-    deadline = time.monotonic() + REAP_LIMIT_S
-    while process.exitcode is None and psutil.pid_exists(process.pid) and time.monotonic() < deadline:
-        time.sleep(0.01)
-
 
 def _watch_caller(parent, kill, manager, loop_box) -> None:
     """2.1: the session child must not outlive its caller. On the death of the caller: set the kill flag (each camera
@@ -444,7 +407,7 @@ class _ChildSession:
     def alive(self):
         # The sentinel, not `is_alive()`: `kill_tree` reaps the child with psutil, and on POSIX `is_alive()` of a child
         # that another call reaped stays True for ever (the drive loop then never ended on Linux) [ADR-HQE5].
-        return not _sentinels([self.process.sentinel], 0)
+        return not processes._sentinels([self.process.sentinel], 0)
 
     def remember(self):
         """Keep the camera processes of the child: after the child ends, its children have no parent to find."""
@@ -487,32 +450,32 @@ class _ChildSession:
         self.remember()
         if self.alive():
             if mode == "kill":
-                kill_tree(self.process.pid)
+                processes.kill_tree(self.process.pid)
             else:
                 self.process.kill()
         if not self.waited:  # one wait for each session, not in each stop
             self.waited = True
             with contextlib.suppress(ValueError):  # a closed handle: the lookup finds nothing
-                _sentinels([self.process.sentinel], EXIT_LIMIT_S)
+                processes._sentinels([self.process.sentinel], processes.EXIT_LIMIT_S)
         if os.name == "nt" or self.alive():  # 2.1.1 rule 7: as in `remember()`; Windows keeps the pid
             self._find_unseen()
         if not self.alive():  # before the grace wait: a Ctrl-C can end that wait, and no stop follows
-            _reap(self.process)
+            processes._reap(self.process)
         if mode == "grace":
             with contextlib.suppress(psutil.Error):
                 psutil.wait_procs(self._left(), timeout=GRACE_S)
-        _kill(self._left())
+        processes._kill(self._left())
 
     def exit_code(self):
         return self.process.exitcode
 
     def finish(self) -> bool:
         """True when the child gave its result and did not end (C 2.5 `exit`)."""
-        self.process.join(EXIT_LIMIT_S)
+        self.process.join(processes.EXIT_LIMIT_S)
         hung = self.alive()
         if hung:
             self.stop("kill")
-        self.process.join(EXIT_LIMIT_S)
+        self.process.join(processes.EXIT_LIMIT_S)
         if not self.closed:
             self.closed = True
             for channel in (self.events, self.acks):
@@ -817,7 +780,8 @@ class _RecheckChild:
 
     def wait(self, timeout):
         """Until a message, the end of the child or `timeout`."""
-        _sentinels([self.process.sentinel] if self.eof else [self.receiver, self.process.sentinel], max(0.0, timeout))
+        processes._sentinels([self.process.sentinel] if self.eof else [self.receiver, self.process.sentinel],
+                             max(0.0, timeout))
 
     def message(self):
         """The next message, or None."""
@@ -830,19 +794,19 @@ class _RecheckChild:
             return None
 
     def ended(self) -> bool:
-        return bool(_sentinels([self.process.sentinel], 0))
+        return bool(processes._sentinels([self.process.sentinel], 0))
 
     def wait_end(self, timeout):
         from multiprocessing.connection import wait
         wait([self.process.sentinel], max(0.0, timeout))
 
     def kill(self):
-        kill_tree(self.process.pid)
+        processes.kill_tree(self.process.pid)
 
     def close(self):
         self.receiver.close()
         if self.ended():
-            _reap(self.process)
+            processes._reap(self.process)
 
 
 def _recheck_loop(start, limit_s: float, clock=time.monotonic) -> str:
@@ -1010,15 +974,15 @@ class _ChildProbe:
             return None
 
     def alive(self):
-        return not _sentinels([self.process.sentinel], 0)
+        return not processes._sentinels([self.process.sentinel], 0)
 
     def stop(self):
-        kill_tree(self.process.pid)
+        processes.kill_tree(self.process.pid)
 
     def finish(self):
-        self.process.join(EXIT_LIMIT_S)
+        self.process.join(processes.EXIT_LIMIT_S)
         if self.alive():
-            kill_tree(self.process.pid)
+            processes.kill_tree(self.process.pid)
         self.receiver.close()
 
 
@@ -1048,7 +1012,7 @@ class _ThreadProbe:
         self.thread.join(1.0)
 
     def finish(self):
-        self.thread.join(EXIT_LIMIT_S)
+        self.thread.join(processes.EXIT_LIMIT_S)
 
 
 def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
@@ -1427,7 +1391,7 @@ def _kill_detection(out) -> None:
     progress["kill"] = True  # a child that is still in its start: `in_child` kills it
     child = progress.get("child")
     if child is not None:
-        kill_tree(child.pid)
+        processes.kill_tree(child.pid)
     thread.join(DRAIN_S)
     link = progress.get("alive")
     if link and "devices" not in box:

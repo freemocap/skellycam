@@ -16,6 +16,7 @@ from pathlib import Path
 import psutil
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, problems
@@ -159,7 +160,7 @@ def test_review_5_and_6_the_end_of_the_budget_during_the_open(tmp_path):
     assert by_name(report)[f"{label}:opens"]["reason"] == "over-budget"
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
     assert [c["reason"] for c in report["cleanup"]] == ["camera-not-restored"]
-    assert elapsed < 8.0 + product(RUN).EXIT_LIMIT_S + 3.0, elapsed
+    assert elapsed < 8.0 + processes.EXIT_LIMIT_S + 3.0, elapsed
     assert_no_new_process(before)
 
 
@@ -263,8 +264,8 @@ def test_same_finds_a_live_process_across_a_tick_of_the_boot_time():
 # ---------------------------------------------------------------------------
 
 class JumpingClock:
-    """`time` for run.py: `monotonic` is the real clock plus `offset`, so a test can end the session limit at an
-    event, with the real compare of the limit."""
+    """`time` for the caller modules (`patch_clock`): `monotonic` is the real clock plus `offset`, so a test can end
+    the session limit at an event, with the real compare of the limit."""
 
     def __init__(self):
         self.offset = 0.0
@@ -276,14 +277,23 @@ class JumpingClock:
         return time.monotonic() + self.offset
 
 
+CLOCK_MODULES = (RUN, "skellycam.core.certify.processes")  # the caller modules that read `time`
+
+
+def patch_clock(monkeypatch, clock):
+    """Give `clock` as `time` to each caller module of a run (before the split, the one `time` of run.py)."""
+    for name in CLOCK_MODULES:
+        monkeypatch.setattr(product(name), "time", clock)
+
+
 @pytest.mark.certify_slow
 def test_review_9_a_time_out_lets_the_camera_processes_restore(monkeypatch, tmp_path):
     """9.3: at a time-out, the caller ends the main process of the session child only; each camera process sees
     the dead server, closes its source (with the restore) and ends; then the rest of the tree is killed. The time-out
-    comes at an event, not at a fixed time: at the first step after the result of `<label>:opens`, the clock of run.py
-    jumps past the session limit, so the limit ends while a step of the open camera runs."""
+    comes at an event, not at a fixed time: at the first step after the result of `<label>:opens`, the clock of the
+    caller jumps past the session limit, so the limit ends while a step of the open camera runs."""
     run, clock, limit_s = product(RUN), JumpingClock(), 600.0
-    monkeypatch.setattr(run, "time", clock)
+    patch_clock(monkeypatch, clock)
     factory = FakeSourceFactory([good()], warm_up_frames=20)
     (label,) = labels(factory.device_infos())
 

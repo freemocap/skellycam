@@ -11,6 +11,7 @@ import time
 import psutil
 import pytest
 
+from skellycam.core.certify import processes
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid
@@ -405,7 +406,7 @@ def test_t_cert_219_a_session_waits_one_time_for_the_main_process(monkeypatch):
     session, *_ = _lookup_session(monkeypatch, waited=False)
     for mode in ("grace", "kill", "kill"):
         session.stop(mode)
-    assert waits == [([_D.sentinel], product(RUN).EXIT_LIMIT_S)]
+    assert waits == [([_D.sentinel], processes.EXIT_LIMIT_S)]
 
 
 def test_t_cert_219_the_snapshot_of_the_pinned_psutil():
