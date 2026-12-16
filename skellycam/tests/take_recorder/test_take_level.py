@@ -304,6 +304,11 @@ def test_t_rec_26_order_of_the_end_of_a_take(tmp_path, runs, disk):
     for csv in (a_csv, b_csv):
         reads = [i for i, (e, p, _) in enumerate(trace) if p == csv and e == "read" and last_completion < i < info_at]
         assert reads, f"the strict read of {csv} comes after the completion and before the capture info"
+    # The completion of B reads B after the last write of A. The read of each CSV after the completions comes
+    # after the first such read of A (ADR-D33H).
+    a_read = next(i for i, (e, p, _) in enumerate(trace) if p == a_csv and e == "read" and i > last_completion)
+    for csv in (a_csv, b_csv):
+        assert any(p == csv and e == "read" for e, p, _ in trace[a_read:info_at]), csv
     assert last_completion < info_at < manifest_at
     later = [(e, p) for e, p, _ in trace[manifest_at + 1:] if e in ("write", "truncate", "replace")]
     assert later == [], "the manifest is written last"

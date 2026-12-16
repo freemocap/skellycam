@@ -322,6 +322,68 @@ def test_item_12a_the_end_deadline_stops_the_writer_thread(tmp_path, runs, disk)
     assert not any(t.name == "take-writer-0a1b" for t in threading.enumerate())
 
 
+def test_abandon_on_a_held_disk_returns_at_the_stall_limit_and_the_writer_ends(tmp_path, runs, disk):
+    """4.3, 5.3 (ADR-D33H), as item 12a for `abandon`: `abandon` cannot put its marker (the writer is held and the
+    queue is full). It returns after the stall limit. After the release, the non-daemon writer thread ends with
+    no `# end` line: the take level completes the pair (7.4)."""
+    run = Run(tmp_path / "take", [take_camera("0a1b"), take_camera("ff00", os_index=1)], queue_seconds=0.3,
+              stall_limit_s=0.5)
+    runs.append(run)
+    rule = disk.hold(".mkv", match=camera_label("0a1b"))
+    writer, k = run.writers["0a1b"], 0
+    while not writer.queue.full():
+        run.give("0a1b", k)
+        k += 1
+        if k == 3:
+            assert disk.wait_holding(rule, 10.0)
+    assert writer.abandon() is None
+    assert any(t.name == "take-writer-0a1b" for t in threading.enumerate()), "the writer is still held"
+    rule.release.set()
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline and any(t.name == "take-writer-0a1b" for t in threading.enumerate()):
+        time.sleep(0.02)
+    assert not any(t.name == "take-writer-0a1b" for t in threading.enumerate())
+    assert "# end" not in run.csv("0a1b").read_text(encoding="utf-8")
+
+
+def test_a_sidecar_that_finish_cannot_read_gives_null_statistics(tmp_path, runs):
+    """8.1 step 5.5 (ADR-D33H): camera B runs after a kill (its files are not completed) and its CSV is gone.
+    Each statistic of the stop response is null (NaN), also with camera A good, and the response still counts
+    both cameras."""
+    run = simple_take(tmp_path / "take", runs, frames=5, finish=False)
+    run.end(5, ["0a1b"])
+    run.writers["ff00"].abandon()
+    run.csv("ff00").unlink()
+    summary = run.take.finish([run.results["0a1b"], None], frame_count=5, running_cameras={"ff00"})
+    nan = float("nan")
+    stats = {"median": nan, "mean": nan, "std": nan, "min": nan, "max": nan}
+    expected = {"recording_name": "take", "recording_path": str(run.folder), "number_of_cameras": 2,
+                "number_of_frames": 5, "total_duration_sec": nan, "mean_framerate": nan,
+                "mean_inter_camera_sync_ms": nan, "framerate_stats": stats, "frame_duration_stats": stats,
+                "inter_camera_grab_range_ms_stats": stats}
+    # JSON text compares NaN as equal, and the key order of the response too
+    assert json.dumps(summary.stop_response) == json.dumps(expected)
+
+
+def test_a_fault_of_the_stored_size_keeps_the_statistics(tmp_path, runs, monkeypatch):
+    """8.1 step 5 (ADR-D33H): the strict read of each CSV is good, but the size of the stored frames cannot be
+    found. The summary and the row check get no rows (a `take_error` for each camera), as before; the stop
+    response keeps the statistics of the rows that were read."""
+    run = simple_take(tmp_path / "take", runs, frames=5, finish=False)
+    run.end(5)
+    results = [run.results["0a1b"], run.results["ff00"]]
+    expected = run.take.finish(results, frame_count=5).stop_response
+
+    def fault(*args):
+        raise OSError("the camera file cannot be read")
+
+    monkeypatch.setattr(rec_module("take").Take, "_stored_px", staticmethod(fault))
+    summary = run.take.finish(results, frame_count=5)
+    assert summary.stop_response == expected and not math.isnan(expected["mean_framerate"])
+    errors = warnings_of(run.manifest(), "take_error")
+    assert sorted(w["camera_key"] for w in errors) == sorted([camera_key("0a1b"), camera_key("ff00")] * 2), errors
+
+
 def test_item_12b_the_manifest_keeps_the_summary_members_of_freemocap(tmp_path, runs):
     """Item 12b: `summary.calibration` and `summary.processing_runs` that another program wrote during
     the take stay after `finish`."""
