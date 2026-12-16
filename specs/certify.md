@@ -975,30 +975,22 @@ allows a local unit id [C 6, commit `cf9c7a2`]; skellycam does not use that perm
 
 #### 3.5.11 The logs of the last run [U Q559, Q572]
 
-- **The folder.** `certify_logs/` in the skellycam base folder, beside `camera_checks.json`. It is
-  not in the work folder, so the cleanup of 9.5 does not delete it.
-- **What it holds.** The log files that skellylogs writes for the session child and for each of its
-  camera processes (and the re-check child of phase G), in the form of the product. Certify sets
-  `SKELLYLOGS_LOG_DIR` to this folder in the session child, also when the caller set another folder:
-  the variable changes only in the environment of the session child. The session child writes a log
-  file too (today it writes none). This replaces the log folder `logs` of the work folder (9.5, 19.2
-  item 13).
-- **When it is replaced.** At the start of each run that holds the run lock (9.5), certify deletes the
-  files of the folder. A run that the lock refuses does not touch them, because another run writes
-  them. A cancel, a crash, a time-out or an abandon keeps the files: a log is no result [C 2.4].
-- **The size bound.** At the end of the run (phase H), certify cuts each file over 1 MiB to its last
-  1 MiB, and keeps the 64 newest files. Thus the folder holds at most 64 MiB [U Q572, not calibrated]. A
-  quick run of four cameras wrote about 30 kB [M run 11-21].
-- **Never sent.** Certify never sends a log, never copies a log line into the report, and never puts
-  the path of the folder in the report. The logs hold symbolic links, `camera_id` values and paths.
-  They stay on the system. The person or the app can send them by another way; certify does not.
+- **The log windows.** The log windows of 3.10 item 9 replace the folder `certify_logs/` of this section. Each
+  check that does not pass writes `<data folder>/certify/logs/<report id>/skellycam/<check>.log`, and the run keeps
+  the windows of the 5 newest reports. The folder `certify_logs/`, its size bound of 64 files and
+  `details.logs_kept` were not built (9.5). The windows replace them [U Q8, Q9].
+- **The log files of the session.** The session child gives its camera processes the log folder `logs` in the
+  work folder (`SKELLYLOGS_LOG_DIR`), unless the caller set that folder. The cleanup of 9.5 deletes it with the
+  work folder. A window holds the log of the run and of the session child, not the log of the camera processes
+  (3.10 item 9).
+- **Never in the report.** Certify never copies a log line into the report, and never puts the path of a log or of
+  a window in the report. A window has the private values replaced (3.10 item 9). The windows stay on the system.
+  The person or the app can send them by another way; certify does not.
 - **What the person sees [U Q627, MEE1 26].** The text of the app that offers the logs tells what they hold: "These files can
   hold the names of folders on this computer, which can hold your user name, and the ids of your cameras. Read
   them before you send them." A product log line prints the full path of the evidence file with the text of a
   `FileNotFoundError` [M review pass 2 of 2026-11-23]. That line is a product fault (3.6.14).
-- **The one line in the report.** `details.logs_kept`: an integer, the count of files in the folder
-  at the end of the run (0 with none). It holds no path and no file name.
-- The folder is the own store of skellycam [C 2.5], as `camera_checks.json` is. It is no item of
+- The windows are the own store of skellycam [C 2.5], as `camera_checks.json` is. They are no item of
   `system_changes` (9.1). The key file of the unit id is removed (3.5.10).
 
 #### 3.5.12 Size of the report [U Q572; changed by Q594 and 3.6.5]
@@ -2930,7 +2922,7 @@ facts in `facts` [U Q1553].
 
 ### 3.10 The new certification checks, format 1.13.0-alpha.3 [U new checks Q2 to Q10, P]
 
-Status: built on the branch `agent/certify-new-checks`, on `dom/native-jpeg`. The user answered the questions of the task
+Status: built on `dom/shared-ui-package` by the merge of fork PR 4. The user answered the questions of the task
 "Add the new certification checks to SkellyCam" on 2026-12-14 ("Q2-Q10 yes", "Yes to both"). The format is
 skellyspecs ADR-26W6 and ADR-9BCA (branch `agent/certify-new-checks-spec-fixes`). [U] marks an answer of the user,
 [P] marks a choice of this branch that waits for the review of the user
@@ -4638,8 +4630,8 @@ package:
   The next run in the same recording folder deletes it (it has the marker file).
 - The log files: today the session child gives its camera processes the log folder `logs` in the work folder
   (`SKELLYLOGS_LOG_DIR`), unless the caller set that folder, and the session child itself writes no log file.
-  Decided, not built [U Q559]: the logs of the last run stay in `certify_logs/` of the skellycam base folder
-  (3.5.11). The cleanup never deletes them. There is no key file of a unit id (3.5.10) [U Q595].
+  The folder `certify_logs/` of [U Q559] was not built: the log windows of 3.10 item 9 replace it (3.5.11). There
+  is no key file of a unit id (3.5.10) [U Q595].
 - A record write that fails gives the cleanup row `write-record` with the class name of the error; the report
   still returns [C 2.5].
 - The report holds no media and no file name of a take [C 6 rule 7].
@@ -7336,3 +7328,10 @@ Each item is word for word. An item that names another source came from that sou
   - `control:autofocus` is `pass` when it measured [U Q1422]. C 5.1 has `record-only` for such a result.
   - C 5.6 item 5 says that the check puts back each thing that it changed. A kill of the process tree, a hang or a
     failed restore can leave auto focus off. The notice `camera-focus-off` tells the person, when there is a report.
+- **The kill of a hung detection waits behind the system rows of the new checks (3.10).** When the detection hit
+  its limit with no stop, the run goes on to `_jpeg_encode_rate` (about 4 s in quick, 16 s in full) and the row
+  `system:recording-space`, and kills the hung detection only at the end of the run. 2.4 allows this ("at the end of
+  the run"). The wait loop of `run._jpeg_encode_rate` has no deadline check of its own.
+- **The `log` fact of the session child (3.5.11, 3.10 item 9).** `session_host.FACTS` accepts a `log` fact only
+  with a list of `str`. The pinned skellylogs has no `LogWindow`, so no test checks the type that
+  `LogWindow.lines()` gives. Check it when the skellylogs pin moves: another type makes the fact `bad-output`.

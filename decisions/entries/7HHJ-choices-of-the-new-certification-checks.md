@@ -38,5 +38,6 @@ The user decided the items that 3.10 marks [U]. This entry holds the choices tha
 ## Open work
 
 - The user reviews items 1 to 7.
-- Move the skellylogs pin after the push of the skellylogs branch, and the skellyspecs pin of the CI job after the
-  push of the skellyspecs branch.
+- Move the skellylogs pin after the push of the skellylogs branch.
+- Done on 2026-12-16 by commit 459b7be1b: the skellyspecs pin of the CI job "Certify templates" moved to
+  1e971bf9a5eb1920d55557f20016cc67285690be.
