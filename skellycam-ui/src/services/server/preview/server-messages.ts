@@ -19,6 +19,7 @@ export interface AppStateValues {
     overlays: Record<string, CameraOverlay>;
     gridCameraIds: string[];
     connectedCameraIds: string[];
+    streamingCameraIds: string[];
 }
 
 interface GroupState {
@@ -71,7 +72,10 @@ export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]
     }
     order.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     const gridCameraIds = order.map(([, id]) => id);
-    return {overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] ?? ''))};
+    return {
+        overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] ?? '')),
+        streamingCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] ?? '') || states[id] === 'adjusting'),
+    };
 }
 
 /** The state texts that the preview gives each tile (5.4): no label for `ready`; while the display is paused, "Paused"

@@ -32,13 +32,15 @@ const LIST = [
     {id: 'c3', index: 6, name: 'c922 Pro Stream Webcam'},
 ];
 
-test('T-PRV-40 the camera state of each camera, and connectedCameraIds for each state [Q7, Q10]', async () => {
+test('T-PRV-40 the camera state of each camera, and connectedCameraIds and streamingCameraIds for each state [Q7, Q10]', async () => {
     const {appStateValues} = await serverMessages();
     for (const state of STATES) {
         const values = appStateValues(appState({g1: {alive: false, cameras: {c3: {state}}}}) as never, LIST);
         assert.equal(values.overlays.c3.cameraState, state);
         assert.deepEqual(values.gridCameraIds, ['c3'], `${state}: the camera has a tile`);
         assert.deepEqual(values.connectedCameraIds, STREAMING.has(state) ? ['c3'] : [], `${state}: connectedCameraIds`);
+        // 48PY: only the "N Streaming" count takes `adjusting`; the other users of connectedCameraIds stay as they were
+        assert.deepEqual(values.streamingCameraIds, STREAMING.has(state) || state === 'adjusting' ? ['c3'] : [], `${state}: streamingCameraIds`);
     }
     for (const status of [{state: null}, {state: 'unknown'}, undefined] as Status[]) {
         const values = appStateValues(appState({g1: {alive: true, cameras: {c3: status}}}) as never, LIST);
