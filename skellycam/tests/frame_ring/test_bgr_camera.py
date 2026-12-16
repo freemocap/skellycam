@@ -85,6 +85,7 @@ def _count_imdecode(monkeypatch):
     return calls
 
 
+@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_37_bgr_ring_only_when_asked(monkeypatch, caplog, cleanup):
     """T-RING-37, sections 3.6, 3.8, 7.1 to 7.3, 7.8, 8.1 and 9 [A39, A46, D N:51]: a session
     with one camera config with `bgr_ring=True` and one without. The BGR ring and its name exist
@@ -204,6 +205,7 @@ def test_t_ring_38_slow_bgr_stage_in_the_camera_loop(monkeypatch, cleanup):
     assert set(committed_frame_numbers(bgr_shm)) <= set(range(frames))
 
 
+@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_39_flagged_frame_in_the_camera_loop(monkeypatch, cleanup):
     """T-RING-39, sections 4, 5.3, 8.5 and 8.8 [D N:62, A15, A42]: in the shared loop with the
     OpenCV source, the capture check flags ring frame 5 `NO_SOI_EOI` and ring frame 6
@@ -311,6 +313,7 @@ def test_t_ring_45_one_opencv_thread():
     assert threads == 1, f"cv2.getNumThreads() is {threads} in the camera process"
 
 
+@pytest.mark.alone  # Q1620: the start-up rate check of the fake feed has a limit of 3 % of real time
 async def test_t_ring_47_opencv_source_hands_a_copy_to_the_decode_thread(monkeypatch, cleanup):
     """T-RING-47 and accepted item 42, sections 8.7 (`cv2.imencode` case) and 8.8 [A42, A43]:
     while a camera is on OpenCV capture (the shared loop with the OpenCV source), the waiting place
