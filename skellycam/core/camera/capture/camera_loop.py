@@ -40,6 +40,7 @@ from skellycam.core.camera.capture.source import (
     ControlSetting,
     ControlState,
     empty_diagnostics,
+    missing_members,
 )
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera.config.image_resolution import ImageResolution
@@ -321,7 +322,7 @@ class CameraLoop:
         self.read_started = None
         t2 = None
         if on:
-            retrieve = getattr(self.source, "retrieve_ns", None) if frame is not None and frame.format == "BGR" else None
+            retrieve = self.source.retrieve_ns if frame is not None and frame.format == "BGR" else None
             if retrieve is not None:  # 3.1: the OpenCV wait ends at the read before its retrieve (no read of its own)
                 self.wait_ns += retrieve[0] - t1
             else:
@@ -374,10 +375,9 @@ class CameraLoop:
         deadline = perf_counter_ns() + READY_LIMIT_NS
         config = self.config
         self.source = self._new_source(config)
-        self.rate_verdict = getattr(self.source, "counts_delivered_frames", True)  # 10.6
+        self.rate_verdict = self.source.counts_delivered_frames  # 10.6
         # `searches`: false for the OpenCV source of Linux and macOS (camera-requests.md 1.7); the endpoint reads it
-        self.status.update_info(source=getattr(self.source, "name", "fake"),
-                                searches=getattr(self.source, "searches", True))
+        self.status.update_info(source=self.source.name, searches=self.source.searches)
         opened = self.source.open(CaptureRequest(camera_id=self.camera_id, width=config.resolution.width,
                                                  height=config.resolution.height, framerate=config.framerate,
                                                  capture_fourcc=config.capture_fourcc))
@@ -394,7 +394,7 @@ class CameraLoop:
             raise CaptureFailure("set mode", NO_SIZE_MODE, code="below-floor")  # 14.1, 22.2 [YQN1 4]: a size under the floor
         # D22; with no reported rate (OpenCV), the requested rate and 30 for "auto" (ADR-PDD3 W2)
         self.reference_rate = rate or (config.framerate if config.framerate > 0 else rate_check.AUTO_REFERENCE_FPS)
-        opencv = getattr(self.source, "name", None) == "opencv"
+        opencv = self.source.name == "opencv"
         self.status.update_info(mode=dict(width=opened.width, height=opened.height, fps_num=opened.fps_num,
                                           fps_den=opened.fps_den, format=opened.format),
                                 jpeg_encoder="cv2" if opencv else None)
@@ -486,12 +486,15 @@ class CameraLoop:
             self._process(item, on, jpeg=jpeg, bgr=bgr)
 
     def _new_source(self, config: CameraConfig):
-        """A new source of the factory. A source with steps of its own (`timing_steps`) gets its own StepSet
-        (capture-timings.md 5.1, 5.4)."""
+        """A new source of the factory, checked before each driver call: a source that lacks a member of the contract
+        fails here and never gets a default (windows-capture.md 4.1, ADR-8ZPD). A source with steps of its own
+        (`timing_steps`) gets its own StepSet (capture-timings.md 5.1, 5.4)."""
         source = self.source_factory(config)
-        steps = getattr(source, "timing_steps", None)
-        if steps is not None:
-            source.timing_set = self.timing_sets["source"] = capture_timings.StepSet(self.timing, steps)
+        missing = missing_members(source)
+        if missing:
+            raise TypeError(f"the source {type(source).__name__} has no {', '.join(missing)}")
+        if source.timing_steps:
+            source.timing_set = self.timing_sets["source"] = capture_timings.StepSet(self.timing, source.timing_steps)
         return source
 
     def _retire(self, role: str) -> None:
@@ -521,7 +524,7 @@ class CameraLoop:
         self._replace_warnings(("no_manual_exposure",), [
             dict(kind="no_manual_exposure", camera_ids=[self.camera_id], control="exposure", text=text)
         ] if self.no_exposure else [])  # it comes again at each open (1.5)
-        self.exposure_range = None if self.no_exposure else getattr(self.source, "exposure_range", lambda: None)()
+        self.exposure_range = None if self.no_exposure else self.source.exposure_range()
         if self.no_exposure:
             logger.warning(text)
         else:
@@ -543,7 +546,7 @@ class CameraLoop:
         self._publish_controls(self._set_focus_gain(readback))
 
     def _ranges(self) -> dict:
-        return getattr(self.source, "control_ranges", dict)() or {}
+        return self.source.control_ranges()
 
     def _set_focus_gain(self, readback: ControlState) -> ControlState:
         """windows-capture.md 11.5.2 and 11.5.5: after the exposure call, focus and then gain, each in one bounded call
@@ -554,7 +557,7 @@ class CameraLoop:
         it. A failure with no hang does not fail the open (item 6); a hang raises (item 7). The config stores each
         read-back of a written number; it never stores "auto" or a focus read with no value asked (item 5, T34V 1).
         Returns the last read."""
-        takes = getattr(self.source, "takes_focus_gain", True)
+        takes = self.source.takes_focus_gain
         ranges = self._ranges() if takes else {}
         items, update, asked_focus = [], {}, self.config.focus
         if not takes and asked_focus == "auto":  # 11.5.2 item 4: ignored with one log line
@@ -674,7 +677,7 @@ class CameraLoop:
 
     def _searches(self) -> bool:
         """A camera in `AUTO` searches, except on a source that cannot (the OpenCV source of Linux and macOS, 1.7)."""
-        return self.config.exposure_mode == "AUTO" and getattr(self.source, "searches", True) and not self.no_exposure
+        return self.config.exposure_mode == "AUTO" and self.source.searches and not self.no_exposure
 
     def _start_search(self) -> None:
         """The one-shot search on the open stream, in the state `adjusting`. A check that runs stops (1.5)."""
@@ -688,7 +691,7 @@ class CameraLoop:
         # source with `takes_focus_gain` false sets no gain (windows-capture.md 11.5.1).
         gain = (self.controls_state or {}).get("gain")
         gain_range = (self._ranges().get("gain") if gain is not None and gain.present
-                      and getattr(self.source, "takes_focus_gain", True) else None)
+                      and self.source.takes_focus_gain else None)
         self.search, self.search_final = ExposureSearch(
             self.reference_rate, None, self.exposure_range, rate_verdict=self.rate_verdict,
             gain_range=gain_range[:3] if gain_range else None, gain_before=gain.value if gain_range else None), None
@@ -1078,7 +1081,7 @@ class CameraLoop:
         """windows-capture.md 11.5.4, 11.5.5: the live changes of focus and gain of a request, the clamp items, and the
         config values (the current value of a control that the request cannot change)."""
         changes, items, values = {}, [], {}
-        takes = getattr(self.source, "takes_focus_gain", True)
+        takes = self.source.takes_focus_gain
         for name in FOCUS_GAIN:
             asked = getattr(requested, name)
             if asked is None or asked == getattr(current, name):
@@ -1114,7 +1117,7 @@ class CameraLoop:
             self._reopen(requested)
             return
         if requested.exposure_mode == "AUTO" and current.exposure_mode != "AUTO" and self.search is None \
-                and getattr(self.source, "searches", True) and not self.no_exposure \
+                and self.source.searches and not self.no_exposure \
                 and not self.status.should_pause.value and self.take_writer is None:  # 1.1 [G4]: never in a take
             # camera-requests.md 1.2 (c): a switch to AUTO searches on the open stream; the response sees `adjusting`
             self._start_search()  # it keeps the MANUAL setting of before, for a failed search (1.3 item 6)
@@ -1552,7 +1555,7 @@ class CameraLoop:
 
     def _timing_steps(self) -> tuple:
         """5.4: the steps that apply to this camera."""
-        steps = capture_timings.CAMERA_STEPS + tuple(getattr(self.source, "timing_steps", ()))
+        steps = capture_timings.CAMERA_STEPS + tuple(self.source.timing_steps)
         if self.raw_format and "jpeg_encode" not in steps:  # 13.2: the encode of a YUY2 or NV12 frame
             steps += ("jpeg_encode",)
         return steps + capture_timings.BGR_STEPS if self.config.bgr_ring else steps
@@ -1567,7 +1570,7 @@ class CameraLoop:
         """8.4: each control with its range fields (null when not known); focus and gain also give `settable`
         (windows-capture.md 11.5.4)."""
         self.controls_state = readback
-        ranges, takes = self._ranges(), getattr(self.source, "takes_focus_gain", True)
+        ranges, takes = self._ranges(), self.source.takes_focus_gain
         controls = {}
         for name, value in readback.items():
             control_range = ranges.get(name)

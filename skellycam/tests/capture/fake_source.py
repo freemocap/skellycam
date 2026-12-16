@@ -496,6 +496,7 @@ class FakeSource:
     """A push source with a script (section 4.4). See the module docstring."""
 
     counts_delivered_frames = True  # windows-capture.md 10.6: a push source
+    name, searches, retrieve_ns, timing_steps = "fake", True, None, ()  # windows-capture.md 4.1 (ADR-8ZPD)
 
     def __init__(self, script, *, camera_id="0", link="", clock=None, types=None, log=None, on_read=None):
         self.script = script

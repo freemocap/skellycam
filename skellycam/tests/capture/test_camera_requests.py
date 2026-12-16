@@ -1435,7 +1435,7 @@ def test_the_loop_starts_no_search_in_a_take(guard):
     from skellycam.core.camera.config.camera_config import CameraConfig
 
     loop = bare_loop(CameraConfig(camera_id="a1b2", exposure_mode="MANUAL", exposure=-7))
-    loop.source, loop._publish_config = SimpleNamespace(searches=True), lambda *args, **kwargs: None
+    loop.source, loop._publish_config = SimpleNamespace(searches=True, takes_focus_gain=True), lambda *args, **kwargs: None
     if guard == "paused":
         loop.status.should_pause.value = True
     else:

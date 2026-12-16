@@ -83,6 +83,8 @@ class ScriptSource:
 
     name = "fake"
     searches = False
+    # windows-capture.md 4.1 (ADR-8ZPD): a push source (its `source_frame_number` counts each delivered frame)
+    counts_delivered_frames, takes_focus_gain, retrieve_ns, timing_steps = True, True, None, ()
 
     def __init__(self, clock, *, read_ns=30 * MS, empty=(), copy_ns=None, bgr=False, diagnostics=None,
                  timing_steps=None, on_read=None, raw=False):
@@ -107,6 +109,9 @@ class ScriptSource:
 
     def exposure_range(self):
         return None
+
+    def control_ranges(self):
+        return {}
 
     def read_frame(self, timeout_s):
         from skellycam.core.camera.capture.source import CapturedFrame

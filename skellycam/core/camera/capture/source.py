@@ -4,13 +4,14 @@ This module does not import `comtypes`. Each system can import it.
 """
 
 import dataclasses
+import inspect
 import logging
 import os
 import threading
 from collections import deque
 from dataclasses import dataclass
 from functools import partial
-from typing import Protocol
+from typing import Protocol, get_protocol_members
 
 import numpy as np
 
@@ -88,7 +89,19 @@ class CaptureFailure(Exception):
 
 
 class CaptureSource(Protocol):
-    """The four calls of 4.1, `replaced_count` and `diagnostics()` (unix-capture.md 4.2 item 2)."""
+    """The four calls of 4.1, `replaced_count`, `diagnostics()` and each member that the camera loop reads. Each source
+    states each member: the loop gives none a default, and `missing_members` fails a source that lacks one at its
+    open (windows-capture.md 4.1, ADR-8ZPD). No product function takes this as an annotation, and it stays not
+    runtime-checkable: beartype refuses such a hint at import, or with `@runtime_checkable` calls each property."""
+
+    name: str  # the status `source` and `device.backend` of a take (recorder.md 6.7)
+    searches: bool  # camera-requests.md 1.7: false on the OpenCV source of Linux and macOS
+    takes_focus_gain: bool  # windows-capture.md 11.5.1
+    counts_delivered_frames: bool  # windows-capture.md 10.6: false for a pull source that counts only taken frames
+    timing_steps: tuple[str, ...]  # capture-timings.md 5.4; () for none
+    retrieve_ns: tuple[int, int] | None  # the OpenCV retrieve of the last frame (capture-timings.md 3.1); else None
+    # The loop writes `timing_set` (a `StepSet`) on a source with `timing_steps`, and the source writes its steps into
+    # it (capture-timings.md 5.1). A source that also runs with no loop keeps a class default (`OFF_SET`).
 
     def open(self, request: CaptureRequest) -> OpenedMode: ...
 
@@ -106,12 +119,20 @@ class CaptureSource(Protocol):
     def diagnostics(self) -> dict: ...
 
     def exposure_range(self) -> tuple[int, int, int] | None: ...
-    # (min, max, step) of the exposure control, on each source, read before the first set of the open; None: not known. The exposure
-    # search tries only the values in it (camera-requests.md 1.3 item 1). Optional: the loop uses getattr.
+    # (min, max, step) of the exposure control, read before the first set of the open; None: not known. The exposure
+    # search tries only the values in it (camera-requests.md 1.3 item 1).
 
     def control_ranges(self) -> dict[str, tuple]: ...
     # name -> (min, max, step, default, auto_supported); no key when the range is not known (windows-capture.md 11.5.1).
-    # Optional: the loop uses getattr. So is `takes_focus_gain` (default true).
+
+
+def missing_members(source) -> list[str]:
+    """The members of `CaptureSource` that `source` (an instance or a class) lacks. A property is found, not called."""
+    return sorted(name for name in get_protocol_members(CaptureSource)
+                  if inspect.getattr_static(source, name, _MISSING) is _MISSING)
+
+
+_MISSING = object()
 
 
 class CaptureWaitingPlace:
