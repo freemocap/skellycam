@@ -2865,7 +2865,8 @@ come from `control_ranges()` of the source, also when `settable` is false.
 - A source that sets focus gets the same result as before: the old row of `no-auto-focus` already took these cases.
 - Each row of the table applies before the write, and the reads make no camera call. The step writes nothing in
   either case. The rules of 5.4.1 do not change.
-- Limit: the OpenCV source has no `control_ranges()`. There `auto_supported`, `min` and `max` are `null`, so the
+- Limit: the OpenCV source gives no range (its `control_ranges()` gives `{}`). There `auto_supported`, `min` and
+  `max` are `null`, so the
   report still cannot tell the two cases apart, and the row stays `focus-not-settable`. The `auto` read of that
   source is true only when auto focus is on. It cannot show a camera with no auto focus, so the step does not use
   it [owner question].

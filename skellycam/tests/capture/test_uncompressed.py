@@ -258,6 +258,29 @@ def test_t_cap_66_short_raw_frame_is_flagged_not_encoded(monkeypatch):
     assert all(decode(e["payload"]).shape == (H, W, 3) for e in after), "a frame after the short one is no JPEG"
 
 
+def test_a_short_raw_frame_goes_to_the_decode_stage_raw(monkeypatch):
+    """Section 13.2 (ADR-8ZPD item 7): with the BGR ring on, the short YUY2 frame of T-CAP-66 goes to the decode stage
+    as it came (no BGR image exists), with its format and the input range of the open (here "full", from the config)."""
+    from skellycam.tests.capture.capture_session import digest
+
+    with capture_app(monkeypatch, [raw_camera()], full_modes=True) as app:
+        QuickSyncFake(monkeypatch, available=False)
+        spies = Spies(monkeypatch, app)
+        camera_id = app.factory.camera_ids[0]
+        ready_app_steps(app, [app.config(camera_id, capture_fourcc="YUY2", bgr_ring=True, input_range="full")])
+        app.wait(lambda: len(spies.of("bgr_put")) >= 10, "10 decode inputs")
+        source = app.factory.sources[camera_id]
+        source.short_next()
+        app.wait(lambda: source.short, "the short frame")
+        short = source.short[0]
+        app.wait(lambda: any(e["sfn"] > short for e in spies.of("bgr_put")), "a decode input after it")
+        app.client.delete(CLOSE)
+    puts = {e["sfn"]: e for e in spies.of("bgr_put")}
+    assert (puts[short]["source"], puts[short]["full_range"]) == ("YUY2", True), puts[short]
+    assert puts[short]["hash"] == digest(synthetic_raw("YUY2", W, H).reshape(-1)[:-100])
+    assert puts[min(sfn for sfn in puts if sfn > short)]["source"] == "BGR"
+
+
 # ---------------------------------------------------------------------------
 # T-CAP-67: the recorder gets the encoded JPEG (13.2)
 # ---------------------------------------------------------------------------

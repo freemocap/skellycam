@@ -76,8 +76,12 @@ class MediaFoundationSource:
     """The capture interface of 4.1 on Media Foundation. Opens the device whose `camera_id` equals
     the `camera_id` of the request (6.2, agent 12)."""
 
+    name = "media_foundation"  # the status `source` and `device.backend` of a take (recorder.md 6.7) [U CR15]
     timing_steps = MEDIA_FOUNDATION_STEPS  # capture-timings.md 5.4
     counts_delivered_frames = True  # windows-capture.md 10.6: a push source
+    searches = True  # camera-requests.md 1.3
+    takes_focus_gain = True  # windows-capture.md 11.5
+    retrieve_ns = None  # a push source has no retrieve (capture-timings.md 3.1)
     timing_set = OFF_SET  # the loop gives each open source its own set (5.1)
 
     def __init__(self):

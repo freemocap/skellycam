@@ -45,6 +45,7 @@ class OpenCVSource:
     timing_set = OFF_SET  # the loop gives each open source its own set (5.1)
     open_retries = OPEN_RETRIES  # the retries of a failed open or first read; certify.md 10.8 sets 0 on its source
     takes_focus_gain = False  # windows-capture.md 11.5.1, 11.5.7 [8KWZ 24]: no focus or gain write in step 3c
+    retrieve_ns: tuple[int, int] | None = None  # each frame sets it; the loop stamps the retrieve columns (5.4, D41)
 
     def __init__(self, config: CameraConfig):
         self.config = config
@@ -53,8 +54,6 @@ class OpenCVSource:
         self._exposure_auto = False
         # The control thread and the loop thread share one cv2.VideoCapture, which is not thread-safe (4.3).
         self._lock = threading.Lock()
-        # The loop stamps the retrieve columns of the timing file from this (5.4, D41).
-        self.retrieve_ns: tuple[int, int] | None = None
 
     def open(self, request: CaptureRequest) -> OpenedMode:
         config = self.config.model_copy(update=dict(
@@ -82,6 +81,9 @@ class OpenCVSource:
 
     def exposure_range(self) -> tuple[int, int, int] | None:
         return None  # OpenCV gives no range: the search tries each value of camera-requests.md 1.3
+
+    def control_ranges(self) -> dict:
+        return {}  # OpenCV gives no range (windows-capture.md 11.5.1)
 
     def read_frame(self, timeout_s: float) -> CapturedFrame | None:
         deadline = time.perf_counter() + timeout_s

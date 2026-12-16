@@ -83,6 +83,8 @@ class ScriptSource:
 
     name = "fake"
     searches = False
+    # windows-capture.md 4.1 (ADR-8ZPD): a push source (its `source_frame_number` counts each delivered frame)
+    counts_delivered_frames, takes_focus_gain, retrieve_ns, timing_steps = True, True, None, ()
 
     def __init__(self, clock, *, read_ns=30 * MS, empty=(), copy_ns=None, bgr=False, diagnostics=None,
                  timing_steps=None, on_read=None, raw=False):
@@ -107,6 +109,9 @@ class ScriptSource:
 
     def exposure_range(self):
         return None
+
+    def control_ranges(self):
+        return {}
 
     def read_frame(self, timeout_s):
         from skellycam.core.camera.capture.source import CapturedFrame
@@ -315,11 +320,11 @@ def start_take(loop, tmp_path, **kwargs):
     """A take that records each frame from now (recorder.md 10 item 5), with a real camera writer."""
     loop.gate.first_recording_frame_number.value = loop.gate_count + 1
     loop._start_take(take_spec(tmp_path, **kwargs))
-    assert loop.take_writer is not None, loop.status.info_dict().get("writer_failure")
+    assert loop.take.writer is not None, loop.status.info_dict().get("writer_failure")
     loop.gate.record = True
 
 
 def end_take(loop):
     loop.gate.record = False
     loop.gate.last_frame = loop.gate_count
-    loop._end_take()
+    loop.take.end(loop.gate_count)

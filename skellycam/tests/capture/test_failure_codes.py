@@ -71,7 +71,7 @@ def test_t_unx_64_the_mode_choice_codes():
 
 
 def test_t_unx_64_a_stall_gives_stalled(monkeypatch):
-    """T-UNX-64, row `camera_loop.py:204`: no frame for 2 s while `ready`: `dead`, code `stalled`."""
+    """T-UNX-64, row `CameraLoop._read`: no frame for 2 s while `ready`: `dead`, code `stalled`."""
     with one_camera(monkeypatch, FakeScript()) as (app, camera_id, _):
         app.factory.sources[camera_id].stop_now()
         app.wait_state(camera_id, "dead")
@@ -80,15 +80,15 @@ def test_t_unx_64_a_stall_gives_stalled(monkeypatch):
 
 
 def test_t_unx_64_a_fast_camera_gives_rate_high(monkeypatch):
-    """T-UNX-64, row `camera_loop.py:265`: a camera that delivers 10 % above its mode rate: `rate-high`
-    (T-CAP-18 checks `rate-low` for a slow camera)."""
+    """T-UNX-64, row `CameraLoop._start_up` (start-up rate check): a camera that delivers 10 % above its mode rate:
+    `rate-high` (T-CAP-18 checks `rate-low` for a slow camera)."""
     with one_camera(monkeypatch, FakeScript(rate=33.0)) as (app, camera_id, _):
         failure = app.status(camera_id)["failure"]
         assert (failure["stage"], failure["code"]) == ("rate check", "rate-high"), failure
 
 
 def test_t_unx_64_any_other_loop_error_gets_the_default(monkeypatch):
-    """T-UNX-64, row `camera_loop.py:154`: an exception of the loop after the start-up: `<type>: <text>`,
+    """T-UNX-64, row `CameraLoop.run`: an exception of the loop after the start-up: `<type>: <text>`,
     stage `streaming`, code `stream-error` (the default after streaming)."""
     def on_read(source, now_ns):
         if len(source.log.taken) > 150:

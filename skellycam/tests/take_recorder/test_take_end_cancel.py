@@ -5,7 +5,8 @@ At its shutdown limit uvicorn cancels each request task that still runs, then th
 app, as uvicorn does, and then close the groups as the lifespan end does. The manifest must be `finished`, and each
 camera must have the frame count of the take. Before the shield, the cancel ended `_end_take` in its wait for the
 cameras: `take.finish` never ran and the manifest stayed `recording`; and a camera that had not reached the last
-frame ended later with a frame count from frame 0 (`camera_loop._end_take` with no first frame), not the take's.
+frame ended later with a frame count from frame 0 (`TakeSink.end` of the camera loop with no first frame), not the
+take's.
 
 THREAD workers on the virtual clock, fake sources, synthetic JPEGs in tmp folders (as `test_connection.py`).
 """

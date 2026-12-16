@@ -416,7 +416,7 @@ class Spies:
 
         def spy_put(place, item):
             if isinstance(item, DecodeInput):
-                spies._add("bgr_put", source=item.source, frame_number=item.frame_number,
+                spies._add("bgr_put", source=item.source, full_range=item.full_range, frame_number=item.frame_number,
                            arrival_ns=item.arrival_ns, sfn=item.source_frame_number, flags=int(item.flags),
                            hash=digest(item.payload))
             return put(place, item)
@@ -514,13 +514,14 @@ class CaptureApp:
             install_loop_clock(monkeypatch, self.clock)
             install_watch_clock(monkeypatch, self.clock)
             # A dead camera waits on the group frames in real time (recorder.md 10 item 7): not on the clock.
-            missing_until_end = loop_module.CameraLoop._missing_until_end
+            take_sink = product("skellycam.core.camera.capture.take_sink")
+            missing_until_end = take_sink.TakeSink._missing_until_end
 
-            def leave_clock_first(loop):
+            def leave_clock_first(sink, gate_count):
                 self.clock.leave()
-                return missing_until_end(loop)
+                return missing_until_end(sink, gate_count)
 
-            monkeypatch.setattr(loop_module.CameraLoop, "_missing_until_end", leave_clock_first)
+            monkeypatch.setattr(take_sink.TakeSink, "_missing_until_end", leave_clock_first)
             # The take start reads the host clock of the arrivals (SFF-774): the virtual clock, else each CSV
             # time is negative (review item 15: total_duration_sec was -343355).
             take_module = product("skellycam.core.camera_group.group_take")

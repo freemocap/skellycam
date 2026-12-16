@@ -1273,15 +1273,15 @@ For these two, the loop writes its `fail_code` into the dict that the camera pro
 the mode set, the first read, `Flush` or a `Shutdown` call sets `fail_code` in the source. The restore control calls of
 the close do not set it [[ADR-Q2NY](../decisions/entries/Q2NY-choices-of-code-step-2.md) item 10].
 
-| Site (file:line on this branch) | Reason text | Code |
+| Site (the symbol, or file:line on this branch) | Reason text | Code |
 |---|---|---|
-| `camera_loop.py:154` (any other exception of the loop) | `<type>: <text>` | the default |
-| `camera_loop.py:169` (`_lost_heartbeat`) | `lost the server's heartbeat` | the default |
-| `camera_loop.py:204` (`_read`, W 9.5) | `no frame for 2 s` | `stalled` |
-| `camera_loop.py:231`; `modes.py:84`, `:88`, `:95` | `no mode at 30 fps or more` | `below-floor` |
+| `CameraLoop.run` (any other exception of the loop) | `<type>: <text>` | the default |
+| `CameraLoop._lost_heartbeat` | `lost the server's heartbeat` | the default |
+| `CameraLoop._read` (W 9.5) | `no frame for 2 s` | `stalled` |
+| `CameraLoop._start_up`; `modes.py:84`, `:88`, `:95` | `no mode at 30 fps or more` | `below-floor` |
 | `modes.py:91` | `no <fourcc> mode at <w>x<h> ...` | `no-mode` |
-| `camera_loop.py:265` (start-up rate check) | the text of [req 1.5a] | `rate-low` below the limit, `rate-high` above it |
-| `camera_loop.py:275` | `not ready in 15 s` | `not-ready` |
+| `CameraLoop._start_up` (start-up rate check) | the text of [req 1.5a] | `rate-low` below the limit, `rate-high` above it |
+| `CameraLoop._check_deadline_of_start` | `not ready in 15 s` | `not-ready` |
 | `media_foundation/bounded.py:69`; `media_foundation/source.py:97`, `:107`, `:135` (`hung=True`) | `... did not return in 5 s` and the others | `hung` |
 | `media_foundation/errors.py:39` (`check`), `source.py:237`, `:284` (an HRESULT) | `hresult_reason` | `camera-in-use` for `IN_USE`, `device-removed` for `REMOVED`, `usb-bandwidth` for `0x800718CF`; else the default |
 | `media_foundation/source.py:52`, `:239`, `:241` | `<type>: <text>`, `E_FAIL`, `end of stream` | `stream-error` |
@@ -1909,7 +1909,7 @@ gives only the differences.
 |---|---|---|---|
 | The restore record of version 2 with `ask` ([W 11.5.3] item 5, 4.7, 4.7.1) | shared code: `ControlRestore` and `restore_store.py` | same; the key input is `v4l2:port:<interface>` (4.7.1) | same; the key input is `uniqueID` (4.7.1) |
 | Focus and gain: auto off at the open (focus only for a focus value of the config, ADR-GXE9), restore at the last close, kept across a reopen, one write rule at each open, the clamp, no rate check after a live change of focus ([W 11.5]) | phase 7 | the form of 4.3.5 | the form of 4.4.6 |
-| `control_ranges()` and `takes_focus_gain` ([W 11.5.1]) | optional source calls | yes: `takes_focus_gain` true, `control_ranges()` of 4.3.5 | yes: the ranges of 4.4.6 |
+| `control_ranges()` and `takes_focus_gain` ([W 11.5.1]) | members that each source states ([W 4.1], [ADR-8ZPD](../decisions/entries/8ZPD-choices-of-the-camera-loop-review-lane.md), proposed) | yes: `takes_focus_gain` true, `control_ranges()` of 4.3.5 | yes: the ranges of 4.4.6 |
 | Exclusive access ([W 21], 4.13) | phase 7 | the RECORD priority, the `EBUSY` rules and the control events (4.13.1) | the refusal of a camera in use, the configuration lock, the watch of the flag (4.13.2 items 1 to 4); hog mode only after its probe (item 5) |
 | A hung camera: the mode read of a detection hangs ([W 7.6] items 16 to 19, `hung_camera_ids`) | shared code of the detection | same rule; the hang is in the detection child (A-13, T-UNX-09). The form of the release: the product does not use the device notifications of Linux (udev) and macOS (`AVCaptureDeviceWasDisconnectedNotification`) yet, so a Detect whose listing no longer has the camera (the sysfs node and its USB device are gone) releases it, as the removal notification does on Windows | the same; the listing is the discovery session (M-1) |
 | Device notifications and the automatic rescan ([W 7.6]) | Windows | later: Detect stays the only rescan (Q1059 of [W 7.6]) | later |

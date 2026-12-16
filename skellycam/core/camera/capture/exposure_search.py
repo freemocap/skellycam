@@ -327,3 +327,26 @@ def gain_failed_text(camera_id: str, detail: str, gain: int) -> str:
 def failed_text(camera_id: str, detail: str, held: int) -> str:
     """The text of the warning `exposure_search_failed` (1.5) [A11]."""
     return f"Camera {camera_id}: the exposure search failed: {detail}. The exposure is {held} again."
+
+
+def controls_text(value: int | dict) -> str:
+    """The controls of a set of the search for a text of 1.5: `exposure -9` or `exposure -9 and gain 0` (1.3d)."""
+    if isinstance(value, dict):
+        return " and ".join(f"{name} {setting}" for name, setting in value.items())
+    return f"exposure {value}"
+
+
+def brightness(payload: bytes, image, flags: int) -> float | None:
+    """1.3 item 2.3: the mean of all pixels of the decoded image (`np.mean`, all channels), as sfn26. The bytes
+    that passed the JPEG check; None for a frame with error flags or that does not decode [GEH0]."""
+    # Imported in the call: the other users of this module (camera_group, certify) need no decoder.
+    import numpy as np
+
+    from skellycam.core.camera.capture.decode import decode_jpeg
+    from skellycam.core.ipc.frame_ring import ERROR_FLAGS
+
+    if flags & ERROR_FLAGS:
+        return None
+    if image is None:
+        image = decode_jpeg(payload)
+    return float(np.mean(image)) if image is not None else None
