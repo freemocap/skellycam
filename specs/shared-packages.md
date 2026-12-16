@@ -157,6 +157,8 @@ The final list comes with the spec step of step 3, after the UI store lane of `d
 
 - The list is the names that the app code of the two apps imports (FreeMoCap `dom/sidecars-pipelines-jpegs` at
   `e0c2dc5e`, SkellyCam at `f6cf06fb2`), and no more. A name joins the list only when the code of an app imports it.
+  `dom/certify-gate-on` and later work can change these imports, so step 4 makes the list again from both apps at
+  its start.
 - The tests of the shared screens are in FreeMoCap `freemocap-ui/src/certify-app-tests/` today. SkellyCam has none.
   They come to `packages/certify/tests/` at step 4 and import the files of the package by relative path, so the list
   holds no name that only a test uses.
@@ -177,7 +179,7 @@ The final list comes with the spec step of step 3, after the UI store lane of `d
 - `check_ui_style.py` reads the package. Without the exclude, the 17 files of `src/certify-app/` give 0 findings
   (measured at `f6cf06fb2`).
 
-### 5.5 The certify server code [U 8] [U 11] [S4 3] [S4 4]
+### 5.5 The certify server code [U 8] [U 11] [S4 3] [S4 4] [S4 6]
 
 - `skellycam/certify_app/` keeps its place and its name. SkellyCam holds the original. FreeMoCap imports
   `skellycam.certify_app` in place of its `freemocap/certify_app/` at its switch (FreeMoCap work).
@@ -185,10 +187,34 @@ The final list comes with the spec step of step 3, after the UI store lane of `d
   `HTTPException`) and `quick_check_router.py` (no conversion in each route). The 17 UI files are equal at that commit.
 - **The values of the host.** `current()` takes the module of the values from the environment variable
   `SKELLYCAM_CERTIFY_VALUES` when it is set, and else from `<root>.certify_values` as today. FreeMoCap sets it to
-  `freemocap.certify_values` before the first use. A spawn child of a check gets the environment of its parent, so it
-  reads the same values. `configure()` stays for the tests. Without the variable, FreeMoCap would get the values of
-  SkellyCam, because the root package of the folder is then `skellycam`.
+  `freemocap.certify_values` in `freemocap/__init__.py`: `freemocap.certify()` and the report functions also run from
+  a script with no server, and each spawn child that loads a FreeMoCap job imports that file. A spawn child also gets
+  the environment of its parent. `configure()` stays for the tests. Without the variable, FreeMoCap would get the
+  values of SkellyCam, because the root package of the folder is then `skellycam`.
+- When the variable names a module that does not import, `current()` raises. It does not fall back to
+  `<root>.certify_values`.
+- A frozen build holds the values module as a hidden import, because `current()` imports it by name. `skellycam.spec`
+  has `skellycam.certify_values`. The FreeMoCap build adds `freemocap.certify_values` (FreeMoCap work).
 - `INTERFACE_VERSION` becomes 4, because `current()` changes.
+- **The tests of the folder** go with it [S4 6]. A test comes to `skellycam/tests/certify/` when it needs only
+  the folder, the standard library, the test packages and `skellycam`, with a fake second app in place of
+  `freemocap.certify_values`. A test of the values, the checks or the routes of FreeMoCap stays in FreeMoCap.
+  FreeMoCap deletes its copy of a test only after SkellyCam has it. The files of FreeMoCap `freemocap/tests/` at
+  `e0c2dc5e`:
+
+  | File | Tests | Plan |
+  |---|---|---|
+  | `test_certify_app_second_app.py` | 8 | comes: the folder with a fake second app |
+  | `test_certify_relay.py` | 26 | comes, except a test that needs the values of FreeMoCap |
+  | `test_certify_report_file.py` | 45 | split: the tests of `report_file.py` come; the tests of `freemocap.system.certify` stay |
+  | `test_crash_record.py` | 7 | split: the tests of `crash_record.py` come; the tests of the FreeMoCap checks stay |
+  | `test_quick_check.py` | 24 | split: the tests of `quick_check.py` and `quick_check_router.py` come; the tests of the FreeMoCap routes and app stay |
+  | `test_start_check.py` | 42 | split: the tests of `start_check.py` come; the tests of the FreeMoCap packages and values stay |
+  | `test_unchecked_cameras.py` | 25 | split: the tests of `state.py` and the gate of the folder come; the tests of the FreeMoCap pipeline and app stay |
+  | `test_full_benchmark.py`, `test_ep_packs.py`, `test_recording_benchmark.py` | 16, 12, 8 | stay: the FreeMoCap packages, EP and recording benchmark |
+  | `conftest.py` | – | the fixtures that the moved tests use come with them |
+
+  `tools/tests/test_product_imports_no_other_app.py` fails on a moved test that still imports `freemocap`.
 - The boundary of the folder stays: a relative import, the standard library, `fastapi`, `pydantic`, `httpx`,
   `psutil` or `skellycam`. A new `tools/tests/test_certify_app_boundary.py` checks it with `ast`, as the FreeMoCap test
   does, and imports no product.
@@ -291,7 +317,7 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
 | 3 cameras | the camera slice, the camera components, `camera.css`, the camera keys of the locale files, the unchecked gate → `packages/cameras/` | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` | the camera unit and browser tests from the new folder; T-PKG-6: the components run with a fake host that has the FreeMoCap form (SDK server, other storage key); T-PKG-7: each locale has the keys of `en`; T-PKG-8: the stored settings load under each key; T-PKG-9: the slots of the cell render |
-| 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 1; the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the export list, the generated types; T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333; T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-new: with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child (5.5) |
+| 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says; T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333; T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-new: with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
 ## 10. Answers of the user that shape the steps
@@ -340,3 +366,6 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
   `CertifyAppValues` would remove them. No step does this.
 - `SKELLYCAM_CERTIFY_VALUES` is read only when `current()` first runs in a process. A host that sets it after the first
   use keeps the old values in that process (5.5).
+- A host that forgets `SKELLYCAM_CERTIFY_VALUES` gets no error: its reports go to the data folder of SkellyCam, under
+  the name of SkellyCam. `current()` cannot see this. At its switch, FreeMoCap adds a test that `current().name` is
+  `freemocap` in the process and in a spawn child (5.5).
