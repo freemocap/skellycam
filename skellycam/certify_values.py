@@ -100,8 +100,10 @@ def _log_queue():
         return None
 
 
-def _plans(level: str, cameras: list[str] | None = None, **_) -> tuple:
-    return (skellycam.certify_plan(level, cameras=cameras),)
+def _plans(level: str, **_) -> tuple:
+    """The plan of each camera: the quick job ignores `cameras` of "Run quick checks" (22.4 item 5), and so does the
+    estimate."""
+    return (skellycam.certify_plan(level),)
 
 
 def _camera_run(wrap, camera_certify, cameras: list[str] | None = None):
@@ -115,11 +117,13 @@ def _camera_run(wrap, camera_certify, cameras: list[str] | None = None):
 
 def start_check_job(progress, cancel, wrap=lambda certify, cameras_part=False: certify, *, camera_certify=None,
                     cameras: list[str] | None = None, only_cameras: bool = False, **_) -> tuple:
-    """The quick check of SkellyCam (`run_start_check` with one package). `cameras`: the certify labels to check (None:
-    each camera); `only_cameras`: "Check now" of the pop-up, which writes no start check record. `**_` takes the other
-    options that the shared route always sends (`ui_remote`, `blender_exe_path`)."""
+    """The quick check of SkellyCam (`run_start_check` with one package). `only_cameras`: "Check now" of the pop-up,
+    which checks only `cameras` (certify labels) and writes no start check record. `**_` takes the other options that
+    the shared route always sends (`ui_remote`, `blender_exe_path`)."""
     from skellycam.certify_app.start_check import run_start_check
-    return run_start_check(progress, cancel, (_camera_run(wrap, camera_certify, cameras),), only_cameras=only_cameras)
+    # With the gate off [U Q1615] a start check of only the planned labels could skip a new model (22.4 item 5).
+    selected = cameras if only_cameras else None
+    return run_start_check(progress, cancel, (_camera_run(wrap, camera_certify, selected),), only_cameras=only_cameras)
 
 
 def full_check_job(progress, cancel, wrap=lambda certify, cameras_part=False: certify, *, camera_certify=None, **_) -> tuple:
@@ -144,4 +148,4 @@ def certify_app() -> CertifyApp:
         manager=_check_manager, holds=_holds, hung_cameras=_hung_cameras,
         wedged_cameras=_wedged_cameras, log_queue=_log_queue, reviewed_rows=(),
         lock_condition=_camera_detected, platform_key=_platform_key)  # 22.5 item 2 [U Q1597]: the default lock
-    # `unchecked_cameras` and `cameras_checked` keep their defaults (no model, no hook): the gate is off [U Q1615], 22.6.
+    # `unchecked_cameras` and `cameras_checked` keep their defaults (no model, no hook): the gate is off [U Q1615].
