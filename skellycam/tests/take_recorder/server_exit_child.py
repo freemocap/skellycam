@@ -19,6 +19,7 @@ app_module.initialize_telemetry = lambda: None
 app_module.shutdown_telemetry = lambda: None
 app_module.ensure_bytecode_compiled = lambda: None
 app_module.get_default_skellycam_base_folder_path = lambda: base_folder
+default_paths.get_default_skellycam_base_folder_path = lambda: base_folder  # also the certify folder of the server
 default_paths.get_log_file_path = lambda: log_file
 
 _detach = base_events.Server._detach

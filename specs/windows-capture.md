@@ -2376,7 +2376,7 @@ and each set forces auto exposure.
   the hanging restore of F7, the writer p99 of T-RING-12 and of T-RING-23, the writer p99 after the reader
   kill of T-RING-36 (Q960 [ADR-TG83](../decisions/entries/TG83-decision-of-the-user-on-the-t-ring-36-writer-p99.md)), the capture interval p99 of T-RING-38
   (`test_t_ring_38_the_capture_interval_is_unchanged`) and the ratio of the decode medians of T-RING-44
-  (`test_t_ring_44_the_decode_is_at_most_1_3_times_slower`, Q1588 [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)), and the rows of the gaps of
+  (`test_t_ring_44_the_decode_is_at_most_1_3_times_slower`, Q1588, Q1594 [ADR-EZA2](../decisions/entries/EZA2-decisions-of-the-user-on-the-quick-set-markers-and-four-test-fixes.md)), and the rows of the gaps of
   the slow stop (`test_a_slow_stop_has_a_gap_only_on_the_last_row`), and the `give` waits of the short stall of
   T-REC-STALL (`test_t_rec_stall_short_has_no_give_wait`, Q905 [ADR-P3EZ](../decisions/entries/P3EZ-decision-of-the-user-on-the-give-wait-check-of-the-short-stall-test.md)), and the waits, the read count and the log lines of the slow holder of the status locks
   (`test_a_live_but_slow_holder_waits_once_and_logs_one_line`, Q917 [ADR-N7ZR](../decisions/entries/N7ZR-decisions-of-the-user-on-the-test-workflow-and-the-slow-holder-test.md)). The `give` waits of T-REC-36

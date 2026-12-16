@@ -1,7 +1,8 @@
 """The real server of `skellycam/__main__.py` with two fake cameras, for the take recorder tests of the shutdown.
 
 argv: port, base folder, log file, slow seconds, times file. No telemetry, no bytecode pass, the base folder (also of
-the restore files) and the log file in a temporary folder. Detection gives the fake cameras, and the camera processes
+the restore files, and of the certify folder with a passed start check record) and the log file in a temporary folder.
+Detection gives the fake cameras, and the camera processes
 open fake sources. The wait of a take stop for the cameras (`_collect_results`) first waits the slow seconds, or until
 a camera process ends; with slow seconds below 0 it hangs for ever, as a disk call that hangs. The times file gets one
 JSON line for each of these: a take end (`_end_take`) starts or ends; a group has started (the names of its frame
@@ -23,6 +24,7 @@ import skellycam.core.camera_group.camera_group as group_module
 import skellycam.core.camera_group.camera_group_manager as manager_module
 import skellycam.core.camera_group.group_take as take_module
 import skellycam.system.default_paths as default_paths
+from skellycam.certify_app import start_check
 from skellycam.core.ipc.process_management.managed_worker import ManagedProcess
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory
 
@@ -38,6 +40,8 @@ app_module.ensure_bytecode_compiled = lambda: None
 app_module.get_default_skellycam_base_folder_path = lambda: base_folder
 default_paths.get_default_skellycam_base_folder_path = lambda: base_folder
 default_paths.get_log_file_path = lambda: log_file
+# T-CERT-352: with no record of a finished start check the server refuses the apply; this record is in the base folder
+start_check.record_finished((("skellycam", "pass", None),))
 
 FACTORY = FakeSourceFactory([FakeScript(), FakeScript()], warm_up_frames=20)
 camera_router.detect_available_cameras = lambda *args, **kwargs: FACTORY.device_infos()
