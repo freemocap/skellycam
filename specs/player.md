@@ -1897,8 +1897,8 @@ A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workfl
   `build-installers-pyinstaller.yml` [NV: no test ran on Node 26.13.1].
 - Steps in `skellycam-ui/`: `npm ci`, `npm run test:player:unit`, `npm run test:cameras`,
   `npm run test:recording-shutdown` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md), `npm run test:player:browser`.
-- The last job, `Player gate`, runs always. It needs the three player jobs and fails when one of them failed or was
-  cancelled. A skipped macOS job does not fail it. A branch rule requires this one check [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md).
+- The last job, `Player gate`, runs always. It needs the three player jobs and fails unless each of them has the
+  result `success` or `skipped` [ADR-CCQ2](../decisions/entries/CCQ2-the-ci-gates-list-the-good-results.md). A skipped macOS job does not fail it. A branch rule requires this one check [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md).
 - Job `player-windows` on `windows-2025`; job `player-linux` on `ubuntu-24.04`, with the `xvfb` of the runner
   image: a step prints its version and checks `xvfb-run`; the image label is the pin, because an apt pin goes
   away at the next update of the archive (5FBS 11 of [ADR-4D94](../decisions/entries/4D94-step-6a-choices-of-the-canvas-player.md)); job `player-macos` on `macos-15`, with its own concurrency group and a

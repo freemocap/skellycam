@@ -18,8 +18,9 @@
 - The quick tier (ADR-FM2D): `test.yml`, `player.yml` and `frontend-typecheck.yml` run on each pull request into
   `main`, `development` or `dom/native-jpeg`, with no path filter. A pull request into `dom/native-jpeg` runs no
   macOS job. `test.yml` and `player.yml` each end with a gate job that runs always, needs each other job of the
-  workflow and fails when one of them failed or was cancelled. Its one step is `exit 1` under that condition, and no
-  part of it has `continue-on-error`. The quick steps of `test.yml` are the two phases of the quick set of
+  workflow and fails unless each of them has the result `success` or `skipped` (ADR-CCQ2): a result that the gate
+  does not know, for example of a leg that no runner took, fails it. Its one step ends with `exit 1` under that
+  condition, and no part of it has `continue-on-error`. The quick steps of `test.yml` are the two phases of the quick set of
   `AGENTS.md` section 3 (ADR-766Q), and the two full steps are the two phases of the old full filter, with the
   opposite `github.base_ref` condition. Phase 1 has `-n 4`, or `-n auto` on macOS (Q1613). Phase 2 adds
   `!cancelled()` to the condition of its phase 1 and has no worker option. A broken copy of `test.yml` fails each
@@ -135,9 +136,20 @@ def test_a_pull_request_into_each_branch_runs_the_quick_tier_with_no_path_filter
     assert "\n  pull_request:\n    branches: [main, development, dom/native-jpeg]\n    paths" not in text
 
 
-FAIL_IF = "if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}"
 QUICK_IF = "github.base_ref == 'dom/native-jpeg'"
 FULL_IF = "github.base_ref != 'dom/native-jpeg'"
+# ADR-CCQ2: a matrix leg that no runner took made the result of its job match neither 'failure' nor 'cancelled'
+# (runs 49619428204, 49759440642, 49789826253, 49804371552). "abandoned" stands for such an undocumented value.
+BAD_RESULTS = ("failure", "cancelled", "abandoned")
+
+
+def gate_fails(condition: str, results: dict[str, str]) -> bool:
+    """Evaluate the `if:` of a gate step (`||`, `&&`, `!`, `==`, `!=`, `contains`) for these results of its jobs."""
+    expression = condition.removeprefix("${{").removesuffix("}}")
+    expression = expression.replace("needs.*.result", repr(list(results.values())))
+    expression = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m.group(1)]), expression)
+    expression = re.sub(r"!(?!=)", " not ", expression.replace("||", " or ").replace("&&", " and "))
+    return bool(eval(expression, {"__builtins__": {}}, {"contains": lambda items, item: item in items}))
 
 
 def check_gate(text: str) -> None:
@@ -147,9 +159,17 @@ def check_gate(text: str) -> None:
     assert re.search(r"^    if: (.*)$", gate, re.MULTILINE).group(1) == "${{ always() }}"
     needs = re.search(r"^    needs: \[([^\]]*)\]", gate, re.MULTILINE).group(1)
     assert sorted(n.strip() for n in needs.split(",")) == sorted(jobs[:-1])
-    assert re.findall(r"^\s+(?:- )?(?:if|run): (.*)$", gate.split("    steps:\n", 1)[1], re.MULTILINE) == [
-        FAIL_IF.removeprefix("if: "), "exit 1"]
-    assert "continue-on-error" not in gate
+    steps = gate.split("    steps:\n", 1)[1]
+    assert len(re.findall(r"^      - ", steps, re.MULTILINE)) == 1 and steps.rstrip().endswith("exit 1")
+    assert "exit 0" not in steps and "continue-on-error" not in gate
+    condition = re.search(r"^        if: (.*)$", steps, re.MULTILINE).group(1)
+    # The gate fails unless each job has a good result: `success`, or `skipped` (a skipped macOS job).
+    good = {job: "success" for job in jobs[:-1]}
+    assert not gate_fails(condition, good)
+    for job in good:
+        assert not gate_fails(condition, good | {job: "skipped"}), (job, "skipped")
+        for bad in BAD_RESULTS:
+            assert gate_fails(condition, good | {job: bad}), (job, bad)
 
 
 def quick_phases() -> list[str]:
@@ -227,11 +247,13 @@ def test_each_test_file_is_in_one_shard() -> None:
 
 # Each broken copy of test.yml must fail its check, so that a broken gate or quick tier cannot pass.
 BROKEN = [
-    (check_gate, "run: exit 1", "run: exit 0"),
+    (check_gate, "          exit 1", "          exit 0"),
     (check_gate, "    if: ${{ always() }}", "    if: ${{ !cancelled() }}"),
-    (check_gate, " || contains(needs.*.result, 'cancelled') }}\n        run: exit 1", " }}\n        run: exit 1"),
+    (check_gate, "needs.backend-tests.result != 'success' && needs.backend-tests.result != 'skipped'",
+     "contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')"),  # the form before ADR-CCQ2
+    (check_gate, "needs.backend-tests.result != 'success' &&", "needs.backend-tests.result == 'failure' &&"),
     (check_gate, "    timeout-minutes: 5\n", "    timeout-minutes: 5\n    continue-on-error: true\n"),
-    (check_gate, "        run: exit 1", "        continue-on-error: true\n        run: exit 1"),
+    (check_gate, "        env:\n          NEEDS:", "        continue-on-error: true\n        env:\n          NEEDS:"),
     (check_gate, "needs: [backend-tests]", "needs: []"),
     (check_quick_tier, "not real_data and (camera_hardware", "(camera_hardware"),
     (check_quick_tier, "not sample_data and not capture_timing and not camera_hardware", "not sample_data and not capture_timing"),

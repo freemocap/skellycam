@@ -231,6 +231,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Fail when a player job failed or was cancelled
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: exit 1
+      # List the good results, not the bad ones: a leg that no runner took gave a result that matched neither
+      # 'failure' nor 'cancelled', and the gate passed [ADR-CCQ2]. The log shows each result.
+      - name: Fail unless each player job succeeded or was skipped
+        if: ${{ (needs.player-windows.result != 'success' && needs.player-windows.result != 'skipped') || (needs.player-linux.result != 'success' && needs.player-linux.result != 'skipped') || (needs.player-macos.result != 'success' && needs.player-macos.result != 'skipped') }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          exit 1

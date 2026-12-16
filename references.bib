@@ -68,6 +68,16 @@
   claim = {A job that is skipped reports its status as Success, and it does not prevent a pull request from merging, even if it is a required check.}
 }
 
+@misc{githubActionsContexts,
+  author = {{GitHub}},
+  title = {Contexts reference},
+  url = {https://docs.github.com/en/actions/reference/workflows-and-actions/contexts},
+  urldate = {2026-12-16},
+  review = {excerpt},
+  note = {Read the table of the contexts that each workflow key can use, and the description of needs.<job_id>.result.},
+  claim = {The possible values of needs.<job_id>.result are success, failure, cancelled and skipped; jobs.<job_id>.if can use the contexts github, needs, vars and inputs, not matrix; the page does not say how the legs of a matrix job give one result.}
+}
+
 @misc{githubHostedRunners,
   author = {{GitHub}},
   title = {GitHub-hosted runners reference},
