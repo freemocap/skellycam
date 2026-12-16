@@ -733,7 +733,8 @@ class Flag:
         return self.on
 
 
-@pytest.mark.parametrize("cause", ["cancel", "time-out"])
+# alone, Q1584: the time-out case bounds the stop to 1 s of real time after "on"
+@pytest.mark.parametrize("cause", ["cancel", pytest.param("time-out", marks=pytest.mark.alone)])
 def test_t_cert_288_a_cause_in_a_window_with_no_refused_begin(monkeypatch, cause):
     """In a window the stop stays `None` and a `done` row is kept. A time-out applies at `"on"`, when the window is
     empty (5.4.1 item 4(a)), with `grace` (9.3.1 rule 10). A cancel stays held after `"on"` (9.3 [U CR29]): no stop
@@ -863,6 +864,7 @@ def test_t_cert_406_a_cancel_in_the_progress_call_of_a_begin():
     assert out.stop == "cancelled" and out.clean
 
 
+@pytest.mark.alone  # Q1584: a stop within 0.5 s of real time
 @pytest.mark.parametrize("budget", [None, "over-budget"])
 def test_t_cert_406_a_passed_deadline_ends_the_hold(budget):
     """(c) M4: a cancel when the deadline has passed is not held: the stop is the cancel (a cancel wins over the end
@@ -878,6 +880,7 @@ def test_t_cert_406_a_passed_deadline_ends_the_hold(budget):
     assert True not in session.acked
 
 
+@pytest.mark.alone  # Q1584: a stop 0.5 s to 1.5 s of real time after the begin
 def test_t_cert_406_the_limit_applies_a_hold_outside_a_window(monkeypatch):
     """(d) The session sends no `begin` and no `closing` after the cause: the hold ends at `FOCUS_RESTORE_LIMIT_S`
     from the cause with `grace` (9.3.1 rule 10), and `refused` stays false."""

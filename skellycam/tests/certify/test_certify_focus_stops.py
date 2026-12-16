@@ -29,7 +29,7 @@ import pytest
 from skellycam.core.certify import phase_g, processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory, PullFakeSource, VirtualClock
-from skellycam.tests.certify.report_rules import problems
+from skellycam.tests.certify.report_rules import assert_valid_report
 from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, labels, paths, product, run_with
 from skellycam.tests.certify.test_certify_review import (JumpingClock, _same, assert_no_new_process, descendants,
                                                         patch_clock)
@@ -104,20 +104,6 @@ def row_of(report, name):
     reached = checks.get(name.split(":", 1)[0] + ":not-reached")
     assert reached is not None, f"no row for {name}"
     return reached["result"], reached["reason"]
-
-
-def assert_valid_report(report):
-    """`assert_valid`, with one known exception: the validator refuses a cancelled `full` run ("is not a roll-up check").
-    The cause (proved on 2c11faeb0, before this step): after a stop `_computed_rows` does not run, but `_summary`
-    still sets `item["gate"]`, so the summary names a gate row `not-run` `cancelled` (decisions/open-work.md).
-    shortcut: this test file skips only that one problem, and only on such a gate row; remove the skip when the
-    product or the validator changes."""
-    checks = by_name(report)
-    cancelled_gates = {item["gate"] for item in report.get("summary", []) if "gate" in item
-                       and (checks.get(item["gate"]) or {}).get("reason") == "cancelled"}
-    found = [p for p in problems(report)
-             if not any(p.endswith(f"gate {gate!r} is not a roll-up check") for gate in cancelled_gates)]
-    assert not found, "\n".join(found)
 
 
 def cleanup_of(report):
@@ -646,6 +632,37 @@ def test_t_cert_277_a_time_out_in_step_1_or_step_6(monkeypatch, tmp_path, where)
         assert seen.rechecks == [] and opens == 1
         assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]
         assert notices_of(report) == [("camera-not-restored", "Fake camera 0")]
+    assert returned - seen.cause_at < crash_bound(1)
+    assert_no_new_process(before)
+
+
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time after "on"
+def test_t_cert_277_a_time_out_in_step_4_applies_at_on(monkeypatch, tmp_path):
+    """T-CERT-277, step 4 (5.4.1 item 4 (a), the end table): the caller clock jumps past the limit 1.5 s after the
+    answer `True` to the `begin` of `control:autofocus`, in the window. Steps 4 and 5 run, and the `grace` stop applies
+    at `"on"`, before `closing`; `control:autofocus` is in `pending`, so phase G does not open the camera:
+    `camera-not-restored` and its notice, no `camera-focus-off`."""
+    clock = JumpingClock()
+    patch_clock(monkeypatch, clock)
+    seen = Seen(monkeypatch)
+    factory, logs = fakes(tmp_path, 1)
+    (label,) = labels(factory.device_infos())
+    af, autofocus = names(label)
+    seen.on(begin(autofocus), seen.cause(lambda: setattr(clock, "offset", 1e6)), delay_s=1.5)
+    before = descendants()
+    report = child_run(tmp_path, factory)
+    returned = time.monotonic()
+    assert_valid_report(report)
+    assert seen.ack_for(autofocus)[1] and seen.ack_for(autofocus)[0] < seen.cause_at < seen.at(on(label))
+    stopped_at, mode, _ = seen.stops[0]
+    assert mode == "grace" and 0 <= stopped_at - seen.at(on(label)) < 1.0, "the stop did not apply at the fact on"
+    assert seen.first(closing) is None and seen.driven.stop == "timed-out"
+    assert row_of(report, autofocus) == ("fail", "timed-out")  # `_blame`: the current check
+    assert autofocus in seen.first(on(label)).pending and autofocus in seen.driven.pending
+    assert [values for _, values in focus_sets(logs[0])][:2] == [WRITE, AUTO]
+    assert seen.rechecks == [] and factory.logs[factory.camera_ids[0]].opens.value == 1
+    assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]
+    assert notices_of(report) == [("camera-not-restored", "Fake camera 0")]
     assert returned - seen.cause_at < crash_bound(1)
     assert_no_new_process(before)
 

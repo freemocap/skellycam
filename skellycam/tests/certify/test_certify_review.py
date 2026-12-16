@@ -19,7 +19,7 @@ import pytest
 from skellycam.core.certify import processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.report_rules import assert_valid, problems
+from skellycam.tests.certify.report_rules import assert_valid, assert_valid_report, problems
 from skellycam.tests.certify.test_certify import (
     CATALOG, IDENTITY, RUN, SOURCE_FACTS, by_name, good, group_checks, labels, paths, product, run_with, unit)
 
@@ -140,7 +140,7 @@ def test_review_2_and_5_a_cancel_during_the_open_in_a_session_child(tmp_path):
     report = product(RUN).run("full", at_open.progress, cancel, devices=factory.device_infos(),
                               source_factory=factory, **paths(tmp_path))
     at_open.check()
-    assert not [p for p in problems(report) if not p.endswith("is not a roll-up check")]  # T-CERT-276: a known gap
+    assert_valid_report(report)
     assert by_name(report)[f"{label}:opens"]["result"] == "pass"
     assert "cancelled" in report["evidence"]["reasons"]
     assert factory.logs[factory.camera_ids[0]].opens.value == 1

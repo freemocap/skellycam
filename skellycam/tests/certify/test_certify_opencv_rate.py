@@ -527,21 +527,37 @@ def test_t_cert_161_a_cancel_during_a_stall_that_is_not_declared(monkeypatch, tm
     assert [c["reason"] for c in report["cleanup"]] == ["camera-not-restored"]
 
 
-@pytest.mark.parametrize("end", ["by-itself", "killed"])
+@pytest.mark.parametrize("end", ["by-itself", "killed", "before-open"])
 def test_t_cert_161_windows_rechecks_only_a_probe_that_ended(monkeypatch, tmp_path, backend, end):
     """T-CERT-161, 10.8 [U CR34]: on Windows a cancelled probe that ended by itself takes the path of a probe that
     ended: the re-check of 8.3 with the "before" values, and no cleanup row when the re-check is `healthy`. A probe
     that does not end in `GRACE_S` (a stall, `GRACE_S` patched to 1 s) is killed: no re-check, `camera-not-restored`,
-    and the camera is held (2.4)."""
+    and the camera is held (2.4). A probe halted before its first stage (a cancel in the start of its child) never
+    opened the camera: no re-check, no cleanup row, not held."""
     run = product(RUN)
     calls = []
     monkeypatch.setattr(phase_g, "_recheck", lambda unit, before, *args: calls.append(unit.camera_id) or "healthy")
     monkeypatch.setattr(session_host, "GRACE_S", 1.0)
     StallsInRealTime.CANCEL.clear()
-    factory = fakes(c922_like(), source_class=StallsInRealTime if end == "killed" else PullFakeSource)
-    devices = devices_of(factory, (0xFEED, 1, "Cam"))
+    made = fakes(c922_like(), source_class=StallsInRealTime if end == "killed" else PullFakeSource)
+    devices = devices_of(made, (0xFEED, 1, "Cam"))
     label = opencv_label(devices[0])
     cancel = StallsInRealTime.CANCEL if end == "killed" else threading.Event()
+    factory = made
+    if end == "before-open":  # the cancel comes in the start of the probe; `measure` begins only after the halt
+        rate = product(RATE)
+        measure = rate.measure
+
+        def factory(config):
+            cancel.set()
+            return made(config)
+
+        def late(*args):
+            deadline = time.monotonic() + 5
+            while not args[-1]() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            return measure(*args)
+        monkeypatch.setattr(rate, "measure", late)
 
     def progress(message):
         if end == "by-itself" and (message.get("step") or {}).get("name") == f"{label}:opencv-rate:sweep":
@@ -555,6 +571,9 @@ def test_t_cert_161_windows_rechecks_only_a_probe_that_ended(monkeypatch, tmp_pa
     assert rows[f"{label}:opencv-rate:chosen"]["reason"] == "cancelled"
     if end == "by-itself":
         assert calls == [devices[0].camera_id] and cleanup == [] and held == set()
+    elif end == "before-open":
+        assert not calls and cleanup == [] and held == set()
+        assert made.logs[made.camera_ids[0]].opens.value == 0
     else:
         assert not calls and held == {devices[0].camera_id}
         assert [c["reason"] for c in cleanup] == ["camera-not-restored"]
@@ -661,7 +680,8 @@ class _ScriptedProbe:
         pass
 
 
-@pytest.mark.parametrize("ends", [True, False])
+# alone, Q1584: the probe that ends is bounded to 0.5 s of real time
+@pytest.mark.parametrize("ends", [pytest.param(True, marks=pytest.mark.alone), False])
 def test_t_cert_404_a_halted_probe_drains_to_its_end_or_is_killed(monkeypatch, ends):
     """T-CERT-404: at a cancel the block sends one halt and reads the probe until `end` (outcome `halted`, no kill),
     or kills it at `GRACE_S` (patched to 0.5 s) (outcome `cancelled`). The rows that did not end are `cancelled`."""
