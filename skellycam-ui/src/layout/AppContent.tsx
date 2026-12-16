@@ -13,6 +13,7 @@ import {useAppSelector} from "@/store";
 import {CertificationDialog} from "@/certify-app/CertificationDialog";
 import {appLocked} from "@/certify-app/full-benchmark";
 import {SkellycamCertifyApp} from "@/components/certification/certify-app-values";
+import {UncheckedCameraPrompt} from "@/components/certification/UncheckedCameraPrompt";
 
 export const AppContent = function () {
     const {i18n} = useTranslation();
@@ -26,7 +27,7 @@ export const AppContent = function () {
         return () => window.removeEventListener('open-certification', openCertification);
     }, []);
     const closeCertification = React.useCallback(() => setCertificationOpen(false), []);
-    // specs/certify.md 22.5 item 2: only a running full benchmark locks the app (no lock on a new platform yet).
+    // specs/certify.md 22.5 item 2: a required start check or a running full benchmark locks the app.
     const locked = useAppSelector(state => appLocked(state.connection.certification));
 
     React.useEffect(() => {
@@ -50,6 +51,7 @@ export const AppContent = function () {
                     <WelcomeModal open={welcomeOpen && !certificationOpen && !locked} onClose={() => setWelcomeOpen(false)} />
                     </div>
                     <CertificationDialog open={certificationOpen || locked} onClose={closeCertification} required={locked} />
+                    <UncheckedCameraPrompt/>
                 </RecordingGuardProvider>
             </AutoUpdateProvider>
         </HashRouter>

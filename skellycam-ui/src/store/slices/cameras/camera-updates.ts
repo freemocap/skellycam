@@ -214,10 +214,14 @@ export function autoRescanDue(changes: number | null, detected: number | null, s
     return changes !== null && changes !== detected && changes !== seen && !blocked;
 }
 
-/** After a failed selection request: a 409 puts the sent cameras back, to go at the next live state; any other failure
- * is not sent again (no loop) [ADR-6YX0]. */
-export function pendingAfterReject(pending: string[], sentIds: string[], code: string | undefined): string[] {
-    return code === '409' ? [...pending, ...sentIds.filter(id => !pending.includes(id))] : pending;
+/** After a failed selection request: a 409 puts the sent cameras back, to go at the next live state; a refusal of the
+ * gate (`camera-unchecked`, certify.md 22.6) puts back each sent camera but the refused ones, which wait for the
+ * pop-up; any other failure is not sent again (no loop) [ADR-6YX0]. */
+export function pendingAfterReject(pending: string[], sentIds: string[], code: string | undefined,
+                                   refused: readonly {camera_ids?: string[]}[] = []): string[] {
+    const held = new Set(code === 'camera-unchecked' ? refused.flatMap(model => model.camera_ids ?? []) : []);
+    const again = code === '409' || code === 'camera-unchecked';
+    return again ? [...pending, ...sentIds.filter(id => !pending.includes(id) && !held.has(id))] : pending;
 }
 
 /** "Opening…" or "Closing…" of a camera row (1.8) [ADR-6YX0]; `inTransit`: its change waits or its request runs. */
