@@ -10,7 +10,7 @@ export function cameraLabel(camera: LabelledCamera): string {
 
 /**
  * The label on a tile: "Cam <n> · <name>" (Q1368 of ADR-WAD0). The player builds the same text in its own
- * `src/player/clock/clock.ts` (`tileLabelText`), because it imports nothing from the store: change both together.
+ * `packages/player/clock/clock.ts` (`tileLabelText`), because it imports nothing from the store: change both together.
  */
 export function shortCameraLabel(camera: LabelledCamera): string {
     return `Cam ${camera.index} · ${camera.name}`;

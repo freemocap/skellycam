@@ -1,11 +1,7 @@
 import { AUTO_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import ToggleComponent from '@/components/ui-components/ToggleComponent';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
-import ValueSelector from '@/components/ui-components/ValueSelector';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import IconButton from '@/components/ui-components/IconButton';
+import {ToggleComponent, SubactionHeader, ValueSelector, ButtonSm, IconButton} from '@skellycam/style';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector, selectCameras } from '@/store';

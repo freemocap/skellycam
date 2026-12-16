@@ -19,7 +19,6 @@ These entries are `accepted`.
 
 | # | Decision | Status |
 |---|----------|--------|
-| [M8NG](entries/M8NG-take-the-ui-style-system-from-freemocap.md) | Take the UI style system from FreeMoCap, and check it with a ratchet | accepted |
 | [9G2W](entries/9G2W-python-api-of-the-frame-ring-as-the-2a-tests-assume-it.md) | Python API of the frame ring, as the 2a tests assume it; clarifications, corrections and decisions on the 2a code (items 52 to 67) | accepted |
 | [5MYA](entries/5MYA-python-api-of-the-bgr-ring-and-the-decode-stage-as-the-2b-tests-assume-it.md) | Python API of the BGR ring and the decode stage, as the 2b tests assume it | accepted |
 | [E817](entries/E817-choices-of-the-2b-code.md) | Choices of the 2b code: `bgr` on the JPEG creator, `set_skipped_count`, `None` payload for a flagged BGR frame, no libjpeg limit on Windows until phase 3 | accepted |
@@ -36,7 +35,6 @@ These entries are `accepted`.
 | [VV21](entries/VV21-choices-of-the-ring-warning-and-bundled-font-lane.md) | Choices of the UI follow-up lane: `ring_not_closed` in the warning line and its words; Inter bundled from `@fontsource-variable/inter` 5.3.0, OFL file, 694 KiB | accepted |
 | [9GHT](entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) | Choices of the answers lane of Q929 to Q955: the Q931 split, the Q932 tolerance, the split of WP77, log facts | accepted |
 | [2BWG](entries/2BWG-decisions-of-the-user-of-2026-12-09-q1382-to-q1403.md) | Q1382 to Q1403: the open-work limit is a hard limit; no focus or gain on Linux and macOS before phase 7; gain compare only with auto exposure off | accepted |
-| [KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md) | Q1443 to Q1450: FreeMoCap takes the player module by path from `../skellycam`; `cameras/` and `preview/` in it; order of the code steps | accepted |
 | [3SRX](entries/3SRX-choices-of-the-kit-sync-pilot.md) | Choices of the kit sync pilot: open-work clean-up, markers, `--replace`, Q655 value, other-systems values, uv pins in round 3, LF line ends | accepted |
 | [4E3A](entries/4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md) | Q1404 to Q1461: no `research/` module log; the certify auto focus check passes when it measures; certify inside FreeMoCap is FreeMoCap's | accepted |
 | [T34V](entries/T34V-choices-of-the-auto-focus-stays-on-spec.md) | Auto focus stays on: config holds only a user value, `focus: "auto"` back to auto, the "Auto" row, old stored focus dropped, no D37 item | accepted |
@@ -52,6 +50,7 @@ These entries are `accepted`.
 | [QEB4](entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) | Q1584: `pytest-xdist==3.9.0`; quick set and full run in two phases (4 workers, then the timed tests alone); marker `alone` | accepted |
 | [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, macOS `-n auto`; then phase-2 markers alone, also after a failure); empty ring phase 2 passes | accepted |
 | [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
+| [8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) | SkellyCam owns four UI packages (style, player, cameras, certify) that FreeMoCap imports by path, and the certify server code; Q1648 to Q1651 | accepted |
 
 ### Proposed
 
@@ -89,6 +88,9 @@ These entries wait for a decision of the user. Section is the section or area of
 | [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
 | [G7A8](entries/G7A8-choices-of-the-split-of-the-certify-run-module.md) | `run.py` of certify splits into `processes`, `check_rows`, `phase_g`, `opencv_block` and `session_host`; `_RunState` replaces the state dict | `certify` | proposed |
 | [F0RK](entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md) | The gate on in the SkellyCam app (Q1628), "Run quick checks" only the unchecked models (Q1629), the pop-up glue, the hook; Q1637 to Q1642 | `certify` | proposed |
+| [7K7K](entries/7K7K-choices-of-the-design-of-the-shared-packages.md) | Design of the shared packages: `skellycam-ui/packages/<name>`, `file:` links, exact peer pins, `preserveSymlinks`, the cameras host object and texts | `skellycam_ui` | proposed |
+| [GHX0](entries/GHX0-choices-of-step-2-of-the-shared-packages.md) | Step 2 of the shared packages: Node tests load the player without `--preserve-symlinks`; T-PKG-1 and T-PKG-4 take the checks of T-PLAY-35 | `skellycam_ui` | proposed |
+| [H3MQ](entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) | Spec of step 4 of the shared packages: the exports of `@skellycam/certify`, its tests from FreeMoCap, and `SKELLYCAM_CERTIFY_VALUES` for the values of the host | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

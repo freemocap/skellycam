@@ -151,7 +151,7 @@ La interfaz React usa:
 - **Redux Toolkit** — Gestion de estado global para camaras, grabacion, datos de velocidad de fotogramas, logs y tema.
 - **Conexion WebSocket** — Conexion persistente al servidor con reconexion automatica y heartbeat.
 - **PreviewTiles** — Reads each camera message (`parseCameraMessage`), keeps the newest pending message of each camera, gives each tile one update at a time on `requestAnimationFrame`, and sends one `camera_ready` for each draw.
-- **Tile** (`skellycam-ui/src/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
+- **Tile** (`skellycam-ui/packages/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
 - **Reproduccion Bloqueada por Fotograma Basada en Lider** — La pagina de reproduccion elige el primer video como el "lider" cuyo `.play()` nativo impulsa el tiempo canonico. Un bucle `requestAnimationFrame` lee `leader.currentTime` y deriva el numero de fotograma. Los videos seguidores solo se corrigen cuando divergen mas de 2 fotogramas. Al pausar o avanzar fotograma a fotograma, `video.currentTime` se establece directamente en todos los elementos simultaneamente. Las superposiciones de fotogramas se actualizan mediante referencias DOM directas para evitar re-renderizados de React durante la reproduccion.
 - **Material UI** — Biblioteca de componentes para los paneles de control, vistas de arbol y diseno.
 - **i18next** — Internacionalizacion con archivos de traduccion mantenidos por la comunidad.

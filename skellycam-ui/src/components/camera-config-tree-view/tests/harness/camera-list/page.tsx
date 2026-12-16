@@ -2,7 +2,7 @@
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
-import '../../../../../player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
+import '@skellycam/player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
 import {createRef, useEffect, useState} from 'react';
 import ReactDOM from 'react-dom/client';
 import {flushSync} from 'react-dom';
@@ -19,7 +19,7 @@ import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {SidebarPanel} from '@/layout/SidebarPanel';
 import {CollapsedToolbar} from '@/components/ui-components/LeftSidePanelContent';
-import PromptTooltip from '@/components/ui-components/PromptTooltip';
+import {PromptTooltip} from '@skellycam/style';
 import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
 import {RecordingCompleteDialog} from '@/components/recording-info-panel/RecordingCompleteDialog';
 import {RecordingPathTreeItem} from '@/components/recording-info-panel/RecordingPathTreeItem';

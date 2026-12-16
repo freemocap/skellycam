@@ -5,7 +5,7 @@
 // the outside observer the place of each tile from getBoundingClientRect() and canvasPoint (layout). The
 // tests call `window.preview`. With `requests` (T-REQ-209) it also mounts the overlay of the camera page and the
 // camera list.
-import {allowServerOrigin} from '../../../../../player/tests/harness/no-network.ts';   // first (ADR-8HHG)
+import {allowServerOrigin} from '@skellycam/player/tests/harness/no-network.ts';   // first (ADR-8HHG)
 import {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom/client';
 import {Provider} from 'react-redux';
@@ -23,10 +23,10 @@ import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {displayPauseToggled} from '@/store/slices/cameras/cameras-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera} from '@/store/slices/cameras/cameras-types';
-import type {TileOverlay} from '@/player/index.ts';
+import type {TileOverlay} from '@skellycam/player';
 import type {PreviewTiles} from '@/services/server/preview/preview-tiles';
-import {canvasPoint} from '../../../../../player/tests/fixtures/barcode.ts';
-import {BARCODE_Y, CELL} from '../../../../../player/tests/fixtures/jpeg.ts';
+import {canvasPoint} from '@skellycam/player/tests/fixtures/barcode.ts';
+import {BARCODE_Y, CELL} from '@skellycam/player/tests/fixtures/jpeg.ts';
 
 export interface SeedCamera {
     id: string;

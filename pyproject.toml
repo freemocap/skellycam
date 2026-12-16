@@ -114,6 +114,9 @@ sdist = "tools.build_info.Sdist"
 #   - pyproject.toml `version`        PEP 440,  e.g. 2.0.0a1        (required by pip/uv)
 #   - skellycam/__init__.py           display,  e.g. v2.0.0-alpha.1
 #   - skellycam-ui/package.json       npm semver, e.g. 2.0.0-alpha.1 (required by Electron)
+# and in the same npm form to each shared package (one version for all, ADR-8YD2). A pattern matches any version of
+# its form, so package-lock.json has none: after a bump, run `npm install --package-lock-only` in skellycam-ui/.
+# T-PKG-2 fails until the lock has the new version.
 #
 # Common commands (--ignore-vcs-tag bypasses old CalVer git tags from before the v2 rewrite):
 #   bumpver update --tag=alpha --tag-num --ignore-vcs-tag   # v2.0.0-alpha.1 -> v2.0.0-alpha.2
@@ -136,6 +139,8 @@ push = true
 "pyproject.toml" = ['version = "{pep440_version}"']
 "skellycam/__init__.py" = ['__version__ = "{version}"']
 "skellycam-ui/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/style/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/player/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
 "skellycam-docs/src/components/download/data/downloads.ts" = ["DEFAULT_VERSION = 'MAJOR.MINOR.PATCH[-TAG.NUM]'"]
 
 

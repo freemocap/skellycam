@@ -4,7 +4,7 @@
 // backgrounding (PLAYER_HARNESS_PRODUCT_THROTTLING=1), and window 2 has the default `backgroundThrottling`, the
 // product setting. Windows only.
 import {expect} from '@playwright/test';
-import {observe, readings} from '../../../../player/tests/harness/observer.ts';
+import {observe, readings} from '@skellycam/player/tests/harness/observer.ts';
 import {
     connectionNumbers, counts, describe, geometry, requirePreviewTiles, sameReading, SIZE_640, sleep, test, toCaptures,
     waitDrawn, waitLayoutSettled, watch, written,

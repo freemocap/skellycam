@@ -11,8 +11,7 @@ import { cameraLabel, failureParts } from '@/store/slices/cameras/camera-labels'
 import { openCameraSettings, closeCameraSettings } from '@/store/slices/ui/ui-slice';
 import { CameraView } from './CameraView';
 import { CameraGridSettingsModal } from './CameraGridSettingsModal';
-import IconButton from '@/components/ui-components/IconButton';
-import ButtonSm from '@/components/ui-components/ButtonSm';
+import {IconButton, ButtonSm} from '@skellycam/style';
 
 interface CameraGridCellProps {
     cameraId: string;

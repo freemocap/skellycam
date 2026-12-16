@@ -227,7 +227,7 @@ The React UI separates real-time streaming data from user-driven state:
 - **Redux Toolkit** — Manages user-driven state: camera configurations, recording status, settings, and theme. HTTP API calls to the server are dispatched as Redux async thunks.
 - **ServerContextProvider** (React Context) — Manages the WebSocket connection and real-time frame data. This is deliberately kept outside Redux to avoid triggering React renders on every frame.
 - **PreviewTiles** — Reads each camera message (`parseCameraMessage`), keeps the newest pending message of each camera, gives each tile one update at a time on `requestAnimationFrame`, and sends one `camera_ready` for each draw.
-- **Tile** (`skellycam-ui/src/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
+- **Tile** (`skellycam-ui/packages/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
 - **Non-Redux stores** — `FramerateStore` and `LogStore` are ref-based mutable stores for high-frequency data that doesn't need to trigger React renders.
 - **Material UI** — Component library for the control panels, tree views, and layout.
 - **i18next** — Internationalization with community-maintained translation files.

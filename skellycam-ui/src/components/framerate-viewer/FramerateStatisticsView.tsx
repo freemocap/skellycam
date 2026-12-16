@@ -5,8 +5,7 @@ import {SERIES, SERIES_KEY} from "./viewer-cameras";
 import type {Series, ViewerCamera} from "./viewer-cameras";
 import {useTranslation} from "react-i18next";
 import {useServer} from "@/services/server/ServerContextProvider";
-import Tooltip from '@/components/ui-components/Tooltip';
-import type {TooltipPosition} from '@/components/ui-components/ui-component-types';
+import {Tooltip, type TooltipPosition} from '@skellycam/style';
 
 
 const STATS_POLL_INTERVAL_MS = 500;

@@ -8,7 +8,7 @@ import type {ElectronApplication, Page} from '@playwright/test';
 import {mkdtempSync, rmSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {launch, runLogged} from '../../../../player/tests/browser/harness.ts';
+import {launch, runLogged} from '@skellycam/player/tests/browser/harness.ts';
 import type {StartOptions} from '../harness/camera-list/page.tsx';
 
 async function withPage(run: (page: Page) => Promise<void>): Promise<void> {

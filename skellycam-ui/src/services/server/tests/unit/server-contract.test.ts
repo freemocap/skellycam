@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import type {z} from 'zod';
-import type {CameraStateName as PlayerStateName, TileTimingSummary as Summary} from '../../../../player/index.ts';
+import type {CameraStateName as PlayerStateName, TileTimingSummary as Summary} from '@skellycam/player';
 import type {StopRecordingResponseSchema} from '../../../../store/slices/recording/recording-types.ts';
 import {generate, SCHEMA_FILE, TYPES_FILE} from '../../server-contract-gen.ts';
 import type {CameraStateName, StopRecordingResponse, TimingSummary} from '../../server-contract.ts';
@@ -14,7 +14,7 @@ import type {CameraStateName, StopRecordingResponse, TimingSummary} from '../../
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const same = <T extends true>(): T | undefined => undefined;
 
-// src/player/ imports nothing outside itself, so it keeps copies of these server shapes.
+// packages/player/ imports nothing outside itself, so it keeps copies of these server shapes.
 same<Same<PlayerStateName, CameraStateName>>();
 same<Same<Summary, TimingSummary>>();
 same<Same<z.infer<typeof StopRecordingResponseSchema>, StopRecordingResponse>>();

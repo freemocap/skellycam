@@ -1,6 +1,6 @@
 // The values of the text messages for the preview (specs/preview-4b.md 5.4, 5.5): pure functions, so that the Node
 // unit tests load them. The provider calls them and stores the results.
-import type {CameraStateName, TileTexts} from '../../../player/index.ts';
+import type {CameraStateName, TileTexts} from '@skellycam/player';
 import {cameraLabel, shortCameraLabel} from '../../../store/slices/cameras/camera-labels.ts';
 
 export interface ListedCamera {

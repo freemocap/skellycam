@@ -1,0 +1,19 @@
+{
+  "name": "@skellycam/style",
+  "version": "2.0.0-alpha.6",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./styles.css": "./styles.css",
+    "./styles/*": "./styles/*",
+    "./icons/*": "./assets/icons/*",
+    "./stylelint.config.mjs": "./stylelint.config.mjs",
+    "./eslint.ui-style.mjs": "./eslint.ui-style.mjs"
+  },
+  "peerDependencies": {
+    "clsx": "2.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

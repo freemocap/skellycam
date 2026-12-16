@@ -1,0 +1,12 @@
+{
+  "name": "@skellycam/player",
+  "version": "2.0.0-alpha.6",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./main": "./main/take-scheme.ts",
+    "./bridge": "./main/bridge.ts",
+    "./tests/*": "./tests/*"
+  }
+}

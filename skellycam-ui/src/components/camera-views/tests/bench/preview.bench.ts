@@ -13,7 +13,7 @@ import {createRequire} from 'node:module';
 import {createInterface} from 'node:readline';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {HARNESS_MAIN} from '../../../../player/tests/browser/harness.ts';
+import {HARNESS_MAIN} from '@skellycam/player/tests/browser/harness.ts';
 import {counts, connectionNumbers, PreviewKit, test, toCaptures, written} from '../browser/preview-kit.ts';
 import type {Capture} from '../browser/preview-kit.ts';
 

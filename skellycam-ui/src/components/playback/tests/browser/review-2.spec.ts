@@ -4,9 +4,9 @@
 // 1.8). The host view hides the sync info (`hideSyncInfo`), so it has 7 controls with a tooltip and no prompt: the
 // camera-list part of T-REQ-107 checks the PromptTooltip.
 import {expect} from '@playwright/test';
-import {defaultTake} from '../../../../player/tests/fixtures/take.ts';
-import {harnessTest} from '../../../../player/tests/browser/harness.ts';
-import type {Harness} from '../../../../player/tests/browser/harness.ts';
+import {defaultTake} from '@skellycam/player/tests/fixtures/take.ts';
+import {harnessTest} from '@skellycam/player/tests/browser/harness.ts';
+import type {Harness} from '@skellycam/player/tests/browser/harness.ts';
 import {walkTooltips} from '../../../ui-components/tests/harness/tooltip-walk.ts';
 
 const test = harnessTest('host');

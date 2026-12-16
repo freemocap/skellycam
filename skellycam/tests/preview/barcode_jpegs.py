@@ -1,5 +1,5 @@
 """The barcode JPEGs of the step 4b UI tests (specs/preview-4b.md 7.2): noise and the barcode of
-`skellycam-ui/src/player/tests/fixtures/jpeg.ts`, made with `cv2.imencode`.
+`skellycam-ui/packages/player/tests/fixtures/jpeg.ts`, made with `cv2.imencode`.
 
 The barcode: 16 cells in one row, the camera number in 4 bits, then the frame number modulo 60 in 12
 bits, most significant bit first. The layout is the 256 x 128 design of `jpeg.ts` (`CELL`, `BARCODE_Y`),

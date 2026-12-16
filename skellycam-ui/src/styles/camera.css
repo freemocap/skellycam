@@ -629,14 +629,14 @@
   width: max-content;  /* left: 50% leaves half of the tile to a box that shrinks to fit */
   max-width: min(90%, 100% - 8px);   /* at least the 4 px inset of the buttons from each side (player.md 8.4) */
   text-align: center;
-  color: #fff;
+  color: var(--color-video-text);
   font-family: var(--font-sans);
 }
 
 /* a text box only, white on black 75 % as the overlay text of the tile: the image keeps its full brightness */
 .camera-tile-search {
   padding: 4px 8px;
-  background-color: rgba(0, 0, 0, 0.75);  /* pure black (T-PRV-64 of preview-4b.md); --color-scrim-strong is rgba(6, 6, 6, 0.75) */
+  background-color: var(--color-video-text-box);  /* pure black (T-PRV-64 of preview-4b.md); --color-scrim-strong is rgba(6, 6, 6, 0.75) */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -747,6 +747,8 @@
 
 /* over the camera grid and the side bar; the place (top, left) is set where the box opens */
 .camera-settings-container.camera-settings-modal {
+  top: var(--settings-box-top);
+  left: var(--settings-box-left);
   z-index: var(--z-drawer);
 }
 
@@ -763,7 +765,7 @@
 }
 
 /* the frame of one camera image (CameraView.tsx): the bars around the image are black, as the tile canvas draws them
-   (player.md 8.2); no token yet */
+   (player.md 8.2) */
 .camera-view-frame {
   position: relative;
   display: flex;
@@ -773,7 +775,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #000;
+  background-color: var(--color-video-letterbox);
 }
 
 /* ============================================================

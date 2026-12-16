@@ -4,9 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { recordingCompletionDismissed } from '@/store/slices/recording/recording-slice';
 import { useElectronIPC } from '@/services/electron-ipc/electron-ipc';
 import type { RecordingCompletionData, StatsSummary } from '@/store/slices/recording/recording-types';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
-import Modal from '@/components/ui-components/Modal';
+import {ButtonSm, SubactionHeader, Modal} from '@skellycam/style';
 
 function formatStat(value: number, precision = 3): string {
     return value.toFixed(precision);
