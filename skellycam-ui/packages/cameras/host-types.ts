@@ -34,6 +34,9 @@ export interface CamerasLive {
     cameraGroups: CamerasGroup[];
     isRecording: boolean;
     serverPid: number | null;
+    /** True while the server of the host refuses a detect (FreeMoCap: while a camera check runs). The automatic rescan and
+     * the detect of a filter turn-off wait for its end, as for a recording. No field: never blocked. */
+    detectBlocked?: boolean;
 }
 
 export interface CamerasPreview {

@@ -1,6 +1,7 @@
 // Run: node --experimental-strip-types --test packages/cameras/tests/unit/filter-virtual.test.ts
 // T-PKG-11 (specs/shared-packages.md 7 "Virtual-camera filter", 9), the store part: the real reducer, thunks and
-// listeners on a fake host. The screen part is in packages/cameras/tests/browser/fake-host.spec.ts.
+// listeners on a fake host. The screen part is in packages/cameras/tests/browser/fake-host.spec.ts. Also the blocked
+// detect of the host (7, "A blocked detect"), which delays the same two automatic detects.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { configureStore, createAction, createListenerMiddleware, createSlice } from '@reduxjs/toolkit';
@@ -27,9 +28,13 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const appState = createAction<{ state: CamerasAppState }>('host/appState');
 const recordingSet = createAction<boolean>('host/recordingSet');
+const blockSet = createAction<boolean | undefined>('host/blockSet');
+type HostState = { isRecording: boolean; detectBlocked?: boolean };
 const recording = createSlice({
-    name: 'rec', initialState: { isRecording: false }, reducers: {},
-    extraReducers: builder => builder.addCase(recordingSet, (state, action) => { state.isRecording = action.payload; }),
+    name: 'rec', initialState: { isRecording: false } as HostState, reducers: {},
+    extraReducers: builder => builder
+        .addCase(recordingSet, (state, action) => { state.isRecording = action.payload; })
+        .addCase(blockSet, (state, action) => { state.detectBlocked = action.payload; }),
 });
 
 const device = (id: string, virtual: boolean) =>
@@ -53,7 +58,11 @@ function makeHost(key = FREEMOCAP_KEY) {
             searchExposure: async () => answer({ camera_configs: {}, results: {}, warnings: [] }),
             closeAll: async () => answer({}),
         },
-        live: root => ({ cameraGroups: [], isRecording: (root as CamerasRoot & { rec: { isRecording: boolean } }).rec.isRecording, serverPid: 1 }),
+        // no detectBlocked field until a test sets it: SkellyCam gives none
+        live: root => {
+            const { isRecording, detectBlocked } = (root as CamerasRoot & { rec: HostState }).rec;
+            return { cameraGroups: [], isRecording, serverPid: 1, ...(detectBlocked === undefined ? {} : { detectBlocked }) };
+        },
         usePreview: () => { throw new Error('no screen'); },
         useGuard: () => ({ requestGuardedAction: (_label, action) => action() }),
         storageKeys: { settings: 'settings', filterVirtual: key },
@@ -175,4 +184,45 @@ test('T-PKG-11 a recording and a running request delay the detect of a turn-off 
     await settle();
     assert.deepEqual(queries.slice(1), ['?user_act=true', '?filter_virtual=false'], 'sent when the request ends');
     assert.deepEqual(ids(), ['cam0', 'obs']);
+});
+
+test('a blocked detect of the host: no rescan and no filter detect while it holds, also after more app_states; one each when it ends', async () => {
+    storage.clear();
+    const { dispatch, queries, ids } = makeHost();
+    dispatch(blockSet(true));
+    dispatch(appState({ state: { camera_groups: {}, device_changes: 1, detected_changes: 0 } }));   // a plug-in
+    dispatch(filterVirtualCamerasToggled());   // a turn-off of the filter
+    for (let i = 0; i < 5; i++) dispatch(appState({ state: { camera_groups: {}, device_changes: 1, detected_changes: 0 } }));
+    await settle();
+    assert.deepEqual(queries, [], 'no request while blocked');
+
+    dispatch(blockSet(false));
+    await settle();
+    assert.deepEqual(queries, ['?new_only=true&filter_virtual=false'], 'the end of the block sends the waiting rescan one time; it sends the filter too');
+    for (let i = 0; i < 3; i++) dispatch(appState({ state: { camera_groups: {}, device_changes: 1, detected_changes: 0 } }));
+    await settle();
+    assert.equal(queries.length, 1, 'no second request');
+    assert.deepEqual(ids(), ['cam0', 'obs']);
+
+    dispatch(filterVirtualCamerasToggled());   // on
+    dispatch(blockSet(true));
+    dispatch(filterVirtualCamerasToggled());   // off while blocked
+    dispatch(appState({ state: { camera_groups: {}, device_changes: 1, detected_changes: 1 } }));
+    await settle();
+    assert.equal(queries.length, 1, 'the filter detect waits for the block');
+    dispatch(blockSet(false));
+    await settle();
+    assert.deepEqual(queries.slice(1), ['?filter_virtual=false'], 'one filter detect at the end of the block');
+});
+
+test('a host with no detectBlocked field: the rescan goes at once, as before', async () => {
+    storage.clear();
+    const { dispatch, queries } = makeHost();
+    dispatch(appState({ state: { camera_groups: {}, device_changes: 1, detected_changes: 0 } }));
+    await settle();
+    assert.deepEqual(queries, ['?new_only=true']);
+    dispatch(blockSet(false));   // a field that is false: as no field
+    dispatch(appState({ state: { camera_groups: {}, device_changes: 2, detected_changes: 1 } }));
+    await settle();
+    assert.deepEqual(queries, ['?new_only=true', '?new_only=true']);
 });

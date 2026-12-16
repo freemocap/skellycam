@@ -51,10 +51,12 @@ function sendSelection(host: CamerasHost, state: CamerasRoot, dispatch: CamerasD
 }
 
 /** A camera was plugged in or out (windows-capture.md 7.6): the Detect path, with the modes of new cameras only. It
- * waits for a detection, an apply and a recording (Q1062). */
+ * waits for a detection, an apply and a recording (Q1062), and for a blocked detect of the host (specs/shared-packages.md
+ * 7). Only a change of `rescanInputs` runs it, so an app_state during a block sends nothing, and its end sends once. */
 function sendRescan(host: CamerasHost, state: CamerasRoot, dispatch: CamerasDispatch): void {
     const { deviceChanges, detectedChanges, deviceChangesSeen, filterDetectDue } = state.cameras;
-    const blocked = selectIsLoading(state) || host.live(state).isRecording;
+    const { isRecording, detectBlocked } = host.live(state);
+    const blocked = selectIsLoading(state) || isRecording || !!detectBlocked;
     if (autoRescanDue(deviceChanges, detectedChanges, deviceChangesSeen, blocked)) dispatch(detectCameras({ newOnly: true }));
     // a turn-off of the virtual-camera filter: one detect in the automatic form, with the locks of the rescan
     // (specs/shared-packages.md 7); a rescan also sends the setting, so it covers it
@@ -63,7 +65,7 @@ function sendRescan(host: CamerasHost, state: CamerasRoot, dispatch: CamerasDisp
 
 const rescanInputs = (host: CamerasHost, state: CamerasRoot) =>
     [state.cameras.deviceChanges, state.cameras.detectedChanges, state.cameras.filterDetectDue, selectIsLoading(state),
-     host.live(state).isRecording];
+     host.live(state).isRecording, !!host.live(state).detectBlocked];
 
 /** The automatic requests of the camera list, while it is shown (the panel starts it at mount; the returned function
  * stops it): after each action, the selection request, then the rescan when one of its inputs changed. The selection
