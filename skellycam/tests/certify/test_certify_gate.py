@@ -433,6 +433,31 @@ def test_t_cert_368_a_raise_during_the_session_holds_each_camera_and_goes_on(mon
     assert_no_id(roles, texts)
 
 
+def test_phase_g_runs_before_the_summary_items_of_the_new_checks(monkeypatch, tmp_path):
+    """2.4, 3.7 (review of the merge of fork PR 4): phase G restores the touched cameras after a stop that is not
+    clean before the `usb-controller` and `codec` items are made, so a raise in that code cannot skip the restore."""
+    from skellycam.core.certify import phase_g
+
+    calls = []
+
+    def phase(*args, **kwargs):
+        calls.append(args[3])  # the stop
+        return set()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the items failed")
+
+    def drive(rows, names):
+        opens(rows, names, ROLES)
+        return driven("cancelled", False, dict(touched=list(names.values())), pending=[f"{names['running']}:rate"])
+
+    monkeypatch.setattr(phase_g, "_phase_g", phase)
+    monkeypatch.setattr(check_rows, "_usb_controller_items", broken)
+    result, held, roles, texts = held_run(monkeypatch, tmp_path, drive)
+    assert isinstance(result, RuntimeError), result  # the error still goes to the caller
+    assert calls == ["cancelled"]
+
+
 @pytest.mark.parametrize("outcome", ["cancelled", "halted"])
 def test_t_cert_368_an_opencv_probe_that_a_cancel_stops_is_held(monkeypatch, outcome):
     """T-CERT-368, 2.4, 10.8 [U CR34]: a camera of the OpenCV block whose probe was killed at a cancel (`cancelled`)

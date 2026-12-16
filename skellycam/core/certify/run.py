@@ -819,13 +819,14 @@ def _run(state, *, level, reporter, stops, cameras, devices, manager, source_fac
         check_rows._computed_rows(rows, context, level, reporter)
     check_rows._fill(rows, modules, context, level, stop, facts["prior"], skip=set())
     state.summary = check_rows._summary(rows, context, level, unix)
-    state.items = (check_rows._usb_controller_items(rows, units, state.places, facts.get("take_fps", {}))
-                   + check_rows._codec_items(rows))
     clean = driven is not None and driven.clean
     state.never |= phase_g._phase_g(context, units, facts, stop, judged - running, clean, source_factory, manager,
                                     state.cleanup, state.notices)
     # 2.4: G770, a stall counts as a wedge
     state.never |= check_rows._stalled(rows, units) | set(facts.get("unclosed", ()))
+    # 3.7: after phase G, so that a raise here never skips the restore of a touched camera
+    state.items = (check_rows._usb_controller_items(rows, units, state.places, facts.get("take_fps", {}))
+                   + check_rows._codec_items(rows))
     names = {c["label"]: c["name"] for c in context.cameras}
     for unit in units if driven is not None else ():  # 5.4.1 [U Q1468]: auto focus can still be off
         if unit.label in driven.windows:

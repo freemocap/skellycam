@@ -387,6 +387,8 @@ def assert_valid_report(report):
     found = [p for p in problems(report)
              if not any(p.endswith(f"gate {gate!r} is not a roll-up check") for gate in cancelled_gates)]
     assert not found, "\n".join(found)
+
+
 def camera_items(report) -> list:
     """The `camera` items of the summary (3.7). From format 1.13.0 skellycam also gives `codec` and `usb-controller`
     items, after the camera items."""
