@@ -38,12 +38,29 @@
 14. The wire types come from the OpenAPI generator of the UI store lane of `dom/review-fixes`. There is no second
     generator.
 15. Each move is a `git mv` commit with no content change, so that git carries over the changes of other lanes.
-16. The four app files that stayed in `src/components/ui-components/` (`BottomPanelContent`, `Footer`,
-    `LeftSidePanelContent`, `UpdateBanner`) keep the exemption that they had as files of the old component folder,
-    as named lines of `exclude` in `[check_ui_style]` of `kit.toml`. The baseline does not go up. The baseline lane
-    after step 1 fixes their 6 findings (5 inline styles, 1 raw `<button>`) and removes the lines. This is the choice
-    of the supervisor under the rule of the user for a choice that the answers do not cover (FreeMoCap ADR-9KFC, Q28:
-    the option closest to how SkellyCam works today). The user can choose differently (Q1653, open).
+16. `UpdateBanner.tsx` in `src/components/ui-components/` keeps the exemption that it had as a file of the old
+    component folder, as a named line of `exclude` in `[check_ui_style]` of `kit.toml`, for its one raw `<button>`
+    ("Restart to update"). The baseline does not go up. `ButtonSm` always rounds its hover and press background by
+    4 px (`br-1`), and the raw button has square corners, so the change is visible. The baseline lane fixed the other
+    5 findings of the old exemption and removed the lines of `BottomPanelContent`, `Footer` and
+    `LeftSidePanelContent`. This is the choice of the supervisor under the rule of the user for a choice that the
+    answers do not cover (FreeMoCap ADR-9KFC, Q28: the option closest to how SkellyCam works today). The open question
+    for the user: may the button use `ButtonSm` and take its 4 px corners? Then the last line goes. The supervisor and
+    the coordinator recommend yes. A `ButtonSm` prop for square corners is rejected: it adds a variant to a shared
+    component for one button. Q1653 (named lines or a higher baseline) now concerns only this line.
+17. The framerate legend draws its line with a CSS gradient (`.framerate-legend-line` in `framerate.css`, dash
+    "4 3"), in place of a raw `<svg>`. The pixels are the same at device pixel ratio 1 and 2. At a fractional ratio
+    (1.25 to 1.75) the antialiasing of the dash ends differs by some pixels of the 18 px mark. This is a choice of the
+    supervisor and the coordinator under Q28. A shared SVG line component in `@skellycam/style` is rejected: a new
+    kind of part for one mark.
+18. `ButtonSm` gets two optional props. `children` replaces the icon and the text. `fitContent` (default `true`)
+    controls the class `fit-content`. Each caller that sets neither prop renders as before, also in FreeMoCap. The
+    callers with `fitContent={false}`, where the layout sets the width: the language rows of `LanguageSwitcher` and
+    `StartStopRecordingButton`. `text` is optional.
+19. The five literal colours on a camera image get four base tokens (`--color-white`, `--color-black`,
+    `--color-black-alpha-75`, `--color-black-alpha-88`) and four semantic tokens (`--color-video-letterbox`,
+    `--color-video-text`, `--color-video-text-box`, `--color-video-frame-box`) in
+    `packages/style/styles/color.css`, with the same values. The two `#000` literals have one role, the letterbox.
 
 ## Reason
 

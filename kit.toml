@@ -135,11 +135,8 @@ exclude = [
     "skellycam-ui/packages/tests",
     # A copy of FreeMoCap (tools/certify_copy.py): FreeMoCap checks the original with the same rules.
     "skellycam-ui/src/certify-app",
-    # shortcut: these app files were exempt as files of the old component folder; the baseline lane after step 1
-    # of specs/shared-packages.md fixes their 6 findings and removes these lines (ADR-8YD2 item 16).
-    "skellycam-ui/src/components/ui-components/BottomPanelContent.tsx",
-    "skellycam-ui/src/components/ui-components/Footer.tsx",
-    "skellycam-ui/src/components/ui-components/LeftSidePanelContent.tsx",
+    # shortcut: the raw "Restart to update" button keeps its square hover corners until the user answers whether it
+    # can take the 4 px corners of ButtonSm; then this line goes (ADR-7K7K item 16).
     "skellycam-ui/src/components/ui-components/UpdateBanner.tsx",
 ]
 # Tests and benches hold colours, raw elements and inline styles as data.

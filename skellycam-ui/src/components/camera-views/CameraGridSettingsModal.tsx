@@ -152,7 +152,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     <div
           className="camera-settings-container fit-content reveal slide-down camera-settings-modal modal draggable border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 reveal fadeIn gap-1 pos-fixed cursor-grab"
           ref={modalRef}
-          style={{ top: pos.top, left: pos.left }}  // the place where it opened, then where the user drags it
+          style={{"--settings-box-top": `${pos.top}px`, "--settings-box-left": `${pos.left}px`} as React.CSSProperties}  // the place where it opened, then where the user drags it
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

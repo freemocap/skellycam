@@ -75,9 +75,23 @@
   height: 310px;
 }
 
+/* Footer.tsx: the footer link has no underline (utilities.css underlines each a) */
+.footer-link {
+  text-decoration: none;
+}
+
+/* UpdateBanner.tsx: the download progress, set at run time. The inline value wins; the default here lets the style
+   check see a definition while UpdateBanner.tsx is excluded (ADR-7K7K item 16). */
+.update-progress-fill {
+  --update-progress: 0%;
+  width: var(--update-progress);
+}
+
 /* floatingOnboarding.tsx: the layer of an onboarding box; it follows its target and takes no pointer */
 .floating-onboarding {
   position: fixed;
+  top: var(--onboarding-top);
+  left: var(--onboarding-left);
   z-index: calc(var(--z-sticky) - 1);  /* 99: under each dialog */
   box-sizing: border-box;
   transition: top 0.01s linear, left 0.01s linear;

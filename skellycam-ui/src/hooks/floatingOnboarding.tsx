@@ -369,7 +369,7 @@ const childShouldRender =
       <div
         className={`prompt-tooltip-reference-container floating-onboarding${className ? ` ${className}` : ''}`}
         ref={tooltipRef}
-        style={{ top: position.top, left: position.left }}  // the place of the target, measured at run time
+        style={{"--onboarding-top": `${position.top}px`, "--onboarding-left": `${position.left}px`} as React.CSSProperties}  // the place of the target, measured at run time
       >
         {content}
       </div>,

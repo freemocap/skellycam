@@ -6,7 +6,9 @@ import type { TooltipPosition } from "./ui-component-types.ts";
 interface ButtonSmProps {
   iconClass?: string;
   buttonType?: string;
-  text: string;
+  text?: string;
+  /** Content in place of the icon and the text, for example a flag and a name. */
+  children?: React.ReactNode;
   onClick?: () => void;
   rightSideIcon?: string;
   textColor?: string;
@@ -19,12 +21,15 @@ interface ButtonSmProps {
   tooltip?: boolean;
   tooltipText?: string;
   tooltipPosition?: TooltipPosition;
+  /** false: the layout sets the width, for example a full-width row; true: at most the width of the content. */
+  fitContent?: boolean;
 }
 
 const ButtonSm: React.FC<ButtonSmProps> = ({
   iconClass = "",
   buttonType = "",
-  text,
+  text = "",
+  children,
   onClick = () => {},
   rightSideIcon = "",
   textColor = "text-gray",
@@ -36,8 +41,9 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
   tooltip = false,
   tooltipText = "",
   tooltipPosition = "pos-bottom",
+  fitContent = true,
 }) => {
-  const innerContent = (
+  const innerContent = children ?? (
     <>
       {iconClass && <span className={clsx("icon icon-size-20", iconClass)} />}
       <p className={clsx(textColor, "text-nowrap text bg text-align-left", textClass)}>
@@ -56,14 +62,14 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
   if (disabled && tooltip && tooltipText) {
     return (
       <div
-        className={clsx("button-sm-group pos-rel fit-content flex-inline is-disabled")}
+        className={clsx("button-sm-group pos-rel flex-inline is-disabled", fitContent && "fit-content")}
         tabIndex={0}
       >
         <button
           disabled
           title={title}
           aria-label={ariaLabel}
-          className={clsx("gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
+          className={clsx("gap-1 br-1 button items-center sm flex-inline text-left items-center text-black", fitContent && "fit-content", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
         >
           {innerContent}
         </button>
@@ -78,7 +84,7 @@ const ButtonSm: React.FC<ButtonSmProps> = ({
       title={title}
       aria-label={ariaLabel}
       disabled={disabled}
-      className={clsx("button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
+      className={clsx("button-sm-group gap-1 br-1 button items-center sm flex-inline text-left items-center text-black", fitContent && "fit-content", buttonType, rightSideIcon === 'dropdown' ? '' : rightSideIcon, className)}
     >
       {innerContent}
       {tooltipEl}
