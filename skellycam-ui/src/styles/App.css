@@ -80,10 +80,8 @@
   text-decoration: none;
 }
 
-/* UpdateBanner.tsx: the download progress, set at run time. The inline value wins; the default here lets the style
-   check see a definition while UpdateBanner.tsx is excluded (ADR-7K7K item 16). */
+/* UpdateBanner.tsx: the download progress, set at run time */
 .update-progress-fill {
-  --update-progress: 0%;
   width: var(--update-progress);
 }
 

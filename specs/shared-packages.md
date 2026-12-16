@@ -194,7 +194,7 @@ The final list comes with the spec step of step 3, after the UI store lane of `d
 - When the variable names a module that does not import, `current()` raises. It does not fall back to
   `<root>.certify_values`.
 - A frozen build holds the values module as a hidden import, because `current()` imports it by name. `skellycam.spec`
-  has `skellycam.certify_values`. The FreeMoCap build adds `freemocap.certify_values` (FreeMoCap work).
+  has `skellycam.certify_values`. The FreeMoCap build has `freemocap.certify_values` (FreeMoCap `b690b3af`).
 - `INTERFACE_VERSION` becomes 4, because `current()` changes.
 - **The tests of the folder** go with it [S4 6]. A test comes to `skellycam/tests/certify/` when it needs only
   the folder, the standard library, the test packages and `skellycam`, with a fake second app in place of
@@ -358,9 +358,8 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
   ([ADR-GHX0](../decisions/entries/GHX0-choices-of-step-2-of-the-shared-packages.md) item 2).
 - `undefined-token` of `tools/check_ui_style.py` takes its definitions from the UI files that are not excluded, plus
   the files of the run. A token that only an excluded file defines thus passes or fails by the batch of files that
-  pre-commit gives to one run. `App.css` gives `--update-progress` a default for this reason, while `UpdateBanner.tsx`
-  is excluded ([ADR-7K7K](../decisions/entries/7K7K-choices-of-the-design-of-the-shared-packages.md) item 16). The tool
-  is staged as the kit unit "UI style", and FreeMoCap has the same tool, so a fix goes to both.
+  pre-commit gives to one run. The tool is staged as the kit unit "UI style", and FreeMoCap has the same tool, so a
+  fix goes to both.
 - The certify package holds FreeMoCap words and values (the EP and GPU reason texts, the `blender` label and
   `package === 'freemocap'` in `full-benchmark.ts`), as the shared folder does today (5.4). A host value in
   `CertifyAppValues` would remove them. No step does this.
