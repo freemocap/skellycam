@@ -38,5 +38,5 @@ def _recheck_child(source_factory, camera_id, index, base, before, sender) -> No
 def _opencv_child(factory, camera_id, index, base, kind, backend, sender) -> None:
     """The probe child of one camera of the OpenCV block (10.8)."""
     _ignore_ctrl_c()
-    from skellycam.core.certify import run
-    run.opencv_in_child(factory, camera_id, index, base, kind, backend, sender)
+    from skellycam.core.certify import opencv_block
+    opencv_block.opencv_in_child(factory, camera_id, index, base, kind, backend, sender)

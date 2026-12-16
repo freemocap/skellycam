@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from skellycam.core.certify import opencv_block
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import ABI, CATALOG, IDENTITY, OS_KEY, RUN, good, paths, product, run_with
@@ -243,7 +244,7 @@ def test_t_cert_321_a_wedged_camera_skips_its_usb_id_with_each_product_text(cata
         d.camera_id = d.path
     native = [SimpleNamespace(label=lab, camera_id=d.camera_id, device=d)
               for lab, d, _ in identity.camera_units([wedged, healthy], "v4l2", TERMS)]
-    skip = product(RUN).opencv_skip(native, {native[0].label: "camera-wedged"})
+    skip = opencv_block.opencv_skip(native, {native[0].label: "camera-wedged"})
     assert [skip(d) for d in (wedged, healthy, other, unread, other_id)] == [True, False, True, True, False]
 
 

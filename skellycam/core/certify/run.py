@@ -31,7 +31,8 @@ import psutil
 
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera import identity
-from skellycam.core.certify import catalog, check_rows, children, opencv_rate, phase_g, processes, source_tree
+from skellycam.core.certify import (catalog, check_rows, children, opencv_block, opencv_rate, phase_g, processes,
+                                   source_tree)
 from skellycam.core.certify.session import Stopped, Unit, run_session
 
 logger = logging.getLogger(__name__)
@@ -715,9 +716,6 @@ def _is_set(flag) -> bool:
 # The block of the OpenCV source (10.8)
 # ---------------------------------------------------------------------------
 
-OPENCV_BASE = catalog.DEFAULT_BASE  # 10.8: the OpenCV detection reads no mode list
-
-
 def opencv_on(level, requested, devices, seam) -> bool:
     """10.8 [U Q1224]: `full` with `opencv_checks=True`, on each system; no environment variable turns it on, and
     `quick` ignores the request (5PD7). A test that gives `devices` and no seam `opencv` has no block, so that no
@@ -736,26 +734,6 @@ def _opencv_keep(cameras, context):
         return None
     named, native = set(cameras), {c["raw"].camera_id for c in context.units}
     return lambda label, device: label in named or device.camera_id in native
-
-
-def opencv_skip(native_units, release, stalled=(), windows=()):
-    """2.3: a camera that wedged in the session is never opened again (Q1084); a camera that stalled in the session
-    (`stalled`, its labels) counts as wedged too (G770), and so does a camera whose window of the auto focus step is
-    still open (`windows`, 5.4.1 item 9). With such a camera, an OpenCV camera with no sure match (its
-    `camera_id` is no camera of the session) is skipped too when it has the model of that camera or no USB ids."""
-    wedged = [u for u in native_units if release.get(u.label) == "camera-wedged" or u.label in stalled
-              or u.label in windows]
-    ids, models = {u.camera_id for u in wedged}, {identity.device_key(u.device) for u in wedged}
-    known = {u.camera_id for u in native_units}
-
-    def skip(device):
-        if device.camera_id in ids:
-            return True
-        if not wedged or device.camera_id in known:
-            return False
-        key = identity.device_key(device)
-        return key is None or key in models
-    return skip
 
 
 def _opencv_devices(backend, devices, seam, stops) -> tuple:
@@ -785,183 +763,6 @@ def _opencv_devices(backend, devices, seam, stops) -> tuple:
         found = box["devices"]
     return check_rows._row(catalog.OPENCV_DETECT, "record-only", None, cameras=sum(1 for d in found if not d.virtual),
                            virtual=sum(1 for d in found if d.virtual)), found
-
-
-def opencv_in_child(factory, camera_id, index, base, kind, backend, sender) -> None:
-    """The work of the probe child of one camera (10.8, `children._opencv_child`): the product `OpenCVSource`, or the
-    fake of a test."""
-    if factory is None:
-        from skellycam.core.camera.capture.opencv_source import OpenCVSource
-        factory = OpenCVSource
-    config, request = phase_g._config_and_request(camera_id, index, base, capture_fourcc="MJPG")
-    opencv_rate.measure(factory(config), request, kind, backend, sender.send)
-
-
-class _ChildProbe:
-    def __init__(self, factory, config, request, kind, backend):
-        context = multiprocessing.get_context("spawn")
-        self.receiver, sender = context.Pipe(duplex=False)
-        self.process = context.Process(target=children._opencv_child, name="skellycam certify opencv probe",
-                                       args=(factory, request.camera_id, config.camera_index,
-                                             (request.width, request.height, request.framerate), kind, backend, sender))
-        self.process.start()
-        sender.close()
-
-    def get(self, timeout):
-        try:
-            return self.receiver.recv() if self.receiver.poll(timeout) else None
-        except (EOFError, OSError):
-            time.sleep(timeout)
-            return None
-
-    def alive(self):
-        return not processes._sentinels([self.process.sentinel], 0)
-
-    def stop(self):
-        processes.kill_tree(self.process.pid)
-
-    def finish(self):
-        self.process.join(processes.EXIT_LIMIT_S)
-        if self.alive():
-            processes.kill_tree(self.process.pid)
-        self.receiver.close()
-
-
-class _ThreadProbe:
-    """The probe in a thread of this process, for the tests: a stop takes effect at the next frame."""
-
-    def __init__(self, factory, config, request, kind, backend):
-        from skellycam.core.certify import opencv_rate
-        self.events, self.halt = queue.Queue(), threading.Event()
-        source = factory(config)
-        clock = getattr(getattr(factory, "clock", None), "now_ns", None) or time.perf_counter_ns
-        self.thread = threading.Thread(target=opencv_rate.measure, name="certify opencv probe", daemon=True,
-                                       args=(source, request, kind, backend, self.events.put, clock, self.halt.is_set))
-        self.thread.start()
-
-    def get(self, timeout):
-        try:
-            return self.events.get(timeout=timeout)
-        except queue.Empty:
-            return None
-
-    def alive(self):
-        return self.thread.is_alive()
-
-    def stop(self):
-        self.halt.set()
-        self.thread.join(1.0)
-
-    def finish(self):
-        self.thread.join(processes.EXIT_LIMIT_S)
-
-
-def _opencv_camera(unit, backend, seam, stops, reporter, rows, names) -> tuple:
-    """One camera of the block: (outcome, the stage reached, the cleanup codes of the probe). The rows of the camera
-    are in `rows` after the call (9.3: a cancel gives `cancelled`; a time-out or a crash is a wedge, 2.3)."""
-    device = unit["device"]
-    config, request = phase_g._config_and_request(device.camera_id, device.index, OPENCV_BASE, capture_fourcc="MJPG")
-    by_suffix = {name.split(":", 1)[1]: name for name in names}
-    probe = (_ThreadProbe if seam.get("thread") else _ChildProbe)(seam.get("factory"), config, request, unit["kind"],
-                                                                  backend)
-    silence, total = seam.get("limit_s", opencv_rate.SILENCE_S), seam.get("total_s", opencv_rate.TOTAL_S)
-    started, last_at, stage, codes, outcome = time.monotonic(), None, None, [], None
-    try:
-        while outcome is None:
-            if stops.cause() is not None:
-                probe.stop()
-                outcome = "cancelled"
-                break
-            event = probe.get(0.2)
-            now = time.monotonic()
-            if event is not None:
-                last_at = now
-                if event[0] == "stage":
-                    stage = event[1]
-                    running = opencv_rate.stage_row(stage, unit["kind"])
-                    if running is not None and rows.get(by_suffix[running]) is None:
-                        reporter.send("running", rows, step=by_suffix[running])  # 9.6
-                elif event[0] == "row":
-                    name = by_suffix[event[1]]
-                    rows[name] = check_rows._row(name, event[2], event[3], None, **event[4])
-                elif event[0] == "cleanup":
-                    codes.append(event[1])
-                elif event[0] == "end":
-                    outcome = "ended"
-                    break
-            # 9.3: a limit with no message (the probe sends one at least each 10 frames) and a limit in all
-            if now - started > total or (now - last_at > silence if last_at is not None
-                                         else now - started > opencv_rate.START_LIMIT_S):
-                probe.stop()
-                outcome = "timed-out"
-            elif event is None and not probe.alive():  # 9.3.1 rule 5: with no message at a cancel, `cancelled`
-                outcome = "cancelled" if last_at is None and stops.cause() is not None else "crashed"
-    finally:
-        if outcome is None:  # 9.3.1 rule 9.3: an exception (a KeyboardInterrupt) leaves no probe child behind
-            probe.stop()
-        probe.finish()
-    running = by_suffix.get(opencv_rate.stage_row(stage, unit["kind"])) if stage else None
-    for name in names:
-        if rows.get(name) is not None:
-            continue
-        if outcome in ("timed-out", "crashed"):  # 2.3: a call that does not return, or a process that ended
-            rows[name] = (check_rows._row(name, "fail", outcome, None, stage=stage) if name == running
-                          else check_rows._row(name, "not-run", "prior-failure"))
-        else:
-            rows[name] = check_rows._row(name, "not-run", "cancelled" if outcome == "cancelled" else "prior-failure")
-    if outcome in ("timed-out", "crashed"):
-        codes.append("camera-wedged")
-    return outcome, stage, codes
-
-
-def opencv_block(units, backend, seam, stops, reporter, rows, before_by_id, source_factory=None, manager=None,
-                 skip=None, mapped=None, release=None, held=None) -> tuple:
-    """10.8: each camera of the block alone, one after the other, after the session. Returns (cleanup rows,
-    notices). `skip(device)` names a camera that is not opened (2.3, `opencv_skip`). On Windows, after a probe that
-    ended, each camera gets the re-check of 8.3 with Media Foundation and the first "before" values of the session
-    (`source_factory` and `manager` are the seams of the run). A cancelled camera is not opened again (8.3 item 14,
-    X8XE q6): it is `camera-not-restored`. The code of a camera that the session also had (`mapped`: its
-    `camera_id` to its session label) goes into `release` (the facts of phase G), so that phase G gives its one row
-    and never opens it again; each other code gives a cleanup row of the block. `held` (a set) gets the `camera_id` of
-    each cancelled camera (2.4 `wedged_out`)."""
-    seam, mapped = seam or {}, mapped or {}
-    release = release if release is not None else {}
-    cleanup, notices = [], []
-    for unit in units:
-        names = catalog.opencv_names(unit["label"], unit["kind"])
-        device = unit["device"]
-        if stops.cause() is not None:
-            for name in names:
-                rows[name] = check_rows._row(name, "not-run", "cancelled")
-            continue
-        if skip is not None and skip(device):
-            for name in names:
-                rows[name] = check_rows._row(name, "not-run", "prior-failure")
-            continue
-        outcome, _, codes = _opencv_camera(unit, backend, seam, stops, reporter, rows, names)
-        before = before_by_id.get(device.camera_id)
-        if outcome == "cancelled":
-            codes.append("camera-not-restored")
-            if held is not None:
-                held.add(device.camera_id)
-        elif outcome == "ended" and "camera-wedged" not in codes and backend == "media-foundation" and before:
-            target = Unit(label=unit["label"], camera_id=device.camera_id, index=device.index, base=OPENCV_BASE,
-                          module=unit["name"], device=device)
-            state = phase_g._recheck(target, before, source_factory, manager, phase_g.RECHECK_LIMIT_S)
-            if state in ("replug", "not-restored"):  # as phase G: `replug` is a wedge
-                codes.append("camera-wedged" if state == "replug" else "camera-not-restored")
-        code = "camera-wedged" if "camera-wedged" in codes else "camera-not-restored" if codes else None
-        if code is None:
-            continue
-        if device.camera_id in mapped:  # the wedge wins over an earlier code of that camera
-            if code == "camera-wedged":
-                release[mapped[device.camera_id]] = code
-            else:
-                release.setdefault(mapped[device.camera_id], code)
-        else:
-            cleanup.append(check_rows._row(f"release:{unit['label']}", "fail", code))
-            notices.append({"code": code, "values": {"camera": unit["name"]}})
-    return cleanup, notices
 
 
 # ---------------------------------------------------------------------------
@@ -1336,13 +1137,12 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
     block_cleanup = block_notices = ()
     if opencv_units and stop is None and stops.cause() is None:  # 10.8: after the session; a stopped run does not start it
         before = {unit.camera_id: facts["before"][unit.label] for unit in units if unit.label in facts["before"]}
-        block_cleanup, block_notices = opencv_block(opencv_units, backend, opencv, stops, reporter, rows, before,
-                                                    source_factory, manager,
-                                                    skip=opencv_skip(units, facts["release"],
-                                                                     check_rows._stalled(rows, units),
-                                                                     driven.windows if driven else ()),
-                                                    mapped={unit.camera_id: unit.label for unit in units},
-                                                    release=facts["release"], held=out["held"])
+        skip = opencv_block.opencv_skip(units, facts["release"], check_rows._stalled(rows, units),
+                                        driven.windows if driven else ())
+        block_cleanup, block_notices = opencv_block.opencv_block(opencv_units, backend, opencv, stops, reporter, rows,
+                                                                 before, source_factory, manager, skip=skip,
+                                                                 mapped={unit.camera_id: unit.label for unit in units},
+                                                                 release=facts["release"], held=out["held"])
         stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}

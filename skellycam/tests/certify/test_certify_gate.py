@@ -14,7 +14,7 @@ from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-from skellycam.core.certify import catalog, check_rows, processes, run
+from skellycam.core.certify import catalog, check_rows, opencv_block, processes, run
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 — `hung_setup` is a fixture
     Detection, _camera, _config, hung_setup, real_router)
@@ -436,11 +436,11 @@ def test_t_cert_368_an_opencv_probe_that_a_cancel_stops_is_held(monkeypatch):
     """T-CERT-368, 2.4, 10.8: a camera of the OpenCV block whose probe ran at a cancel is held; its row stays
     `camera-not-restored`."""
     device = _camera("o", vendor_id=0xFEED, product_id=1)
-    monkeypatch.setattr(run, "_opencv_camera", lambda *args: ("cancelled", None, []))
+    monkeypatch.setattr(opencv_block, "_opencv_camera", lambda *args: ("cancelled", None, []))
     held = set()
     unit = dict(label="cam.opencv.feed-0001.0", device=device, name="Fake camera", product=None, kind="rate")
-    cleanup, _ = run.opencv_block([unit], BACKEND, {}, run._Stops(None, None), run._Progress(None, "full"), {}, {},
-                                  held=held)
+    cleanup, _ = opencv_block.opencv_block([unit], BACKEND, {}, run._Stops(None, None), run._Progress(None, "full"),
+                                           {}, {}, held=held)
     assert held == {device.camera_id}
     assert [(row["name"], row["reason"]) for row in cleanup] == [("release:cam.opencv.feed-0001.0",
                                                                   "camera-not-restored")]
@@ -735,7 +735,7 @@ def opencv_run(monkeypatch, tmp_path, outcomes):
             raise outcome
         return outcome[0], None, list(outcome[1])
 
-    monkeypatch.setattr(run, "_opencv_camera", probe)
+    monkeypatch.setattr(opencv_block, "_opencv_camera", probe)
     held = set()
     try:
         result = run.run("full", devices=[], opencv=dict(devices=devices), opencv_checks=True,

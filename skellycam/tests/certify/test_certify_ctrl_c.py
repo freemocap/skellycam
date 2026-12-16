@@ -29,7 +29,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from skellycam.core.certify import phase_g, processes
+from skellycam.core.certify import opencv_block, phase_g, processes
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, by_name, good, paths, product, run_with
 
@@ -272,9 +272,9 @@ def _probe_case(monkeypatch, cancel, first):
     unit = dict(device=device, kind="rate", label="cam.opencv.0", name="Cam")
     names = product("skellycam.core.certify.catalog").opencv_names(unit["label"], "rate")
     rows = {name: None for name in names}
-    monkeypatch.setattr(run, "_ThreadProbe", Probe)
-    outcome, _, codes = run._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(cancel, None),
-                                           run._Progress(None, "full"), rows, names)
+    monkeypatch.setattr(opencv_block, "_ThreadProbe", Probe)
+    outcome, _, codes = opencv_block._opencv_camera(unit, "media-foundation", dict(thread=True),
+                                                    run._Stops(cancel, None), run._Progress(None, "full"), rows, names)
     return outcome, codes, rows
 
 
@@ -822,10 +822,10 @@ def test_t_cert_259_the_opencv_probe_stops_at_a_keyboard_interrupt(monkeypatch):
     device = FakeSourceFactory([good()]).device_infos()[0]
     unit = dict(device=device, kind="rate", label="cam.opencv.0", name="Cam")
     names = product("skellycam.core.certify.catalog").opencv_names(unit["label"], "rate")
-    monkeypatch.setattr(run, "_ThreadProbe", Probe)
+    monkeypatch.setattr(opencv_block, "_ThreadProbe", Probe)
     with pytest.raises(KeyboardInterrupt):
-        run._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(None, None),
-                           run._Progress(None, "full"), {n: None for n in names}, names)
+        opencv_block._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(None, None),
+                                    run._Progress(None, "full"), {n: None for n in names}, names)
     assert sorted(calls) == ["finish", "stop"], calls
 
 
@@ -885,10 +885,10 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
         run._ChildSession([unit], tmp_path, "quick", False, None)
     with pytest.raises(Captured):
         phase_g._recheck(unit, {"exposure": {"auto": False, "value": -6}}, None, None, phase_g.RECHECK_LIMIT_S)
-    config, request = phase_g._config_and_request(device.camera_id, device.index, run.OPENCV_BASE,
+    config, request = phase_g._config_and_request(device.camera_id, device.index, opencv_block.OPENCV_BASE,
                                                   capture_fourcc="MJPG")
     with pytest.raises(Captured):
-        run._ChildProbe(None, config, request, "rate", "media-foundation")
+        opencv_block._ChildProbe(None, config, request, "rate", "media-foundation")
     assert set(captured) == set(RULE_1), captured
     blobs = []
     for name, args in captured.items():
