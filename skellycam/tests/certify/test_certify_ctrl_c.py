@@ -29,6 +29,7 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
+from skellycam.core.certify import opencv_block, phase_g, processes, session_host
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.test_certify import RUN, by_name, good, paths, product, run_with
 
@@ -116,7 +117,7 @@ def test_t_cert_248_each_child_ignores_ctrl_c(tmp_path):
     `SIG_IGN` for `SIGINT` and, on Windows, `SIGBREAK`. The target of `in_child` with `ignore_ctrl_c=True` still gets
     its arguments and its `sender`, and its answer comes back. With no flag (the server, Q1372) the child of `in_child`
     keeps the default handlers: `default_int_handler` for `SIGINT` and `SIG_DFL` for `SIGBREAK`."""
-    children, run = product(CHILDREN), product(RUN)
+    children = product(CHILDREN)
     factory = FakeSourceFactory([good()])
     unit = a_unit(factory.device_infos()[0])
     context = multiprocessing.get_context("spawn")
@@ -124,7 +125,7 @@ def test_t_cert_248_each_child_ignores_ctrl_c(tmp_path):
 
     receiver, sender = context.Pipe(duplex=False)
     seen["_session_child"], _ = _first_message(
-        children._session_child, (SignalReport(sender), None, (run.plain_unit(unit),), str(tmp_path / "work"),
+        children._session_child, (SignalReport(sender), None, (session_host.plain_unit(unit),), str(tmp_path / "work"),
                                   "quick", False, factory), receiver)
     receiver, sender = context.Pipe(duplex=False)
     seen["_opencv_child"], _ = _first_message(
@@ -237,8 +238,8 @@ class SilentSession:
 def _drive(session, cancel):
     run = product(RUN)
     rows = {"cam.x.0:opens": None}
-    return run._drive(session, rows, run._Progress(None, "quick"), run._Stops(cancel, None), time.monotonic() + 60,
-                      "over-budget")
+    return session_host._drive(session, rows, run._Progress(None, "quick"), run._Stops(cancel, None),
+                               time.monotonic() + 60, "over-budget")
 
 
 def _probe_case(monkeypatch, cancel, first):
@@ -271,9 +272,9 @@ def _probe_case(monkeypatch, cancel, first):
     unit = dict(device=device, kind="rate", label="cam.opencv.0", name="Cam")
     names = product("skellycam.core.certify.catalog").opencv_names(unit["label"], "rate")
     rows = {name: None for name in names}
-    monkeypatch.setattr(run, "_ThreadProbe", Probe)
-    outcome, _, codes = run._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(cancel, None),
-                                           run._Progress(None, "full"), rows, names)
+    monkeypatch.setattr(opencv_block, "_ThreadProbe", Probe)
+    outcome, _, codes = opencv_block._opencv_camera(unit, "media-foundation", dict(thread=True),
+                                                    run._Stops(cancel, None), run._Progress(None, "full"), rows, names)
     return outcome, codes, rows
 
 
@@ -319,7 +320,7 @@ def test_t_cert_249_a_child_with_no_message_at_a_cancel_is_cancelled(monkeypatch
     # the session child in a run: the rows of the report
     cancel = threading.Event()
     factory = FakeSourceFactory([good()])
-    monkeypatch.setattr(run, "_ChildSession", lambda *args: SilentSession(cancel))
+    monkeypatch.setattr(session_host, "_ChildSession", lambda *args: SilentSession(cancel))
     report = run.run("quick", None, cancel, devices=factory.device_infos(), source_factory=factory, **paths(tmp_path))
     assert "cancelled" in report["evidence"]["reasons"], report["evidence"]
     reasons = {check["reason"] for check in report["checks"] if check["result"] == "not-run"}
@@ -436,7 +437,6 @@ class Child:
 
 
 def _loop(scripts, limit_s, step_s=0.5, most=50, ends=False):
-    run = product(RUN)
     clock, started = Clock(), []
 
     def start():
@@ -444,7 +444,7 @@ def _loop(scripts, limit_s, step_s=0.5, most=50, ends=False):
         assert all(child.dead for child in started), "a new child while the sentinel shows the old one alive"
         started.append(Child(clock, scripts[min(len(started), len(scripts) - 1)], step_s, ends))
         return started[-1]
-    return run._recheck_loop(start, limit_s, clock), started, clock
+    return phase_g._recheck_loop(start, limit_s, clock), started, clock
 
 
 class FlagFactory:
@@ -468,33 +468,32 @@ def test_t_cert_252_phase_g_starts_again_only_after_an_end_with_no_ready(tmp_pat
     (e) a wait that times out while the child lives: no second start until the end; (f) a real spawn child sends
     `ready` before the call of the source factory; (g) after an answer the caller waits 1 s for the end of the child,
     then kills a child that still lives (it is not a daemon: the exit of the caller would wait for it)."""
-    run = product(RUN)
-    state, started, _ = _loop([["end"], ["end"], ["ready", "healthy"]], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([["end"], ["end"], ["ready", "healthy"]], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started)) == ("healthy", 3)
-    for limit in (run.RECHECK_LIMIT_S, run.RECHECK_CRASH_LIMIT_S):
+    for limit in (phase_g.RECHECK_LIMIT_S, phase_g.RECHECK_CRASH_LIMIT_S):
         state, started, clock = _loop([["end"]], limit)
         assert state == "not-restored", (limit, state)
         assert clock.now == pytest.approx(limit) and len(started) == limit / 0.5, (limit, clock.now, len(started))
-    state, started, _ = _loop([["ready", "end"]], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([["ready", "end"]], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started)) == ("replug", 1)
-    state, started, _ = _loop([["ready", "restored"]], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([["ready", "restored"]], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started)) == ("restored", 1)
-    state, started, _ = _loop([[None, None, None, "end"], ["ready", "healthy"]], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([[None, None, None, "end"], ["ready", "healthy"]], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started)) == ("healthy", 2)
-    state, started, _ = _loop([[None] * 40], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([[None] * 40], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started), started[0].killed) == ("not-restored", 1, True)
-    state, started, _ = _loop([["ready"] + [None] * 40], run.RECHECK_LIMIT_S)
+    state, started, _ = _loop([["ready"] + [None] * 40], phase_g.RECHECK_LIMIT_S)
     assert (state, len(started), started[0].killed) == ("replug", 1, True)
     # (g) the answer: a child that lives on is killed after 1 s; a child that ends in that 1 s is not
     for ends in (False, True):
-        state, started, _ = _loop([["ready", "healthy"]], run.RECHECK_LIMIT_S, ends=ends)
+        state, started, _ = _loop([["ready", "healthy"]], phase_g.RECHECK_LIMIT_S, ends=ends)
         assert (state, started[0].end_waits, started[0].killed) == ("healthy", [1.0], not ends), (ends, started[0])
 
     # (f) a real spawn child
     marker, flag = tmp_path / "factory-called", tmp_path / "go"
     factory = FlagFactory(marker, flag)
     unit = a_unit(factory.inner.device_infos()[0])
-    child = run._RecheckChild(factory, unit, {})
+    child = phase_g._RecheckChild(factory, unit, {})
     try:
         deadline = time.monotonic() + WAIT_S
         message = None
@@ -731,22 +730,21 @@ def test_t_cert_258_recheck_waits_for_its_child_at_a_keyboard_interrupt(monkeypa
     """T-CERT-258 (rule 9.2): a `KeyboardInterrupt` in the wait of `_recheck` while the child sets the controls:
     `_recheck` waits for the child up to the rest of its limit, the set and the read-back end, `kill_tree` is not
     called, and the `KeyboardInterrupt` goes to the caller."""
-    run = product(RUN)
     factory = SlowSetFactory(tmp_path)
     unit = a_unit(factory.inner.device_infos()[0])
     killed = []
-    real_kill = run.kill_tree
-    monkeypatch.setattr(run, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
-    real_wait = run._RecheckChild.wait
+    real_kill = processes.kill_tree
+    monkeypatch.setattr(processes, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
+    real_wait = phase_g._RecheckChild.wait
 
     def wait(self, timeout):
         if (tmp_path / "set-start").exists():
             raise KeyboardInterrupt
         real_wait(self, min(timeout, 0.05))
-    monkeypatch.setattr(run._RecheckChild, "wait", wait)
+    monkeypatch.setattr(phase_g._RecheckChild, "wait", wait)
     before = {"exposure": {"auto": False, "value": -8}}  # the fake reads -6: the child sets -8 back
     with pytest.raises(KeyboardInterrupt):
-        run._recheck(unit, before, factory, None, run.RECHECK_LIMIT_S)
+        phase_g._recheck(unit, before, factory, None, phase_g.RECHECK_LIMIT_S)
     assert (tmp_path / "set-end").exists() and (tmp_path / "closed").exists(), "the child did not end its set"
     assert json.loads((tmp_path / "set-end").read_text(encoding="utf-8")) == -8
     assert killed == [], "kill_tree was called while the limit had time left"
@@ -763,26 +761,25 @@ class BlockingFactory:
 def test_t_cert_258_the_wait_at_a_keyboard_interrupt_ends_at_the_limit(monkeypatch):
     """T-CERT-258 (rule 9.2): a `KeyboardInterrupt` at the `ready` of a real child whose factory then blocks: `_recheck`
     raises it within the limit and a margin, and calls `kill_tree` exactly one time."""
-    run = product(RUN)
     unit = a_unit(FakeSourceFactory([good()]).device_infos()[0])
     killed = []
-    real_kill = run.kill_tree
-    monkeypatch.setattr(run, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
-    real_message = run._RecheckChild.message
+    real_kill = processes.kill_tree
+    monkeypatch.setattr(processes, "kill_tree", lambda pid: killed.append(pid) or real_kill(pid))
+    real_message = phase_g._RecheckChild.message
 
     def message(self):
         if real_message(self) == "ready":
             raise KeyboardInterrupt
         return None
-    monkeypatch.setattr(run._RecheckChild, "message", message)
+    monkeypatch.setattr(phase_g._RecheckChild, "message", message)
     limit_s, margin_s, box = 8.0, 5.0, {}
     before = {p.pid for p in psutil.Process().children(recursive=True)}
 
     def call():
         t0 = time.monotonic()
         try:
-            box["state"] = run._recheck(unit, {"exposure": {"auto": False, "value": -8}}, BlockingFactory(), None,
-                                        limit_s)
+            box["state"] = phase_g._recheck(unit, {"exposure": {"auto": False, "value": -8}}, BlockingFactory(), None,
+                                            limit_s)
         except BaseException as error:  # noqa: BLE001 - the test reads it
             box["error"] = error
         box["seconds"] = time.monotonic() - t0
@@ -825,10 +822,10 @@ def test_t_cert_259_the_opencv_probe_stops_at_a_keyboard_interrupt(monkeypatch):
     device = FakeSourceFactory([good()]).device_infos()[0]
     unit = dict(device=device, kind="rate", label="cam.opencv.0", name="Cam")
     names = product("skellycam.core.certify.catalog").opencv_names(unit["label"], "rate")
-    monkeypatch.setattr(run, "_ThreadProbe", Probe)
+    monkeypatch.setattr(opencv_block, "_ThreadProbe", Probe)
     with pytest.raises(KeyboardInterrupt):
-        run._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(None, None),
-                           run._Progress(None, "full"), {n: None for n in names}, names)
+        opencv_block._opencv_camera(unit, "media-foundation", dict(thread=True), run._Stops(None, None),
+                                    run._Progress(None, "full"), {n: None for n in names}, names)
     assert sorted(calls) == ["finish", "stop"], calls
 
 
@@ -869,7 +866,6 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
     `import skellycam`, unpickles them (with each object of `multiprocessing` left out: it pickles only while a child
     starts) and imports `children`: each new module is of the standard library, or the package
     `skellycam.core.certify` (a docstring only) and `children`."""
-    run = product(RUN)
     context = multiprocessing.get_context("spawn")
     captured = {}
 
@@ -885,12 +881,13 @@ def test_t_cert_260_the_start_window_imports_no_capture_module(monkeypatch, tmp_
     device = FakeSourceFactory([good()]).device_infos()[0]
     unit = a_unit(device)
     with pytest.raises(Captured):
-        run._ChildSession([unit], tmp_path, "quick", False, None)
+        session_host._ChildSession([unit], tmp_path, "quick", False, None)
     with pytest.raises(Captured):
-        run._recheck(unit, {"exposure": {"auto": False, "value": -6}}, None, None, run.RECHECK_LIMIT_S)
-    config, request = run._config_and_request(device.camera_id, device.index, run.OPENCV_BASE, capture_fourcc="MJPG")
+        phase_g._recheck(unit, {"exposure": {"auto": False, "value": -6}}, None, None, phase_g.RECHECK_LIMIT_S)
+    config, request = phase_g._config_and_request(device.camera_id, device.index, opencv_block.OPENCV_BASE,
+                                                  capture_fourcc="MJPG")
     with pytest.raises(Captured):
-        run._ChildProbe(None, config, request, "rate", "media-foundation")
+        opencv_block._ChildProbe(None, config, request, "rate", "media-foundation")
     assert set(captured) == set(RULE_1), captured
     blobs = []
     for name, args in captured.items():

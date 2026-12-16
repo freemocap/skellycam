@@ -26,6 +26,8 @@ from skellycam.tests.certify.report_rules import assert_valid
 from skellycam.tests.certify.test_certify import by_name, good, labels, paths, run_with
 
 RUN = importlib.import_module("skellycam.core.certify.run")
+SESSION_HOST = importlib.import_module("skellycam.core.certify.session_host")
+CHECK_ROWS = importlib.import_module("skellycam.core.certify.check_rows")
 SESSION = importlib.import_module("skellycam.core.certify.session")
 CATALOG = importlib.import_module("skellycam.core.certify.catalog")
 IDENTITY = importlib.import_module("skellycam.core.camera.identity")
@@ -74,7 +76,7 @@ class Watch:
     def __init__(self, monkeypatch, manager=None):
         self.order, self.scans, self.facts, self.begins = [], [], [], []
         done, begin, step_scan = SESSION.Session.done, SESSION.Session.begin, SESSION.Session.step_scan
-        well_formed = RUN._well_formed
+        well_formed = SESSION_HOST._well_formed
 
         def on_done(session, result):
             self.order.append(("done", result["name"]))
@@ -96,7 +98,7 @@ class Watch:
         monkeypatch.setattr(SESSION.Session, "done", on_done)
         monkeypatch.setattr(SESSION.Session, "begin", on_begin)
         monkeypatch.setattr(SESSION.Session, "step_scan", on_scan)
-        monkeypatch.setattr(RUN, "_well_formed", on_event)
+        monkeypatch.setattr(SESSION_HOST, "_well_formed", on_event)
         if manager is not None:
             self.responses = []
             create = manager.create_or_update_camera_group
@@ -606,8 +608,8 @@ def test_t_cert_283_the_deadline_grows_for_each_camera_of_the_step():
     deadline that passes in the window does not stop the run after `"on"`."""
     session = Scripted([("begin", "cam.0:auto-off:af"), ("wait", 0.6), ("fact", ("focus", ("cam.0", "on"))),
                         ("wait", 0.4), ("end", None)])
-    out = RUN._drive(session, {"cam.0:auto-off:af": None}, RUN._Progress(None, "full"), RUN._Stops(None, None),
-                     time.monotonic() + 0.3, "timed-out")
+    out = SESSION_HOST._drive(session, {"cam.0:auto-off:af": None}, RUN._Progress(None, "full"), RUN._Stops(None, None),
+                              time.monotonic() + 0.3, "timed-out")
     assert out.stop is None and session.acked == [True]
 
 
@@ -630,19 +632,19 @@ def test_t_cert_283_a_deadline_that_passes_just_before_the_begin():
     added time, and the time-out applies at once [6NQA 8]."""
     session = Scripted([("begin", "cam.0:auto-off:af"), ("wait", 1.0), ("end", None)])
     session.alive()
-    out = RUN._drive(session, {"cam.0:auto-off:af": None}, SlowProgress(0.4), RUN._Stops(None, None),
-                     time.monotonic() + 0.2, "timed-out")
+    out = SESSION_HOST._drive(session, {"cam.0:auto-off:af": None}, SlowProgress(0.4), RUN._Stops(None, None),
+                              time.monotonic() + 0.2, "timed-out")
     assert True not in session.acked and out.windows == set() and out.pending == []
     assert out.stop == "timed-out" and session.stops == ["grace"]
     rows = {"cam.0:auto-off:af": None}  # `_blame` does not blame the check that did not start [6NQA 9]
-    RUN._blame(rows, {}, out, [SimpleNamespace(label="cam.0", base=None)], None)
+    CHECK_ROWS._blame(rows, {}, out, [SimpleNamespace(label="cam.0", base=None)], None)
     assert out.current is None and rows["cam.0:auto-off:af"] is None  # `_fill` gives `not-run` `prior-check-failed`
 
 
 def test_t_cert_283_a_repeated_begin_adds_no_time(monkeypatch):
     """A second `begin` of the same `auto-off:af` does not grow the deadline again [6NQA 8]: with 0.5 s for each
     camera, the time-out comes 0.5 s after the first deadline, not 1 s after it."""
-    monkeypatch.setattr(RUN, "FOCUS_STEP_S", 0.5)
+    monkeypatch.setattr(SESSION_HOST, "FOCUS_STEP_S", 0.5)
     session, out = drive([("begin", "c:auto-off:af"), ("begin", "c:auto-off:af"), ("fact", ("focus", ("c", "on"))),
                           ("wait", 0.9), ("end", None)], limit=0.1)
     assert session.acked[:2] == [True, True]
@@ -698,8 +700,8 @@ def drive(script, cause=None, limit=None, rows=None):
     session.alive()
     stops = RUN._Stops(cause, None)
     names = rows or ["c:auto-off:af", "c:control:autofocus", "c:live-at-close", "d:auto-off:af"]
-    out = RUN._drive(session, {n: None for n in names}, RUN._Progress(None, "full"), stops,
-                     time.monotonic() + (limit or 60), "timed-out")
+    out = SESSION_HOST._drive(session, {n: None for n in names}, RUN._Progress(None, "full"), stops,
+                              time.monotonic() + (limit or 60), "timed-out")
     return session, out
 
 
@@ -709,9 +711,9 @@ def done(name):
 
 def test_t_cert_288_the_fact_is_well_formed():
     rows = {"x": None}
-    assert RUN._well_formed(("fact", ("focus", ("cam0", "on"))), rows)
+    assert SESSION_HOST._well_formed(("fact", ("focus", ("cam0", "on"))), rows)
     for item in (("cam0", "written"), ("cam0", "other"), "cam0"):
-        assert not RUN._well_formed(("fact", ("focus", item)), rows)
+        assert not SESSION_HOST._well_formed(("fact", ("focus", item)), rows)
 
 
 def test_t_cert_288_the_window_opens_before_the_answer_and_closes_at_on():
@@ -775,7 +777,7 @@ def rows_ok(out):
 
 
 def test_t_cert_288_the_limit_applies_the_held_stop(monkeypatch):
-    monkeypatch.setattr(RUN, "FOCUS_RESTORE_LIMIT_S", 0.5)
+    monkeypatch.setattr(SESSION_HOST, "FOCUS_RESTORE_LIMIT_S", 0.5)
     cancel = Flag()
     session, out = drive([("begin", "c:auto-off:af"), ("wait", 3.0), ("end", None)], cause=_SetAfter(cancel, 0.1))
     assert out.stop == "cancelled" and session.stops and session.stops[0] == "kill"
@@ -788,13 +790,13 @@ def test_t_cert_288_running():
     units = [SimpleNamespace(label="c"), SimpleNamespace(label="d"), SimpleNamespace(label="e")]
 
     def driven(**values):
-        base = RUN._Driven(None, None, None, {}, [])
+        base = SESSION_HOST._Driven(None, None, None, {}, [])
         for key, value in values.items():
             setattr(base, key, value)
         return base
-    assert RUN._running(driven(windows={"c"}), units, ["c", "d"]) == {"c"}
-    assert RUN._running(driven(windows={"c"}, refused=True), units, ["c", "d"]) == {"c", "d"}
-    assert RUN._running(driven(refused=True, closing=True), units, ["c", "d"]) == {"c", "d"}
-    assert RUN._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units, ["c", "d", "e"]) == {
-        "c", "e"}
-    assert RUN._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()
+    assert CHECK_ROWS._running(driven(windows={"c"}), units, ["c", "d"]) == {"c"}
+    assert CHECK_ROWS._running(driven(windows={"c"}, refused=True), units, ["c", "d"]) == {"c", "d"}
+    assert CHECK_ROWS._running(driven(refused=True, closing=True), units, ["c", "d"]) == {"c", "d"}
+    assert CHECK_ROWS._running(driven(closing=True, pending=["e:live-at-close"], windows={"c"}), units,
+                               ["c", "d", "e"]) == {"c", "e"}
+    assert CHECK_ROWS._running(driven(refused=True, windows={"c"}, clean=True), units, ["c", "d"]) == set()

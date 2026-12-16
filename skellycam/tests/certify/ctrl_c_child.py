@@ -31,7 +31,7 @@ from pathlib import Path
 
 from skellycam.tests.capture.fake_source import FakeScript, FakeSource, FakeSourceFactory, PullFakeSource
 
-RECHECK = "skellycam certify recheck"  # the name of a phase G child (run.py)
+RECHECK = "skellycam certify recheck"  # the name of a phase G child (phase_g.py)
 MOVED_EXPOSURE = -9  # the value of a control that a camera kept after the run (the "before" value is -6)
 CHILD_WAIT_S = 2.0  # rule 15.2: the fake child of the detection or of the Quick Sync check waits this long
 OS_KEY, ABI = "11 26H2", "lp64"

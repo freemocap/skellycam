@@ -14,7 +14,7 @@ from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
-from skellycam.core.certify import catalog, run
+from skellycam.core.certify import catalog, check_rows, opencv_block, processes, run, session_host
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 — `hung_setup` is a fixture
     Detection, _camera, _config, hung_setup, real_router)
@@ -342,8 +342,8 @@ def held_run(monkeypatch, tmp_path, drive):
     the report, the record and the progress)."""
     devices = [_camera(role, vendor_id=0xFEED, product_id=n + 1) for n, role in enumerate(ROLES)]
     names = dict(zip(ROLES, (label for label, _, _ in identity.camera_units(devices, BACKEND, ()))))
-    monkeypatch.setattr(run, "_ThreadSession", StandInSession)
-    monkeypatch.setattr(run, "_drive", lambda session, rows, *args, **kwargs: drive(rows, names))
+    monkeypatch.setattr(session_host, "_ThreadSession", StandInSession)
+    monkeypatch.setattr(session_host, "_drive", lambda session, rows, *args, **kwargs: drive(rows, names))
     held, messages = set(), []
     checks = tmp_path / "camera_checks.json"
     try:
@@ -358,13 +358,14 @@ def held_run(monkeypatch, tmp_path, drive):
 
 
 def driven(stop, clean, facts=None, pending=()):
-    return run._Driven(current=None, stop=stop, error=None, pending=list(pending), clean=clean,
-                       facts={**dict(touched=[], before={}, release={}, prior={}, unclosed=[]), **(facts or {})})
+    return session_host._Driven(current=None, stop=stop, error=None, pending=list(pending), clean=clean,
+                                facts={**dict(touched=[], before={}, release={}, prior={}, unclosed=[]),
+                                       **(facts or {})})
 
 
 def opens(rows, names, roles, result="pass", reason=None):
     for role in roles:
-        rows[f"{names[role]}:opens"] = run._row(f"{names[role]}:opens", result, reason)
+        rows[f"{names[role]}:opens"] = check_rows._row(f"{names[role]}:opens", result, reason)
 
 
 def assert_no_id(held_ids, texts):
@@ -436,11 +437,11 @@ def test_t_cert_368_an_opencv_probe_that_a_cancel_stops_is_held(monkeypatch):
     """T-CERT-368, 2.4, 10.8: a camera of the OpenCV block whose probe ran at a cancel is held; its row stays
     `camera-not-restored`."""
     device = _camera("o", vendor_id=0xFEED, product_id=1)
-    monkeypatch.setattr(run, "_opencv_camera", lambda *args: ("cancelled", None, []))
+    monkeypatch.setattr(opencv_block, "_opencv_camera", lambda *args: ("cancelled", None, []))
     held = set()
     unit = dict(label="cam.opencv.feed-0001.0", device=device, name="Fake camera", product=None, kind="rate")
-    cleanup, _ = run.opencv_block([unit], BACKEND, {}, run._Stops(None, None), run._Progress(None, "full"), {}, {},
-                                  held=held)
+    cleanup, _ = opencv_block.opencv_block([unit], BACKEND, {}, run._Stops(None, None), run._Progress(None, "full"),
+                                           {}, {}, held=held)
     assert held == {device.camera_id}
     assert [(row["name"], row["reason"]) for row in cleanup] == [("release:cam.opencv.feed-0001.0",
                                                                   "camera-not-restored")]
@@ -451,7 +452,8 @@ def test_t_cert_368_the_fact_unclosed_reaches_the_caller():
     from skellycam.tests.certify.test_certify_review import FakeSession
 
     session = FakeSession([("fact", ("unclosed", "cam.x.0")), ("end", None)])
-    out = run._drive(session, {}, run._Progress(None, "quick"), run._Stops(None, None), 10 ** 12, "over-budget")
+    out = session_host._drive(session, {}, run._Progress(None, "quick"), run._Stops(None, None), 10 ** 12,
+                              "over-budget")
     assert out.stop is None and out.facts["unclosed"] == ["cam.x.0"]
 
 
@@ -460,7 +462,7 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
     is a crash, so each camera of each selected model is held."""
     from skellycam.tests.certify.test_certify_close import process_runs, run_close
 
-    seen, facts, real = [], [], run._drive
+    seen, facts, real = [], [], session_host._drive
 
     def spy(*args, **kwargs):
         out = real(*args, **kwargs)
@@ -471,7 +473,7 @@ def test_t_cert_368_a_close_that_did_not_end_holds_the_camera(monkeypatch, tmp_p
         seen.append(first)
         return process_runs(app, group, first)
 
-    monkeypatch.setattr(run, "_drive", spy)
+    monkeypatch.setattr(session_host, "_drive", spy)
     held = set()
     report, (first, second), error = run_close(monkeypatch, tmp_path, caplog, plant, wedged_out=held)
     assert error == "CamerasNotClosed" and facts[0]["unclosed"] == [first]
@@ -534,7 +536,7 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
             failure.hung_camera_id = detect.camera_id_of(progress["alive"])
         raise failure
 
-    def kill_tree(pid, real=run.kill_tree):
+    def kill_tree(pid, real=processes.kill_tree):
         if pid not in children:  # a real child of the run, for example of its git read
             return real(pid)
         kills.append(pid)
@@ -544,7 +546,7 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
             children[pid].ended.set()
 
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", hang)
-    monkeypatch.setattr(run, "kill_tree", kill_tree)
+    monkeypatch.setattr(processes, "kill_tree", kill_tree)
     monkeypatch.setattr(identity, "system_backend", lambda: "media-foundation")
     monkeypatch.setattr(run, "_group_open", lambda: busy)
     if events is not None:
@@ -692,6 +694,37 @@ def test_t_cert_370_an_interrupt_in_the_kill_step_loses_no_held_camera(monkeypat
     assert held == {"3e2f"}
 
 
+def test_t_cert_390_an_interrupt_in_the_cleaning_up_message_still_kills_the_detection(monkeypatch, tmp_path):
+    """T-CERT-390, 2.4 and 9.3 [U Q1621]: a progress callable that raises KeyboardInterrupt at "cleaning-up" while the
+    detection still reads: the kill step and the second update of `wedged_out` still run, so the detection is killed
+    and the camera that it read is held; the interrupt goes to the caller."""
+    from skellycam.core.camera.capture.media_foundation import detect
+
+    held, kills = set(), []
+
+    def progress(message):
+        if message["state"] == "cleaning-up":
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        hang_run(monkeypatch, tmp_path, held, hang_s=30.0, kills=kills, cancel=stop_soon(), progress=progress)
+    assert kills == [4000]
+    assert held == {detect.camera_id_of(LINK)}
+
+
+def test_t_cert_391_the_cleaning_up_message_after_an_early_raise(monkeypatch, tmp_path):
+    """T-CERT-391, 9.6 and C 2.3: a raise of the run before it planned its checks: the "cleaning-up" message still
+    comes, with the one `detect` check and no result, and no "done" message follows."""
+    messages = []
+    monkeypatch.setattr(run, "_Context", Mock(side_effect=RuntimeError("the run failed")))
+    result = hang_run(monkeypatch, tmp_path, set(), progress=messages.append)
+    assert isinstance(result, RuntimeError), result
+    assert [m["state"] for m in messages] == ["starting", "running", "cleaning-up"]
+    assert messages[-1] == {"package": "skellycam", "kind": "quick", "state": "cleaning-up", "step": None,
+                            "checks": [{"section": None, "name": "detect", "result": None}], "done": 0,
+                            "total": None, "seconds_left": None}
+
+
 def opencv_run(monkeypatch, tmp_path, outcomes):
     """A full `run()` with no native camera and an OpenCV block of one camera for each item of `outcomes` (the
     outcome of its probe, its codes, or an error that the probe raises). Returns (report or error, held, devices)."""
@@ -704,7 +737,7 @@ def opencv_run(monkeypatch, tmp_path, outcomes):
             raise outcome
         return outcome[0], None, list(outcome[1])
 
-    monkeypatch.setattr(run, "_opencv_camera", probe)
+    monkeypatch.setattr(opencv_block, "_opencv_camera", probe)
     held = set()
     try:
         result = run.run("full", devices=[], opencv=dict(devices=devices), opencv_checks=True,

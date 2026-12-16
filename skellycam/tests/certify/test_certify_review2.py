@@ -4,6 +4,8 @@ only; no test opens a camera. A session-child test is used where a kill matters.
 import contextlib
 import multiprocessing
 import os
+import queue
+import subprocess
 import sys
 import threading
 import time
@@ -11,6 +13,7 @@ import time
 import psutil
 import pytest
 
+from skellycam.core.certify import processes, session_host
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid
@@ -143,7 +146,7 @@ def test_review2_n4_a_crash_of_the_session_child_during_the_open(monkeypatch, tm
     """8.3: the session child dies while the camera opens: no check blames the camera, the camera is not opened
     again, it gets `camera-not-restored`, and no record row is written. `GRACE_S` 0.5: the stop kills the camera
     process, which no assert needs to end by itself (test_review_9 keeps the real grace)."""
-    monkeypatch.setattr(product(RUN), "GRACE_S", 0.5)
+    monkeypatch.setattr(session_host, "GRACE_S", 0.5)
     factory = FakeSourceFactory([good(open_delay_s=4.0)])
     (label,) = labels(factory.device_infos())
     known = {child.pid for child in psutil.Process().children()}  # e.g. the resource tracker of an earlier test
@@ -246,8 +249,8 @@ def test_t_cert_218_a_crash_ends_the_camera_processes_that_the_caller_did_not_se
     of the lookup, the parent pid, protects it, not rule 2) is not touched. `GRACE_S` 0.5: on Windows only the
     lookup ends the camera process before the return; it cannot end by itself at its heartbeat limit of 10 s."""
     run = product(RUN)
-    monkeypatch.setattr(run._ChildSession, "remember", lambda self: None)  # the caller sees no camera process
-    monkeypatch.setattr(run, "GRACE_S", 0.5)
+    monkeypatch.setattr(session_host._ChildSession, "remember", lambda self: None)  # the caller sees no camera process
+    monkeypatch.setattr(session_host, "GRACE_S", 0.5)
     factory = FakeSourceFactory([good(open_delay_s=4.0)])
     (label,) = labels(factory.device_infos())
     known = {child.pid for child in psutil.Process().children()}
@@ -339,7 +342,6 @@ LOOKUP_AFTER_THE_END = sys.platform == "win32"
 def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited=True, alive=False):
     """A `_ChildSession` of a session child D (pid 1000, created at T = 500.0) with no spawn, over a fake table.
     `alive`: D still lives after its kill."""
-    run = product(RUN)
     table = {1000: (1, 500.0, []),
              1001: (1000, 499.0, []),  # an old orphan of a reused pid D
              1004: (1000, None, []),  # ends before the lookup reads its create time; before 1002, so an error of it
@@ -354,7 +356,7 @@ def _lookup_session(monkeypatch, process=None, born=500.0, ppid_map=None, waited
     monkeypatch.setattr(psutil, "_ppid_map", snapshot)
     monkeypatch.setattr(psutil, "Process", lambda pid: _FakeProcess(table, killed, pid))
     monkeypatch.setattr(psutil, "wait_procs", lambda processes, timeout=None: ([], list(processes)))
-    session = object.__new__(run._ChildSession)
+    session = object.__new__(session_host._ChildSession)
     session.process = process or _D()
     session.tree, session.born, session.waited, session.closed = {}, born, waited, False
     monkeypatch.setattr(session, "alive", lambda: alive)
@@ -405,10 +407,96 @@ def test_t_cert_219_a_session_waits_one_time_for_the_main_process(monkeypatch):
     session, *_ = _lookup_session(monkeypatch, waited=False)
     for mode in ("grace", "kill", "kill"):
         session.stop(mode)
-    assert waits == [([_D.sentinel], product(RUN).EXIT_LIMIT_S)]
+    assert waits == [([_D.sentinel], processes.EXIT_LIMIT_S)]
 
 
 def test_t_cert_219_the_snapshot_of_the_pinned_psutil():
     """T-CERT-219: `psutil._ppid_map()` (private, pinned psutil==7.2.2) gives a dict of pid to parent pid."""
     parents = psutil._ppid_map()
     assert isinstance(parents, dict) and parents[os.getpid()] == os.getppid()
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-392, T-CERT-393: the grace stop of a time-out, and the kill of a whole tree (9.3, C 2.4)
+# ---------------------------------------------------------------------------
+
+class _StopSession:
+    """A session for `_drive` that records the mode of each stop and ends at the stop."""
+
+    def __init__(self):
+        self.events, self.modes = queue.Queue(), []
+
+    def stop(self, mode="kill"):
+        self.modes.append(mode)
+        self.events.put(("end", None))
+
+    def remember(self):
+        pass
+
+    def alive(self):
+        return True
+
+    def ack(self, ok):
+        pass
+
+
+@pytest.mark.parametrize(("over", "mode"), [("timed-out", "grace"), ("over-budget", "kill")])
+def test_t_cert_392_a_time_out_stops_the_session_with_grace(over, mode):
+    """T-CERT-392, 9.3: the end of the time of a full run (`timed-out`) stops the session with `grace`; the end of the
+    budget of a quick run kills the tree at once."""
+    run, session = product(RUN), _StopSession()
+    out = session_host._drive(session, {"cam.x.0:opens": None}, run._Progress(None, "full"), run._Stops(None, None),
+                              time.monotonic() - 1.0, over)
+    assert (out.stop, session.modes) == (over, [mode])
+
+
+def test_t_cert_392_the_grace_stop_kills_the_main_process_first(monkeypatch):
+    """T-CERT-392, 9.3, over the fake table of T-CERT-219: `stop("grace")` first kills only the main process D. Each
+    camera process then sees the dead server, which is its stop request. The stop waits up to GRACE_S for the camera
+    processes and kills only the one that did not end in that wait. No real wait."""
+    session, _, events, _ = _lookup_session(monkeypatch, alive=True)
+    ended = set()
+
+    class Main(_D):
+        def kill(self):
+            events.append(self.pid)
+
+    def wait_procs(waited, timeout=None):
+        events.append(("wait", [p.pid for p in waited], timeout))
+        ended.add(1002)  # this camera process ends inside the grace time
+        return [], list(waited)
+    session.process = Main()
+    monkeypatch.setattr(_FakeProcess, "is_running", lambda self: self.pid not in ended)
+    monkeypatch.setattr(psutil, "wait_procs", wait_procs)
+    session.stop("grace")
+    assert events == [1000, ("wait", [1002, 1005], session_host.GRACE_S), 1005, ("wait", [1005], 5)]
+
+
+GRANDCHILD = ("import subprocess, sys, time\n"
+              "grandchild = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+              "print(grandchild.pid, flush=True)\n"
+              "time.sleep(60)\n")
+
+
+def test_t_cert_393_kill_tree_kills_a_child_and_its_child():
+    """T-CERT-393, C 2.4, 9.3: `kill_tree` of a child of the test that has a child of its own ends each process of
+    that tree. On Windows the `python.exe` of a venv is a launcher that starts the interpreter as its child, so the tree
+    is the launcher, the interpreter and the grandchild; elsewhere it is the child and the grandchild. The test holds a
+    handle of each process before the kill and checks that the child is a parent of the grandchild, so it kills no
+    process that it did not start."""
+    with subprocess.Popen([sys.executable, "-c", GRANDCHILD], stdout=subprocess.PIPE, text=True) as child:
+        tree = [psutil.Process(child.pid)]
+        try:
+            grandchild = psutil.Process(int(child.stdout.readline()))
+            parents = grandchild.parents()
+            pids = [parent.pid for parent in parents]
+            assert child.pid in pids, f"the child of the test {child.pid} is not a parent of {grandchild.pid}: {pids}"
+            tree = [*parents[:pids.index(child.pid) + 1], grandchild]
+            processes.kill_tree(child.pid)
+            _, alive = psutil.wait_procs(tree, timeout=10)
+            assert grandchild not in alive, f"the grandchild {grandchild.pid} lives after kill_tree"
+            assert not alive, f"left after kill_tree: {[p.pid for p in alive]}"
+        finally:
+            for process in tree:  # psutil checks the create time, so it does not kill a reused pid
+                with contextlib.suppress(psutil.NoSuchProcess):
+                    process.kill()

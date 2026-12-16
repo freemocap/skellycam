@@ -20,8 +20,9 @@ import threading
 import psutil
 import pytest
 
+from skellycam.core.certify import phase_g, processes, session_host
 from skellycam.tests.capture.fake_source import FakeSourceFactory
-from skellycam.tests.certify.test_certify import RUN, good, product
+from skellycam.tests.certify.test_certify import good
 from skellycam.tests.certify.test_certify_ctrl_c import BlockingFactory, a_unit, time_limit  # noqa: F401
 from skellycam.tests.certify.test_certify_review2 import _lookup_session
 
@@ -63,9 +64,8 @@ class ExitingFactory:
 def test_t_cert_305_a_phase_g_child_is_collected(monkeypatch, case, factory, limit_s, state):
     """T-CERT-305: `_recheck` with a real child leaves no ended child behind: after an answer, after an end with no
     answer, after a `KeyboardInterrupt` with the end of the child by itself, and after the kill at the limit."""
-    run = product(RUN)
     started = []
-    real_init, real_message = run._RecheckChild.__init__, run._RecheckChild.message
+    real_init, real_message = phase_g._RecheckChild.__init__, phase_g._RecheckChild.message
 
     def init(self, *args):
         real_init(self, *args)
@@ -74,14 +74,14 @@ def test_t_cert_305_a_phase_g_child_is_collected(monkeypatch, case, factory, lim
     def interrupted(self):
         if real_message(self) == "ready":
             raise KeyboardInterrupt
-    monkeypatch.setattr(run._RecheckChild, "__init__", init)
+    monkeypatch.setattr(phase_g._RecheckChild, "__init__", init)
     if case == "interrupt":
-        monkeypatch.setattr(run._RecheckChild, "message", interrupted)
+        monkeypatch.setattr(phase_g._RecheckChild, "message", interrupted)
     fakes = FakeSourceFactory([good()])
     unit = a_unit(fakes.device_infos()[0])
     try:
         with pytest.raises(KeyboardInterrupt) if case == "interrupt" else contextlib.nullcontext():
-            got = run._recheck(unit, BEFORE, factory or fakes, None, limit_s)
+            got = phase_g._recheck(unit, BEFORE, factory or fakes, None, limit_s)
         left = not_collected(started)
         assert len(started) == 1 and (case == "interrupt" or got == state), (started, case)
         assert left == [], f"the ended child {left} was not collected"
@@ -98,10 +98,9 @@ def test_t_cert_306_a_stopped_session_child_is_collected(monkeypatch, tmp_path, 
     """T-CERT-306: `stop()` alone collects the session child: 9.3.1 rule 9.1 calls no `finish()`. A second
     `KeyboardInterrupt`, in the wait of `GRACE_S`, comes after the collect. Windows: the lookup of 9.3 runs, before
     the collect. POSIX: the child ended, so there is no lookup."""
-    run = product(RUN)
     factory = FakeSourceFactory([good()])
     at_lookup = []
-    real_lookup = run._ChildSession._find_unseen
+    real_lookup = session_host._ChildSession._find_unseen
 
     def lookup(session):
         at_lookup.append(session.process._popen.returncode)
@@ -109,10 +108,10 @@ def test_t_cert_306_a_stopped_session_child_is_collected(monkeypatch, tmp_path, 
 
     def interrupted(processes, timeout=None):
         raise KeyboardInterrupt
-    session = run._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
+    session = session_host._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
     try:
         with monkeypatch.context() as patch:
-            patch.setattr(run._ChildSession, "_find_unseen", lookup)
+            patch.setattr(session_host._ChildSession, "_find_unseen", lookup)
             if case == "second-interrupt":
                 patch.setattr(psutil, "wait_procs", interrupted)
             with pytest.raises(KeyboardInterrupt) if case == "second-interrupt" else contextlib.nullcontext():
@@ -155,14 +154,13 @@ def test_t_cert_307_the_collect_has_a_limit(monkeypatch, case):
     `reaped`: `kill_tree` took the exit code, so the pid is gone: no wait. `alive`: the child did not end: no wait. In
     no case a `join` with another timeout than 0: on POSIX that is a `waitpid` with no limit once the sentinel
     shows the end."""
-    run = product(RUN)
-    monkeypatch.setattr(run, "REAP_LIMIT_S", 0.2 if case == "never" else 3600.0, raising=False)
+    monkeypatch.setattr(processes, "REAP_LIMIT_S", 0.2 if case == "never" else 3600.0)
     gone = subprocess.Popen([sys.executable, "-c", ""])
     gone.wait(60)
     # `close()` kills nothing, so the pid of this process is a safe live pid
     process = FakeProcess(gone.pid if case == "reaped" else os.getpid(), [None, None, -9] if case == "late" else [None],
                           ended=case != "alive")
-    child = object.__new__(run._RecheckChild)
+    child = object.__new__(phase_g._RecheckChild)
     child.receiver, other = multiprocessing.Pipe(duplex=False)
     other.close()
     child.process = process
@@ -228,14 +226,13 @@ def test_t_cert_309_a_stop_after_a_failed_snapshot(monkeypatch):
 def test_t_cert_310_the_next_stop_collects_after_an_interrupt(monkeypatch, tmp_path, where):
     """T-CERT-310: a `KeyboardInterrupt` in the first wait of a stop for the end of the session child, or while that
     stop asks for the exit code. The next stop (the `finally` of `_run`) collects the child."""
-    run = product(RUN)
     factory = FakeSourceFactory([good()])
-    real_wait = run._sentinels
-    session = run._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
+    real_wait = processes._sentinels
+    session = session_host._ChildSession([a_unit(factory.device_infos()[0])], tmp_path, "quick", POSIX, factory)
 
     def interrupted_wait(objects, timeout):
         got = real_wait(objects, timeout)
-        if timeout == run.EXIT_LIMIT_S:  # not the questions of `alive()`
+        if timeout == processes.EXIT_LIMIT_S:  # not the questions of `alive()`
             assert got, "the killed child did not end"
             raise KeyboardInterrupt
         return got
@@ -245,7 +242,7 @@ def test_t_cert_310_the_next_stop_collects_after_an_interrupt(monkeypatch, tmp_p
     try:
         with monkeypatch.context() as patch:
             if where == "wait":
-                patch.setattr(run, "_sentinels", interrupted_wait)
+                patch.setattr(processes, "_sentinels", interrupted_wait)
             else:  # `exitcode` asks `poll` of the `Popen`
                 patch.setattr(session.process._popen, "poll", interrupted_question)
             with pytest.raises(KeyboardInterrupt):

@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from skellycam.core.certify import processes, session_host
 from skellycam.tests.capture.capture_session import capture_app, capture_logs, product, ready_app_steps
 from skellycam.tests.capture.fake_source import FakeScript
 
@@ -133,13 +134,12 @@ def test_a_replaced_status_array_stays_in_the_main_process():
 def test_the_certify_session_sees_the_end_of_a_child_that_psutil_reaped():
     """4.12: `kill_tree` reaps the session child with psutil. `_ChildSession.alive()` reads the sentinel, so it sees
     the end; on POSIX `Process.is_alive()` of a child that another call reaped stays True (the cancel never ended)."""
-    run = product("skellycam.core.certify.run")
-    session = object.__new__(run._ChildSession)
+    session = object.__new__(session_host._ChildSession)
     session.process = multiprocessing.get_context("spawn").Process(target=time.sleep, args=(60,), daemon=True)
     session.process.start()
     try:
         assert session.alive()
-        run.kill_tree(session.process.pid)
+        processes.kill_tree(session.process.pid)
         deadline = time.monotonic() + 10
         while session.alive() and time.monotonic() < deadline:
             time.sleep(0.05)

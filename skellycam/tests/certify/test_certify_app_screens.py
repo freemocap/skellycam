@@ -207,11 +207,12 @@ def test_t_cert_348_the_identity_is_the_package_block_of_the_report(monkeypatch,
     from skellycam.core.certify import run
     monkeypatch.setattr(run, "build_values", lambda path, skip_git=False: ("0" * 40, False, None, "build-file", None))
     monkeypatch.setattr(run, "_host", lambda: {})
-    out = {"context": None, "reasons": [], "rows": {}, "cleanup": [], "summary": [], "notices": []}
+    out = run._RunState()
     report = run._report("quick", "2026-12-15T00:00:00Z", out, "media-foundation")
     package, reasons, _ = shared.current().own_identity(False)
     assert package == report["package"]
     assert list(reasons) == report["evidence"]["reasons"]
+    assert "limits" not in report["details"]  # no focus row is planned before `_run` plans the checks
 
 
 def test_t_cert_350_no_log_queue_gives_none(monkeypatch, tmp_path):

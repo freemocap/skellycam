@@ -29,6 +29,8 @@ permissions:
 env:
   # unix-capture.md 4.11 [ADR-HQE5]: a skipped connection test fails the run (a module skip hid them on Linux).
   SKELLYCAM_NO_SKIP: skellycam/tests/take_recorder/test_connection.py
+  # A test with no slow marker that takes longer fails the run (skellycam/tests/conftest.py) [ADR-9NRJ].
+  SKELLYCAM_QUICK_LIMIT_S: "30"
   # T-REC-37 exports the conformance tests of this commit (specs/recorder.md section 12.3).
   SKELLYSPECS_DIR: ${{ github.workspace }}/.skellyspecs
   SKELLYSPECS_COMMIT: cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd
@@ -37,7 +39,7 @@ jobs:
   backend-tests:
     name: Backend Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 25  # about twice the slowest shard [ADR-9NRJ]
     strategy:
       fail-fast: false
       matrix:

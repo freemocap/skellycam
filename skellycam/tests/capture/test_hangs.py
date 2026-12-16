@@ -215,7 +215,7 @@ def test_t_cap_302_the_control_thread_ends_a_hung_process(monkeypatch):
         camera_id = app.factory.camera_ids[0]
         status = app.group.cameras.orchestrator.camera_statuses[camera_id]
         worker, log = app.worker(camera_id), app.factory.logs[camera_id]
-        # the fake makes a set live only 90 frames after its first set with changes
+        # the fake makes a set live only after the warm-up that follows its first set with changes
         app.wait(lambda: status.frame_count.value >= 100, "100 frames")
         response = app.apply([app.config(camera_id, exposure=-5)])  # `checking` is settled: no wait for the check
         assert response.status_code == 200, response.text
