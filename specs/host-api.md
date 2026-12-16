@@ -245,10 +245,14 @@ one on the event loop of the server. None of them opens a camera.
 ## 6b. The gate of an unchecked model and the held cameras of a check
 
 The rules come from [`certify.md`](certify.md) 2.4 and 2.5.1, and from [ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md) [U Q1603, Q1604, Q1615 to Q1617]. Call
-each function on the event loop of the server, except `camera_ids_for_labels`. None of them opens a camera.
+each function on the event loop of the server, except `camera_ids_for_labels`. A host can also call `refresh_checked`
+and `hold_hung` in another thread while it refuses each apply and each Detect: the `cameras_checked` hook of
+certify.md 22.6 item 6 does so ([ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)). None of them opens a camera.
 
 - **The switch.** `ask_unchecked` is `False` by default. A host sets `True` only when its screen shows the pop-up
-  for the 409 of certify.md 2.5.1 item 4.
+  for the 409 of certify.md 2.5.1 item 4. The SkellyCam app sets it while it has its check manager (certify.md 2.5.1
+  item 1). With the switch on, an HTTP client of the server that opens a camera of an unchecked model gets the 409.
+  It sends `unchecked: "not-now"` with the models to go on [U Q1647].
 - **The turn-on.** The host passes `unchecked` and `not_now_models` to `create_or_update_camera_group` on each path
   that opens a camera, and the same values to `unchecked_refusal` when it checks before it starts a pipeline. The
   gate inside the create is the guard; `unchecked_refusal` only lets the host refuse early.
@@ -278,7 +282,9 @@ each function on the event loop of the server, except `camera_ids_for_labels`. N
   notification of its removal, or a detection that succeeds and does not list it. The host must feed
   `device_changed`: it starts the `DeviceNotifier` of skellycam, or it calls `device_changed(removed)` itself.
   With no such call, a hold ends only at a Detect while the camera is unplugged, or at a restart of the server. A
-  replug during the check, before `hold_hung`, is lost: the camera then stays held until a second replug.
+  replug during the check, before `hold_hung`, is lost: the camera then stays held until a second replug. A
+  removal (`_release`) that comes while a `hold_hung` of another thread runs can also be lost, with the same result
+  (certify.md 23.3).
 
 ## 7. Later lanes
 

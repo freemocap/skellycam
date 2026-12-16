@@ -1,5 +1,5 @@
 // cameras-thunks.ts
-import { createAction, createAsyncThunk } from '@reduxjs/toolkit';
+import { createAction, createAsyncThunk, miniSerializeError, type SerializedError } from '@reduxjs/toolkit';
 import { RootState } from '../../types';
 import { serverUrls } from '@/services';
 import { backendFetch } from '@/services/electron-ipc/backend-fetch';
@@ -20,6 +20,9 @@ import { serverStatusOf } from './exposure-row';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { withControlRanges } from './control-row';
 import { errorDetail } from '../error-detail';
+import { CAMERA_UNCHECKED, CAMERA_UNCHECKED_EVENT, uncheckedEventDetail, uncheckedRefusal, withNotNow } from './unchecked-gate';
+import type { UncheckedModel } from '@/certify-app/types';
+import type { NotNowModel } from '@/certify-app/unchecked-camera';
 import {
     loadPersistedCameraSettings,
     savePersistedCameraSettings,
@@ -122,9 +125,9 @@ export const detectCameras = createAsyncThunk<
 );
 
 async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = [],
-                            carry = false): Promise<ConnectCamerasResponse> {
+                            carry = false, notNowModels: NotNowModel[] = []): Promise<ConnectCamerasResponse> {
     // A stored config can hold the number of an earlier detection: the request never sends it (camera-requests.md 8.1)
-    const request: CamerasConnectOrUpdateRequest = applyRequestBody(configs, cameras, retry);
+    const request: CamerasConnectOrUpdateRequest = withNotNow(applyRequestBody(configs, cameras, retry), notNowModels);
     if (carry) request.carry_failures = true;  // windows-capture.md 11.3 [U Q1078]
     const response = await backendFetch(serverUrls.endpoints.camerasConnectOrUpdate, {
         method: 'POST',
@@ -132,12 +135,22 @@ async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Came
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        // `code`: the HTTP status, which the rejected action keeps; a 409 of a tick goes again (camera-requests.md 1.8)
-        throw Object.assign(new Error(errorDetail(await response.json().catch(() => null), response.statusText)),
-                            { code: String(response.status) });
+        const body = await response.json().catch(() => null);
+        const models = uncheckedRefusal(response.status, body);
+        // `code`: the HTTP status, which the rejected action keeps; a 409 of a tick goes again (camera-requests.md 1.8).
+        // A refusal of the gate has its own code and its models: the pop-up answers it (certify.md 22.6).
+        throw Object.assign(new Error(errorDetail(body, response.statusText)),
+                            models ? { code: CAMERA_UNCHECKED, models } : { code: String(response.status) });
     }
     return response.json() as Promise<ConnectCamerasResponse>;
 }
+
+/** The rejected action keeps the models of a refusal of the gate, so that the slice puts back only the other ticks. */
+type ThunkError = SerializedError & { models?: UncheckedModel[] };
+const serializeRefusal = (error: unknown): ThunkError => {
+    const models = (error as { models?: UncheckedModel[] } | null)?.models;
+    return { ...miniSerializeError(error), ...(models ? { models } : {}) };
+};
 
 /** The response, the ids of the cameras that the last request sent (only their status and desired config change), and
  * whether the thunk closed each camera and connected the selected ones (a group with no spare place, Q1055). */
@@ -151,18 +164,30 @@ export const camerasConnectOrUpdate = createAsyncThunk<
     // configs: only these cameras ("Update Cameras"), else each selected camera; kind: see closeAllAndConnect;
     // retry: the failed cameras that "Update Cameras" opens again (no other apply restarts a camera, ADR-Z7F3)
     // restore: the applied configs that a refusal or a lost server puts back (a settings request, camera-requests.md 1.8a)
-    { configs?: Record<string, CameraConfig>; kind?: ApplyKind; retry?: string[]; restore?: Record<string, CameraConfig> } | undefined,
-    { state: RootState }
+    // notNowModels: the answer "Not now" of the pop-up of an unchecked camera model, for these models (certify.md 22.6)
+    { configs?: Record<string, CameraConfig>; kind?: ApplyKind; retry?: string[]; restore?: Record<string, CameraConfig>;
+      notNowModels?: NotNowModel[] } | undefined,
+    { state: RootState; serializedErrorType: ThunkError }
 >(
     'cameras/connect',
-    async ({ configs: onlyConfigs, kind = 'settings', retry = [] } = {}, { getState, dispatch }) => {
+    async ({ configs: onlyConfigs, kind = 'settings', retry = [], notNowModels = [] } = {}, { getState, dispatch, requestId }) => {
+        // The pop-up opens only for a current request: no close and no lost server since it was sent (certify.md 22.4)
+        const current = (closeCount: number, closes: number, loadingIds: string[]) =>
+            closeCount === closes && loadingIds.includes(requestId);
+        const announce = (closes: number) => (error: unknown): never => {
+            const now = getState().cameras;
+            const detail = uncheckedEventDetail(error, current(now.closeCount, closes, now.loadingIds));
+            if (detail) window.dispatchEvent(new CustomEvent(CAMERA_UNCHECKED_EVENT, { detail }));
+            throw error;
+        };
         // focus and gain fit the range of the live status before they go (camera-requests.md 1.8) [AP5N 15]
         const configs = withControlRanges(onlyConfigs ?? selectSelectedCameraConfigs(getState()), getState().connection.cameraGroups);
         if (Object.keys(configs).length === 0) {
             throw new Error('No cameras selected for connection');
         }
         const closesAtSend = getState().cameras.closeCount;
-        const response = await applyConfigs(configs, getState().cameras.cameras, retry);
+        const response = await applyConfigs(configs, getState().cameras.cameras, retry, false, notNowModels)
+            .catch(announce(closesAtSend));
         if (!closeAllAndConnect(kind, configs, response.camera_configs)) {
             return { ...response, sentIds: Object.keys(configs), closesAtSend };
         }
@@ -178,9 +203,10 @@ export const camerasConnectOrUpdate = createAsyncThunk<
             if (!await groupGoneAfter(stateAtClose, getState)) throw error;
         }
         const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
-        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true)), sentIds: Object.keys(all),
-                 closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
-    }
+        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true, notNowModels).catch(announce(reopenAtSend))),
+                 sentIds: Object.keys(all), closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
+    },
+    { serializeError: serializeRefusal }
 );
 
 

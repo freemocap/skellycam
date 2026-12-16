@@ -77,19 +77,34 @@ def _hung_cameras() -> list:
 
 
 def _wedged_cameras() -> dict:
-    """`{camera_id: (name, code)}`: each camera of a closed group (`closed_failures`) or of an open group (state failed
-    or dead) with a failure code of `WEDGE_CODES`. Read only."""
-    # shortcut: reads to_state_dict() and closed_failures, as FreeMoCap does; use wedged_camera_ids() when it exists.
-    from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
+    """`{camera_id: (name, code)}` of each camera whose failure blocks (`wedged_camera_ids()`, host-api.md 6a). Read
+    only."""
+    return {str(camera_id): (camera["name"], camera["code"])
+            for camera_id, camera in _cameras().wedged_camera_ids().items()}
+
+
+def _unchecked_cameras() -> list:
+    """Each unchecked camera model of the stored detection (`unchecked_models()`): it reads no device."""
+    return _cameras().unchecked_models()
+
+
+def _cameras_checked(end: dict) -> None:
+    """After a run with a camera part (22.6 item 6): hold each camera that the run left wedged (the ids of certify,
+    else rule (a) for the wedged labels; after a stop that is not clean also each camera of the selected models, None:
+    each camera), then mark the detected cameras again. The copy calls it in the thread of the refresh while `run`
+    still refuses each apply and Detect: `camera_ids_for_labels` runs a child on Windows."""
     manager = _cameras()
-    failures = {camera_id: failure for camera_id, (_, failure) in list(manager.closed_failures.items())}
-    names = {camera_id: device.name for camera_id, device in list(manager.detected_cameras.items())}
-    for group in manager.to_state_dict()["camera_groups"].values():
-        names |= {camera_id: config["camera_name"] for camera_id, config in group["configs"].items()}
-        failures |= {camera_id: camera["status"]["failure"] for camera_id, camera in group["cameras"].items()
-                     if camera["status"]["state"] in ("failed", "dead")}
-    return {str(camera_id): (names.get(camera_id, ""), failure["code"]) for camera_id, failure in failures.items()
-            if (failure or {}).get("code") in WEDGE_CODES}
+    held = set(end["wedged_ids"]) if end["wedged_ids"] is not None else (
+        manager.camera_ids_for_labels(end["wedged_labels"]) if end["wedged_labels"] else set())
+    run = _check_manager().run
+    selected = end["selected"]
+    if selected == [] and not (run is not None and run.cameras_only):
+        selected = None  # [U Q1642]: "Run quick checks" with no unchecked model sends [] and opened each camera
+    if end["stopped_badly"] and selected != []:
+        held |= manager.camera_ids_for_labels(selected)
+    if held:  # before the mark: a fault of the record must not lose the hold
+        manager.hold_hung(held)
+    manager.refresh_checked()
 
 
 def _log_queue():
@@ -100,29 +115,30 @@ def _log_queue():
         return None
 
 
-def _plans(level: str, **_) -> tuple:
-    """The plan of each camera: the quick job ignores `cameras` of "Run quick checks" (22.4 item 5), and so does the
-    estimate."""
-    return (skellycam.certify_plan(level),)
+def _plans(level: str, cameras: list[str] | None = None, **_) -> tuple:
+    """The plan of the cameras of the start (`cameras`: certify labels; None or no label: each camera) [U Q1629,
+    Q1642]."""
+    return (skellycam.certify_plan(level, cameras=cameras or None),)
 
 
 def _camera_run(wrap, camera_certify, cameras: list[str] | None = None):
     from skellycam.certify_app.app import certify_folder
     from skellycam.certify_app.start_check import PackageRun
     camera = wrap(camera_certify or skellycam.certify, True)
+    wedged = set()  # one set for each job: certify fills it, and `camera_end` gives it to `cameras_checked` (2.4)
     return PackageRun("skellycam", lambda level, progress, cancel, earlier: camera(
-        level, progress, cancel, recording_folder=str(certify_folder()), cameras=cameras), keep_report=True,
-        cameras=True)
+        level, progress, cancel, recording_folder=str(certify_folder()), cameras=cameras, wedged_out=wedged),
+        keep_report=True, cameras=True, wedged_out=wedged)
 
 
 def start_check_job(progress, cancel, wrap=lambda certify, cameras_part=False: certify, *, camera_certify=None,
                     cameras: list[str] | None = None, only_cameras: bool = False, **_) -> tuple:
-    """The quick check of SkellyCam (`run_start_check` with one package). `only_cameras`: "Check now" of the pop-up,
-    which checks only `cameras` (certify labels) and writes no start check record. `**_` takes the other options that
-    the shared route always sends (`ui_remote`, `blender_exe_path`)."""
+    """The quick check of SkellyCam (`run_start_check` with one package) of `cameras` (certify labels; None: each
+    camera) [U Q1629]. `only_cameras`: "Check now" of the pop-up, which writes no start check record. `**_` takes the
+    other options that the shared route always sends (`ui_remote`, `blender_exe_path`)."""
     from skellycam.certify_app.start_check import run_start_check
-    # With the gate off [U Q1615] a start check of only the planned labels could skip a new model (22.4 item 5).
-    selected = cameras if only_cameras else None
+    # No unchecked model: "Run quick checks" checks each camera [U Q1642]. "Check now" keeps its own list.
+    selected = cameras if (cameras or only_cameras) else None
     return run_start_check(progress, cancel, (_camera_run(wrap, camera_certify, selected),), only_cameras=only_cameras)
 
 
@@ -146,6 +162,6 @@ def certify_app() -> CertifyApp:
         has_checks=lambda: True,
         jobs={"quick": start_check_job, "full": full_check_job}, plans=_plans,
         manager=_check_manager, holds=_holds, hung_cameras=_hung_cameras,
-        wedged_cameras=_wedged_cameras, log_queue=_log_queue, reviewed_rows=(),
+        wedged_cameras=_wedged_cameras, unchecked_cameras=_unchecked_cameras, cameras_checked=_cameras_checked,
+        log_queue=_log_queue, reviewed_rows=(),
         lock_condition=_camera_detected, platform_key=_platform_key)  # 22.5 item 2 [U Q1597]: the default lock
-    # `unchecked_cameras` and `cameras_checked` keep their defaults (no model, no hook): the gate is off [U Q1615].

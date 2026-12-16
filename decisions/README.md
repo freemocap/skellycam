@@ -87,6 +87,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [8ZPD](entries/8ZPD-choices-of-the-camera-loop-review-lane.md) | Camera-loop review lane: each source states each member, a check at the open, MF `name` (CR15), `TakeSink`, `controls.py`, `LoopTimings`, one decode branch | `skellycam.core.camera.capture` | proposed |
 | [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
 | [G7A8](entries/G7A8-choices-of-the-split-of-the-certify-run-module.md) | `run.py` of certify splits into `processes`, `check_rows`, `phase_g`, `opencv_block` and `session_host`; `_RunState` replaces the state dict | `certify` | proposed |
+| [F0RK](entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md) | The gate on in the SkellyCam app (Q1628), "Run quick checks" only the unchecked models (Q1629), the pop-up glue, the hook; Q1637 to Q1642 | `certify` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

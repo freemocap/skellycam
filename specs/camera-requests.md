@@ -1151,7 +1151,10 @@ What the OpenCV source can do:
     sends the changes that came meanwhile in one request, so quick ticks join [U Q1077]. The same holds
     while a detection runs, and a tick made during a detection stays and goes after it [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)].
   - A request that gets HTTP 409 (another change of the cameras runs, or a camera starts or sets its
-    exposure) is sent again at the next live state, about a second later. Ticks that come meanwhile wait and go with it. A
+    exposure) is sent again at the next live state, about a second later. Ticks that come meanwhile wait and go with it.
+    The 409 `camera-unchecked` of the gate (certify.md 2.5.1, 22.6) is not sent again: it opens the pop-up, the refused
+    cameras stay ticked and closed [U Q1637], and the other cameras of the request go again at once
+    ([ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)). A
     request that fails in another way is not sent again: the error line shows the reason
     [U Q1077].
   - A failed open keeps the failure of the row, and the camera stays ticked. No request sends it again
