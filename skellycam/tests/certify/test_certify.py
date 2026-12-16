@@ -867,7 +867,7 @@ def test_t_cert_16_a_cancel_during_the_take(monkeypatch, tmp_path):
     running and later checks are `not-run` `cancelled`; a thread session closes its group itself (the close
     restores each camera), so phase G takes the result of that close and opens no camera again (ADR-X8XE); no
     cleanup row for a healthy camera; `cancelled` is in `evidence.reasons`; the work folder is gone; the record gets
-    rows by the rule of 2.5."""
+    no row (2.5 [U Q1702])."""
     cancel = threading.Event()
 
     def progress(message):
@@ -888,8 +888,7 @@ def test_t_cert_16_a_cancel_during_the_take(monkeypatch, tmp_path):
     assert opens == [1, 1], opens
     assert not report.get("cleanup")
     assert not list((tmp_path / "recordings").iterdir())
-    record = json.loads((tmp_path / "camera_checks.json").read_text(encoding="utf-8"))["rows"]
-    assert len(record) == 2
+    assert not (tmp_path / "camera_checks.json").exists()  # 2.5 [U Q1702]: a cancelled check is no check
 
 
 def test_t_cert_24_over_budget(monkeypatch, tmp_path):

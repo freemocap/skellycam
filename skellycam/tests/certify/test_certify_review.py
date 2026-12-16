@@ -127,10 +127,10 @@ def test_review_1_a_hang_after_the_open_gives_camera_wedged(monkeypatch, tmp_pat
 # ---------------------------------------------------------------------------
 
 def test_review_2_and_5_a_cancel_during_the_open_in_a_session_child(tmp_path):
-    """T-CERT-409, 2.5 [U CR33], 8.3, 9.3 [U CR29]: a full run, and a cancel while the camera is in the middle of its
-    open. The cancel waits for the next check, so the open ends and `opens` gets its result. The session closes the
-    camera itself: phase G opens no camera, and no cleanup row and no notice come. The run writes the row of the model
-    by the rule of 2.5, and that row is no local pass. Review2 N4 tests a camera in the middle of its open at a stop
+    """T-CERT-409, 2.5 [U CR33, Q1702], 8.3, 9.3 [U CR29]: a full run, and a cancel while the camera is in the middle
+    of its open. The cancel waits for the next check, so the open ends and `opens` gets its result. The session closes
+    the camera itself: phase G opens no camera, and no cleanup row and no notice come. The cancelled run writes no row
+    of the model, so the model stays unchecked. Review2 N4 tests a camera in the middle of its open at a stop
     that is not clean (a crash): it is never opened again and gets `camera-not-restored`."""
     cancel = threading.Event()
     factory = FakeSourceFactory([good(open_delay_s=1.0)])
@@ -145,11 +145,7 @@ def test_review_2_and_5_a_cancel_during_the_open_in_a_session_child(tmp_path):
     assert "cancelled" in report["evidence"]["reasons"]
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
     assert report["cleanup"] == [] and not report.get("notices")
-    (row,) = record(tmp_path)
-    checks_module = product("skellycam.core.camera.capture.camera_checks")
-    assert row["level"] == "full"
-    assert not checks_module.local_pass([row], row["device"], row["backend"], row["os_key"], row["abi"],
-                                        product=row.get("product"))
+    assert not (tmp_path / "camera_checks.json").exists()  # 2.5 [U Q1702]: a cancelled check is no check
     assert_no_new_process(before)
 
 

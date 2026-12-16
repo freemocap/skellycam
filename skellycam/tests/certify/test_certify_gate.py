@@ -458,6 +458,57 @@ def test_phase_g_runs_before_the_summary_items_of_the_new_checks(monkeypatch, tm
     assert calls == ["cancelled"]
 
 
+# ---------------------------------------------------------------------------
+# T-CERT-410: a cancelled or abandoned check writes no record row (2.5) [U Q1702]
+# ---------------------------------------------------------------------------
+
+def record_rows(tmp_path):
+    checks = tmp_path / "camera_checks.json"
+    return json.loads(checks.read_text(encoding="utf-8"))["rows"] if checks.exists() else []
+
+
+def judged_run(monkeypatch, tmp_path, stop, clean=False):
+    """A quick `run()` of the stand-in units of T-CERT-368, each with `opens` `pass`, that ends with `stop`."""
+    def drive(rows, names):
+        opens(rows, names, ROLES)
+        return driven(stop, clean, dict(touched=list(names.values())))
+
+    result, _, _, _ = held_run(monkeypatch, tmp_path, drive)
+    assert isinstance(result, dict), result
+    return result
+
+
+@pytest.mark.parametrize("stop", ["cancelled", "abandoned"])
+def test_t_cert_410_a_cancelled_or_abandoned_check_writes_no_record_row(monkeypatch, tmp_path, stop):
+    """T-CERT-410, 2.5 [U Q1702]: each unit opened and judged `opens`, then the person cancels (or the app abandons):
+    no record row, so each model stays unchecked and the pop-up comes again."""
+    judged_run(monkeypatch, tmp_path, stop)
+    assert record_rows(tmp_path) == []
+
+
+@pytest.mark.parametrize(("stop", "clean"), [("over-budget", False), (None, True)])
+def test_t_cert_410_a_check_with_no_cancel_still_counts(monkeypatch, tmp_path, stop, clean):
+    """T-CERT-410, 2.5 [U Q1702]: the end of the quick budget and an end with no stop still write a row for each
+    model, `partial` included, as before."""
+    judged_run(monkeypatch, tmp_path, stop, clean)
+    rows = record_rows(tmp_path)
+    assert len(rows) == len(ROLES), rows
+    assert {row["item"] for row in rows} <= {"pass", "fail", "partial"} and "partial" in {r["item"] for r in rows}
+
+
+def test_t_cert_410_an_earlier_row_stays_after_a_cancelled_check(monkeypatch, tmp_path):
+    """T-CERT-410, 2.5 [U Q1702]: a cancelled check leaves the record file as it was, so an earlier row of the same
+    model stays valid."""
+    judged_run(monkeypatch, tmp_path, None, clean=True)
+    checks = tmp_path / "camera_checks.json"
+    data = json.loads(checks.read_text(encoding="utf-8"))
+    data["rows"] = [dict(row, item="pass") for row in data["rows"]]  # an earlier pass of each model
+    checks.write_text(json.dumps(data), encoding="utf-8")
+    before = checks.read_bytes()
+    judged_run(monkeypatch, tmp_path, "cancelled")
+    assert (tmp_path / "camera_checks.json").read_bytes() == before
+
+
 def test_phase_g_runs_after_a_raise_in_the_disk_check(monkeypatch, tmp_path):
     """2.4, 3.6.11 (review of the merge of fork PR 4): a raise in the preparation of `system:disk` (here the loads)
     gives the row `not-run` `raised` with the fact `error`, and phase G still restores the cameras after a session

@@ -844,6 +844,8 @@ def _run(state, *, level, reporter, stops, cameras, devices, manager, source_fac
         state.reasons.append("cancelled")
     if stop in ("crashed", "timed-out", "bad-output", "abandoned"):  # C 1.6.0 2.4; a fault of the run blames no model
         return
+    if stop == "cancelled":  # 2.5 [U Q1702]: a cancelled check leaves each model unchecked, so the pop-up comes again
+        return
     try:
         _write_record(rows, context, level, state.summary, checks_path)
     except Exception as error:  # C 2.5: a failed cleanup step is a row, and the report still returns
