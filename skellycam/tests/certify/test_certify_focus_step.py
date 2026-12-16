@@ -1,4 +1,4 @@
-"""The auto focus step of one camera with a scripted session (specs/certify.md 5.4.1): T-CERT-397 to T-CERT-399.
+"""The auto focus step of one camera with a scripted session (specs/certify.md 5.4.1): T-CERT-397 to T-CERT-402.
 
 Each test calls `focus_camera` on a real `Session` with a fake manager: the product apply changes the focus state
 of the status at once, or never ends (`FOCUS_APPLY_LIMIT_S` is 0.05 s). `scan` is scripted (a camera leaves the run
@@ -36,8 +36,12 @@ class Manager:
             cameras=SimpleNamespace(orchestrator=SimpleNamespace(camera_statuses={
                 cid: camera.status for cid, camera in self.cameras.items()})),
             configs={cid: camera.config for cid, camera in self.cameras.items()}, camera_diagnostics={})
+        self.group.cameras.camera_workers = {}
         self.camera_groups = {"group": self.group}
         self.global_kill_flag = SimpleNamespace(value=kill)
+
+    async def close_all_camera_groups(self):
+        pass
 
     async def create_or_update_camera_group(self, configs):
         ((cid, config),) = configs.items()
@@ -53,15 +57,22 @@ class Step:
     """A session with the cameras `c` and `d`. `leave_at` and `raise_at` count the scans that hold `c` (1: the
     first scan of the step; 2: after measure A; 3: after the wait of step 2; 4: after the write; 5: after step 3;
     6: after measure B or, after an error in steps 3 and 4, the scan of step 5; 7: after step 5; 8: after the
-    frames of step 6; 9: after measure C). `measure_error` is the measure of `c` (1 to 3) that raises."""
+    frames of step 6; 9: after measure C). `measure_error` is the measure of `c` (1 to 3) that raises. `refuse`
+    holds the check names whose `begin` raises `Stopped`. `scanned` holds the labels and the running check of each
+    scan."""
 
-    def __init__(self, monkeypatch, tmp_path, hang=(), kill=False, leave_at=None, measure_error=None):
+    def __init__(self, monkeypatch, tmp_path, hang=(), kill=False, leave_at=None, measure_error=None, refuse=()):
         self.cameras = [Camera("c0", hang), Camera("d0")]
         self.manager = Manager(self.cameras, kill)
         self.units = [SESSION.Unit(label=label, camera_id=f"{label}0", index=n, base=(640, 480, 30.0), module="m",
                                    device=None) for n, label in enumerate("cd")]
-        self.rows, self.facts, self.begins = {}, [], []
-        self.session = SESSION.Session(self.manager, self.units, Path(tmp_path), "full", False, self.begins.append,
+        self.rows, self.facts, self.begins, self.scanned = {}, [], [], []
+
+        def begin(name):
+            if name in refuse:
+                raise SESSION.Stopped()
+            self.begins.append(name)
+        self.session = SESSION.Session(self.manager, self.units, Path(tmp_path), "full", False, begin,
                                        lambda row: self.rows.setdefault(row["name"], row),
                                        lambda kind, value: self.facts.append((kind, value)), None)
         self.session.live = list(self.units)
@@ -69,6 +80,7 @@ class Step:
         self.scans, self.measures = 0, {"c": 0, "d": 0}
 
         def scan(units, running=None):
+            self.scanned.append(([unit.label for unit in units], running and running(units[0])))
             if self.units[0] in units:
                 self.scans += 1
                 if self.scans == leave_at:
@@ -187,3 +199,44 @@ def test_t_cert_399_a_camera_that_left_stops_the_step(monkeypatch, tmp_path, lea
     step.run("d")
     assert step.cameras[1].asked == [], "a write to the next camera"
     assert {step.reason("d:auto-off:af"), step.reason("d:control:autofocus")} == {("not-run", "focus-step-stopped")}
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-400: a refused begin of the write; T-CERT-401: the scans after each step
+# ---------------------------------------------------------------------------
+
+def test_t_cert_400_a_refused_begin_of_the_write_makes_no_write(monkeypatch, tmp_path):
+    """T-CERT-400, 5.4.1 the session item 2: the caller refuses `begin("c:auto-off:af")`: `Stopped` leaves the step,
+    with no write and no window."""
+    step = Step(monkeypatch, tmp_path, refuse={"c:auto-off:af"})
+    with pytest.raises(SESSION.Stopped):
+        step.run()
+    assert step.cameras[0].asked == [], "a write after a refused begin"
+    assert step.session.windowed == set()
+
+
+def test_t_cert_401_each_step_scans_the_other_cameras(monkeypatch, tmp_path):
+    """T-CERT-401, 5.4.1 (after each step): each scan of the camera under test with its running check is followed by
+    a scan of each other live camera with no running check (its first check with no result, `live-at-close`)."""
+    step = Step(monkeypatch, tmp_path)
+    step.run()
+    steps = [n for n, (labels, running) in enumerate(step.scanned) if labels == ["c"] and running]
+    assert len(steps) == 8, step.scanned  # after A, the wait, the write, step 3, B, step 5, the frames of step 6, C
+    assert all(step.scanned[n + 1] == (["d"], None) for n in steps), "a step with no scan of the other camera"
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-402: the close marks a wedged camera before the notice rule
+# ---------------------------------------------------------------------------
+
+def test_t_cert_402_a_camera_that_hung_at_the_write_is_wedged_not_not_restored(monkeypatch, tmp_path):
+    """T-CERT-402, 5.4.1 the notice and 8.3: the write did not end and the close dict gives `fail_code` `hung` with no
+    restore. `close_step` marks the camera wedged before the notice rule, so the first release fact of the camera,
+    the one that the caller keeps, is `camera-wedged`, and the notice rule sends nothing for it."""
+    step = Step(monkeypatch, tmp_path, hang={30})
+    step.run()
+    step.session.touched = [step.units[0]]
+    step.manager.group.camera_diagnostics["c0"] = dict(fail_code="hung", t_close_ms=None, restore_ok=None)
+    asyncio.run(step.session.close_step())
+    releases = [value for kind, value in step.facts if kind == "release"]
+    assert releases == [("c", "camera-wedged")], releases
