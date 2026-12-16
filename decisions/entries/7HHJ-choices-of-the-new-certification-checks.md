@@ -2,8 +2,9 @@
 
 **Status:** proposed, 2026-12-14 (agent, from the answers of the user of 2026-12-14 to Q2 to Q10 of the task "Add
 the new certification checks to SkellyCam").
-**Depends on:** skellyspecs 26W6 and 9BCA (accepted on 2026-12-14), branch `agent/certify-new-checks-spec-fixes`,
-not pushed
+**Depends on:** [skellyspecs ADR-26W6](https://github.com/domisjustanumber/skellyspecs/blob/1e971bf9a5eb1920d55557f20016cc67285690be/certify-reports/decisions/entries/26W6-format-1-13-0-apple-silicon-usb-controller-recording-disk-and-crash-exit-code.md) and
+[skellyspecs ADR-9BCA](https://github.com/domisjustanumber/skellyspecs/blob/1e971bf9a5eb1920d55557f20016cc67285690be/certify-reports/decisions/entries/9BCA-fixed-reason-codes-the-common-code-raised-and-record-only-templates.md) (accepted on 2026-12-14), at commit 1e971bf9a5eb1920d55557f20016cc67285690be on
+`main` [U Q1703, [ADR-F915](F915-decisions-of-the-user-on-a-cancelled-check-the-skellyspecs-pin-and-t-cert-86.md)]
 
 ## Decision
 

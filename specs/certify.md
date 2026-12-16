@@ -2932,7 +2932,9 @@ facts in `facts` [U Q1553].
 
 Status: built on `dom/shared-ui-package` by the merge of fork PR 4. The user answered the questions of the task
 "Add the new certification checks to SkellyCam" on 2026-12-14 ("Q2-Q10 yes", "Yes to both"). The format is
-skellyspecs ADR-26W6 and ADR-9BCA (branch `agent/certify-new-checks-spec-fixes`). [U] marks an answer of the user,
+[skellyspecs ADR-26W6](https://github.com/domisjustanumber/skellyspecs/blob/1e971bf9a5eb1920d55557f20016cc67285690be/certify-reports/decisions/entries/26W6-format-1-13-0-apple-silicon-usb-controller-recording-disk-and-crash-exit-code.md) and
+[skellyspecs ADR-9BCA](https://github.com/domisjustanumber/skellyspecs/blob/1e971bf9a5eb1920d55557f20016cc67285690be/certify-reports/decisions/entries/9BCA-fixed-reason-codes-the-common-code-raised-and-record-only-templates.md), at commit `1e971bf9a5eb1920d55557f20016cc67285690be` on `main` of skellyspecs
+[U Q1703, [ADR-F915](../decisions/entries/F915-decisions-of-the-user-on-a-cancelled-check-the-skellyspecs-pin-and-t-cert-86.md)]. [U] marks an answer of the user,
 [P] marks a choice of this branch that waits for the review of the user
 ([ADR-7HHJ](../decisions/entries/7HHJ-choices-of-the-new-certification-checks.md), proposed).
 
