@@ -59,3 +59,8 @@ Q1 and Q2 of the lane design answered by the coordinator).
 
 - A statement that moves into a guarded part changes its fault answer: `get_websocket_log_queue()` stays outside
   `_until_end`, and each wrapped route had no statement before its `try`.
+- A `StopIteration` that a statement raises directly in `_send_logs` or `_send_states` leaves the coroutine as a
+  `RuntimeError` (PEP 479). It then ends the task with no kill flag; before, it set the flag. Nothing in those two
+  loops raises it today: the state read that can raise it has its own `try`.
+- `close/all` now gives a `RequestRefused` its own status and detail, not 500. Nothing can raise it there:
+  `close_all_camera_groups` catches each error of a group.
