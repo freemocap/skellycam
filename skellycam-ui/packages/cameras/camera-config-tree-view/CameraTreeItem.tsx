@@ -154,6 +154,13 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 title={t('cameraSettings')}
                             />
                         )}
+                        {host.rowEnd && (
+                            // the slot of the host sits by the gear, in a box of the gear's height; a click in it is
+                            // the host's, so it does not open the settings (shared-packages.md 5.3)
+                            <div className="camera-row-end" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
+                                {host.rowEnd(camera.id)}
+                            </div>
+                        )}
                     </div>
 
                     {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
@@ -196,7 +203,6 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                         <p id={`${rowId}-hint`} className="text sm text-gray">{t('clickUpdateCamerasToRetry')}</p>
                     )}
                 </div>
-                {host.rowEnd?.(camera.id)}
             </div>
 
             {settingsOpen && !isVirtual && ReactDOM.createPortal(

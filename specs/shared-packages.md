@@ -300,7 +300,7 @@ CamerasHost {
   useGuard(): { requestGuardedAction(label, action) }       // a React hook; SkellyCam gives useRecordingGuard()
   storageKeys: { settings: string, filterVirtual: string }   // the localStorage keys of the host (below)
   bottomLeft?(cameraId): ReactNode    // the slot of the preview tile: a layer over the image
-  rowEnd?(cameraId): ReactNode        // the slot of the camera row: at the end of the row
+  rowEnd?(cameraId): ReactNode        // the slot of the camera row: on its first line, after the gear
 }
 createCamerasReducer({ isServerState, isServerGone, isRecordingStopped }, storageKeys)
                          // three action matchers of the host, and its storage keys (the stored filter loads at once)
@@ -341,7 +341,9 @@ createCamerasReducer({ isServerState, isServerGone, isRecordingStopped }, storag
   the bottom left of the image today. `CameraGridCell` renders one slot, `bottomLeft` of the host, as an absolute layer
   over the image. A slot is a member of `CamerasHost`, so that no prop goes through `CameraViewsGrid`. A cell of a
   camera with no row renders no slot, as today. A host with no `bottomLeft` gets no layer.
-- **The row slot** [S3 13] [S3 17]. `CameraTreeItem` renders one slot, `rowEnd` of the host, at the end of the camera row.
+- **The row slot** [S3 13] [S3 17]. `CameraTreeItem` renders one slot, `rowEnd` of the host, on the first line of the camera row,
+  directly after the gear, in a box of the height of the gear and centred on it. A click in the slot does not open the
+  settings of the camera. The retest of Dom on 2026-12-16 asked that the realtime icon lines up with the gear.
   FreeMoCap puts its switch "use in realtime" there (`CameraTreeItem.tsx:63-79` of FreeMoCap `27e14cb8`) and keeps
   its `realtimeEnabled` state and its storage. SkellyCam gives no `rowEnd`, so its row stays as today.
 - **Pause** [U 9] [S3 6]. The display-only pause of

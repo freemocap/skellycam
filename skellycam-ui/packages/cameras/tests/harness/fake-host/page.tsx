@@ -58,6 +58,7 @@ const calls: {route: string; query?: string; body?: unknown}[] = [];
 const setTiles: {cameraId: string; tile: boolean; canvas: boolean}[] = [];
 const slotCalls: string[] = [];
 const rowEndCalls: string[] = [];
+const rowEndClicks: string[] = [];
 let virtualDevice = false;
 let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
 
@@ -93,7 +94,7 @@ const state = () => store!.getState();
 const dispatch = (action: Parameters<CamerasDispatch>[0]) => (store!.dispatch as CamerasDispatch)(action);
 
 const fakeHost = {
-    calls, setTiles, slotCalls, rowEndCalls,
+    calls, setTiles, slotCalls, rowEndCalls, rowEndClicks,
 
     /** Make the store and the host, and mount the camera list and the grid (once). */
     async start(options: StartOptions): Promise<void> {
@@ -135,7 +136,7 @@ const fakeHost = {
             }} : {}),
             ...(options.rowEnd ? {rowEnd: (cameraId: string) => {
                 rowEndCalls.push(cameraId);
-                return <span className="text sm" data-testid={`row-end-${cameraId}`}>{cameraId}</span>;
+                return <button className="text sm" data-testid={`row-end-${cameraId}`} onClick={() => rowEndClicks.push(cameraId)}>{cameraId}</button>;
             }} : {}),
         };
         store = makeStore(host);

@@ -428,6 +428,14 @@
   margin: -2px 0 -2px auto;
 }
 
+/* the row slot of the host: the gear's height (the line plus the gear's -2px margins), centred on the first line */
+.camera-row-end {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: -2px 0;
+}
+
 /* the buttons of the header wrap inside the side bar (camera-requests.md 1.8) */
 .camera-header-buttons {
   max-width: 100%;
