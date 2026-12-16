@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { CameraGridSettingsModal } from "../camera-views/CameraGridSettingsModal.tsx";
 import {Checkbox as DesignerCheckbox, Tooltip, IconButton} from '@skellycam/style';
-import { ROTATION_DEGREE_LABELS, type RotationValue, type Camera } from "../store/cameras-types.ts";
+import { getConfigSummary, type Camera } from "../store/cameras-types.ts";
 import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from "../host.tsx";
 import { cameraSelectionToggled, openCameraSettings, closeCameraSettings } from "../store/cameras-slice.ts";
 import { selectCameras } from "../store/cameras-selectors.ts";
@@ -17,17 +17,6 @@ import { controlChips } from "../store/control-row.ts";
 interface CameraTreeItemProps {
     camera: Camera;
 }
-
-const getConfigSummary = (config: any): string[] => {
-    const summary: string[] = [];
-    if (!config) return summary;
-    if (config.resolution?.width && config.resolution?.height) {
-        summary.push(`${config.resolution.width}×${config.resolution.height}`);
-    }
-    if (config.rotation) summary.push(ROTATION_DEGREE_LABELS[config.rotation as RotationValue]);
-    if (config.capture_fourcc) summary.push(config.capture_fourcc);
-    return summary.filter(Boolean);
-};
 
 export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const dispatch = useAppDispatch();

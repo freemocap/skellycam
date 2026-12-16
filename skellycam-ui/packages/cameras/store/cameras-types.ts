@@ -16,6 +16,18 @@ export const ROTATION_DEGREE_LABELS: Record<RotationValue, string> = {
     [2]: '270°',
 };
 
+/** The chips of a camera row: the size, the rotation and the capture format (camera-requests.md 1.8). */
+export const getConfigSummary = (config: CameraConfig | undefined): string[] => {
+    const summary: string[] = [];
+    if (!config) return summary;
+    if (config.resolution?.width && config.resolution?.height) {
+        summary.push(`${config.resolution.width}×${config.resolution.height}`);
+    }
+    if (config.rotation != null) summary.push(ROTATION_DEGREE_LABELS[config.rotation]);  // 0 is 90°: a value, not a falsy none
+    if (config.capture_fourcc) summary.push(config.capture_fourcc);
+    return summary.filter(Boolean);
+};
+
 export const ROTATION_OPTIONS = [-1, 0, 1, 2] as const;
 export const FOURCC_OPTIONS = ['MJPG', 'X264', 'YUYV', 'H264'] as const;
 
