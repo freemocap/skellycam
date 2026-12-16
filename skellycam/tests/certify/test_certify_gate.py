@@ -336,7 +336,7 @@ class StandInSession:
 ROLES = ("wedged", "stalled", "unclosed", "not_restored", "healthy", "in_open", "running")
 
 
-def held_run(monkeypatch, tmp_path, drive):
+def held_run(monkeypatch, tmp_path, drive, level="quick"):
     """A quick `run()` of one stand-in camera for each role of ROLES, each its own model; `drive(rows, label)` writes
     the rows and gives the `_Driven`. Returns (the report or the error, the held IDs, the role of each ID, the texts of
     the report, the record and the progress)."""
@@ -347,7 +347,7 @@ def held_run(monkeypatch, tmp_path, drive):
     held, messages = set(), []
     checks = tmp_path / "camera_checks.json"
     try:
-        result = run.run("quick", progress=messages.append, devices=devices, manager=object(),
+        result = run.run(level, progress=messages.append, devices=devices, manager=object(),
                          recording_folder=tmp_path / "recordings", checks_path=checks,
                          evidence_path=tmp_path / "evidence.json", wedged_out=held)
     except Exception as error:  # noqa: BLE001 — the test checks the error
@@ -456,6 +456,34 @@ def test_phase_g_runs_before_the_summary_items_of_the_new_checks(monkeypatch, tm
     result, held, roles, texts = held_run(monkeypatch, tmp_path, drive)
     assert isinstance(result, RuntimeError), result  # the error still goes to the caller
     assert calls == ["cancelled"]
+
+
+def test_phase_g_runs_after_a_raise_in_the_disk_check(monkeypatch, tmp_path):
+    """2.4, 3.6.11 (review of the merge of fork PR 4): a raise in the preparation of `system:disk` (here the loads)
+    gives the row `not-run` `raised` with the fact `error`, and phase G still restores the cameras after a session
+    that did not end clean."""
+    from skellycam.core.certify import phase_g
+
+    calls = []
+
+    def phase(*args, **kwargs):
+        calls.append(args[3])  # the stop
+        return set()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the loads failed")
+
+    def drive(rows, names):
+        opens(rows, names, ROLES)
+        return driven(None, False, dict(touched=list(names.values())))
+
+    monkeypatch.setattr(phase_g, "_phase_g", phase)
+    monkeypatch.setattr(run, "_disk_loads", broken)
+    result, held, roles, texts = held_run(monkeypatch, tmp_path, drive, level="full")
+    assert isinstance(result, dict), result
+    assert calls == [None]
+    row = next(c for c in result["checks"] if c["name"] == catalog.DISK)
+    assert (row["result"], row["reason"], row["facts"]["error"]) == ("not-run", "raised", "RuntimeError")
 
 
 @pytest.mark.parametrize("outcome", ["cancelled", "halted"])

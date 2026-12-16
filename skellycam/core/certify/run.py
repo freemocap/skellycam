@@ -799,13 +799,18 @@ def _run(state, *, level, reporter, stops, cameras, devices, manager, source_fac
         stop = stops.cause()
     state.child_log = facts.get("log", {})
     if catalog.DISK in rows and stop is None and stops.cause() is None:  # 3.6.11 [new checks Q2]: after the cameras
-        loads = _disk_loads(rows, units)
-        if loads:  # with no camera that held its rate, `_fill` gives `prior-check-failed`
-            reporter.send("running", rows, step=catalog.DISK)
-            rows[catalog.DISK], recording_disk = disk.disk_row(work, loads, stop=lambda: stops.cause() is not None)
-            if recording_disk is not None:
-                state.recording_disk = recording_disk
-            stop = stops.cause()
+        try:  # 2.4: phase G comes after this block, so a raise here must never skip the restore of the cameras
+            loads = _disk_loads(rows, units)
+            if loads:  # with no camera that held its rate, `_fill` gives `prior-check-failed`
+                reporter.send("running", rows, step=catalog.DISK)
+                rows[catalog.DISK], recording_disk = disk.disk_row(work, loads,
+                                                                   stop=lambda: stops.cause() is not None)
+                if recording_disk is not None:
+                    state.recording_disk = recording_disk
+        except Exception as error:  # the disk was not tested, so not `fail`; 5.3: `raised` with the class name
+            logger.exception("certify: the disk check raised")
+            rows[catalog.DISK] = disk._row("not-run", "raised", facts=disk._error_facts(error, "prepare"))
+        stop = stops.cause()
     # N4: before `_blame`, so that a camera in the middle of its open does not count as judged
     judged = {unit.label for unit in units if rows.get(f"{unit.label}:opens") is not None}
     if driven is not None and stop in ("crashed", "timed-out", "bad-output"):
