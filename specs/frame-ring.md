@@ -1060,6 +1060,9 @@ Not verified [NV]:
 - That `perf_counter_ns` is system-wide on macOS.
 - T-RING-34 (Apple Silicon) waits for the certify suite, not a run by hand (item 67).
 - T-RING-49 (optional four-camera smoke test) is not written; the user runs it with cameras.
+- The POSIX branch of the libjpeg limit (8.9) on macOS. The Linux CI runs it on each push. macOS runs it only on a
+  PR to `development`
+  ([ADR-PR43](../decisions/entries/PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md)).
 
 Conflicts between the sources, and how this spec resolves them:
 

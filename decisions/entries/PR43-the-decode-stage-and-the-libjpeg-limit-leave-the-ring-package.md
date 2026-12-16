@@ -31,8 +31,8 @@
    `skellycam.core.camera.capture.decode`), and each forwarded libjpeg line and the Windows debug line of
    `limit_libjpeg_warnings` (now `skellycam.core.camera.capture.warning_pipe`). The skellylogs format prints the logger
    name, so the user sees the new origin.
-9. Two new tests: a second `limit_libjpeg_warnings()` in one process does nothing, and `import skellycam` loads no
-   OpenCV.
+9. Three new tests: a second `limit_libjpeg_warnings()` in one process does nothing, `import skellycam` loads no
+   OpenCV (`skellycam/tests/capture/test_platform.py`), and the count line of the decode stage at its stop.
 
 ## Reason
 
@@ -53,8 +53,7 @@
 
 ## Consequences
 
-- `.github/workflows/ring-arm64.yml` starts on `skellycam/core/ipc/frame_ring/**` only. A change of only
-  `capture/decode.py` or `warning_pipe.py` does not start it. A separate CI change adds the two paths.
+- `.github/workflows/ring-arm64.yml` also starts on a change of `capture/decode.py` or `warning_pipe.py`.
 - The POSIX branch of the limit runs in the Linux CI on each push. macOS runs it only on a PR to `development`: [NV]
   on macOS until then.
 
@@ -79,4 +78,5 @@ systems.
 
 ## Open work
 
-See [open-work.md](../open-work.md).
+The macOS item of the list "Not verified" in
+[`specs/frame-ring.md` section 13](../../specs/frame-ring.md#13-open-questions-and-unverified-items).
