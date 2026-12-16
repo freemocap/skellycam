@@ -72,7 +72,6 @@ function persistAllCameraSettings(state: CamerasState): void {
 const initialState: CamerasState = {
     cameras: [],
     isPaused: false,
-    isLoading: false,
     error: null,
     rateNote: null,
     rateFallbackSeen: null,
@@ -109,16 +108,22 @@ function setDesiredConfigs(state: CamerasState, configs: Record<string, CameraCo
 function setLoading(state: CamerasState, ids: string[]): void {
     state.loadingIds = ids;
     state.loading = ids.length;
-    state.isLoading = state.loading > 0;
 }
 
-/** No selection change waits or runs (a close, a lost server). */
-function clearSelection(state: CamerasState): void {
+/** The UI no longer has a camera group (a close of all cameras, a lost server): no row is live, and no selection
+ * change waits or runs. */
+function resetLive(state: CamerasState): void {
     state.selectionPending = [];
     state.selectionSending = [];
     state.selectionWaitsForState = false;
     state.selectionAnswered = {};
     state.noSpareNote = null;
+    state.cameras.forEach(camera => {
+        Object.assign(camera, NOT_IN_GROUP);
+        camera.metrics = undefined;
+        camera.hasConfigMismatch = false;
+    });
+    state.isPaused = false;
 }
 
 export const cameraSlice = createSlice({
@@ -318,13 +323,7 @@ export const cameraSlice = createSlice({
                 state.error = action.error.message || 'Failed to close cameras';  // 1.8 [U Q1174]
             })
             .addCase(closeCameras.fulfilled, (state) => {
-                clearSelection(state);
-                state.cameras.forEach(camera => {
-                    Object.assign(camera, NOT_IN_GROUP);
-                    camera.metrics = undefined;
-                    camera.hasConfigMismatch = false;
-                });
-                state.isPaused = false;
+                resetLive(state);
             })
 
             // ========== Server state snapshot (authoritative) ==========
@@ -347,7 +346,7 @@ export const cameraSlice = createSlice({
                 // 2.4: a new fall back to 30 fps. An item seen before (a state from before a pick or a detection) is old.
                 const fallback = rateFallbackText(Object.values(action.payload.state.camera_groups));
                 const newFallback = fallback !== null && fallback !== state.rateFallbackSeen;
-                state.rateChecking = nextRateChecking(state.rateChecking, anyBusy(state), state.isLoading, newFallback);
+                state.rateChecking = nextRateChecking(state.rateChecking, anyBusy(state), state.loadingIds.length > 0, newFallback);
                 if (fallback && newFallback) {
                     setRate(state, 30);
                     state.rateNote = labelText(fallback, state.cameras);
@@ -378,17 +377,11 @@ export const cameraSlice = createSlice({
                 state.applyRestore = null;
                 state.applyingIds = [];
                 setLoading(state, []);
-                clearSelection(state);
+                resetLive(state);
                 state.ringNote = null;  // not at a Close All: the memory is still held (1.8) [ADR-VV21]
                 state.deviceChanges = null;
                 state.detectedChanges = null;
                 state.deviceChangesSeen = null;
-                state.cameras.forEach(camera => {
-                    Object.assign(camera, NOT_IN_GROUP);
-                    camera.metrics = undefined;
-                    camera.hasConfigMismatch = false;
-                });
-                state.isPaused = false;
             });
     },
 });

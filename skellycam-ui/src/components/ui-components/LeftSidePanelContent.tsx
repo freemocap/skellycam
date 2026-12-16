@@ -12,6 +12,7 @@ import {CameraConfigSidebarPanel} from "@/components/camera-config-tree-view/Cam
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
 import ButtonSm from "@/components/ui-components/ButtonSm";
 import IconButton from "@/components/ui-components/IconButton";
+import {anyAdjusting} from "@/store/slices/cameras/exposure-row";
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;
@@ -19,7 +20,7 @@ interface LeftSidePanelContentProps {
     onOpenWelcome?: () => void;
 }
 
-const CollapsedToolbar: React.FC<{
+export const CollapsedToolbar: React.FC<{
     onToggleCollapse: () => void;
     isRecording: boolean;
     noCameras: boolean;
@@ -27,6 +28,8 @@ const CollapsedToolbar: React.FC<{
     onOpenWelcome?: () => void;
 }> = ({onToggleCollapse, isRecording, noCameras, onRecordClick, onOpenWelcome}) => {
     const {t} = useTranslation();
+    // as the record button of RecordingInfoPanel: no start while a camera searches its exposure (camera-requests.md 1.8)
+    const adjusting = useAppSelector((state) => anyAdjusting(state.connection.cameraGroups));
 
     return (
         <div className="collapsed-sidebar items-center flex flex-col items-center w-full h-full pt-1 gap-1"       >
@@ -53,9 +56,9 @@ const CollapsedToolbar: React.FC<{
             <ButtonSm
                 className={`collapsed-start-recording-btn record-button-sm ${isRecording ? 'record-button-active' : 'record-button-idle'}`}
                 onClick={onRecordClick}
-                disabled={noCameras && !isRecording}
+                disabled={(noCameras || adjusting) && !isRecording}
                 tooltip={true}
-                tooltipText={isRecording ? t('stopRecording') : t('startRecording')}
+                tooltipText={isRecording ? t('stopRecording') : adjusting ? t('settingExposure') : t('startRecording')}
                 tooltipPosition="pos-right"
                 iconClass={isRecording ? 'close-icon' : 'record-icon'}
                 text=""

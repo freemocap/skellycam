@@ -105,7 +105,6 @@ export interface Camera {
 export interface CamerasState {
     cameras: Camera[];
     isPaused: boolean;
-    isLoading: boolean;
     error: string | null;
     rateNote: string | null;        // the text under the rate selector: a fall back to 30 fps, or why 60 fps went (2.4, 2.5)
     rateFallbackSeen: string | null;  // the rate_fallback text of the last live state: only a new one changes the rate
@@ -119,7 +118,7 @@ export interface CamerasState {
     noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
     ringNote: string[] | null;  // the cameras of each warning ring_not_closed since the server was found [ADR-W5TP]
     loadingIds: string[];  // the request ids of the apply requests and detections that run (loadingStarted, loadingEnded)
-    loading: number;  // loadingIds.length; isLoading is loading > 0
+    loading: number;  // loadingIds.length (selectIsLoading reads loadingIds)
     applyingIds: string[];  // the cameras of the apply request that runs: their box shows "Applying…" (1.8a)
     // the applied configs of the settings request that runs: a refusal or a lost server puts them back (1.8a)
     applyRestore: { requestId: string; configs: Record<string, CameraConfig> } | null;

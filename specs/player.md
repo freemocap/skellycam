@@ -1489,7 +1489,8 @@ refreshes, at the current rate. It skips the rows between them. The cost at 8 ti
   the player of today does not change. `CanvasTakePlayer` gives `hideSyncInfo` true [U3]. No other
   change of the player of today [L5]. It holds its
   own grid with the behaviour of F1 to F3 and its own keys with the behaviour of F9 to F12 and F20. It
-  does not import code from `SyncedVideoPlayer.tsx`.
+  does not import code from `SyncedVideoPlayer.tsx`. The tile math of F1 and F2 is the shared module
+  `src/components/playback/tile-grid.ts`: `SyncedVideoPlayer` and the live view use it too (T-PLAY-109).
 - The route [L1]: when the user opens a recording, the UI calls `electronTakeFiles(path)` and
   `isTakeFolder(files)` before any backend video call. A folder in the new format opens in
   `CanvasTakePlayer`; each other folder opens in the player of today. The rest of the switch is step
@@ -1783,6 +1784,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-106 | benchmark | 8 tiles of 512 × 256 CSS px fed with Chromium JPEGs of 1920 × 1080 at 30 and 60 fps for 60 s, one update in flight for each tile; with no callback, and with the FreeMoCap skeleton callback and its `drawData` for each frame (`tests/bench/freemocap/`). `freemocap-skeleton-draw.ts` names its source file and the freemocap commit a4636199. The 795 kB `synthetic-skeleton.json` is not in git: `synthetic-skeleton.ts` makes the same 300 frames with the same random generator and seed [[ADR-ASB7](../decisions/entries/ASB7-choices-of-the-tile-draw-callback-lane.md) item 9]. | The `TaskDuration` share of the page at most 0.5 with the callback (the limit of B-3, [ADR-0ZKW](../decisions/entries/0ZKW-first-run-of-the-step-4b-preview-benchmarks.md)); the callback time (p50, p95, max, share), `ui_draw`, `ui_jpeg_decode` and the drawn ratio recorded (11.3). |
 | T-PLAY-107 | electron | `src/player/tests/browser/no-network.spec.ts`, the page `harness`. (A) A fetch of the page to `http://localhost:53117/health`; then an `XMLHttpRequest` to port 53117 of `localhost`, `127.0.0.1` and `[::1]`, and to `http://no-server.invalid/health`; then `allowServerPort` with 53117. (B) An `XMLHttpRequest` to port 53117 that the test does not take. No listener on port 53117. | (A) The fetch rejects with "no fake answer for GET http://localhost:53117/health"; each request gets no answer (status 0); the main process keeps the refused fetch and each blocked request; `allowServerPort` refuses 53117. (B) The close of the app fails the test (an expected failure) (12.1). |
 | T-PLAY-108 | electron | The page `harness`: a WebSocket to `ws://localhost:53117/skellycam/websocket/connect` and to `ws://127.0.0.1:53117/skellycam/websocket/connect`. No listener on port 53117. | Each WebSocket gets `error`, then `close`, and never `open`; the main process keeps each one as blocked (12.1). |
+| T-PLAY-109 | unit | `src/components/playback/tests/unit/tile-grid.test.ts`: the pure functions of `src/components/playback/tile-grid.ts`, which the live view, `CanvasTakePlayer` and `SyncedVideoPlayer` use ([ADR-B07E](../decisions/entries/B07E-choices-of-the-ui-store-lane-part-1.md), proposed). Auto tiling of 0, 1 and 4 tiles in some sizes; manual columns 3, 9 and 0 of 5 tiles; the first layout; a drop onto a tile, into free space and outside the grid; the row height. | Auto tiling gives the column count with the largest tile area and no tile under 80 × 60 pixels, else one column (F1). Manual columns are clamped to 1 to n. A drop onto a tile swaps the two tiles; another drop moves the tile and keeps it inside the 12 columns and the rows (F2). The row height fills the height, at least 30 pixels. |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1847,9 +1849,9 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | SFF-869, SFF-870, SFF-871 | T-PLAY-05, T-PLAY-36 |
 | SFF-729, SFF-872, SFF-883, SFF-885, SFF-892 (the full result) | No test in 6a: the player does not compute them (6.13, L2). The player never reads `summary` (6.2). |
 | SFF-890 | T-PLAY-02 |
-| F1 to F21 | T-PLAY-31, T-PLAY-37, T-PLAY-44, T-PLAY-50 to T-PLAY-53 |
+| F1 to F21 | T-PLAY-31, T-PLAY-37, T-PLAY-44, T-PLAY-50 to T-PLAY-53, T-PLAY-109 (F1, F2) |
 
-Counts: 64 unit, 19 component, 18 electron, 7 benchmark: 108 tests.
+Counts: 65 unit, 19 component, 18 electron, 7 benchmark: 109 tests.
 
 ### 12.5 Parity of the systems [Y7]
 
