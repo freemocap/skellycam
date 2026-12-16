@@ -170,10 +170,13 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
 
 | Export | For |
 |---|---|
-| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CamerasViewSettingsOverlay`. The store: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasState`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `closeCameras`, `displayPauseToggled`, `resetCameraSettings`, `filterVirtualCamerasToggled`, `USER_DETECT`. The selectors: `selectCameras`, `selectIsPaused`, `selectFilterVirtualCameras`, `anyAdjusting`. The hook `useZoomTransform`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`. The helpers: `previewStateTexts`, `errorDetail`, the functions of `tile-grid.ts`. The texts: `CAMERAS_LOCALES` |
+| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CameraGridCell`, `CamerasViewSettingsOverlay`. The store and the host: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasServer`, `CamerasResponse`, `CamerasLive`, `CamerasPreview`, `CamerasRoot`, `CamerasExtra`, `CamerasDispatch`, `CamerasMatchers`, `CamerasAppState`, `CamerasState`, `Camera`, `CameraConfig`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `applyCameraSettings`, `searchExposure`, `closeCameras`, `resetCameraSettings`, `displayPauseToggled`, `cameraErrorCleared`, `cameraDesiredConfigUpdated`, `USER_DETECT`, and with the filter commit `filterVirtualCamerasToggled`. The selectors: `selectCameras`, `selectConnectedCameras`, `selectSelectedCameraConfigs`, `selectIsLoading`, `selectIsPaused`, `selectError`, `anyAdjusting`, and with the filter commit `selectFilterVirtualCameras`. With the zoom commit, the hook `useZoomTransform`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`, `UncheckedModel`, `NotNowModel`. The helpers: `previewStateTexts`, `errorDetail`, `areConfigsEqual`, `createDefaultCameraConfig`, `buildPersistedEntry`, `loadPersistedCameraSettings`, and of `tile-grid.ts` `autoLayout`, `computeTiling`, `dropTile`, `GRID_COLS`, `rowHeightFor`, `Tiling`. With the locale commit, the texts: `CAMERAS_LOCALES` |
 | `./camera.css` | The CSS of the module, for the cascade of the host (8.2) |
+| `./labels` | `cameraLabel`, `shortCameraLabel`, `labelText` (`store/camera-labels.ts`), for an app file that a Node unit test loads: Node cannot load the `.tsx` files of `.` |
 
-- The list is the names that the app code of SkellyCam imports at `391655f96` [S3 2]. Step 3 makes it again from
+- The list above is the list that step 3 made again at its start: the names that the app code of SkellyCam (also its
+  harness pages, which are app code) and FreeMoCap `fdf95892` import, and the names of the host contract. Before
+  that, the list was the names that the app code of SkellyCam imports at `391655f96` [S3 2]. Step 3 makes it again from
   both apps at its start, as step 4 does (5.4). FreeMoCap `27e14cb8` also needs, by its names of today:
   `cameraErrorCleared` and a selector of the camera error (`OperationErrorBanner`), `selectIsLoading`,
   `selectConnectedCameras` (`ServerContextProvider`) and `selectSelectedCameraConfigs` (`realtime-thunks`). The list
@@ -281,7 +284,8 @@ extraArgument: { cameras: host } } }) })`).
 
 ```text
 CamerasHost {
-  server: { detect(query), apply(body, signal), searchExposure(cameraIds), closeAll() }
+  server: { detect(query, request), apply(body, signal), searchExposure(cameraIds), closeAll() }
+                         // detect: the query text of POST /camera/detect, and the request as the JSON body
                          // each gives { ok, status, statusText, json() }, as a fetch Response does
   live(root): { cameraGroups, isRecording, serverPid }      // read-only host state, from the app_state message
   usePreview(): { setTile(cameraId, tile | null, canvas | null), tileTimings(), connectedCameraIds, gridCameraIds,
@@ -418,8 +422,9 @@ CameraTreeItem slot: rowEnd?(cameraId)                                      // a
 - `style`: the host imports `./styles.css` one time (5.1).
 - `certify`: each component imports its own CSS file, as the certify screens do today. The host imports no CSS file
   of this package.
-- `cameras`: no component imports CSS today. `camera.css` loads through `App.css` (`@import './camera.css';`), in the
-  cascade of the app. The package exports it as `./camera.css`, and the host imports it at the same place of its
+- `cameras`: of its own CSS, no component imports a file. `CameraViewsGrid.tsx` imports the CSS of two third-party
+  packages, `react-grid-layout/css/styles.css` and `react-resizable/css/styles.css`, as it does today (11.3).
+  `camera.css` loads through `App.css` (`@import './camera.css';`), in the cascade of the app. The package exports it as `./camera.css`, and the host imports it at the same place of its
   cascade, so that no rule changes its order [S3 11]. Step 3 moves the classes of `camera.css` that no module file
   uses to an app CSS file [NV: whether there are such classes].
 - `tools/check_ui_style.py`: `[check_ui_style]` of `kit.toml` adds `skellycam-ui/packages` to `ui_roots`, changes
@@ -440,10 +445,11 @@ CameraTreeItem slot: rowEnd?(cameraId)                                      // a
 - `certify/types.ts` becomes aliases of the generated types. A FreeMoCap-only route (EP, GPU) keeps its FreeMoCap
   type.
 - A package file cannot import the generated `skellycam-ui/src/services/server/server-contract.ts`, an app file
-  (section 6). Five files of `cameras` import it today. The generator of `skellycam/api/server_contract.py` thus
-  also writes the same text to `packages/cameras/server-contract.ts` (and at step 4 to `packages/certify/`)
-  [S3 12]. T-PRV-74 and T-PRV-76, which compare the generated files with the server, compare each copy. The app file
-  stays where it is for the other app code.
+  (section 6). Five files of `cameras` import it today. The generator `src/services/server/server-contract-gen.ts`
+  (it reads `server-contract.schema.json`, which `skellycam/api/server_contract.py` gives) thus also writes the same
+  text to `packages/cameras/server-contract.ts` (and at step 4 to `packages/certify/`) [S3 12]. T-PRV-76, which
+  compares the generated files with the output of the generator, compares each copy. The app file stays where it is
+  for the other app code.
 
 ## 9. Steps and their tests
 
@@ -530,6 +536,12 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 
 ### 11.3 Weak points
 
+- `CameraViewsGrid.tsx` imports `react-resizable/css/styles.css`. `react-resizable` is a dependency of
+  `react-grid-layout`, not of the app and not a peer of `cameras`, so the file resolves only because npm hoists it.
+  T-PKG-1 lets it through with a shortcut list. A fix makes it an exact peer of `cameras` and an exact dependency of
+  each host, or moves the two grid CSS imports into the host. Both change a dependency or the cascade, so the user
+  decides.
+
 - The tile draws its texts (label, rate text, state text, mark) on the canvas, so a zoom scales them with the image and
   can move them out of the view. FreeMoCap has its texts as DOM over the image today (FreeMoCap `freemocap-ui`
   ADR-PKC9), so they do not zoom. A move of the tile texts out of the canvas would remove this; no step does it.
@@ -553,6 +565,6 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
   the name of SkellyCam. `current()` cannot see this. At its switch, FreeMoCap adds a test that `current().name` is
   `freemocap` in the process and in a spawn child (5.5).
 - Two copies of `server-contract.ts` (the app and `cameras`, and at step 4 `certify`) are the same generated text
-  (8.4). Only T-PRV-74 and T-PRV-76 keep them equal.
+  (8.4). Only T-PRV-76 keeps them equal.
 - `errorDetail` reads the error body of the SkellyCam server. It moves into `cameras`, so the recording thunks and
   the error boundary of the app import it from `@skellycam/cameras` (5.3), although they are not camera code.
