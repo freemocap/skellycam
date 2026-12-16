@@ -96,8 +96,12 @@ def _cameras_checked(end: dict) -> None:
     manager = _cameras()
     held = set(end["wedged_ids"]) if end["wedged_ids"] is not None else (
         manager.camera_ids_for_labels(end["wedged_labels"]) if end["wedged_labels"] else set())
-    if end["stopped_badly"] and end["selected"] != []:
-        held |= manager.camera_ids_for_labels(end["selected"])
+    run = _check_manager().run
+    selected = end["selected"]
+    if selected == [] and not (run is not None and run.cameras_only):
+        selected = None  # [U Q1642]: "Run quick checks" with no unchecked model sends [] and opened each camera
+    if end["stopped_badly"] and selected != []:
+        held |= manager.camera_ids_for_labels(selected)
     if held:  # before the mark: a fault of the record must not lose the hold
         manager.hold_hung(held)
     manager.refresh_checked()
