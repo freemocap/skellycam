@@ -6896,8 +6896,8 @@ inside its functions, because each process imports it, also the spawn child of a
 | `stores` | No other store |
 | `relay_url`, `relay_url_env_var`, `relay_repository` | The relay address and the repository of freemocap; the variable `SKELLYCAM_CERTIFY_RELAY_URL` |
 | `has_checks` | Always true. A plan enumerates the cameras in a child, and the copy reads `has_checks` each 5 s. |
-| `jobs` | `quick`: `run_start_check` with one package run of `skellycam.certify` (`recording_folder` `<base>/certify`, `keep_report` true, `cameras` true). It gives `cameras` of the start route to `skellycam.certify`, and `only_cameras` to `run_start_check`. `full`: the same with `run_full_check`. |
-| `plans` | `(skellycam.certify_plan(level, cameras=cameras),)`, with `cameras` of the start route |
+| `jobs` | `quick`: `run_start_check` with one package run of `skellycam.certify` (`recording_folder` `<base>/certify`, `keep_report` true, `cameras` true). It gives `only_cameras` to `run_start_check`. It gives `cameras` of the start route to `skellycam.certify` only when `only_cameras` is true ("Check now"). Else `cameras` is `None`, so "Run quick checks" checks each camera [P] (22.4 item 5). `full`: the same with `run_full_check`. |
+| `plans` | `(skellycam.certify_plan(level),)`. It ignores `cameras` of the start route, so the estimate is for each camera, as the quick job (22.4 item 5) |
 | `manager`, `holds` | From `skellycam/api/certify_checks.py` (22.3) |
 | `hung_cameras` | `hung_camera_ids` of the camera group manager |
 | `wedged_cameras` | `{camera_id: (name, code)}`: each entry of `closed_failures`, and each camera of an open group in the state `failed` or `dead`, with a code of `WEDGE_CODES`. The name is `camera_name` of the group config, else the name of the detected camera. This read is a stop-gap: a later function `wedged_camera_ids()` replaces it. |
@@ -6948,6 +6948,11 @@ inside its functions, because each process imports it, also the spawn child of a
 3. `AppContent.tsx` mounts the provider and the `CertificationDialog` of the copy. While the app is locked, the rest
    of the app is `inert`.
 4. `MainTabPanel.tsx` shows the `CertificationButton` of the copy after the "Cameras / Video playback" control.
+5. **"Run quick checks" checks each camera** [P]. `StartCheckSection.tsx` of the copy sends `cameras`: the labels of
+   `plan.unchecked`, read one time for each connection. The server ignores them when `only_cameras` is false (22.2
+   `jobs`). Reason: the gate is off [U Q1615], so a narrower start check could skip a model that the plan did not list,
+   for example a camera plugged in after the plan, and nothing else checks that model. So the start check covers each
+   camera before it writes the record and opens the app. The user decides the narrower check with the lane that turns on the gate (23.3).
 
 ### 22.5 Build 1: the live view, the lock and the records [P]
 
@@ -6978,7 +6983,9 @@ SkellyCam builds no pop-up of its own. The user decided (Q1599): "no, wait for f
 shared pop-up is in the copy since FreeMoCap `4b566483` (`UncheckedCameraDialog.tsx`, `INTERFACE_VERSION` 3). The rules
 of the gate are in 2.5.1. The SkellyCam app does not turn on the gate yet [U Q1615]: `ask_unchecked` stays `False`,
 the UI does not mount the pop-up, and `unchecked_cameras` and `cameras_checked` keep their defaults (22.2). A later lane
-turns on the gate (23.1). These rules of the user apply to it:
+turns on the gate (23.1). That lane must give the `PackageRun` of `_camera_run` a `wedged_out` set and pass the
+same set as `wedged_out` to `skellycam.certify`, so that `cameras_checked` gets the wedged cameras. These rules of the
+user apply to it:
 
 1. The screen asks the server for the unchecked models before it turns on cameras. It then shows the pop-up.
 2. The server refuses to turn on an unchecked camera, unless the request says "checked" or "not now".
@@ -7044,6 +7051,12 @@ Each item is word for word. An item that names another source came from that sou
 
 ### 23.3 Weak points
 
+- **Open decision of the user: the cameras of "Run quick checks"** (22.4 item 5). Today the start check checks each
+  camera and ignores `cameras` of the copy. The user decides, with the lane that turns on the gate [U Q1615], if it
+  checks only the planned unchecked models.
+- **Request to FreeMoCap: a crashed "Check now" writes a start check record.** `recover()` of the copied
+  `crash_record.py` calls `record_finished` for each crashed quick run with no pair, also a run with `only_cameras`.
+  A finished "Check now" writes no record (`run_start_check`). SkellyCam does not edit the copy.
 - **The certify screens of the SkellyCam app (22).** `wedged_cameras` reads `closed_failures` and the state of the
   open groups until a function `wedged_camera_ids()` exists. The holds see only the groups of this server: a camera
   that another app or another server has open is not a hold, and the check opens it too. A cancelled Detect whose

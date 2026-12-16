@@ -45,7 +45,8 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
     because it patches `skellycam.certify_values`.
 16. **The test IDs** start at T-CERT-330. T-CERT-323 to T-CERT-327 are planned on another branch.
 17. **`INTERFACE_VERSION` 3, the gate off** [U Q1615]. `unchecked_cameras` and `cameras_checked` keep their
-    defaults, and the UI does not mount the pop-up. The quick job takes `cameras` and `only_cameras` (proposed).
+    defaults; the UI mounts no pop-up. The quick job takes `only_cameras`, and `cameras` only with it ("Check
+    now"): "Run quick checks" and the plan cover each camera (proposed).
 
 ## Reason
 
@@ -63,13 +64,14 @@ is [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md).
   review of the build found that an error of `shutdown()` skipped the ordered camera close (item 6).
 - Items 11 to 14: the same values as freemocap, where SkellyCam has no reason to differ. The user decided item 14
   (Q1600).
-- Item 17: Q1615. A job that drops `cameras` and `only_cameras` runs each camera and writes a record for "Check now".
+- Item 17: Q1615. With the gate off, a check of the planned labels could skip a new model; the user decides that
+  with the gate lane.
 
 ## Evidence
 
 The design of the lane and its review (supervisor, 2026-12-15). Code facts: the copy at FreeMoCap commit
 `739425f26b3a3e1e25f591f426e906d0d96b2e50`, `quick_check.py` (`refuse_pipeline_start`, `start_required`,
-`shutdown`).
+`shutdown`). Item 17: the copy at FreeMoCap `4b566483`.
 
 ## Alternatives rejected
 
