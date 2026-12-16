@@ -84,9 +84,28 @@ back byte for byte. The tree was clean after the run.
 - `drive-kill-not-grace`: the assert of `test_review_9` on the closes of the camera also passes after a kill. The new
   test T-CERT-392 asserts the mode of the stop.
 - `kill-tree-parent-only`: in the session stop, the processes that `remember()` and the lookup found are killed
-  after `kill_tree`, so the selected tests see no process left. The new test T-CERT-393 kills a real tree of two
-  processes that the test makes.
+  after `kill_tree`, so the selected tests see no process left. The new test T-CERT-393 kills a real tree that the
+  test makes.
 - `alive-is-alive`: POSIX only (section 4).
+
+A mutant counts as killed only when its test passed on the clean tree in the same job. A second run at dd57bbfd4
+with a wider selection does not count for `kill-tree-parent-only`: T-CERT-393 then also failed on the clean tree.
+On Windows the `python.exe` of a venv is a launcher, and the interpreter is its child, so the parent of the grandchild
+was not the `Popen` pid. 7b86b1e44 makes the test accept each parent chain from the grandchild to the child of the
+test. In that wider run, `test_certify.py`, `test_certify_cases.py`, `test_certify_ctrl_c.py` and
+`test_certify_review.py` passed with `kill-tree-parent-only` (147 passed), and `test_certify_review.py` passed with
+`drive-kill-not-grace`.
+
+### The third round (7b86b1e44, one job, `--shared` lock)
+
+The three tests passed 10 times on the clean tree: `test_certify_review2.py -k "t_cert_392 or t_cert_393"` and
+T-CERT-348, 4 passed in each run. Then each mutant ran against its new test:
+
+| Mutant | Test | Failed assertion | Result |
+|---|---|---|---|
+| state-focus-1 | T-CERT-348 | `assert "limits" not in report["details"]` | killed |
+| drive-kill-not-grace | T-CERT-392 `[timed-out-grace]` | `(out.stop, session.modes) == (over, [mode])`: `["kill"]` for `["grace"]` | killed |
+| kill-tree-parent-only | T-CERT-393 | `assert grandchild not in alive`: the grandchild lives after `kill_tree` | killed |
 
 ## 4. Not verified
 

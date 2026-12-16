@@ -36,7 +36,8 @@
 7. **New tests.** T-CERT-390 (an interrupt in the "cleaning-up" message) and T-CERT-391 (the message after an early
    raise) close the gaps of the design. They passed before the split. Three mutants of phase 3 survived their
    tests, so T-CERT-348 now asserts that a fresh `_RunState` gives no `limits` block, T-CERT-392 asserts the grace
-   stop of a time-out (9.3), and T-CERT-393 asserts that `kill_tree` kills a grandchild.
+   stop of a time-out (9.3), and T-CERT-393 asserts that `kill_tree` kills a grandchild. Each of the three tests passed
+   10 times on the clean tree and failed on its mutant in the same job.
 
 ## Reason
 
