@@ -371,7 +371,7 @@ def test_t_req_91_no_fall_back_during_a_take(monkeypatch, tmp_path):
         assert app.group.fall_back_armed is None
         gate.open_and_settle(app)
         assert on_loop(app, app.group.fall_back(at_30(app), {camera_id: (SLOW, -7, 60.0)})) == ({}, [])
-        assert app.group.take is not None and opens(app, camera_id) == 2 and rate(app, camera_id) == 60
+        assert app.group.group_take.take is not None and opens(app, camera_id) == 2 and rate(app, camera_id) == 60
         assert not fallback_items(app, camera_id)
         assert any("does not run during a take" in message for message in logs.messages()), logs.messages()
         assert app.record_stop().status_code == 200
@@ -470,7 +470,8 @@ def test_t_req_94_the_texts_of_the_fall_back(monkeypatch):
 def test_t_req_96_two_requests_with_no_group_make_one_group(monkeypatch):
     """T-REQ-96, 2.4a item 7 [Z7F3]: two apply requests come while no camera group exists, and the detection of the
     first one is slow. The second gets 409 with the reason of 2.4a (the flag `creating` of the manager); the first
-    makes the one group."""
+    makes the one group. A third request after the refusal still gets 409: the refusal does not clear the flag of the
+    request that runs (windows-capture.md 7.6 item 19)."""
     from skellycam.core.camera_group import camera_group_manager as manager_module
 
     started, go_on, calls = threading.Event(), threading.Event(), []
@@ -492,10 +493,12 @@ def test_t_req_96_two_requests_with_no_group_make_one_group(monkeypatch):
         try:
             app.wait(started.is_set, "the first request detects")
             second = app.apply([app.config(camera_id)])
+            third = app.apply([app.config(camera_id)])
         finally:
             go_on.set()
             thread.join(60)
         assert second.status_code == 409 and REQUEST_RUNS in second.text, second.text
+        assert third.status_code == 409 and REQUEST_RUNS in third.text, third.text
         assert first["response"].status_code == 200, first["response"].text
         assert len(app.manager.camera_groups) == 1
         app.wait_state(camera_id, "ready")

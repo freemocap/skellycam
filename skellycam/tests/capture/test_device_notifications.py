@@ -967,7 +967,7 @@ class StandInGroup:
     async def start_recording(self, recording_info, devices):
         from skellycam.core.camera_group.camera_group import REQUEST_RUNS, RequestRefused
 
-        if self.request_runs:  # as `CameraGroup._start_recording`
+        if self.request_runs:  # as `GroupTake._start_recording`
             raise RequestRefused(409, REQUEST_RUNS)
         return []
 
@@ -1473,10 +1473,10 @@ async def test_t_cap_254_no_mode_read_during_a_take_and_no_take_waits(hung_setup
     taking["on"] = False
 
     detection.calls.clear()  # (c)
-    group.take = object()
+    group.take_busy = True  # a take runs: the manager reads only `take_busy` (D36)
     assert (await _apply(ns, a, _camera("m")))[0] == 409
     assert detection.calls == []
-    group.take = None
+    group.take_busy = False
     status = group.cameras.orchestrator.camera_statuses[a.camera_id]
     status.recording_in_progress.value = True  # a camera records with no take object (D36)
     with pytest.raises(RequestRefused) as refused:

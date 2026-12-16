@@ -1130,25 +1130,27 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
     409, and the fake gets no exposure set after the first recorded frame."""
     import threading
 
-    from skellycam.core.camera_group import camera_group as group_module
+    from skellycam.core.camera_group import group_take as take_module
     from skellycam.tests.capture.capture_session import Spies
 
     with capture_app(monkeypatch, [FakeScript(brightness=MODEL)]) as app:
         spies = Spies(monkeypatch, app)
         camera_id = app.factory.camera_ids[0]
         ready_manual(app)
-        gate, start_take = threading.Event(), group_module.start_take
+        gate, start_take = threading.Event(), take_module.start_take
 
         def slow_start_take(*args, **kwargs):
             gate.wait(30)
             return start_take(*args, **kwargs)
 
-        monkeypatch.setattr(group_module, "start_take", slow_start_take)
+        monkeypatch.setattr(take_module, "start_take", slow_start_take)
         started = []
         thread = threading.Thread(target=lambda: started.append(app.record_start(tmp_path)))
         thread.start()
         try:
-            app.wait(lambda: app.group.take_busy, "the record start runs")
+            # The start holds the lock and has no take yet: a running take does not pass this wait (take_busy would).
+            app.wait(lambda: app.group.group_take._end_lock.locked() and app.group.group_take.take is None,
+                     "the record start runs")
             refused = app.apply([auto(app, camera_id)])
             assert refused.status_code == 409, refused.text
             assert press(app).status_code == 409
@@ -1161,6 +1163,27 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
         assert app.record_stop().status_code == 200
         log = app.factory.logs[camera_id]
         assert not [d for name, t, d in log.events if name == "set_controls" and "exposure" in d and t >= first]
+
+
+def test_take_busy_covers_a_running_take_and_a_held_take_lock():
+    """camera-requests.md 1.1 [G4], 2.4a item 7, D36: `take_busy` is true while a take runs, also with the lock of the
+    take free, and while a record start, a stop or an error end holds that lock; else it is false."""
+    import asyncio
+
+    from skellycam.tests.capture.test_group_watch import bare_group
+
+    group = bare_group({}, {})
+    take = group.group_take
+    assert group.take_busy is False
+    take.take = object()
+    assert group.take_busy is True, "a take that runs, with the lock of the take free"
+    take.take = None
+
+    async def busy_under_the_lock():
+        async with take._end_lock:
+            return group.take_busy
+
+    assert asyncio.run(busy_under_the_lock()) is True, "a start, a stop or an error end that holds the lock"
 
 
 def bare_loop(config, state="ready"):
@@ -1953,3 +1976,27 @@ def test_no_search_set_after_the_stop_of_the_control_thread():
     control._search_set(-8)
     control._search_set({"exposure": -8, "gain": 20})
     assert calls == [] and control.loop.search_replies.empty()
+
+
+def test_the_clamp_and_the_hung_filter_of_an_apply_request():
+    """camera-requests.md 1.1, 1.5 [NYT6]; windows-capture.md 7.6 item 19 [U Q1160]: `_clamp` gives one
+    `exposure_clamped` item for each selected camera in MANUAL above `MAX_MANUAL_EXPOSURE` and clamps each such
+    config; `_hung` gives one `camera_hung` item for each selected hung camera and drops only those configs."""
+    from skellycam.core.camera.config.camera_config import MAX_MANUAL_EXPOSURE, CameraConfig
+    from skellycam.core.camera_group.camera_group_manager import _clamp, _hung
+
+    configs = {"a": CameraConfig(camera_id="a", exposure_mode="MANUAL", exposure=MAX_MANUAL_EXPOSURE + 2),
+               "b": CameraConfig(camera_id="b", exposure_mode="MANUAL", exposure=MAX_MANUAL_EXPOSURE),
+               "c": CameraConfig(camera_id="c", exposure_mode="AUTO", exposure=MAX_MANUAL_EXPOSURE + 2),
+               "d": CameraConfig(camera_id="d", exposure_mode="MANUAL", exposure=MAX_MANUAL_EXPOSURE + 2,
+                                 use_this_camera=False)}
+    clamped, out = _clamp(configs)
+    assert [item["camera_ids"] for item in clamped] == [["a"]]
+    assert clamped[0]["text"] == (f"Camera a: manual exposure {MAX_MANUAL_EXPOSURE + 2} is above the limit "
+                                  f"{MAX_MANUAL_EXPOSURE}. The exposure is {MAX_MANUAL_EXPOSURE}.")
+    assert {cid: config.exposure for cid, config in out.items()} == {
+        "a": MAX_MANUAL_EXPOSURE, "b": MAX_MANUAL_EXPOSURE, "c": MAX_MANUAL_EXPOSURE + 2, "d": MAX_MANUAL_EXPOSURE}
+    assert out["b"] is configs["b"] and out["c"] is configs["c"]
+    hung, kept = _hung(out, {"a", "d"})
+    assert [(item["kind"], item["camera_ids"]) for item in hung] == [("camera_hung", ["a"])]
+    assert list(kept) == ["b", "c", "d"]  # an unselected hung camera stays in the request

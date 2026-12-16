@@ -247,15 +247,16 @@ async def test_the_end_of_a_take_waits_at_most_its_bound_for_the_lock_of_the_las
     an error with that reason."""
     import threading
 
-    from skellycam.core.camera_group import camera_group as group_module
+    from skellycam.core.camera_group.camera_orchestrator import FRAME_LOCK_WAIT_S
 
     group = CameraGroup(ipc=manager.ipc, configs={}, cameras=manager)
     from skellycam.core.take_recorder import TakeSummary
 
     take = Mock(rec="take")
-    group.take, group.recording_ids = take, ["camera1"]
+    group_take = group.group_take
+    group_take.take, group_take.recording_ids = take, ["camera1"]
     take.finish.return_value = TakeSummary(stop_response={}, results=[], warnings=[])
-    monkeypatch.setattr(group, "_collect_results", lambda: ({}, {}, set()))
+    monkeypatch.setattr(group_take, "_collect_results", lambda: ({}, {}, set()))
     held, release = threading.Event(), threading.Event()
 
     def hold():
@@ -267,13 +268,13 @@ async def test_the_end_of_a_take_waits_at_most_its_bound_for_the_lock_of_the_las
     holder.start()
     try:
         assert held.wait(5)
-        await asyncio.wait_for(group._end_take(), timeout=group_module.FRAME_LOCK_WAIT_S + 2.0)
+        await asyncio.wait_for(group_take._end_take(), timeout=FRAME_LOCK_WAIT_S + 2.0)
     finally:
         release.set()
         holder.join(5)
     error = take.finish.call_args.kwargs["ended_by_error"]
-    assert error == f"no lock of the last frame of the take in {group_module.FRAME_LOCK_WAIT_S:g} s"
-    assert group.take is None
+    assert error == f"no lock of the last frame of the take in {FRAME_LOCK_WAIT_S:g} s"
+    assert group_take.take is None
 
 
 def test_the_close_ends_an_unselected_camera_process_that_outlived_its_join(manager):

@@ -347,7 +347,7 @@ def test_record_stop_after_a_hang_then_close(monkeypatch, tmp_path):
         status = app.group.cameras.orchestrator.camera_statuses[other]
         app.client.delete("/skellycam/camera/group/close/all")
         assert status.info_dict().get("failure") is None, status.info_dict().get("failure")
-        assert not app.group_or_none() or app.group.take is None
+        assert not app.group_or_none() or app.group.group_take.take is None
 
 
 @pytest.mark.capture_timing

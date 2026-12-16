@@ -21,6 +21,7 @@ import skellycam.api.server_constants as server_constants
 import skellycam.app as app_module
 import skellycam.core.camera_group.camera_group as group_module
 import skellycam.core.camera_group.camera_group_manager as manager_module
+import skellycam.core.camera_group.group_take as take_module
 import skellycam.system.default_paths as default_paths
 from skellycam.core.ipc.process_management.managed_worker import ManagedProcess
 from skellycam.tests.capture.fake_source import FakeScript, FakeSourceFactory
@@ -51,24 +52,24 @@ def _manager_with_fakes(app):
 
 
 camera_router.get_or_create_camera_group_manager = _manager_with_fakes
-_collect = group_module.CameraGroup._collect_results
+_collect = take_module.GroupTake._collect_results
 
 
-def _slow_collect(group):
+def _slow_collect(take):
     """A slow disk: the wait for the cameras takes the slow seconds, but it ends early when a camera process ends, as
     the wait of the product gives up on a camera that ended (`GIVE_UP_AFTER_EXIT_S`). Below 0: it hangs for ever."""
     while float(slow_s) < 0:
         time.sleep(1.0)
     deadline = time.monotonic() + float(slow_s)
-    workers = list(group.cameras.camera_workers.values())
+    workers = list(take.group.cameras.camera_workers.values())
     while time.monotonic() < deadline and not any(worker.worker.exitcode is not None for worker in workers):
         time.sleep(0.05)
     _write_time("collect", camera_ended=any(worker.worker.exitcode is not None for worker in workers))
-    return _collect(group)
+    return _collect(take)
 
 
-group_module.CameraGroup._collect_results = _slow_collect
-_end_take = group_module.CameraGroup._end_take
+take_module.GroupTake._collect_results = _slow_collect
+_end_take = take_module.GroupTake._end_take
 
 
 def _write_time(event, **values):
@@ -122,15 +123,15 @@ for _name in ("terminate", "kill"):  # a camera process that the kill flag did n
     setattr(ManagedProcess, _name, _noted)
 
 
-async def _timed_end_take(group):
+async def _timed_end_take(take):
     _write_time("start")  # the test sends its signal only after this line
     try:
-        return await _end_take(group)
+        return await _end_take(take)
     finally:
         _write_time("end")
 
 
-group_module.CameraGroup._end_take = _timed_end_take
+take_module.GroupTake._end_take = _timed_end_take
 
 if __name__ == "__main__":
     skellycam_main.entry_point()

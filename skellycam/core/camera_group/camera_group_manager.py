@@ -2,6 +2,7 @@ import asyncio
 import logging
 import multiprocessing
 import re
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from collections.abc import Callable
@@ -195,19 +196,10 @@ class CameraGroupManager:
         `request_runs` of its group with no wait after its whole-request check, and this call clears it at the end.
         `retry`: `retry_camera_ids`, the failed or dead cameras that the request opens again (windows-capture.md 8.3).
         `unchecked`, `not_now_models`: "Not now" of the gate (certify.md 2.5.1 item 5)."""
-        flagged, opening = [], set()
-        try:
-            return await self._create_or_update(camera_configs, flagged, opening, retry, carry, unchecked,
-                                                not_now_models)
-        finally:
-            self.opening_camera_ids -= opening
-            for camera_group in flagged:
-                if camera_group is self:
-                    self.creating = False
-                else:
-                    camera_group.request_runs = False
+        with ExitStack() as flags:  # each flag of this request is cleared on each exit
+            return await self._create_or_update(camera_configs, flags, retry, carry, unchecked, not_now_models)
 
-    async def _create_or_update(self, camera_configs: CameraConfigs, flagged: list, opening: set,
+    async def _create_or_update(self, camera_configs: CameraConfigs, flags: ExitStack,
                                 retry=(), carry: bool = False, unchecked: str | None = None,
                                 not_now_models=()) -> tuple[CameraGroup, dict, list]:
         """Check the request as a whole (8.3), then apply it to each camera on its own (U10).
@@ -215,30 +207,26 @@ class CameraGroupManager:
         Return the group, the failure object of each camera that failed (8.4) and the warnings (11.3).
         Raise `RequestRefused` (422 or 409) before any change.
         """
-        clamped = [dict(kind="exposure_clamped", camera_ids=[camera_id], control="exposure",  # 1.1, 1.5 [NYT6]
-                        text=f"Camera {camera_id}: manual exposure {config.exposure} is above the limit "
-                             f"{MAX_MANUAL_EXPOSURE}. The exposure is {MAX_MANUAL_EXPOSURE}.")
-                   for camera_id, config in camera_configs.items() if config.use_this_camera
-                   and config.exposure_mode == "MANUAL" and config.exposure > MAX_MANUAL_EXPOSURE]
-        camera_configs = {camera_id: config.model_copy(update=dict(exposure=MAX_MANUAL_EXPOSURE))
-                          if config.exposure_mode == "MANUAL" and config.exposure > MAX_MANUAL_EXPOSURE else config
-                          for camera_id, config in camera_configs.items()}  # sfn26 43e2b968a: the clamp
+        clamped, camera_configs = _clamp(camera_configs)
         camera_groups = self._get_configs_by_group(camera_configs)
         if len(camera_groups) > 1:
             raise NotImplementedError("Cannot update multiple camera groups at once (yet).")
         camera_group = self.get_camera_group(next(iter(camera_groups))) if camera_groups else None
         # 2.4a item 7 [Z7F3], windows-capture.md 7.6 item 19 [K9S3 6]: the 409 checks and the flag before any wait, and
-        # the flag into `flagged` in the same step, so that the `finally` clears it on each exit
+        # its clear registered in the same step after the check: a clear registered before it would let a refused
+        # request clear the flag of the request that runs
         if camera_group is None:  # no group yet, so no group flag
             if self.creating:
                 raise RequestRefused(409, REQUEST_RUNS)
             self.creating = True
-            flagged.append(self)
+            flags.callback(setattr, self, "creating", False)
         else:
             _check_busy(camera_group)
             camera_group.request_runs = True  # a record start refuses from now on (`_start_recording`)
-            flagged.append(camera_group)
+            flags.callback(setattr, camera_group, "request_runs", False)
         closes = self.closes
+        opening = set()
+        flags.callback(lambda: self.opening_camera_ids.difference_update(opening))
         # 7.6 items 12, 17 [U Q1166] [31CX 6]: the lock also with no detection, so a detection that runs ends before a
         # camera opens, and each later one holds the cameras of this request until it ends
         async with self.detect_lock:
@@ -252,13 +240,8 @@ class CameraGroupManager:
             self.opening_camera_ids |= opening
         if self.closes != closes:  # a close came during the wait or the detection: it ends this change (2.4a item 7)
             raise RequestRefused(409, CLOSED_DURING_REQUEST)
-        hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160, Q1617]: never opened
-                     text=f"Camera {camera_id} stopped responding: it stays closed. Unplug it and plug it in again, or "
-                          f"restart the app.")
-                for camera_id, config in camera_configs.items()
-                if config.use_this_camera and camera_id in self.hung_camera_ids]
-        camera_configs = {camera_id: config for camera_id, config in camera_configs.items()
-                          if not any(camera_id in item["camera_ids"] for item in hung)}
+        # after the detection: it can add a hung camera (`_hold_hung`), which this request must not open
+        hung, camera_configs = _hung(camera_configs, self.hung_camera_ids)
         if camera_group is not None:
             camera_group.adopt_search_results()
         warnings, rates_known = self._check_request(camera_configs, camera_group)
@@ -276,26 +259,7 @@ class CameraGroupManager:
         started = datetime.now(timezone.utc)
         carried = {}  # 11.3 [U Q1078]: the cameras that a carry puts into the new group, failed, never started
         if camera_group is None:
-            selected ={camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
-            # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
-            # A camera of the memory that the request does not select is carried in the unselect state (8.3).
-            seen = dict(self.closed_failures)
-            carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in seen.items()
-                       if carry and camera_id not in retry}
-            camera_group, failures = await self._create_and_start(
-                {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
-                extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
-            flagged.append(camera_group)  # `_create_and_start` set `request_runs`
-            if carried:
-                camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
-                failures.update(camera_group.carry_failed(carried))
-            # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
-            # this create saw, so an entry that a close wrote during the start stays
-            for camera_id, entry in seen.items():
-                if carry and camera_id in retry and camera_id not in selected:
-                    continue  # 11.3: a carry keeps a retry camera that it does not open; a Connect clears all
-                if self.closed_failures.get(camera_id) is entry:
-                    del self.closed_failures[camera_id]
+            camera_group, failures, carried = await self._create_with_carry(camera_configs, retry, carry, flags)
         else:
             new = [camera_id for camera_id, config in camera_configs.items() if config.use_this_camera  # 11.3
                    and camera_id not in camera_group.configs and camera_id not in camera_group.cameras.removed_statuses]
@@ -309,22 +273,8 @@ class CameraGroupManager:
             logger.warning(item["text"])
             warnings.append(item)
             camera_group.add_group_warning(item)
-        if any(config.use_this_camera and abs(config.framerate - 60) <= 0.5 for config in camera_configs.values()):
-            # 2.4: a request at 60 fps falls the group back to the configs from before the request, at 30 fps, one time
-            fallback = {camera_id: (before.get(camera_id) or camera_configs.get(camera_id) or config).model_copy(
-                update=dict(framerate=30.0)) for camera_id, config in camera_group.configs.items()}
-            statuses = camera_group.cameras.orchestrator.camera_statuses
-            slow = {camera_id: (statuses[camera_id].info_dict().get("measured_fps"), camera_group.configs[camera_id].exposure,
-                                camera_group.mode_rate(camera_id) or camera_group.configs[camera_id].framerate)
-                    if failure.get("stage") == "rate check" else (None, None, None)  # 2.4a item 4: `set mode`
-                    for camera_id, failure in failures.items() if camera_id not in kept
-                    and failure.get("stage") in ("set mode", "rate check") and failure.get("code") not in WEDGE_CODES}
-            if slow:
-                failures, fallback_warnings = await camera_group.fall_back(fallback, slow)
-                warnings += [item for item in fallback_warnings if not (  # one item for a camera left alone
-                    item["kind"] == "camera_not_retried" and set(item["camera_ids"]) <= kept)]
-            else:  # a search at 60 fps can still start it: the watch of the group (2.4a item 5)
-                camera_group.fall_back_armed = (fallback, counts, camera_group.request_count)
+        failures, fallback_warnings = await _fall_back_at_60(camera_group, camera_configs, failures, kept, before, counts)
+        warnings += fallback_warnings
         new = {camera_id: failure for camera_id, failure in failures.items() if camera_id not in kept}
         if new:
             # One explanation of the failed start, where it adds a cause to the reasons (port from sfn26)
@@ -346,6 +296,33 @@ class CameraGroupManager:
                 warnings.append(dict(kind="mixed_rate", camera_ids=sorted(rates), text=text))
                 logger.warning(text)
         return camera_group, failures, warnings
+
+    async def _create_with_carry(self, camera_configs: CameraConfigs, retry, carry: bool,
+                                 flags: ExitStack) -> tuple[CameraGroup, dict, dict]:
+        """Create and start the new group, with the cameras of the memory of the closed group carried in failed (11.3).
+        Return the group, the failure object of each camera, and the carried cameras."""
+        selected ={camera_id: config for camera_id, config in camera_configs.items() if config.use_this_camera}
+        # 11.3 [U Q1078]: the server's memory of the closed group decides which cameras stay failed
+        # A camera of the memory that the request does not select is carried in the unselect state (8.3).
+        seen = dict(self.closed_failures)
+        carried = {camera_id: (selected.get(camera_id), *failed) for camera_id, failed in seen.items()
+                   if carry and camera_id not in retry}
+        camera_group, failures = await self._create_and_start(
+            {camera_id: config for camera_id, config in selected.items() if camera_id not in carried},
+            extra_spares=len(carried))  # 4 places stay for new cameras [U Q1080]
+        # `_create_and_start` set `request_runs`; a start that raised keeps it (ADR-GN2W item 8)
+        flags.callback(setattr, camera_group, "request_runs", False)
+        if carried:
+            camera_group.cameras.restore_identities.update(self._restore_identities(list(carried)))  # 4.7.1
+            failures.update(camera_group.carry_failed(carried))
+        # [ADR-GN2W]: after the carry, so a start or a carry that raised keeps the memory; only the entries that
+        # this create saw, so an entry that a close wrote during the start stays
+        for camera_id, entry in seen.items():
+            if carry and camera_id in retry and camera_id not in selected:
+                continue  # 11.3: a carry keeps a retry camera that it does not open; a Connect clears all
+            if self.closed_failures.get(camera_id) is entry:
+                del self.closed_failures[camera_id]
+        return camera_group, failures, carried
 
     def refresh_checked(self) -> None:
         """certify.md 2.5.1 item 7 [U Q1603]: mark each stored detected camera again from the record and the evidence
@@ -524,8 +501,7 @@ class CameraGroupManager:
         unknown = [camera_id for camera_id in camera_ids or () if camera_id not in group.configs]
         if unknown:
             raise RequestRefused(422, "These cameras are not selected: " + ", ".join(unknown))
-        if group.take is not None or group.take_busy or any(
-                status.recording_in_progress.value for status in list(statuses.values())):
+        if group.take_busy or any(status.recording_in_progress.value for status in list(statuses.values())):
             raise RequestRefused(409, "A recording runs: the exposure cannot change")  # D36, 1.1 [G4]
         blocked = [f"camera {camera_id} is {status.state}" for camera_id, status in list(statuses.items())
                    if status.state in NO_CHANGE_STATES]
@@ -758,7 +734,7 @@ class CameraGroupManager:
 
     def recording(self) -> bool:
         """A take runs or starts in a group (D36); 7.6 item 15: no rescan then."""
-        return any(group.take is not None or group.take_busy or any(
+        return any(group.take_busy or any(
             status.recording_in_progress.value for status in list(group.cameras.orchestrator.camera_statuses.values()))
             for group in list(self.camera_groups.values()))
 
@@ -792,6 +768,53 @@ def _name(device) -> str:
     return identity.known_entry(identity.device_key(device), device.product).get("name") or device.product or device.name
 
 
+def _clamp(camera_configs: CameraConfigs) -> tuple[list, CameraConfigs]:
+    """The `exposure_clamped` items, and the configs with each manual exposure above the limit clamped."""
+    clamped = [dict(kind="exposure_clamped", camera_ids=[camera_id], control="exposure",  # 1.1, 1.5 [NYT6]
+                    text=f"Camera {camera_id}: manual exposure {config.exposure} is above the limit "
+                         f"{MAX_MANUAL_EXPOSURE}. The exposure is {MAX_MANUAL_EXPOSURE}.")
+               for camera_id, config in camera_configs.items() if config.use_this_camera
+               and config.exposure_mode == "MANUAL" and config.exposure > MAX_MANUAL_EXPOSURE]
+    camera_configs = {camera_id: config.model_copy(update=dict(exposure=MAX_MANUAL_EXPOSURE))
+                      if config.exposure_mode == "MANUAL" and config.exposure > MAX_MANUAL_EXPOSURE else config
+                      for camera_id, config in camera_configs.items()}  # sfn26 43e2b968a: the clamp
+    return clamped, camera_configs
+
+
+def _hung(camera_configs: CameraConfigs, hung_camera_ids) -> tuple[list, CameraConfigs]:
+    """The `camera_hung` items, and the configs without each selected camera that hung."""
+    hung = [dict(kind="camera_hung", camera_ids=[camera_id],  # 7.6 item 19 [U Q1160, Q1617]: never opened
+                 text=f"Camera {camera_id} stopped responding: it stays closed. Unplug it and plug it in again, or "
+                      f"restart the app.")
+            for camera_id, config in camera_configs.items()
+            if config.use_this_camera and camera_id in hung_camera_ids]
+    camera_configs = {camera_id: config for camera_id, config in camera_configs.items()
+                      if not any(camera_id in item["camera_ids"] for item in hung)}
+    return hung, camera_configs
+
+
+async def _fall_back_at_60(camera_group: CameraGroup, camera_configs: CameraConfigs, failures: dict, kept: set,
+                           before: dict, counts: dict) -> tuple[dict, list]:
+    """2.4: a request at 60 fps falls the group back to the configs from before the request, at 30 fps, one time.
+    Return the failures (new after a fall back) and the warnings to add."""
+    if not any(config.use_this_camera and abs(config.framerate - 60) <= 0.5 for config in camera_configs.values()):
+        return failures, []
+    fallback = {camera_id: (before.get(camera_id) or camera_configs.get(camera_id) or config).model_copy(
+        update=dict(framerate=30.0)) for camera_id, config in camera_group.configs.items()}
+    statuses = camera_group.cameras.orchestrator.camera_statuses
+    slow = {camera_id: (statuses[camera_id].info_dict().get("measured_fps"), camera_group.configs[camera_id].exposure,
+                        camera_group.mode_rate(camera_id) or camera_group.configs[camera_id].framerate)
+            if failure.get("stage") == "rate check" else (None, None, None)  # 2.4a item 4: `set mode`
+            for camera_id, failure in failures.items() if camera_id not in kept
+            and failure.get("stage") in ("set mode", "rate check") and failure.get("code") not in WEDGE_CODES}
+    if not slow:  # a search at 60 fps can still start it: the watch of the group (2.4a item 5)
+        camera_group.fall_back_armed = (fallback, counts, camera_group.request_count)
+        return failures, []
+    failures, fallback_warnings = await camera_group.fall_back(fallback, slow)
+    return failures, [item for item in fallback_warnings if not (  # one item for a camera left alone
+        item["kind"] == "camera_not_retried" and set(item["camera_ids"]) <= kept)]
+
+
 def _check_busy(camera_group: CameraGroup) -> None:
     """The 409 checks of an apply request to a group before its flag and its wait (2.4a item 7, D36; windows-capture.md
     7.6 item 19 [K9S3 6]): another change runs, a recording runs, or a take runs or starts."""
@@ -803,7 +826,7 @@ def _check_busy(camera_group: CameraGroup) -> None:
                  if status.recording_in_progress.value]
     if recording:  # D36
         raise RequestRefused(409, "A recording runs: no change is possible; recording cameras: " + ", ".join(recording))
-    if camera_group.take is not None or camera_group.take_busy:  # D36, 1.1 [G4]: also in a record start [GEH0]
+    if camera_group.take_busy:  # D36, 1.1 [G4]: also in a record start [GEH0]
         raise RequestRefused(409, "A recording runs or starts: no change is possible")
 
 

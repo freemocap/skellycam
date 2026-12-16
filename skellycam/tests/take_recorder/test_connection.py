@@ -28,6 +28,10 @@ def group_module():
     return importlib.import_module("skellycam.core.camera_group.camera_group")
 
 
+def take_module():
+    return importlib.import_module("skellycam.core.camera_group.group_take")
+
+
 def sidecar_flags():
     from skellycam.core.take_recorder import sidecar
 
@@ -164,7 +168,7 @@ def test_t_rec_40_full_queue_waits_and_gives_gap_rows(monkeypatch, tmp_path):
     # `replaced_count` is the count of the source at each `give`.
     from skellycam.core.take_recorder import CameraTakeWriter
 
-    monkeypatch.setattr(group_module(), "TAKE_QUEUE_SECONDS", 0.2)
+    monkeypatch.setattr(take_module(), "TAKE_QUEUE_SECONDS", 0.2)
     with capture_app(monkeypatch, [FakeScript(), FakeScript(), FakeScript()]) as app:
         spies = Spies(monkeypatch, app)
         hold = WriterHold(monkeypatch, app.factory.camera_ids[0])
@@ -472,7 +476,7 @@ def test_t_rec_48_stall_watch_stall_end_and_failed_state(monkeypatch, tmp_path):
     # clock). Then each grab fails for 100 ms: a read of the OpenCV source with no time left still grabs once,
     # so with no failed grab a watch that counts from the last arrival would not fire either (review item
     # 14). Cases 2 and 3 use a stall limit of 1 s (real time, 5.3); each case has a queue of 0.2 s.
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     app = CaptureApp(monkeypatch, OpenCVFakeFactory(monkeypatch, count=2))
     hold = None
@@ -507,7 +511,7 @@ def test_t_rec_48_stall_watch_stall_end_and_failed_state(monkeypatch, tmp_path):
         hold.start()
         app.wait(lambda: hold.stalled.is_set(), "`give` raises RecorderStalled")
         hold.stop()
-        app.wait(lambda: app.group.ended_take is not None, "the take ends")
+        app.wait(lambda: app.group.group_take.ended_take is not None, "the take ends")
         summary = stop(app)
         errors = take_warnings(tmp_path, "take_error", "take2")
         assert [w["detail"] for w in errors] == [f"disk stall on camera {held_id}"], errors
@@ -521,7 +525,7 @@ def test_t_rec_48_stall_watch_stall_end_and_failed_state(monkeypatch, tmp_path):
         record_until(app, spies, len(spies.of("record", held_id)) + 30)
         writer_thread = spies.writers[held_id]._thread
         hold.start()
-        app.wait(lambda: app.group.ended_take is not None, "the take ends", timeout=60)
+        app.wait(lambda: app.group.group_take.ended_take is not None, "the take ends", timeout=60)
         frame_count = stop(app)["number_of_frames"]
         assert not writer_thread.is_alive(), "the take level completed the files while the writer thread lived"
         assert [len(take_rows(tmp_path, cid, "take3")) for cid in (held_id, other)] == [frame_count] * 2
@@ -614,7 +618,7 @@ def test_an_error_during_the_stop_gives_take_error(monkeypatch, tmp_path, error)
     watch started found no take."""
     from skellycam.core.take_recorder import CameraTakeWriter
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     stall = error == "stall in give"
@@ -643,7 +647,7 @@ def test_an_error_during_the_stop_gives_take_error(monkeypatch, tmp_path, error)
             hold.stop()
         thread.join(60)
         assert result and result[0].status_code == 200, result and result[0].text
-        assert app.state(failing) == "ready" and app.group.take is None
+        assert app.state(failing) == "ready" and app.group.group_take.take is None
     errors = take_warnings(tmp_path, "take_error")
     expected = f"disk stall on camera {failing}" if stall else "test: the disk is full"
     assert [w["detail"] for w in errors] == [expected], errors
@@ -658,7 +662,7 @@ def test_a_stop_whose_pause_times_out_ends_the_take(monkeypatch, tmp_path):
     the third review the stop does not pause at all; the test keeps the outcome."""
     import skellycam.core.camera_group.camera_orchestrator as orchestrator_module
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 3.0)
     monkeypatch.setattr(orchestrator_module, "CAMERA_STATE_TIMEOUT_SECONDS", 0.5)
@@ -677,7 +681,7 @@ def test_a_stop_whose_pause_times_out_ends_the_take(monkeypatch, tmp_path):
         thread.join(60)
         assert result and result[0].status_code == 200, result and result[0].text
         frame_count = result[0].json()[0]["number_of_frames"]
-        assert app.group.take is None and app.group.ipc.should_continue
+        assert app.group.group_take.take is None and app.group.ipc.should_continue
         assert all(app.state(cid) == "ready" for cid in app.factory.camera_ids)
     assert take_manifest(tmp_path)["state"] == "finished"
     assert [w["detail"] for w in take_warnings(tmp_path, "take_error")] == [f"disk stall on camera {held}"]
@@ -690,7 +694,7 @@ def test_two_stops_at_once_and_a_lost_error_end(monkeypatch, tmp_path):
     from skellycam.core.take_recorder import Take
     from skellycam.tests.capture.capture_session import capture_logs
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     finish = Take.finish
@@ -725,7 +729,7 @@ def test_two_stops_at_once_and_a_lost_error_end(monkeypatch, tmp_path):
         app.wait(lambda: hold.stalled.is_set(), "`give` raises RecorderStalled")
         hold.stop()
         app.wait(lambda: any("test: the finish fails" in m for m in logs.messages(logging.ERROR)), "the logged error end")
-        app.wait(lambda: app.group.take is None, "the take ends")
+        app.wait(lambda: app.group.group_take.take is None, "the take ends")
         late = app.record_stop()
         assert late.status_code == 409 and late.json()["detail"] == "No recording runs", late.text
 
@@ -776,7 +780,7 @@ def test_a_writer_that_cannot_start_fails_the_record_start(monkeypatch, tmp_path
         assert response.status_code == 500, response.text
         detail = response.json()["detail"]
         assert f"camera {failing}" in detail and "test: the disk refuses the file" in detail, detail
-        assert app.group.take is None
+        assert app.group.group_take.take is None
         assert all(app.state(cid) == "ready" for cid in app.factory.camera_ids), \
             {cid: app.status(cid) for cid in app.factory.camera_ids}
         refuse["on"] = False
@@ -795,7 +799,7 @@ def test_stall_watch_of_a_push_source_counts_from_the_end_of_the_wait(monkeypatc
     counts from the later of the last frame and the end of the last wait. Two push fakes record; the writer of
     one is held 3 s of the clock, and its source gives its next frame 4 s after its last frame, 1 s after
     the hold. No camera is `dead`: counted from the last frame alone, the watch fires (checked by hand)."""
-    monkeypatch.setattr(group_module(), "TAKE_QUEUE_SECONDS", 0.2)
+    monkeypatch.setattr(take_module(), "TAKE_QUEUE_SECONDS", 0.2)
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         spies = Spies(monkeypatch, app)
         held, other = app.factory.camera_ids
@@ -835,7 +839,7 @@ def test_an_exit_during_a_take_leaves_finished_camera_files(monkeypatch, tmp_pat
         app.group.ipc.should_continue = False
         for worker in workers:
             app.wait(lambda: not worker.is_alive(), "the loop ends")
-        app.group.take = None  # no stop: the take level does not follow (the close then stops no take)
+        app.group.group_take.take = None  # no stop: the take level does not follow (the close then stops no take)
     from skellycam.core.take_recorder.sidecar import MISSING
 
     counts = []
@@ -860,7 +864,7 @@ def test_a_failed_start_waits_for_a_late_writer_before_it_finishes_the_folder(mo
     import skellycam.core.camera_group.camera_orchestrator as orchestrator_module
     from skellycam.core.take_recorder import CameraTakeWriter, Take
 
-    monkeypatch.setattr(group_module(), "TAKE_START_LIMIT_S", 1.0)
+    monkeypatch.setattr(take_module(), "TAKE_START_LIMIT_S", 1.0)
     if case == "unpause timeout":
         monkeypatch.setattr(orchestrator_module, "CAMERA_STATE_TIMEOUT_SECONDS", 0.5)
     start, end, finish = CameraTakeWriter.start.__func__, CameraTakeWriter.end, Take.finish
@@ -891,7 +895,7 @@ def test_a_failed_start_waits_for_a_late_writer_before_it_finishes_the_folder(mo
         ready_app_steps(app)
         response = app.record_start(tmp_path)
         assert response.status_code == 500, response.text
-        assert app.group.ipc.should_continue and app.group.take is None
+        assert app.group.ipc.should_continue and app.group.group_take.take is None
         assert take_manifest(tmp_path)["state"] == "finished"
         app.wait(lambda: not app.group.cameras.orchestrator.camera_statuses[slow].recording_in_progress.value,
                  "the late writer ends")
@@ -933,7 +937,7 @@ def test_a_stop_whose_unpause_fails_still_finishes_the_take(monkeypatch, tmp_pat
         hold["on"] = True
         stopped = app.record_stop()
         assert stopped.status_code == 200, stopped.text
-        assert app.group.ipc.should_continue and app.group.take is None
+        assert app.group.ipc.should_continue and app.group.group_take.take is None
     assert take_manifest(tmp_path)["state"] == "finished"
     frame_count = stopped.json()[0]["number_of_frames"]
     assert all(len(take_rows(tmp_path, cid)) == frame_count for cid in app.factory.camera_ids)
@@ -987,7 +991,7 @@ def test_a_start_whose_last_unpause_times_out_keeps_the_take(monkeypatch, tmp_pa
         ready_app_steps(app)
         response = app.record_start(tmp_path)
         assert response.status_code == 200, response.text
-        assert app.group.ipc.should_continue and app.group.take is not None
+        assert app.group.ipc.should_continue and app.group.group_take.take is not None
         record_until(app, spies, 30)
         summary = stop(app)
     assert take_manifest(tmp_path)["state"] == "finished" and summary["number_of_frames"] > 0
@@ -1026,7 +1030,7 @@ def test_a_start_that_fails_before_its_specs_went_out_ends_no_camera(monkeypatch
     stall". The folder is finished (D)."""
     from skellycam.core.take_recorder import Take
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     monkeypatch.setattr(module, "STALL_MARGIN_S", 0.5)
     camera_spec, calls = Take.camera_spec, {"n": 0}
@@ -1097,7 +1101,7 @@ def test_a_write_error_while_abandon_drains_reaches_the_take_level(monkeypatch, 
     the manifest has `take_error` with its text and the key of that camera."""
     from skellycam.core.take_recorder import CameraTakeWriter
 
-    monkeypatch.setattr(group_module(), "TAKE_QUEUE_SECONDS", 1.0)
+    monkeypatch.setattr(take_module(), "TAKE_QUEUE_SECONDS", 1.0)
     take_item, failing = CameraTakeWriter._take, {"on": False}
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         spies = Spies(monkeypatch, app)
@@ -1119,7 +1123,7 @@ def test_a_write_error_while_abandon_drains_reaches_the_take_level(monkeypatch, 
         failing["on"] = True
         app.group.cameras.orchestrator.camera_statuses[closing].should_close.value = True
         app.wait(lambda: not worker.is_alive(), "the loop ends")
-        app.wait(lambda: app.group.take is None, "the take ends for every camera (5.4)")
+        app.wait(lambda: app.group.group_take.take is None, "the take ends for every camera (5.4)")
         stop(app)
     errors = take_warnings(tmp_path, "take_error")
     assert [w["detail"] for w in errors] == ["test: the disk is full"], errors
@@ -1186,7 +1190,7 @@ def test_the_cameras_end_their_take_10_s_after_the_server_died(monkeypatch, tmp_
         time.sleep(1.0)
         workers_ = [app.worker(cid) for cid in app.factory.camera_ids]
         # A dead main process: no heartbeat, and no take level (round 4: a live one ends the take itself).
-        monkeypatch.setattr(group_module().CameraGroup, "_take_finished", lambda group: None)
+        monkeypatch.setattr(take_module().GroupTake, "take_finished", lambda take: None)
         app.registry._heartbeat_stop.set()  # the heartbeat writer of the main process stops
         app.registry._heartbeat_thread.join(timeout=5.0)
         assert not app.registry._heartbeat_thread.is_alive(), "the heartbeat writer did not stop"
@@ -1197,7 +1201,7 @@ def test_the_cameras_end_their_take_10_s_after_the_server_died(monkeypatch, tmp_
         for worker in workers_:
             app.wait(lambda: not worker.is_alive(), "the camera ends", timeout=30)
         took = time.perf_counter() - last
-        app.group.take = None  # no take level: the main process is "dead"
+        app.group.group_take.take = None  # no take level: the main process is "dead"
     assert 9.9 <= took <= 14.0, f"the cameras ended {took:.1f} s after the last heartbeat"
     rows = []
     for camera_id in app.factory.camera_ids:
@@ -1351,7 +1355,7 @@ def test_a_lost_heartbeat_ends_only_the_cameras(monkeypatch, tmp_path, during_ta
             assert app.factory.logs[camera_id].closes.value >= 1, f"camera {camera_id} was not released"
         app.wait(lambda: time.perf_counter() - app.registry.heartbeat_timestamp.value < 2.0, "the heartbeat beats again")
         if during_take:
-            app.wait(lambda: app.group.take is None, "the take ends in the group")
+            app.wait(lambda: app.group.group_take.take is None, "the take ends in the group")
             assert app.record_stop().status_code == 200  # the stored summary of the error end
         response = app.apply([app.config(cid) for cid in app.factory.camera_ids], retry=app.factory.camera_ids)
         assert response.status_code == 200, response.text
@@ -1370,7 +1374,7 @@ def test_a_start_after_an_error_end_logs_the_unfetched_summary(monkeypatch, tmp_
     discard it silently: a WARNING names the take."""
     from skellycam.tests.capture.capture_session import capture_logs
 
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     with capture_logs() as logs, capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
@@ -1382,7 +1386,7 @@ def test_a_start_after_an_error_end_logs_the_unfetched_summary(monkeypatch, tmp_
         hold.start()
         app.wait(lambda: hold.stalled.is_set(), "`give` raises RecorderStalled")
         hold.stop()
-        app.wait(lambda: app.group.ended_take is not None, "the error end")
+        app.wait(lambda: app.group.group_take.ended_take is not None, "the error end")
         assert app.record_start(tmp_path, name="take2").status_code == 200
         stop(app)
     assert any("summary" in m and "take" in m for m in logs.messages(logging.WARNING)), logs.messages(logging.WARNING)
@@ -1582,7 +1586,7 @@ def test_the_kill_flag_is_set_when_the_close_before_exit_fails(monkeypatch):
 def test_a_failed_start_keeps_the_unfetched_summary(monkeypatch, tmp_path):
     """Round 5, item 6: after an error end, a record start that fails (a bad name: 422) keeps the stored
     summary: the next stop returns it."""
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
@@ -1594,7 +1598,7 @@ def test_a_failed_start_keeps_the_unfetched_summary(monkeypatch, tmp_path):
         hold.start()
         app.wait(lambda: hold.stalled.is_set(), "`give` raises RecorderStalled")
         hold.stop()
-        app.wait(lambda: app.group.ended_take is not None, "the error end")
+        app.wait(lambda: app.group.group_take.ended_take is not None, "the error end")
         assert app.record_start(tmp_path, name="bad/name").status_code == 422
         stopped = app.record_stop()
         assert stopped.status_code == 200 and stopped.json()[0]["recording_name"] == "take", stopped.text
@@ -1607,7 +1611,7 @@ def live_state(app):
 
 def end_by_a_stall(monkeypatch, app, name="take"):
     """Start a take of two fakes, then hold the writer of the first camera past the stall limit; return its ID."""
-    module = group_module()
+    module = take_module()
     monkeypatch.setattr(module, "TAKE_QUEUE_SECONDS", 0.2)
     monkeypatch.setattr(module, "TAKE_STALL_LIMIT_S", 1.0)
     spies = Spies(monkeypatch, app)
@@ -1655,27 +1659,27 @@ def test_t_rec_51_ended_with_error_stays_until_a_record_start_that_succeeds(monk
     A record start refused with 409, and a record start that fails after `start_take` (a 500 of the writer wait,
     fix lane H), keep "ended_with_error" and the summary. A record start that succeeds gives "recording" and no
     summary; its stop ends the new take normally."""
-    module = group_module()
+    module = take_module()
     with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
         app.directory = tmp_path
         end_by_a_stall(monkeypatch, app)
         assert app.record_start(tmp_path).status_code == 409  # the take folder holds files
         assert live_state(app)["take_state"] == "ended_with_error"
-        await_writers = module.CameraGroup._await_writers
+        await_writers = module.GroupTake._await_writers
 
         during = []
 
-        async def no_writer(group):
-            during.append(group.to_state().take_state)
+        async def no_writer(take):
+            during.append(take.group.to_state().take_state)
             raise RuntimeError("test: no writer started")
 
-        monkeypatch.setattr(module.CameraGroup, "_await_writers", no_writer)
+        monkeypatch.setattr(module.GroupTake, "_await_writers", no_writer)
         assert app.record_start(tmp_path, name="failed").status_code == 500
         assert during == ["ended_with_error"]  # also during the start: the UI shows no old take again
         state = live_state(app)
         assert state["take_state"] == "ended_with_error"
         assert state["ended_take_summary"]["summary"]["recording_name"] == "take"
-        monkeypatch.setattr(module.CameraGroup, "_await_writers", await_writers)
+        monkeypatch.setattr(module.GroupTake, "_await_writers", await_writers)
         assert app.record_start(tmp_path, name="take2").status_code == 200
         assert (live_state(app)["take_state"], live_state(app)["ended_take_summary"]) == ("recording", None)
         stopped = app.record_stop()

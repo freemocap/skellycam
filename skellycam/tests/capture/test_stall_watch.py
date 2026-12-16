@@ -138,9 +138,9 @@ def test_t_unx_75_recorder_waits_trip_nothing(monkeypatch, tmp_path):
     rule of recorder.md 5.3 (`disk stall`), not by this watch: no camera is `dead` with `stalled`."""
     from skellycam.tests.take_recorder.test_connection import WriterHold, record_until, stop, wait_blocked_in_give
 
-    import skellycam.core.camera_group.camera_group as group_module
+    import skellycam.core.camera_group.group_take as take_module
 
-    monkeypatch.setattr(group_module, "TAKE_QUEUE_SECONDS", 0.2)
+    monkeypatch.setattr(take_module, "TAKE_QUEUE_SECONDS", 0.2)
     app = CaptureApp(monkeypatch, OpenCVFakeFactory(monkeypatch, count=2))
     hold = None
     try:
@@ -159,13 +159,13 @@ def test_t_unx_75_recorder_waits_trip_nothing(monkeypatch, tmp_path):
         app.wait(lambda: len(spies.of("record", held_id)) > count + 30, "the take goes on")
         stop(app)
         assert not no_camera_ended(watchers), no_camera_ended(watchers)
-        monkeypatch.setattr(group_module, "TAKE_STALL_LIMIT_S", 1.0)
+        monkeypatch.setattr(take_module, "TAKE_STALL_LIMIT_S", 1.0)
         assert app.record_start(tmp_path, name="take2").status_code == 200
         record_until(app, spies, len(spies.of("record", held_id)) + 30)
         hold.start()
         app.wait(lambda: hold.stalled.is_set(), "`give` raises RecorderStalled")
         hold.stop()
-        app.wait(lambda: app.group.ended_take is not None, "the take ends")
+        app.wait(lambda: app.group.group_take.ended_take is not None, "the take ends")
         time.sleep(3.0)
         for watcher in watchers.values():
             watcher.stop()
@@ -377,7 +377,7 @@ def test_f1_a_trip_during_a_take(monkeypatch, tmp_path, writer_delay_s):
             join(timeout=timeout)
             joins.append(time.monotonic())
 
-        monkeypatch.setattr(app.group, "finished", Arrivals(app.group.finished))
+        monkeypatch.setattr(app.group.group_take, "finished", Arrivals(app.group.group_take.finished))
         monkeypatch.setattr(worker, "join", spy_join)
         t0 = time.monotonic()
         stopped = app.record_stop()

@@ -82,6 +82,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [48PY](entries/48PY-choices-of-the-server-contract-lane.md) | Server contract: export-only types, a generated `server-contract.ts`, a byte fixture of each message; `adjusting` text and count | `skellycam_ui` | proposed |
 | [B07E](entries/B07E-choices-of-the-ui-store-lane-part-1.md) | UI store lane, part 1: tests of the pause of the list requests, one tile grid module, fewer stored copies, `resetLive` | `skellycam_ui` | proposed |
 | [W9YE](entries/W9YE-choices-of-the-helpers-review-lane.md) | Helpers lane: `_until_end` for three websocket tasks (three log texts change), `_http_errors` on five camera routes, no app handler; five repeat items stay | `skellycam.api` | proposed |
+| [0M3Y](entries/0M3Y-choices-of-the-group-take-lane.md) | Take of a group in `GroupTake`, three async delegates; refusals in `refusals.py`; request flags cleared by an `ExitStack` after the 409 check; named steps | `skellycam.core.camera_group` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
