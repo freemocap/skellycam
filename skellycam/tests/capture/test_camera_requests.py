@@ -1148,7 +1148,8 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
         thread = threading.Thread(target=lambda: started.append(app.record_start(tmp_path)))
         thread.start()
         try:
-            app.wait(lambda: app.group.take_busy, "the record start runs")
+            # The start holds the lock and has no take yet: a running take does not pass this wait (take_busy would).
+            app.wait(lambda: app.group._end_lock.locked() and app.group.take is None, "the record start runs")
             refused = app.apply([auto(app, camera_id)])
             assert refused.status_code == 409, refused.text
             assert press(app).status_code == 409
@@ -1161,6 +1162,27 @@ def test_no_switch_to_auto_during_a_record_start(monkeypatch, tmp_path):
         assert app.record_stop().status_code == 200
         log = app.factory.logs[camera_id]
         assert not [d for name, t, d in log.events if name == "set_controls" and "exposure" in d and t >= first]
+
+
+def test_take_busy_covers_a_running_take_and_a_held_take_lock():
+    """camera-requests.md 1.1 [G4], 2.4a item 7, D36: `take_busy` is true while a take runs, also with the lock of the
+    take free, and while a record start, a stop or an error end holds that lock; else it is false."""
+    import asyncio
+
+    from skellycam.tests.capture.test_group_watch import bare_group
+
+    group = bare_group({}, {})
+    group._end_lock, group.take = asyncio.Lock(), None
+    assert group.take_busy is False
+    group.take = object()
+    assert group.take_busy is True, "a take that runs, with the lock of the take free"
+    group.take = None
+
+    async def busy_under_the_lock():
+        async with group._end_lock:
+            return group.take_busy
+
+    assert asyncio.run(busy_under_the_lock()) is True, "a start, a stop or an error end that holds the lock"
 
 
 def bare_loop(config, state="ready"):

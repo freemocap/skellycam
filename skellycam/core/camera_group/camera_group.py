@@ -175,8 +175,8 @@ class CameraGroup:
 
     @property
     def take_busy(self) -> bool:
-        """A record start, a stop or an error end runs (it holds the lock of the take)."""
-        return self._end_lock.locked()
+        """A take runs, or a record start, a stop or an error end runs (it holds the lock of the take) (D36)."""
+        return self.take is not None or self._end_lock.locked()
 
     @property
     def id(self) -> CameraGroupIdString:
@@ -1076,7 +1076,7 @@ class CameraGroup:
         and the warnings of that apply, after the items. Never during a take, a record start or a close (2.4a item 9).
         No camera of `hung_camera_ids` starts again (windows-capture.md 7.6 item 19) [31CX 6]. `restart` False (the
         watch, 2.4a item 5) [ADR-15CJ]: no camera process starts again, so each camera that changes is open (7.6 item 17)."""
-        if self._closing or self.take is not None or self.take_busy:
+        if self._closing or self.take_busy:
             logger.warning(f"The fall back of camera group {self.id} to 30 fps does not run during a take, a record start "
                            f"or a close")
             return {}, []
