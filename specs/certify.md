@@ -2886,7 +2886,7 @@ does not change: its fake with `takes_focus_gain` false has `auto_supported` tru
 Status: built on a branch (pull request 3 of the fork). The user asked on 2026-12-14 that skellycertify and the
 camera calibrations identify a camera the same way, and that the naming of the calibration plan comes to skellycam
 and skellycertify.
-The format change is [skellyspecs ADR-ABF7](https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/certify-reports/decisions/entries/ABF7-format-1-13-0-camera-model-by-usb-id-and-product-text.md),
+The format change is [skellyspecs ADR-ABF7](https://github.com/domisjustanumber/skellyspecs/blob/f3a853a858fd2827e4d89c429db67f113a2ce3dd/certify-reports/decisions/entries/ABF7-format-1-13-0-camera-model-by-usb-id-and-product-text.md),
 accepted by the user on 2026-12-14. The choices of this section are
 [ADR-PAV7](../decisions/entries/PAV7-choices-of-the-camera-model-by-usb-id-and-product-text.md) (proposed). [P]
 marks them. [U Q1552] and [U Q1553] mark the two answers of the user of 2026-12-14 in that entry.
@@ -2894,7 +2894,7 @@ marks them. [U Q1552] and [U Q1553] mark the two answers of the user of 2026-12-
 **The pin.** The contract is `certify-reports/report-format.md` at commit
 `70ddcf6eb0db375acc5301889cc5d6c7d3140243` of `main` of `skellyspecs`, format 1.13.0-alpha.1. It moved there from
 `skellycertify`. Format 1.13.0-alpha.2 adds the failure facts in `facts`
-([skellyspecs ADR-P5TB](https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/certify-reports/decisions/entries/P5TB-format-1-13-0-failure-facts.md)).
+([skellyspecs ADR-P5TB](https://github.com/domisjustanumber/skellyspecs/blob/f3a853a858fd2827e4d89c429db67f113a2ce3dd/certify-reports/decisions/entries/P5TB-format-1-13-0-failure-facts.md)).
 A writer of alpha.2 writes them in `facts` and not in `numbers` (its section 5.8 rule 9). skellycam writes them in
 `numbers` (3.5.3). Thus skellycam writes 1.13.0-alpha.1. It moves to 1.13.0-alpha.2 when it also writes the failure
 facts in `facts` [U Q1553].
@@ -2916,7 +2916,7 @@ facts in `facts` [U Q1553].
    record has no such exception. `camera_checks.mark_devices` takes the function `product(device)` from its caller;
    the module still does only file I/O.
 5. **The report.** `SCHEMA` of `run.py` is `skellycertify.report/1.13.0-alpha.1` (the pre-release form of
-   [skellyspecs ADR-YA05](https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/decisions/entries/YA05-skellyspecs-owns-each-file-format-version.md)). A `camera` item of the summary has `product`: the text, or `null` [C 3.7]. There is one
+   [skellyspecs ADR-YA05](https://github.com/domisjustanumber/skellyspecs/blob/f3a853a858fd2827e4d89c429db67f113a2ce3dd/decisions/entries/YA05-skellyspecs-owns-each-file-format-version.md)). A `camera` item of the summary has `product`: the text, or `null` [C 3.7]. There is one
    item for each USB id and product text. The plan gives `product` in each item of `details.cameras` and
    `details.unchecked`, and the OpenCV block in each item of `details.opencv.cameras`.
 6. **The skip of the OpenCV block** (`opencv_skip`, 2.3) still compares the USB id alone. A wedged camera thus also
