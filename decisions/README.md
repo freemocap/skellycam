@@ -79,6 +79,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [9NRJ](entries/9NRJ-time-limits-of-the-quick-tests-and-the-ci-jobs.md) | Time limits: 25 min for each test job of `test.yml`; 30 s in CI for a test with no slow marker; kit request on the tests before a push | `ci` | proposed |
 | [7K7K](entries/7K7K-choices-of-the-design-of-the-shared-packages.md) | Design of the shared packages: `skellycam-ui/packages/<name>`, `file:` links, exact peer pins, `preserveSymlinks`, the cameras host object and texts | `skellycam_ui` | proposed |
 | [GHX0](entries/GHX0-choices-of-step-2-of-the-shared-packages.md) | Step 2 of the shared packages: Node tests load the player without `--preserve-symlinks`; T-PKG-1 and T-PKG-4 take the checks of T-PLAY-35 | `skellycam_ui` | proposed |
+| [H3MQ](entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) | Spec of step 4 of the shared packages: the exports of `@skellycam/certify`, its tests from FreeMoCap, and `SKELLYCAM_CERTIFY_VALUES` for the values of the host | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).
