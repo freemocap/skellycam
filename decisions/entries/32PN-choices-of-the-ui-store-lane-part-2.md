@@ -10,12 +10,17 @@ the user).
    config of a row. No reducer writes them. The key, the entry format and the load do not change; the prune of the
    detect thunk and the removal of a corrupt key stay (CR16).
 2. The store gets one listener middleware (`store/listener.ts`), prepended in `store/store.ts`.
+3. The UI sends one automatic Detect, from the overlay of the camera page (`CamerasViewSettingsOverlay.tsx`), when it is
+   connected and the list is empty. The camera list has no automatic Detect (CR17). The camera page always mounts the
+   overlay, and each route other than /playback is the camera page, so each connect with an empty list still detects;
+   the Playback page mounts the overlay when a take is loaded, as before (T-REQ-209).
 
 ## Reason
 
 - CR16 of the user: the stored settings were lost when a live state with a fall back to 30 fps came before the
   first detection (it wrote the empty list), and the `AUTO` of a search was not stored when the held value did not
   change. With 11 writers, each new reducer could forget the write.
+- CR17 of the user: two effects sent two full detections one after the other at each connect with an empty list.
 
 ## Consequences
 

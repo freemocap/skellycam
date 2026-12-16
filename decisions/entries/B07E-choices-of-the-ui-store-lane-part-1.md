@@ -8,7 +8,8 @@
    rescan and the automatic Detect of the list. Each due request goes when the list shows again, one time. The
    automatic Detect of the camera settings overlay of the Playback page is not paused, as today
    ([camera-requests.md 1.8](../../specs/camera-requests.md#18-ui)). T-REQ-205
-   to T-REQ-207 pin this order at the present code, before part 2 moves the requests out of the panel.
+   to T-REQ-207 pin this order at the present code, before part 2 moves the requests out of the panel. Part 2 removes
+   the automatic Detect of the list (CR17, [ADR-32PN](32PN-choices-of-the-ui-store-lane-part-2.md)).
 2. The tile layout math of the three grids (live view, canvas player, video player) is one pure module,
    `skellycam-ui/src/components/playback/tile-grid.ts`, with the unit test T-PLAY-109. It is not a `<TileGrid>`
    component: each host keeps its own size measure, its own layout state and its own draw path. The canvas player

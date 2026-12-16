@@ -30,6 +30,7 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
     const dispatch = useAppDispatch();
     const cameras = useAppSelector(selectCameras);
 
+    // the one automatic Detect of the UI: the camera page and the Playback page mount this overlay (CR17)
     useEffect(() => {
         if (isConnected && cameras.length === 0) {
             dispatch(detectCameras(AUTO_DETECT));

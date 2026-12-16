@@ -1,4 +1,4 @@
-import { AUTO_DETECT, USER_DETECT } from "@/store/slices/cameras/camera-updates";
+import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useCallback, useId, useState } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
 import { camerasConnectOrUpdate, closeCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
@@ -29,7 +29,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // The error of each apply (Update Cameras, Connect, the menu, the settings) and of Detect: the store keeps it
     const cameraError = useAppSelector(selectError);
     const dispatch = useAppDispatch();
-    const { isConnected, connectedCameraIds } = useServer();
+    const { connectedCameraIds } = useServer();
     const { t } = useTranslation();
     const { requestGuardedAction } = useRecordingGuard();
     const cameras = useAppSelector(selectCameras);
@@ -44,12 +44,6 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // An error line is about the selection it was sent with: a new selection clears it
     const selectionKey = cameras.map(cam => `${cam.id}:${cam.selected}`).join();
     useEffect(() => { dispatch(cameraErrorCleared()); }, [selectionKey, dispatch]);
-
-    useEffect(() => {
-        if (isConnected && cameras.length === 0) {
-            dispatch(detectCameras(AUTO_DETECT));
-        }
-    }, [isConnected, cameras.length, dispatch]);
 
     useEffect(() => {
         if (isStoppingCameras && !hasGroup) {
