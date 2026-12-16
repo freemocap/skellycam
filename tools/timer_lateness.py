@@ -2,7 +2,8 @@
 """Measure how late `threading.Event().wait(0.033)` returns, and print p50, p95 and the maximum as Markdown.
 
 The CI step of `test.yml` adds the lines to the step summary. The numbers serve three tests that wait in real time
-(Q1660, ADR-KK62). The step must not fail the job, so this tool returns 0 also when a wait returns early.
+(Q1660, ADR-KK62). The step runs on an idle runner before the tests, so the numbers are a lower bound: the tests wait
+under load. The step must not fail the job, so this tool returns 0 also when a wait returns early.
 """
 
 import platform
@@ -28,7 +29,7 @@ def summary(late: list[float], wait_s: float = WAIT_S) -> str:
     values = sorted(late)
     p50, p95 = values[len(values) // 2], values[min(len(values) - 1, len(values) * 95 // 100)]
     return (f"### Timer lateness of `threading.Event().wait({wait_s:g})` ({platform.system()} {platform.machine()},"
-            f" Python {platform.python_version()})\n\n"
+            f" Python {platform.python_version()}; idle runner: a lower bound of the lateness under load)\n\n"
             f"| calls | p50 ms | p95 ms | max ms |\n|---|---|---|---|\n"
             f"| {len(values)} | {p50:.2f} | {p95:.2f} | {values[-1]:.2f} |\n")
 
