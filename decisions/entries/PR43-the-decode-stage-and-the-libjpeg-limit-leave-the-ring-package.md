@@ -53,7 +53,8 @@
 
 ## Consequences
 
-- `.github/workflows/ring-arm64.yml` also starts on a change of `capture/decode.py` or `warning_pipe.py`.
+- `.github/workflows/ring-arm64.yml` does not start on a change of `capture/decode.py` or `warning_pipe.py`: none of
+  its `ring_portable` tests uses them. The x86 Linux CI runs their tests.
 - The POSIX branch of the limit runs in the Linux CI on each push. macOS runs it only on a PR to `development`: [NV]
   on macOS until then.
 
