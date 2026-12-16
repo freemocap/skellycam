@@ -1094,14 +1094,15 @@ def _camera_labels(report):
 @pytest.mark.parametrize("kind", KINDS)
 def test_t_cert_250_a_console_ctrl_c_in_the_take_gives_cancelled(tmp_path, kind):
     """T-CERT-250 (rules 1, 6, 10 and 12): the script has a handler that sets the cancel; the interrupt comes during
-    the quick take. `cancelled`, no `crashed`; the running check and the later checks `not-run` `cancelled`; phase G
-    does not open the cameras of the running take, and each gets `release:<label>` `camera-not-restored` with its
-    notice; no process of the tree is left after the bound of 9.3 (about 1 s and 5 s for each touched camera)."""
+    the quick take. `cancelled`, no `crashed`; the take ends and keeps its rows, and the later checks are `not-run`
+    `cancelled`; the session closes its group with the restore (9.3 [U CR29]), so phase G opens no camera and no
+    cleanup row and no notice come; no process of the tree is left after the old bound of 9.3 (about 1 s and 5 s for
+    each touched camera). T-CERT-408 tests a camera with a step running at the limit of the hold."""
     from skellycam.core.certify import catalog
 
     with a_script(tmp_path, "take", kind) as script:
         script.wait_for(lambda: script.step_started(catalog.TAKE[-1]), what="the take")
-        _interrupt(script.process, kind)
+        sent = _interrupt(script.process, kind)
         report = script.end()
         assert script.left_after(1.0 + 5.0 * 2 + 5.0) == [], "a process of the tree is left"
         assert _lines(script.folder / "signals.jsonl"), "the handler of the script got no signal"
@@ -1109,20 +1110,20 @@ def test_t_cert_250_a_console_ctrl_c_in_the_take_gives_cancelled(tmp_path, kind)
     assert _no_crash(report) == [], _no_crash(report)
     checks = by_name(report)
     for name in catalog.TAKE:
-        assert (checks[name]["result"], checks[name]["reason"]) == ("not-run", "cancelled"), checks[name]
+        assert checks[name]["result"] != "not-run", checks[name]  # C 2.4: a check that ended keeps its result
     assert {c["reason"] for c in report["checks"] if c["result"] == "not-run"} == {"cancelled"}
-    cameras = _camera_labels(report)
-    assert len(cameras) == 2
-    assert sorted((c["name"], c["result"], c["reason"]) for c in report["cleanup"]) == [
-        (f"release:{label}", "fail", "camera-not-restored") for label in sorted(cameras)], report["cleanup"]
-    assert [n["code"] for n in report.get("notices", [])] == ["camera-not-restored"] * 2
+    assert len(_camera_labels(report)) == 2
+    assert report["cleanup"] == [] and not report.get("notices"), report["cleanup"]
+    closes = [json.loads(path.read_text(encoding="utf-8")) for path in script.folder.glob("close-*.json")]
+    assert sorted(c["restored"] for c in closes if c["time"] >= sent) == [True, True], closes  # the close of the group
 
 
 @pytest.mark.certify_slow
 @pytest.mark.parametrize("kind", KINDS)
 def test_t_cert_251_an_interrupt_cannot_end_a_phase_g_child(tmp_path, kind):
     """T-CERT-251 (rule 7): the progress callable sets the cancel at the begin of the first check after
-    `<label>:opens` of the first camera. The phase G open of that camera blocks until the test sees its flag; the
+    `<label>:opens` of the first camera, after the deadline of the session (the script moves the clock of the caller),
+    so the cancel is not held and the stop is `grace` (9.3). The phase G open of that camera blocks until the test sees its flag; the
     test then sends an interrupt. The phase G result of that camera is `restored`: no `camera-wedged` and no
     `camera-not-restored` for it, and its control is back to its "before" value."""
     with a_script(tmp_path, "phase-g", kind) as script:

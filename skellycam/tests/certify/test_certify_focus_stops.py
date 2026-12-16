@@ -50,11 +50,11 @@ def focus(set_log, **changes):
     return good(**values)
 
 
-def focus_sets(path):
-    """(wall time, [auto, value]) of each focus set of a fake, in order."""
+def focus_sets(path, control="focus"):
+    """(wall time, [auto, value]) of each set of a control (focus) of a fake, in order."""
     path = Path(path)
     lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
-    return [(line["t"], line["changes"]["focus"]) for line in lines if "focus" in line["changes"]]
+    return [(line["t"], line["changes"][control]) for line in lines if control in line["changes"]]
 
 
 def fakes(tmp_path, count=1, warm_up_frames=20, **first):
@@ -133,11 +133,13 @@ def no_over_budget(report):
     assert not [r for r in rows if r["reason"] == "over-budget"] and "over-budget" not in report["evidence"]["reasons"]
 
 
-def cancel_bound(cameras):
-    """9.3: a cancel returns in about 1 s plus 6.5 s (phase G) for each touched camera; a cause in a window adds at most
-    `FOCUS_RESTORE_LIMIT_S` and the close limit; then the exit wait. 5 s of margin for a loaded machine."""
+def cancel_bound(cameras, grace=False):
+    """9.3: a cancel returns in about 1 s plus 6.5 s (phase G) for each touched camera; a held cause adds at most
+    `FOCUS_RESTORE_LIMIT_S` and the close limit; then the exit wait. Only a hold that reaches its limit (`grace`) adds
+    the wait of the camera processes, `GRACE_S`. 5 s of margin for a loaded machine."""
     return (1.0 + 6.5 * cameras + session_host.FOCUS_RESTORE_LIMIT_S + session_host.CLOSE_BASE_S
-            + session_host.CLOSE_PER_CAMERA_S * cameras + processes.EXIT_LIMIT_S + 5.0)
+            + session_host.CLOSE_PER_CAMERA_S * cameras + processes.EXIT_LIMIT_S + 5.0
+            + (session_host.GRACE_S if grace else 0.0))
 
 
 def crash_bound(cameras):
@@ -325,10 +327,22 @@ def test_t_cert_276_a_stop_cause_while_the_write_is_held(monkeypatch, tmp_path, 
     assert_no_new_process(before)
 
 
-@pytest.mark.alone  # Q1584: a kill within 1 s of real time
+def assert_closed_by_the_session(seen, factory, report):
+    """9.3 [U CR29]: no kill before the end, `closing`, a clean close, no open of phase G, no cleanup row and no
+    notice."""
+    assert_held_until_the_end(seen)
+    assert seen.first(closing) is not None and seen.driven.clean and not seen.driven.refused
+    assert seen.rechecks == [] and [factory.logs[c].opens.value for c in factory.camera_ids] == [1] * len(
+        factory.camera_ids)
+    assert report["cleanup"] == [] and not report.get("notices")
+    assert seen.driven.stop == "cancelled"
+
+
+@pytest.mark.alone  # Q1584: a bound of real time
 def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     """T-CERT-276, step 1: a cancel 1 s after the last row before the step (in step 1, or in the wait of step 2 before
-    the `begin`): the kill at once, no write, phase G gives each camera the plain open; no `camera-focus-off`."""
+    the `begin`): held (9.3 [U CR29]); the `begin` of the write gets `False`, so no write; the session closes its group
+    (`clean`), and phase G opens no camera; no cleanup row and no `camera-focus-off`."""
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 2)
     first, second = labels(factory.device_infos())
@@ -339,72 +353,41 @@ def test_t_cert_276_a_cancel_in_step_1(monkeypatch, tmp_path):
     returned = time.monotonic()
     assert_valid_report(report)
     assert seen.cause_at is not None and seen.at(done(f"{first}:time-gaps")) < seen.cause_at
-    assert seen.first(begin(names(first)[0])) is None
-    killed_at, mode, _ = seen.stops[0]
-    assert mode == "kill" and killed_at - seen.cause_at < 1.0
+    assert seen.ack_for(names(first)[0])[1] is False
     assert focus_sets(logs[0]) == [] and focus_sets(logs[1]) == []
-    assert seen.rechecks == [first, second] and [factory.logs[c].opens.value for c in factory.camera_ids] == [2, 2]
-    assert report["cleanup"] == [] and not report.get("notices")
-    assert seen.driven.stop == "cancelled"
+    assert_closed_by_the_session(seen, factory, report)
     no_over_budget(report)
     assert returned - seen.cause_at < cancel_bound(2)
     assert_no_new_process(before)
 
 
-@pytest.mark.alone  # Q1584: a kill within 1 s of real time
-def test_t_cert_276_a_cancel_in_step_4(monkeypatch, tmp_path):
-    """T-CERT-276, step 4: a cancel 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 3 is
-    30 frames). Steps 4 and 5 run, and the stop applies after `"on"` (a kill); `control:autofocus` is in `pending`, so
-    phase G does not open the camera: `camera-not-restored` and its notice, no `camera-focus-off`. The second camera
-    gets no focus set and the plain open of phase G."""
+@pytest.mark.alone  # Q1584: a bound of real time
+@pytest.mark.parametrize("step", [4, 6])
+def test_t_cert_276_a_cancel_in_step_4_or_6(monkeypatch, tmp_path, step):
+    """T-CERT-276, step 4: a cancel 1.5 s after the answer `True` to the `begin` of `control:autofocus` (step 3 is 30
+    frames); step 6: a cancel 0.5 s after `"on"`. Held (9.3 [U CR29]): the steps run to the end of the check, which
+    keeps its row; the next `begin` gets `False`; the session closes its group with the restore (`clean`), and phase G
+    opens no camera; no cleanup row and no notice. The second camera gets no focus set. A time-out at `"on"`:
+    T-CERT-288."""
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 2)
     first, second = labels(factory.device_infos())
     af, autofocus = names(first)
     cancel = threading.Event()
-    seen.on(begin(autofocus), seen.cause(cancel.set), delay_s=1.5)
+    if step == 4:
+        seen.on(begin(autofocus), seen.cause(cancel.set), delay_s=1.5)
+    else:
+        seen.on(on(first), seen.cause(cancel.set), delay_s=0.5)
     before = descendants()
     report = child_run(tmp_path, factory, cancel=cancel)
     returned = time.monotonic()
     assert_valid_report(report)
-    assert seen.ack_for(autofocus)[1] and seen.ack_for(autofocus)[0] < seen.cause_at < seen.at(on(first))
-    killed_at, mode, _ = seen.stops[0]
-    assert mode == "kill" and 0 <= killed_at - seen.at(on(first)) < 1.0, "the stop did not apply at the fact on"
-    assert seen.first(closing) is None
-    assert autofocus in seen.first(on(first)).pending and autofocus in seen.driven.pending
-    assert [values for _, values in focus_sets(logs[0])][:2] == [WRITE, AUTO]
-    assert focus_sets(logs[1]) == []
-    assert all(not ok for t, _, ok, _ in seen.acks if t > seen.cause_at), "a check started after the cause"
-    assert seen.rechecks == [second] and factory.logs[factory.camera_ids[0]].opens.value == 1
-    assert cleanup_of(report) == [(f"release:{first}", "camera-not-restored")]
-    assert notices_of(report) == [("camera-not-restored", "Fake camera 0")]
-    assert row_of(report, autofocus) == ("not-run", "cancelled") and seen.driven.stop == "cancelled"
-    no_over_budget(report)
-    assert returned - seen.cause_at < cancel_bound(2)
-    assert_no_new_process(before)
-
-
-@pytest.mark.alone  # Q1584: a kill within 1 s of real time
-def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
-    """T-CERT-276, step 6: a cancel 0.5 s after `"on"`: the kill at once; `camera-not-restored` and its notice, no
-    `camera-focus-off`; the second camera gets no focus set."""
-    seen = Seen(monkeypatch)
-    factory, logs = fakes(tmp_path, 2)
-    first, second = labels(factory.device_infos())
-    af, autofocus = names(first)
-    cancel = threading.Event()
-    seen.on(on(first), seen.cause(cancel.set), delay_s=0.5)
-    before = descendants()
-    report = child_run(tmp_path, factory, cancel=cancel)
-    returned = time.monotonic()
-    assert_valid_report(report)
-    killed_at, mode, _ = seen.stops[0]
-    assert mode == "kill" and killed_at - seen.cause_at < 1.0
+    assert seen.ack_for(autofocus)[1] and seen.ack_for(autofocus)[0] < seen.cause_at
+    assert (seen.cause_at < seen.at(on(first))) is (step == 4)
     assert [values for _, values in focus_sets(logs[0])][:2] == [WRITE, AUTO] and focus_sets(logs[1]) == []
-    assert seen.rechecks == [second] and factory.logs[factory.camera_ids[0]].opens.value == 1
-    assert cleanup_of(report) == [(f"release:{first}", "camera-not-restored")]
-    assert notices_of(report) == [("camera-not-restored", "Fake camera 0")]
-    assert row_of(report, autofocus) == ("not-run", "cancelled") and seen.driven.stop == "cancelled"
+    assert all(not ok for t, _, ok, _ in seen.acks if t > seen.cause_at), "a check started after the cause"
+    assert seen.at(done(autofocus)) is not None and row_of(report, autofocus)[0] != "not-run"
+    assert_closed_by_the_session(seen, factory, report)
     no_over_budget(report)
     assert returned - seen.cause_at < cancel_bound(2)
     assert_no_new_process(before)
@@ -414,11 +397,12 @@ def test_t_cert_276_a_cancel_in_step_6(monkeypatch, tmp_path):
 @pytest.mark.parametrize("where", ["held-write", "step-6"])
 def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, where):
     """T-CERT-276, a close past the N3 limit: the close of the first fake takes 2 s (`close_delay_s`, inside the join
-    of 3 s of the product), and the close limit of the caller is patched to 0.5 s, so the close passes it.
-    Held write (a refused `begin`): the kill comes in the close; `refused` and not `clean`, so each touched camera
-    counts as running and phase G makes no `_recheck` call; `camera-not-restored` and its notice for each touched
-    camera (the close facts cover none); no `camera-focus-off` (step 5 sent `"on"`). Step 6 (no refused `begin`):
-    the rule of today: phase G re-checks the touched camera with no step running."""
+    of 3 s of the product), and the close limit of the caller is patched to 0.5 s, so the close passes it. The stop at
+    the limit is `grace` (9.3.1 rule 10). Held write (a refused `begin` in a window): `refused` and not `clean`, so each
+    touched camera counts as running and phase G makes no `_recheck` call; `camera-not-restored` and its notice for
+    each touched camera (the close facts cover none); no `camera-focus-off` (step 5 sent `"on"`). Step 6: the cancel is
+    held to the next `begin` outside a window, so `refused` stays false; the stop comes in the close; phase G
+    re-checks each touched camera with no step running."""
     monkeypatch.setattr(session_host, "CLOSE_BASE_S", 0.5)
     monkeypatch.setattr(session_host, "CLOSE_PER_CAMERA_S", 0.0)
     seen = Seen(monkeypatch)
@@ -433,19 +417,71 @@ def test_t_cert_276_a_cancel_with_a_close_past_its_limit(monkeypatch, tmp_path, 
     assert_valid_report(report)
     assert focus_sets(logs[1]) == []
     assert ("camera-focus-off", "Fake camera 0") not in notices_of(report)
-    killed_at, mode, _ = seen.stops[0]
-    assert mode == "kill" and seen.driven.stop == "cancelled"
+    stopped_at, mode, after_end = seen.stops[0]
+    assert mode == "grace" and not after_end and seen.driven.stop == "cancelled" and not seen.driven.clean
+    assert seen.at(closing) is not None and seen.at(closing) <= stopped_at, "the stop did not come in the close"
     if where == "held-write":
-        assert seen.ack_for(autofocus)[1] is False and seen.driven.refused and not seen.driven.clean
-        assert seen.at(closing) is not None and seen.at(closing) <= killed_at, "the kill did not come in the close"
+        assert seen.ack_for(autofocus)[1] is False and seen.driven.refused
         assert seen.rechecks == [] and [factory.logs[c].opens.value for c in factory.camera_ids] == [1, 1]
         assert cleanup_of(report) == [(f"release:{first}", "camera-not-restored"),
                                       (f"release:{second}", "camera-not-restored")]
         assert notices_of(report) == [("camera-not-restored", "Fake camera 0"), ("camera-not-restored", "Fake camera 1")]
     else:
-        assert not seen.driven.refused and seen.first(closing) is None
-        assert seen.rechecks == [second] and factory.logs[factory.camera_ids[1]].opens.value == 2
-        assert cleanup_of(report) == [(f"release:{first}", "camera-not-restored")]
+        assert not seen.driven.refused
+        assert seen.rechecks == [first, second], seen.rechecks
+    assert_no_new_process(before)
+
+
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
+def test_t_cert_407_a_cancel_in_the_settings_step_closes_with_the_restore(monkeypatch, tmp_path):
+    """T-CERT-407, 9.3 [U CR29]: a cancel 0.3 s after the `begin` of `<label>:settings-stick:readback`, outside a
+    window. The settings step ends; the next `begin` gets `False`; no kill; the session closes its group, and the close
+    sets the first "before" exposure back after the cause; the end is clean; phase G opens no camera; no cleanup
+    row."""
+    seen = Seen(monkeypatch)
+    factory, logs = fakes(tmp_path, 1)
+    (label,) = labels(factory.device_infos())
+    cancel = threading.Event()
+    seen.on(begin(f"{label}:settings-stick:readback"), seen.cause(cancel.set), delay_s=0.3)
+    before = descendants()
+    report = child_run(tmp_path, factory, cancel=cancel)
+    returned = time.monotonic()
+    assert_valid_report(report)
+    assert seen.cause_at is not None
+    assert all(not ok for t, _, ok, _ in seen.acks if t > seen.cause_at), "a check started after the cause"
+    assert_closed_by_the_session(seen, factory, report)
+    exposure = focus_sets(logs[0], "exposure")
+    assert exposure[-1][0] > seen.cause_wall and exposure[-1][1] == [False, -6], exposure  # FOCUS_ON: the "before"
+    assert returned - seen.cause_at < cancel_bound(1)
+    assert_no_new_process(before)
+
+
+@pytest.mark.alone  # Q1584: a stop within 1 s of real time
+def test_t_cert_408_a_hold_outside_a_window_at_its_limit(monkeypatch, tmp_path):
+    """T-CERT-408, 9.3, 9.3.1 rule 10: `FOCUS_RESTORE_LIMIT_S` patched to 1 s, and a cancel 0.5 s after the `begin` of
+    the take (at least 3 s with no `begin`). The hold reaches its limit, and the stop is `grace`, about 1 s after the
+    cause. The cameras of the running take count as running (`pending`), so phase G opens no camera, and each gets
+    `release:<label>` `camera-not-restored` with its notice."""
+    monkeypatch.setattr(session_host, "FOCUS_RESTORE_LIMIT_S", 1.0)
+    catalog = product(CATALOG)
+    seen = Seen(monkeypatch)
+    factory, logs = fakes(tmp_path, 2)
+    first, second = labels(factory.device_infos())
+    cancel = threading.Event()
+    seen.on(begin(catalog.TAKE[0]), seen.cause(cancel.set), delay_s=0.5)
+    before = descendants()
+    report = child_run(tmp_path, factory, cancel=cancel)
+    returned = time.monotonic()
+    assert_valid_report(report)
+    stopped_at, mode, after_end = seen.stops[0]
+    assert mode == "grace" and not after_end and 1.0 <= stopped_at - seen.cause_at < 2.0, stopped_at - seen.cause_at
+    assert seen.driven.stop == "cancelled" and not seen.driven.clean and not seen.driven.refused
+    assert catalog.TAKE[0] in seen.driven.pending
+    assert seen.rechecks == [] and [factory.logs[c].opens.value for c in factory.camera_ids] == [1, 1]
+    assert cleanup_of(report) == [(f"release:{first}", "camera-not-restored"),
+                                  (f"release:{second}", "camera-not-restored")]
+    assert notices_of(report) == [("camera-not-restored", "Fake camera 0"), ("camera-not-restored", "Fake camera 1")]
+    assert returned - seen.cause_at < cancel_bound(2, grace=True)
     assert_no_new_process(before)
 
 
@@ -619,8 +655,9 @@ def test_t_cert_277_a_time_out_in_step_1_or_step_6(monkeypatch, tmp_path, where)
 # ---------------------------------------------------------------------------
 
 def test_t_cert_284_a_cancel_in_the_progress_call_of_the_write(monkeypatch, tmp_path):
-    """T-CERT-284 (a): out of a window: `out.stop` is set, the `begin` gets no `True`, the label is not in `windows`,
-    and the kill comes; no focus set; phase G gives the plain open; no `camera-focus-off`."""
+    """T-CERT-284 (a): out of a window: the cancel is held (9.3 [U CR29]), the `begin` gets `False`, the label is not
+    in `windows`, and no kill comes; no focus set; the session closes its group (`clean`), so phase G opens no camera;
+    no cleanup row and no `camera-focus-off`."""
     seen = Seen(monkeypatch)
     factory, logs = fakes(tmp_path, 1)
     (label,) = labels(factory.device_infos())
@@ -633,12 +670,13 @@ def test_t_cert_284_a_cancel_in_the_progress_call_of_the_write(monkeypatch, tmp_
     before = descendants()
     report = child_run(tmp_path, factory, progress, cancel)
     assert_valid_report(report)
-    assert seen.first(begin(af)) is not None and seen.ack_for(af) is None, "the begin of the write got an answer"
-    assert seen.driven.stop == "cancelled" and seen.driven.windows == set()
-    assert seen.stops[0][1] == "kill" and not seen.stops[0][2]
+    assert seen.first(begin(af)) is not None and seen.ack_for(af)[1:] == (False, set())
+    assert seen.driven.stop == "cancelled" and seen.driven.windows == set() and not seen.driven.refused
+    assert_held_until_the_end(seen)
     assert focus_sets(logs[0]) == []
-    assert seen.rechecks == [label] and factory.logs[factory.camera_ids[0]].opens.value == 2
-    assert ("camera-focus-off", "Fake camera 0") not in notices_of(report)
+    assert seen.first(closing) is not None and seen.driven.clean
+    assert seen.rechecks == [] and factory.logs[factory.camera_ids[0]].opens.value == 1
+    assert report["cleanup"] == [] and not report.get("notices")
     assert_no_new_process(before)
 
 
@@ -762,7 +800,7 @@ def test_t_cert_287_a_kill_from_outside_in_step_4(monkeypatch, tmp_path):
 @pytest.mark.alone  # Q1584: a window of 1 s of real time
 def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_path):
     """T-CERT-290: a cancel 0.5 s into the held write, and step 5 that does not answer (`live_set_delays`
-    `((2, 2), (3, 60))`). The stop applies at 23 s plus 1 s after the cause (a kill), with the real
+    `((2, 2), (3, 60))`). The stop applies at 23 s plus 1 s after the cause (a `grace` stop, 9.3.1 rule 10), with the real
     `FOCUS_RESTORE_LIMIT_S`; the label is still in `windows`, so it is in `running`, and phase G makes no `_recheck`
     call; `release:<label>` `camera-not-restored` with its notice, and `camera-focus-off`."""
     seen = Seen(monkeypatch)
@@ -779,7 +817,7 @@ def test_t_cert_290_step_5_does_not_answer_within_the_limit(monkeypatch, tmp_pat
     killed_at, mode, _ = seen.stops[0]
     waited = killed_at - seen.cause_at
     limit_s = session_host.FOCUS_RESTORE_LIMIT_S
-    assert mode == "kill" and limit_s <= waited < limit_s + 1.0, waited
+    assert mode == "grace" and limit_s <= waited < limit_s + 1.0, waited
     assert label in seen.driven.windows and seen.rechecks == []
     assert factory.logs[factory.camera_ids[0]].opens.value == 1
     assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]

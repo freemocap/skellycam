@@ -87,9 +87,10 @@ def when(condition, then, delay_s=0.0, limit_s=30.0):
     threading.Thread(target=wait, name="certify test: when", daemon=True).start()
 
 
-def test_review2_n2_a_camera_with_a_running_step_at_a_cancel_is_not_reopened(tmp_path):
-    """8.3: a cancel when a control call hung (the product needs 5 s to declare it): the camera had a step running,
-    so it is never opened again, and it gets `camera-not-restored`."""
+def test_review2_n2_a_cancel_in_a_hung_control_call_waits_for_the_hang(tmp_path):
+    """8.3, 9.3 [U CR29]: a cancel when a control call hung (the product needs 5 s to declare it): the cancel waits
+    for the next check, so the product declares the hang; the camera is never opened again, and it gets
+    `camera-wedged` (2.3). T-CERT-408 tests a camera with a step running at the limit of the hold."""
     factory = FakeSourceFactory([good(hang_at="set_controls")], warm_up_frames=20)
     (label,) = labels(factory.device_infos())
     log = factory.logs[factory.camera_ids[0]]
@@ -105,7 +106,8 @@ def test_review2_n2_a_camera_with_a_running_step_at_a_cancel_is_not_reopened(tmp
     assert_valid(report)
     assert log.hang_started_ns.value != 0, "the control call did not hang"
     assert log.opens.value == 1
-    assert [c["reason"] for c in report["cleanup"]] == ["camera-not-restored"]
+    assert [c["reason"] for c in report["cleanup"]] == ["camera-wedged"]
+    assert "cancelled" in report["evidence"]["reasons"]
     assert_no_new_process(before)
 
 
@@ -440,14 +442,23 @@ class _StopSession:
         pass
 
 
-@pytest.mark.parametrize(("over", "mode"), [("timed-out", "grace"), ("over-budget", "kill")])
-def test_t_cert_392_a_time_out_stops_the_session_with_grace(over, mode):
-    """T-CERT-392, 9.3: the end of the time of a full run (`timed-out`) stops the session with `grace`; the end of the
-    budget of a quick run kills the tree at once."""
+class _On:
+    def is_set(self):
+        return True
+
+
+@pytest.mark.parametrize(("over", "cause", "stop", "mode"), [
+    ("timed-out", None, "timed-out", "grace"), ("over-budget", None, "over-budget", "kill"),
+    ("over-budget", "cancel", "cancelled", "grace"), ("over-budget", "abandon", "abandoned", "grace")])
+def test_t_cert_392_a_time_out_stops_the_session_with_grace(over, cause, stop, mode):
+    """T-CERT-392, 9.3, 9.3.1 rule 10: the end of the time of a full run (`timed-out`) stops the session with `grace`;
+    the end of the budget of a quick run kills the tree at once. A cancel or an abandon with a passed deadline is not
+    held; it wins over the end of the budget, and its stop is `grace`."""
     run, session = product(RUN), _StopSession()
-    out = session_host._drive(session, {"cam.x.0:opens": None}, run._Progress(None, "full"), run._Stops(None, None),
+    stops = run._Stops(_On() if cause == "cancel" else None, _On() if cause == "abandon" else None)
+    out = session_host._drive(session, {"cam.x.0:opens": None}, run._Progress(None, "full"), stops,
                               time.monotonic() - 1.0, over)
-    assert (out.stop, session.modes) == (over, [mode])
+    assert (out.stop, session.modes) == (stop, [mode])
 
 
 def test_t_cert_392_the_grace_stop_kills_the_main_process_first(monkeypatch):
