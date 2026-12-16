@@ -41,6 +41,17 @@ def test_t_prv_75_the_order_of_the_states_is_the_order_of_the_shared_memory_inde
                       "adjusting")
 
 
+def test_t_prv_75_set_state_gives_back_each_state_and_no_state():
+    """A camera with no state yet must not read as `starting` in another process."""
+    from skellycam.core.camera_group.camera_status import CameraStatus
+
+    status = CameraStatus()
+    assert status.state is None
+    for state in (*STATES, None):
+        status.set_state(state)
+        assert status.state == state
+
+
 def test_t_prv_75_each_named_set_of_states_holds_only_states():
     """A misspelt state in a set would match no camera, and nothing else would fail."""
     for named in (FAILED_STATES, GATE_STATES, NO_CHANGE_STATES, SEARCHABLE_STATES, SETTLED_STATES):

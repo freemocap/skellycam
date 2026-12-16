@@ -1125,7 +1125,8 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
 - File: `skellycam/tests/preview/test_server_contract.py`.
 - Steps: read the fixture of T-PRV-74; export the schema; read the source of `skellycam/core/` and `skellycam/api/`.
 - Pass: `STATES` is `starting`, `waiting`, `failed`, `checking`, `too_slow`, `ready`, `recording`, `dead`,
-  `adjusting`, in this order; each named set of states holds only items of `STATES`; each case of the fixture
+  `adjusting`, in this order; `CameraStatus.set_state` and `state` give back each state and `None`; each named set
+  of states holds only items of `STATES`; each case of the fixture
   without `odd` in its name validates with its `TypeAdapter`; the export equals the tracked schema; each warning kind
   that the source writes is in `WarningKind`.
 

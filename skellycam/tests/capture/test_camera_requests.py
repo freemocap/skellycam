@@ -1187,6 +1187,19 @@ def bare_loop(config, state="ready"):
     return loop
 
 
+@pytest.mark.parametrize("state", ["starting", "waiting", "failed", "checking", "too_slow", "ready", "dead", "adjusting"])
+def test_a_requested_search_starts_only_on_a_stream_that_runs(state):
+    """camera-requests.md 1.2 (c), 1.5: the button searches on `ready`, `too_slow` and `checking` (a slow camera is
+    the case that needs a search most), and on no other state."""
+    from skellycam.core.camera.config.camera_config import CameraConfig
+
+    loop = bare_loop(CameraConfig(camera_id="a1b2", exposure_mode="MANUAL", exposure=-6), state=state)
+    loop.status.search_requested.value = True
+    loop._requested_search()
+    assert (loop.search is not None) == (state in ("ready", "too_slow", "checking")), state
+    assert not loop.status.search_requested.value
+
+
 def test_a_queued_live_change_lands_before_a_requested_search():
     """[GEH0] (review item 3): a live change waits in `signals` when "Search again" comes. The change lands first, and
     the search then starts: the state is `adjusting`, no check runs, and the mode is AUTO."""
