@@ -4262,7 +4262,7 @@ ignore them. The table gives each process that a run starts, and what a Ctrl-C d
    3. The OpenCV block: `_opencv_camera` has a `try`/`finally`. With rule 1 the probe child (not a daemon) would
       sweep on, and the exit of the caller would wait for it with no limit, because `multiprocessing` joins each
       non-daemon child at the exit. At an exception the `finally` sends the halt of 10.8 and waits up to `GRACE_S`
-      for the end of the child, then kills it [[ADR-BE76](../decisions/entries/BE76-a-certify-cancel-waits-for-the-next-check-and-closes-the-cameras.md)]. Before ADR-BE76 the `finally` killed the probe at
+      for the end of the child, then kills it [[ADR-BE76](../decisions/entries/BE76-a-certify-cancel-waits-for-the-next-check-and-closes-the-cameras.md)]. Before this change the `finally` killed the probe at
       once; now a Ctrl-C with no handler gets the halt and up to `GRACE_S`, as a cancel does, so the probe restores
       and closes its camera. The call still raises with no report. A Windows wait that a Ctrl-C with a handler ends gives
       nothing, and the wait goes on to its deadline. A second Ctrl-C with no handler ends that wait with no kill;
