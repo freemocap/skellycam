@@ -19,8 +19,9 @@
    `16.0.0` with the options of one shared file. Both files have LF line ends.
 6. `src/player/` keeps its own types (FreeMoCap copies it one way). The zod schema of the stop response stays. A
    compile-time test checks that each of them equals the generated type.
-7. In the state `adjusting`, the tile shows "Setting exposure…" (`settingExposure`), also while the pause is on. The
-   search box in the middle of the tile does not change.
+7. In the state `adjusting`, the tile shows no state text, also while the pause is on: the search box "Auto setting
+   exposure..." in the middle of the tile is its one text (CR20 of the user, 2026-12-16, [ADR-QT64](QT64-choices-of-the-stop-answer-lane.md)). The player keeps
+   its default text "Setting exposure…" for `adjusting`.
 8. A camera in `adjusting` is in `connectedCameraIds`, so it counts as connected for each of its nine users (CR14 of
    the user, 2026-12-15). It replaced a separate list `streamingCameraIds` for the "N Streaming" count only.
 9. The UI takes `CameraFailure`, `GroupWarning` and the state names from `server-contract.ts`, and checks each list of
@@ -42,8 +43,8 @@
   state tick (contract-review findings B2, M2, with probes).
 - A `Literal` keeps each comparison `state == "ready"` as it is, and the stored value stays the same string. A
   `StrEnum` adds a guard only where each comparison changes.
-- `adjusting`: the camera streams during its search. The user approved the tile text (CR5) and then the change of
-  each user of `connectedCameraIds` (CR14), so one list holds one fact.
+- `adjusting`: the camera streams during its search. The user approved a tile text (CR5) and later kept only the
+  search box (CR20), and approved the change of each user of `connectedCameraIds` (CR14), so one list holds one fact.
 
 ## Consequences
 
@@ -65,5 +66,5 @@ hold, and an eight-state player union.
 
 - A separate list `streamingCameraIds` for the "N Streaming" count only (the limit before CR14): two lists for one
   fact.
-- "Paused" for `adjusting` while the pause is on: not the approved text.
+- "Paused" for `adjusting` while the pause is on: the search box is the one text of `adjusting` (CR20).
 - The router models moved into core: more diff in files that other lanes change, for no gain.
