@@ -17,6 +17,10 @@ the user).
 4. The store keeps no `loading`, `hasConfigMismatch` or `metrics`. `selectIsLoading` (`loadingIds`) replaces
    `loading`. A mismatch is `!areConfigsEqual(actualConfig, desiredConfig)`, computed by the camera-list harness, the
    one reader. No code set `metrics`.
+5. `retryCameras(ids?)` of `cameras-thunks.ts` builds and sends the retry request: "Update Cameras" (no `ids`: the
+   ticked failed cameras of `pendingCameraChanges`) and the Retry of a tile (`[cameraId]`). It reads the store at the
+   click, not the values of the last render. `camera-number.test.ts` now asserts the request text in the thunk, one
+   sender of a retry list in the thunks, and no `retry:` in the panel or the tile (before: one in the panel).
 
 ## Reason
 
@@ -24,6 +28,7 @@ the user).
   first detection (it wrote the empty list), and the `AUTO` of a search was not stored when the held value did not
   change. With 11 writers, each new reducer could forget the write.
 - Item 4: a stored copy of a derived value can go stale; `loading` and `loadingIds` were two counts of one thing.
+- Item 5: the panel and the tile built the same request in two copies.
 - CR17 of the user: two effects sent two full detections one after the other at each connect with an empty list.
 
 ## Consequences

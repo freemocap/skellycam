@@ -1,7 +1,7 @@
 import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useCallback, useId, useState } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
-import { camerasConnectOrUpdate, closeCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
+import { camerasConnectOrUpdate, closeCameras, retryCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
 import { displayPauseToggled, cameraErrorCleared, frameRateChosen, selectionSettled } from '@/store/slices/cameras/cameras-slice';
 import { selectError, selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
 import { CameraTreeItem } from './CameraTreeItem';
@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import ButtonSm from '@/components/ui-components/ButtonSm';
 import IconButton from "@/components/ui-components/IconButton";
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
-import { autoRescanDue, pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
+import { autoRescanDue, pendingCameraChanges, selectionRequest } from '@/store/slices/cameras/camera-updates';
 import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
 import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, OFFER_60, offeredRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
@@ -89,13 +89,11 @@ export const CameraConfigSidebarPanel: React.FC = () => {
         }
     }, [deviceChanges, detectedChanges, isLoading, isRecording, store, dispatch]);
 
-    // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
-    // name, so open cameras are not closed or reopened. Disabled during a recording (ADR-F2KY), so no recording guard.
+    // Disabled during a recording (ADR-F2KY), so no recording guard
     const handleUpdateCameras = async () => {
         setIsUpdating(true);
         try {
-            const configs = updateRequestConfigs(cameras, { ...changes, close: [], add: [], renumber: [] }, groupConfigs);
-            await dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry: changes.retry })).unwrap();
+            await dispatch(retryCameras()).unwrap();
         } catch {
             // the store keeps the error; the error line shows it
         } finally {

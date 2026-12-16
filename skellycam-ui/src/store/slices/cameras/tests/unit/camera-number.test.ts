@@ -31,9 +31,14 @@ test('windows-capture.md 8.3 (ADR-Z7F3): only "Update Cameras" names failed came
     assert.match(thunks, /kind = 'settings', retry = \[\], notNowModels = \[\] \}/, 'an apply with no retry list restarts no camera');
     assert.match(thunks, /applyConfigs\(configs, getState\(\)\.cameras\.cameras, retry, false, notNowModels\)/);
     assert.match(thunks, /applyConfigs\(all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the close-all fall back makes a new group: no retry');
+    // the one sender of a retry list is retryCameras: "Update Cameras" of the panel and Retry of a tile call it [ADR-32PN]
+    assert.match(thunks, /camerasConnectOrUpdate\(\{ configs, kind: 'update-cameras', retry \}\)/);
+    assert.equal((thunks.match(/camerasConnectOrUpdate\(\{[^)]*retry/g) ?? []).length, 1, 'no other apply of the thunks sends a retry list');
     const panel = readFileSync(new URL('../../../../../components/camera-config-tree-view/CameraConfigSidebarPanel.tsx', import.meta.url), 'utf8');
-    assert.match(panel, /camerasConnectOrUpdate\(\{ configs, kind: 'update-cameras', retry: changes\.retry \}\)/);
-    assert.equal((panel.match(/retry:/g) ?? []).length, 1, 'no other apply of the panel sends a retry list');
+    const tile = readFileSync(new URL('../../../../../components/camera-views/CameraGridCell.tsx', import.meta.url), 'utf8');
+    assert.match(panel, /dispatch\(retryCameras\(\)\)/);
+    assert.match(tile, /dispatch\(retryCameras\(\[cameraId\]\)\)/);
+    for (const source of [panel, tile]) assert.equal((source.match(/retry:/g) ?? []).length, 0, 'no apply of the panel or a tile sends a retry list');
 });
 
 test('the Auto choice goes on the wire as AUTO (the exposure search of the server, camera-requests.md 1.5); MANUAL is unchanged', () => {

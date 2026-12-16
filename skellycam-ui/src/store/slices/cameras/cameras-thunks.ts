@@ -1,6 +1,6 @@
 // cameras-thunks.ts
 import { createAction, createAsyncThunk, miniSerializeError, type SerializedError } from '@reduxjs/toolkit';
-import { RootState } from '../../types';
+import { RootState, type AppDispatch } from '../../types';
 import { serverUrls } from '@/services';
 import { backendFetch } from '@/services/electron-ipc/backend-fetch';
 import {
@@ -15,7 +15,7 @@ import {
 } from './cameras-types';
 import { selectIsLoading, selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, detectQuery, reopenConfigs, resetConfig, selectedAfterDetect, settingsRequest } from './camera-updates';
+import { ApplyKind, closeAllAndConnect, detectQuery, pendingCameraChanges, reopenConfigs, resetConfig, selectedAfterDetect, settingsRequest, updateRequestConfigs } from './camera-updates';
 import { serverStatusOf } from './exposure-row';
 import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
 import { withControlRanges } from './control-row';
@@ -207,6 +207,17 @@ export const camerasConnectOrUpdate = createAsyncThunk<
     { serializeError: serializeRefusal }
 );
 
+
+/** "Update Cameras" (no `ids`: each ticked failed camera) and the Retry of a tile (`ids`: that camera): the request
+ * opens only these cameras again; the server keeps each camera that it does not name, so open cameras are not closed
+ * or reopened (windows-capture.md 8.3). The one sender of a retry list (ADR-Z7F3) [ADR-32PN]. */
+export const retryCameras = (ids?: string[]) => (dispatch: AppDispatch, getState: () => RootState) => {
+    const { cameras, connection } = getState();
+    const groupConfigs: Record<string, CameraConfig> = Object.assign({}, ...connection.cameraGroups.map(group => group.configs));
+    const retry = ids ?? pendingCameraChanges(cameras.cameras, Object.keys(groupConfigs), groupConfigs).retry;
+    const configs = updateRequestConfigs(cameras.cameras, { retry, close: [], add: [], renumber: [] }, groupConfigs);
+    return dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry }));
+};
 
 /** The response of POST /camera/group/exposure/auto (camera-requests.md 1.5). */
 export interface ExposureSearchResponse {

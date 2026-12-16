@@ -582,9 +582,10 @@ DOM, over the tile canvas. The tile draws the fourth (5.4, [player 8.4]). The wa
   "Failed rate check: declared 30.00 fps, measured 25.86 fps. Adding more light may help, else this camera may not
   support 30 fps." (`rateFacts`, `addLightOrRate`). **Retry** (`retryCamera`, accessible name
   `Retry <camera list label>`) sends the request of "Update Cameras" for this one camera: `camera_configs` with
-  only this camera, `use_this_camera` true, and `retry_camera_ids` with only this camera. It calls
-  `camerasConnectOrUpdate` with `kind` `update-cameras`, the configs of `updateRequestConfigs` with only this camera
-  in `retry`, and `retry: [id]`. It adds no server request
+  only this camera, `use_this_camera` true, and `retry_camera_ids` with only this camera. It calls `retryCameras([id])`
+  of `cameras-thunks.ts`, the thunk of "Update Cameras": `camerasConnectOrUpdate` with `kind` `update-cameras`, the
+  configs of `updateRequestConfigs` with only this camera in `retry`, and `retry: [id]`
+  ([ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md)). It adds no server request
   ([ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md) item 2). It is enabled when the
   row shows the hint "Click Update Cameras to retry.": the camera is ticked and no recording runs. **Close**
   (`closeCamera`, accessible name `Close <camera list label>`) does what the X does.
