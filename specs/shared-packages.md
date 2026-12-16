@@ -173,8 +173,9 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
 
 | Export | For |
 |---|---|
-| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CameraGridCell`, `CamerasViewSettingsOverlay`. The store and the host: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasServer`, `CamerasResponse`, `CamerasLive`, `CamerasPreview`, `CamerasRoot`, `CamerasExtra`, `CamerasDispatch`, `CamerasMatchers`, `CamerasAppState`, `CamerasState`, `Camera`, `CameraConfig`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `applyCameraSettings`, `searchExposure`, `closeCameras`, `resetCameraSettings`, `displayPauseToggled`, `cameraErrorCleared`, `cameraDesiredConfigUpdated`, `USER_DETECT`, and with the filter commit `filterVirtualCamerasToggled`. The selectors: `selectCameras`, `selectConnectedCameras`, `selectSelectedCameraConfigs`, `selectIsLoading`, `selectIsPaused`, `selectError`, `anyAdjusting`, and with the filter commit `selectFilterVirtualCameras`. With the zoom commit, the hook `useZoomTransform`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`, `UncheckedModel`, `NotNowModel`. The helpers: `previewStateTexts`, `errorDetail`, `areConfigsEqual`, `createDefaultCameraConfig`, `buildPersistedEntry`, `loadPersistedCameraSettings`, and of `tile-grid.ts` `autoLayout`, `computeTiling`, `dropTile`, `GRID_COLS`, `rowHeightFor`, `Tiling`. With the locale commit, the texts: `CAMERAS_LOCALES` |
+| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CameraGridCell`, `CamerasViewSettingsOverlay`. The store and the host: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasServer`, `CamerasResponse`, `CamerasLive`, `CamerasPreview`, `CamerasRoot`, `CamerasExtra`, `CamerasDispatch`, `CamerasMatchers`, `CamerasAppState`, `CamerasState`, `Camera`, `CameraConfig`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `applyCameraSettings`, `searchExposure`, `closeCameras`, `resetCameraSettings`, `displayPauseToggled`, `cameraErrorCleared`, `cameraDesiredConfigUpdated`, `USER_DETECT`, and with the filter commit `filterVirtualCamerasToggled`. The selectors: `selectCameras`, `selectConnectedCameras`, `selectSelectedCameraConfigs`, `selectIsLoading`, `selectIsPaused`, `selectError`, `anyAdjusting`, and with the filter commit `selectFilterVirtualCameras`. With the zoom commit, the hook `useZoomTransform`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`, `UncheckedModel`, `NotNowModel`. The helpers: `previewStateTexts`, `errorDetail`, `areConfigsEqual`, `createDefaultCameraConfig`, `buildPersistedEntry`, `loadPersistedCameraSettings`, and of `tile-grid.ts` `autoLayout`, `computeTiling`, `dropTile`, `GRID_COLS`, `rowHeightFor`, `Tiling`. The texts: `CAMERAS_LOCALES` |
 | `./camera.css` | The CSS of the module, for the cascade of the host (8.2) |
+| `./locales`, `./locales/en-english.json` | `CAMERAS_LOCALES` alone, and the `en` texts for the i18n init of the host (8.1). `./locales` does not load the screens and the grid CSS of `.` |
 | `./labels` | `cameraLabel`, `shortCameraLabel`, `labelText` (`store/camera-labels.ts`), for an app file that a Node unit test loads: Node cannot load the `.tsx` files of `.` |
 
 - The list above is the list that step 3 made again at its start: the names that the app code of SkellyCam (also its
@@ -296,10 +297,10 @@ CamerasHost {
                          // a React hook; SkellyCam gives the values of useServer()
   useGuard(): { requestGuardedAction(label, action) }       // a React hook; SkellyCam gives useRecordingGuard()
   storageKeys: { settings: string, filterVirtual: string }   // the localStorage keys of the host (below)
+  bottomLeft?(cameraId): ReactNode    // the slot of the preview tile: a layer over the image
+  rowEnd?(cameraId): ReactNode        // the slot of the camera row: at the end of the row
 }
 createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // three action matchers of the host
-CameraGridCell slot: bottomLeft?(cameraId)                                  // a React node over the image
-CameraTreeItem slot: rowEnd?(cameraId)                                      // a React node at the end of the row
 ```
 
 - **Store.** The host mounts `createCamerasReducer(...)` under the key `cameras`. The reducer reacts to three actions
@@ -328,9 +329,10 @@ CameraTreeItem slot: rowEnd?(cameraId)                                      // a
   host gets each tile through `setTile` and sets its own `draw` option on it, as it does today. The package draws
   nothing of it.
 - **The slot** [S3 5]. FreeMoCap shows the camera label, the display rate, the keypoint count and the charuco line at
-  the bottom left of the image today. `CameraGridCell` gives one slot, `bottomLeft`, as an absolute layer over the
-  image. A cell of a camera with no row renders no slot, as today.
-- **The row slot** [S3 13] [S3 17]. `CameraTreeItem` gives one slot, `rowEnd`, at the end of the camera row.
+  the bottom left of the image today. `CameraGridCell` renders one slot, `bottomLeft` of the host, as an absolute layer
+  over the image. A slot is a member of `CamerasHost`, so that no prop goes through `CameraViewsGrid`. A cell of a
+  camera with no row renders no slot, as today. A host with no `bottomLeft` gets no layer.
+- **The row slot** [S3 13] [S3 17]. `CameraTreeItem` renders one slot, `rowEnd` of the host, at the end of the camera row.
   FreeMoCap puts its switch "use in realtime" there (`CameraTreeItem.tsx:63-79` of FreeMoCap `27e14cb8`) and keeps
   its `realtimeEnabled` state and its storage. SkellyCam gives no `rowEnd`, so its row stays as today.
 - **Pause** [U 9] [S3 6]. The display-only pause of
@@ -404,8 +406,9 @@ CameraTreeItem slot: rowEnd?(cameraId)                                      // a
 - Each language keeps the translations that it has today, and no more [S3 16]. `en` has each key of the module. Of
   the 40 other languages, 37 have 10 of the keys today and `ar`, `es` and `zh-CN` have 11. A missing key shows its
   `en` text, as today.
-- The package exports `CAMERAS_LOCALES`: a loader for each language. At its start, the i18n loader of the host adds
-  the `en` bundle of the namespace `cameras`, then the bundle of the current language, with
+- The package exports `CAMERAS_LOCALES`: a loader for each language, also on `./locales` alone. The host imports
+  `./locales/en-english.json` at its start and gives it to the `resources` of its i18n init, as it does its own `en`
+  texts, so that the first render has them. When it loads a language, it adds the bundle of that language with
   `i18n.addResourceBundle(lang, 'cameras', texts)`. Without the `en` bundle, a missing key would show as its key name.
   The components call `useTranslation('cameras')`. i18next and react-i18next are peer dependencies.
 - A key moves when a file of the module uses it, also through a key that a pure helper gives (`t(key)`): 99 keys at
@@ -528,6 +531,9 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
   the same keys with 40 translations. After the switch, a FreeMoCap user in another language sees English in these
   places. The fix uses the keys that exist. It changes what SkellyCam shows, so it is a change of its own after step
   3, not a part of the move commits (8.1).
+- `TRANSLATING.md` and the page `translating.mdx` of `skellycam-docs` (in `en`, `ar`, `es` and `zh-CN`) say that all
+  UI texts are in `skellycam-ui/src/i18n/locales/`. Since step 3, the camera texts are in
+  `skellycam-ui/packages/cameras/locales/`. A docs change adds that folder.
 
 ### 11.2 Not verified
 
