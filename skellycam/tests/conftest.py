@@ -64,12 +64,25 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
+@pytest.fixture(autouse=True, scope="session")
+def log_folder(tmp_path_factory):
+    """Each spawned camera process logs with skellylogs, by default into ~/skellylogs_data: the variable reaches
+    each child."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SKELLYLOGS_LOG_DIR", str(tmp_path_factory.mktemp("skellylogs")))
+        yield
+
+
 @pytest.fixture(autouse=True)
 def certify_data_folder(tmp_path_factory, monkeypatch):
-    """specs/certify.md 22: no test writes the certify folder of the real data folder or reaches the relay."""
+    """specs/certify.md 22: no test writes the real data folder (recordings, restore files, the record of checks, the
+    certify folder) or reaches the relay. A spawned child still sees the real folder; no child of the quick set
+    wrote there in a run with the home folder redirected (2026-12-16)."""
     import skellycam.certify_values as values
     from skellycam.certify_app import app as shared
+    from skellycam.system import default_paths
     folder = tmp_path_factory.mktemp("certify_data")
+    monkeypatch.setattr(default_paths, "os_independent_home_dir", lambda: str(folder))
     monkeypatch.setattr(values, "_data_folder", lambda: folder)
     monkeypatch.setenv("SKELLYCAM_CERTIFY_RELAY_URL", "")
     monkeypatch.setattr(shared, "_app", None)

@@ -89,12 +89,12 @@ class TestCameraGroupApply:
 
 
 class TestRecording:
-    def test_start_recording(self, client, mock_camera_group_manager):
+    def test_start_recording(self, client, mock_camera_group_manager, tmp_path):
         """POST /skellycam/camera/group/all/record/start returns `started` and the warnings (spec 11.3)."""
         mock_camera_group_manager.start_recording_all_groups = AsyncMock(return_value=[])
         response = client.post(
             "/skellycam/camera/group/all/record/start",
-            json={},
+            json={"recording_directory": str(tmp_path)},  # the default folder is in the real data folder
         )
         assert response.status_code == 200
         assert response.json() == {"started": True, "warnings": []}
