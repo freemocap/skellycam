@@ -227,6 +227,8 @@ test('T-PKG-12 zoom and pan of the image: the wheel zooms at the cursor, a drag 
         await page.mouse.move(from.x + dx, from.y + dy, {steps: 5});
         await page.mouse.up();
         await expect.poll(async () => Math.round((await box(page, '[data-tile="cam0"]')).x), 'cam0: in the place of cam1').toBe(Math.round(tile1.x));
+        // the grid puts cam0 at the drop at once; the swap moves cam1 one render later, with the transition of the grid
+        await expect.poll(async () => Math.round((await box(page, '[data-tile="cam1"]')).x), 'cam1: in the place of cam0').toBe(Math.round(tile0.x));
         near(await box(page, '[data-tile="cam0"]'), tile1, 'cam0 after the drag');
         near(await box(page, '[data-tile="cam1"]'), tile0, 'cam1 after the drag');
     });
