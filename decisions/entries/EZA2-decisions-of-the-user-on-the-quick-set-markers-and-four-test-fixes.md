@@ -1,14 +1,7 @@
 # EZA2 — Decisions of the user on the quick-set markers and four test fixes (Q1587, Q1588)
 
-**Status:** absorbed into
-[`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code),
-[`specs/windows-capture.md#161-kinds`](../../specs/windows-capture.md#161-kinds),
-[`specs/frame-ring.md#12-test-list`](../../specs/frame-ring.md#12-test-list),
-[`AGENTS.md#when-to-run`](../../AGENTS.md#when-to-run),
-[`skellycam/tests/server/test_health.py`](../../skellycam/tests/server/test_health.py), 2026-12-15 (commit to
-dom/accept-entries; was accepted, 2026-12-15 (user, Q1594; commit to dom/accept-entries); was proposed, 2026-12-14
-(agent)). The user answered Q1587 and Q1588 "yes" on 2026-12-14, and Q1594 "yes" on 2026-12-15. The items under
-"Choices of the lane" are choices of the agent.
+**Status:** proposed, 2026-12-14 (agent). The user answered Q1587 and Q1588 "yes" on 2026-12-14, and Q1594 "yes" on
+2026-12-15. The items under "Choices of the lane" are choices of the agent.
 
 ## Decision
 
