@@ -2,7 +2,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import {
     CamerasState,
-    CameraConfig, extractConfigSettings, areConfigsEqual,
+    CameraConfig, extractConfigSettings,
 } from './cameras-types';
 import {
     detectCameras,
@@ -15,11 +15,6 @@ import { copyHeldValues, serverStatusOf } from './exposure-row';
 import { clampControls, keepControls } from './control-row';
 import { serverStateReceived, serverDisconnected } from '../connection/connection-slice';
 import { stopRecording } from '../recording/recording-thunks';
-import {
-    savePersistedCameraSettings,
-    buildPersistedEntry,
-    PersistedCameraSettingsMap,
-} from './camera-settings-storage';
 import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from './camera-state';
 import {
     BUSY_STATES, chosenRate, nextRateChecking, offeredRate, rateCheckingAtResponse, rateChoice, rateFallbackText, replacesDesired,
@@ -34,7 +29,6 @@ const anyBusy = (state: CamerasState) => state.cameras.some(camera => BUSY_STATE
 function setRate(state: CamerasState, rate: number): void {
     state.cameras.forEach(camera => {
         camera.desiredConfig.framerate = offeredRate(rate);  // a stored or picked 60 ends at 30 while OFFER_60 is off
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
     });
 }
 
@@ -44,29 +38,15 @@ function adoptHeldValues(state: CamerasState, groups: Parameters<typeof copyHeld
     const copied = copyHeldValues(desired, groups);
     if (copied === desired) return;
     state.cameras.forEach(camera => { camera.desiredConfig = copied[camera.id]; });
-    persistAllCameraSettings(state);
 }
 
 /** Clamp the desired focus and gain of each camera to the ranges of its live status (camera-requests.md 1.8). */
 function fitDesiredToRanges(state: CamerasState, groups: Parameters<typeof serverStatusOf>[0]): void {
-    let changed = false;
     state.cameras.forEach(camera => {
         const fitted = clampControls(camera.desiredConfig, serverStatusOf(groups, camera.id)?.controls);
         if (fitted === camera.desiredConfig) return;
         camera.desiredConfig = fitted;
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
-        changed = true;
     });
-    if (changed) persistAllCameraSettings(state);
-}
-
-// Persist all current camera desired configs + selection to localStorage
-function persistAllCameraSettings(state: CamerasState): void {
-    const settingsMap: PersistedCameraSettingsMap = {};
-    for (const camera of state.cameras) {
-        settingsMap[camera.id] = buildPersistedEntry(camera.desiredConfig, camera.selected);
-    }
-    savePersistedCameraSettings(settingsMap);
 }
 
 const initialState: CamerasState = {
@@ -83,7 +63,6 @@ const initialState: CamerasState = {
     noSpareNote: null,
     ringNote: null,
     loadingIds: [],
-    loading: 0,
     applyingIds: [],
     applyRestore: null,
     closeCount: 0,
@@ -93,21 +72,18 @@ const initialState: CamerasState = {
     deviceChangesSeen: null,
 };
 
-/** The desired config of each named camera; the stored settings follow (camera-requests.md 1.8a). */
+/** The desired config of each named camera; the stored settings follow (camera-requests.md 1.8a, camera-listeners.ts). */
 function setDesiredConfigs(state: CamerasState, configs: Record<string, CameraConfig>): void {
     state.cameras.forEach(camera => {
         const config = configs[camera.id];
         if (!config) return;
         camera.desiredConfig = config;
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
     });
-    persistAllCameraSettings(state);
 }
 
 /** An apply request or a detection starts or ends: nothing goes while one runs (camera-requests.md 1.8). */
 function setLoading(state: CamerasState, ids: string[]): void {
     state.loadingIds = ids;
-    state.loading = ids.length;
 }
 
 /** The UI no longer has a camera group (a close of all cameras, a lost server): no row is live, and no selection
@@ -120,8 +96,6 @@ function resetLive(state: CamerasState): void {
     state.noSpareNote = null;
     state.cameras.forEach(camera => {
         Object.assign(camera, NOT_IN_GROUP);
-        camera.metrics = undefined;
-        camera.hasConfigMismatch = false;
     });
     state.isPaused = false;
 }
@@ -149,13 +123,12 @@ export const cameraSlice = createSlice({
                     setRate(state, 30);
                     state.rateNote = choice.reasons.join(' ');
                 }
-                // 1.8: while cameras are open, the panel sends the tick at once (selectionRequest) [ADR-6YX0]
+                // 1.8: while cameras are open, the request listener sends the tick at once (selectionRequest) [ADR-6YX0]
                 if (state.cameras.some(cam => cam.inGroup) && !state.selectionPending.includes(camera.id)) {
                     state.selectionPending.push(camera.id);
                 }
                 state.noSpareNote = null;
             }
-            persistAllCameraSettings(state);
         },
         // The pending ticks give no request (a tick and an untick of one camera): nothing waits
         selectionSettled(state) {
@@ -168,7 +141,6 @@ export const cameraSlice = createSlice({
             setRate(state, action.payload.rate);
             state.rateNote = null;
             state.rateChecking = action.payload.check;
-            persistAllCameraSettings(state);
         },
 
         // ========== Configuration ==========
@@ -185,10 +157,7 @@ export const cameraSlice = createSlice({
             );
             if (camera) {
                 camera.desiredConfig = { ...camera.desiredConfig, ...action.payload.config };
-                // Check if there's now a mismatch
-                camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
             }
-            persistAllCameraSettings(state);
         },
 
 
@@ -205,10 +174,8 @@ export const cameraSlice = createSlice({
                         ...camera.desiredConfig,
                         ...settings
                     };
-                    camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
                 }
             });
-            persistAllCameraSettings(state);
         },
 
 
@@ -234,7 +201,6 @@ export const cameraSlice = createSlice({
                 state.cameras = withChosenRate(state.cameras, keepTicks(action.payload, state.cameras));
                 setRate(state, chosenRate(state.cameras));  // a saved 60 loads as 30 while the UI offers no 60 fps (2.5)
                 state.rateNote = null;  // a detection clears the note under the rate selector (2.4)
-                persistAllCameraSettings(state);
             })
             .addCase(detectCameras.rejected, (state, action) => {
                 const running = state.loadingIds.includes(action.meta.requestId);  // else it ended after a lost server (T-REQ-204)
@@ -285,9 +251,7 @@ export const cameraSlice = createSlice({
                     camera.actualConfig = config;
                     // a camera not in the request, and each camera of a pick, keeps its unsaved edits (camera-requests.md 2.8)
                     if (replacesDesired(kind, sent, Boolean(failures?.[camera.id]))) camera.desiredConfig = keepControls(config, camera.desiredConfig);
-                    camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
                 });
-                persistAllCameraSettings(state);
             })
             .addCase(camerasConnectOrUpdate.rejected, (state, action) => {
                 const running = state.loadingIds.includes(action.meta.requestId);  // else it ended after a lost server (T-REQ-204)
@@ -350,7 +314,6 @@ export const cameraSlice = createSlice({
                 if (fallback && newFallback) {
                     setRate(state, 30);
                     state.rateNote = labelText(fallback, state.cameras);
-                    persistAllCameraSettings(state);
                 }
                 state.rateFallbackSeen = fallback;
             })

@@ -1227,7 +1227,7 @@ What the OpenCV source can do:
     runs after the stop. A failed detection does not set it to null: the change of `loading` would send the
     refused request again in a loop [13D4 20].
   - When `deviceChanges` differs from `detectedChanges` and from `deviceChangesSeen`, and nothing blocks, the
-    panel runs the Detect path with `newOnly` (`POST /camera/detect?new_only=true`, which reads the modes only of
+    camera list runs the Detect path with `newOnly` (`POST /camera/detect?new_only=true`, which reads the modes only of
     new cameras [cap 7.6] (Q1060)). The pure function `autoRescanDue(changes, detected, seen, blocked)` of
     `camera-updates.ts` decides it. Thus a UI that connects after a camera came, or that comes back after a lost
     connection, rescans; a second UI does not rescan when the first one's detection already started (the server
@@ -1274,8 +1274,8 @@ What the OpenCV source can do:
       `needs_detect`: `hung` is false, the line is `modesNotRead`, and its checkbox works. No rescan reads it; a
       Detect reads it, and a tick opens it [cap 7.6 item 18] [U Q1161].
   - A Detect that a click started (the Detect button, the button of the tree header, the button of the settings
-    window, the menu) sends `user_act` ([cap 7.6 item 17]). Each other detection sends no flag: each of the four
-    effects that run Detect when the list is empty (`AUTO_DETECT`), and the rescan. Thus only a click reads a held camera [U Q1161] [31CX 1] ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)). A pure function `detectQuery(request)` of `camera-updates.ts` gives the query.
+    window, the menu) sends `user_act` ([cap 7.6 item 17]). Each other detection sends no flag: the automatic Detect
+    (`AUTO_DETECT`) and the rescan. Thus only a click reads a held camera [U Q1161] [31CX 1] ([ADR-31CX](../decisions/entries/31CX-choices-of-the-first-build-review-of-the-hung-camera.md)). A pure function `detectQuery(request)` of `camera-updates.ts` gives the query.
   - A row with `needs_detect` true is never ticked by default [K9S3 8]. With no group, it is unticked unless the
     list already holds a tick of the user for it: the stored tick and the default tick do not apply. The stored
     settings of a camera go when a detection does not list it, so a camera that comes back would else be ticked
@@ -1286,13 +1286,19 @@ What the OpenCV source can do:
   - The rescan shows no dialog of the recording guard (it waits instead), and a failed rescan shows its error
     in the error line, as Detect does [13D4 17].
   - On Linux and macOS the server sends no new count, so no rescan runs: Detect stays manual [cap 7.6].
-- The requests of the camera list pause while the list is not shown (the Playback page): the tick requests, the
-  rescan and the automatic Detect of the list. Each request that becomes due while the list is hidden waits. When the
-  list shows again, it sends each request that is due at that time, one time, as at each other change. A Detect of the
-  user (the menu) still goes while the list is hidden, and the closes and the renumbers that its answer adds wait in the
-  same way. The camera settings overlay of the Playback page is not paused: when the list is empty and the UI is
-  connected, it sends its own automatic Detect (`CamerasViewSettingsOverlay.tsx`) (T-REQ-205 to T-REQ-207)
-  [[ADR-B07E](../decisions/entries/B07E-choices-of-the-ui-store-lane-part-1.md), proposed].
+- The automatic Detect: when the UI is connected and the list is empty, one effect sends one Detect. It is the
+  effect of the camera settings overlay (`CamerasViewSettingsOverlay.tsx`). The camera page always mounts it; the
+  Playback page mounts it only when a take is loaded. The camera list sends no automatic Detect (T-REQ-209) (CR17 of the user, 2026-12-16)
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
+- The requests of the camera list pause while the list is not shown (the Playback page): the tick requests and the
+  rescan. Each request that becomes due while the list is hidden waits. When the list shows again, it sends each
+  request that is due at that time, one time, as at each other change. A Detect of the user (the menu) still goes
+  while the list is hidden, and the closes and the renumbers that its answer adds wait in the same way. The automatic
+  Detect of the overlay is not paused (T-REQ-205 to T-REQ-207)
+  [[ADR-B07E](../decisions/entries/B07E-choices-of-the-ui-store-lane-part-1.md), proposed]. A store listener sends these
+  requests (`startCameraRequests` of `camera-listeners.ts`): the camera list starts it when it mounts and stops it when
+  it unmounts. At the start and after each action, it sends the tick request, then the rescan when a value that blocks
+  or starts it changed (T-REQ-206, T-REQ-207, T-REQ-213) [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
 - A camera on the OpenCV source of Windows: the server sends no `too_slow` state and no `add_light`
   warning after the start-up (1.3c). The UI needs no change for this: `exposureRowText` shows no such text
   when the state and the warnings do not have them.
@@ -1337,6 +1343,13 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   - a camera with no group, or an unticked camera: Connect or its tick sends it (1.8);
   - a `failed` or `dead` camera: "Update Cameras" or the Retry button of its tile opens it with that config (1.8);
   - a camera that a lock blocks (only a race: the controls are disabled): "Update Settings" sends it later.
+- The stored settings follow the list. One listener of the store writes them after each action that adds or removes
+  a row, or changes the tick or the desired config of a row (`startPersistingCameraSettings` of `camera-listeners.ts`).
+  No reducer writes them. An action that changes none of these writes nothing: a live state that comes before the
+  first detection, also one with a fall back to 30 fps, keeps the stored settings (T-REQ-210). The `AUTO` that an
+  exposure search puts into the desired config is stored (T-REQ-211). After each change the stored settings equal the
+  entries of the rows (T-REQ-212) (CR16 of the user, 2026-12-16)
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed].
 - The lock of the controls of a camera (a pure function `settingsLock(camera, recording, loading, applyingIds)` of
   `camera-updates.ts`). The first row that applies gives the text [U Q1434, Q1435] [SW0V 4]:
 
@@ -1366,8 +1379,8 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   runs goes back to its applied config. Nothing goes. The slot `applyRestore` of the cameras slice holds these applied
   configs and the `requestId` of the request; only the answer of that request uses them. The UI has no time limit of
   its own for a request, and it does not retry. Thus a server that hangs with the connection up keeps the lock until
-  its answer or the loss of the connection. `loading` is the list `loadingIds` of the request ids that run, and its
-  length. An end of a request that is not in the list (it ended after the loss) changes no part of the state of the
+  its answer or the loss of the connection. `loading` is the length of the list `loadingIds` of the request ids that
+  run (`selectIsLoading`: not 0); the store keeps only the list [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed]. An end of a request that is not in the list (it ended after the loss) changes no part of the state of the
   request that runs now: not `loading`, `applyingIds`, `error` and `selectionSending` (T-REQ-204). An answer that comes after the loss is handled as an answer, but it does
   not put the applied config back again.
 - A blur of the number field or an Enter with no edit by the user sends nothing [SW0V 2]. Only a typed value, or a
@@ -1389,8 +1402,10 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   that took the copy. A camera that does not stream keeps the copy for its next open. The button is enabled only
   when such a camera exists, no recording runs and no apply request or detection of the UI runs. It has no other
   use [U Q1433] [SW0V 7].
-- `hasConfigMismatch` of the store: the desired config differs from the last config that an answer gave for the
-  camera. No component of the app shows it (no `.tsx` file reads it). Its meaning stays. A difference now comes
+- A config mismatch: the desired config differs from the last config that an answer gave for the camera
+  (`!areConfigsEqual(actualConfig, desiredConfig)`). The store does not keep it as a field: the camera-list harness
+  computes it, and no component of the app shows it
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed]. Its meaning stays. A difference now comes
   only from "Copy to N others", from a change of a camera that does not stream, or from a change that a failed open
   kept. This lane adds no mark [SW0V 13].
 - Reset of one camera: the button "Reset" in the footer of the box, with the tooltip "Reset this camera to the
@@ -1777,6 +1792,11 @@ the text of a slow camera.
 | T-REQ-206 | ui-browser | Added on 2026-12-15 (lane `ui-store`), 1.8 [13D4 17] [ADR-B07E]. The page `camera-list`, as T-REQ-205. A tick of camera 3 (held) and an untick of camera 2 (it waits); a live state with `device_changes` 1; the release of the first answer, then of the second. | No rescan while a request runs. After the first answer, the close of camera 2 goes first. The rescan goes only after the second answer. |
 | T-REQ-207 | ui-browser | Added on 2026-12-15 (lane `ui-store`), 1.8 [13D4 20] [ADR-B07E]. The page `camera-list`, four cameras, a group of cameras 0 to 2 that records, `device_changes` 0, then 1. A live state ends the recording; the rescan answers HTTP 500; then the answer of a stop request. | One rescan only: the stop answer, which sets only `deviceChangesSeen` to null, does not send the failed rescan again. |
 | T-REQ-208 | ui-browser | Added on 2026-12-15 (lane `ui-store`), 1.8 [G2, B14]. The page `camera-list`, two cameras; the tool bar of the collapsed sidebar (`CollapsedToolbar` of `LeftSidePanelContent.tsx`) with a camera that streams. Live states: each camera `ready`; camera 1 `adjusting`; camera 1 `adjusting` during a recording; each camera `ready`. | The record button is enabled, disabled, enabled (a stop is always possible) and enabled, as the record button of the recording panel. |
+| T-REQ-209 | ui-browser | Added on 2026-12-16 (lane `ui-store`, CR17), 1.8 [ADR-32PN]. The page `preview` with `requests`: the overlay of the camera page and the camera list, an empty list, the provider connected to `ui_server.py` with no camera; each Detect answers no camera. 1.5 s of live states after the first Detect. | One Detect in all, with no `user_act`. |
+| T-REQ-210 | ui-browser | Added on 2026-12-16 (lane `ui-store`, CR16), 1.8a [ADR-32PN]. The page `camera-list` with no camera; stored settings of camera 0 with `MANUAL`, `exposure` -5 and rotation 1. A live state with a group of camera 0 whose status has a `rate_fallback` warning; then a Detect that lists camera 0. | The desired config of camera 0 and its stored settings keep `MANUAL`, -5 and rotation 1. |
+| T-REQ-211 | ui-browser | Added on 2026-12-16 (lane `ui-store`, CR16), 1.8a, 1.5 [ADR-32PN]. The page `camera-list`, two cameras; camera 0 set to `MANUAL`; then the answer of an exposure search with `done` for camera 0 and a config equal to its desired config in `AUTO`. | The desired config and the stored settings of camera 0 hold `AUTO`. |
+| T-REQ-212 | ui-browser | Added on 2026-12-16 (lane `ui-store`, CR16), 1.8a [ADR-32PN]. The page `camera-list`, three cameras, a group of cameras 0 and 1. In turn: an untick of camera 2; a change of rotation of camera 0; its apply answered with HTTP 409; a Detect that no longer lists camera 2; a desired focus 300 of camera 1 and a live state with a focus range 0 to 250. Then, in a new page, camera 0 stored unticked before the first Detect, and a tick of it. | After each step the stored settings equal `buildPersistedEntry` of each row of the list: camera 2 unticked; rotation -1 again after the refusal; no entry of camera 2 after the Detect; focus 250; camera 0 of the new page stored ticked. |
+| T-REQ-213 | ui-browser | Added on 2026-12-16 (lane `ui-store`, part 2), 1.8 [ADR-32PN]. The page `camera-list`, four cameras, a group of cameras 0 to 2, the applies held. A tick of camera 3; while its request runs, an untick and a tick of camera 1; the answer released; then a live state with cameras 0, 2 and 3. | One request went in all: the open of camera 3. The untick and the tick of camera 1 leave nothing that waits, so the live state that leaves camera 1 out sends no open. |
 
 ## 2. Part 2: one frame rate for all cameras
 

@@ -5,9 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { selectCameraById, selectCameras } from '@/store/slices/cameras/cameras-selectors';
 import { cameraSelectionToggled } from '@/store/slices/cameras/cameras-slice';
-import { camerasConnectOrUpdate } from '@/store/slices/cameras/cameras-thunks';
+import { retryCameras } from '@/store/slices/cameras/cameras-thunks';
 import { tileControls } from '@/store/slices/cameras/camera-state';
-import { updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
 import { cameraLabel, failureParts } from '@/store/slices/cameras/camera-labels';
 import { openCameraSettings, closeCameraSettings } from '@/store/slices/ui/ui-slice';
 import { CameraView } from './CameraView';
@@ -26,7 +25,6 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     const { t } = useTranslation();
     const camera = useAppSelector(state => selectCameraById(state, cameraId));
     const cameras = useAppSelector(selectCameras);
-    const groups = useAppSelector(state => state.connection.cameraGroups);
     const isRecording = useAppSelector(state => state.recording.isRecording);
     // one camera settings box at a time, from a row or a tile (camera-requests.md 1.8, preview-4b.md 5.6)
     const settingsOpen = useAppSelector(state => state.ui.openCameraSettingsId === cameraId && state.ui.openCameraSettingsFrom === 'tile');
@@ -63,14 +61,12 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
         if (canClose) dispatch(cameraSelectionToggled(cameraId));
     };
 
-    // Retry is the "Update Cameras" request for this one camera (handleUpdateCameras of CameraConfigSidebarPanel)
+    // Retry is the "Update Cameras" request for this one camera
     const handleRetry = async () => {
         if (!canRetry || retrying) return;
         setRetrying(true);
         try {
-            const groupConfigs = Object.assign({}, ...groups.map(group => group.configs));
-            const configs = updateRequestConfigs(cameras, { retry: [cameraId], close: [], add: [], renumber: [] }, groupConfigs);
-            await dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry: [cameraId] })).unwrap();
+            await dispatch(retryCameras([cameraId])).unwrap();
         } catch {
             // the store keeps the error; the error line of the camera list shows it
         } finally {

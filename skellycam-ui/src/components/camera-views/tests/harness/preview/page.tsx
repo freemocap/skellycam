@@ -3,7 +3,8 @@
 // with fake detected cameras, and points the provider at ui_server.py (127.0.0.1, never 53117). Only this page
 // puts the PreviewTiles of the provider on `window.__previewTiles`. The page reads no canvas back: it gives
 // the outside observer the place of each tile from getBoundingClientRect() and canvasPoint (layout). The
-// tests call `window.preview`.
+// tests call `window.preview`. With `requests` (T-REQ-209) it also mounts the overlay of the camera page and the
+// camera list.
 import {allowServerOrigin} from '../../../../../player/tests/harness/no-network.ts';   // first (ADR-8HHG)
 import {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom/client';
@@ -16,6 +17,8 @@ import {serverUrls} from '@/services/server/server-helpers/server-urls';
 import {CameraViewsGrid} from '@/components/camera-views/CameraViewsGrid';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import FramerateViewerPanel from '@/components/framerate-viewer/FrameRateViewer';
+import {CamerasViewSettingsOverlay} from '@/components/camera-view-settings-overlay/CamerasViewSettingsOverlay';
+import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
 import {displayPauseToggled} from '@/store/slices/cameras/cameras-slice';
 import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
@@ -38,6 +41,7 @@ export interface StartOptions {
     cameras: SeedCamera[];
     viewer?: ViewerMode;
     gridHeight?: number;
+    requests?: boolean;   // T-REQ-209: also the overlay of the camera page and the camera list; Detect answers no camera
 }
 
 type Server = ReturnType<typeof useServer>;
@@ -65,7 +69,7 @@ const notes: string[] = [];
 function seedCamera({id, index, name}: SeedCamera): Camera {
     const config = createDefaultCameraConfig(id, index, name);
     return {
-        id, index, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config},
         connectionStatus: 'available', selected: true, deviceInfo: {usbLink: 'USB 3'},
     };
 }
@@ -105,6 +109,8 @@ function Root({options}: {options: StartOptions}) {
                     <div id="grid" style={{width: gridWidth, height: gridHeight, position: 'relative', overflow: 'hidden'}}>
                         <CameraViewsGrid manualColumns={null} resetKey={0}/>
                     </div>
+                    {options.requests && <CamerasViewSettingsOverlay onSettingsChange={() => {}} onResetLayout={() => {}}/>}
+                    {options.requests && <div id="camera-list" style={{width: 360, height: 400}}><CameraConfigSidebarPanel/></div>}
                     {viewer && (
                         <div id="viewer" style={{width: gridWidth, height: 380}}>
                             <FramerateViewerPanel isCollapsed={viewer === 'collapsed'}/>
@@ -134,6 +140,14 @@ const preview = {
         serverUrls.setHost(HOST);
         serverUrls.setPort(options.port);
         await i18n.changeLanguage('en');
+        if (options.requests) {
+            const real = window.fetch.bind(window);
+            window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+                if (!String(input).split('?')[0].endsWith('/skellycam/camera/detect')) return real(input, init);
+                preview.detectUrls.push(String(input));
+                return Promise.resolve(new Response(JSON.stringify({cameras: []}), {status: 200, headers: {'Content-Type': 'application/json'}}));
+            };
+        }
         store.dispatch(detectCameras.fulfilled(options.cameras.map(seedCamera), 'preview-harness-seed', undefined));
         root ??= ReactDOM.createRoot(document.getElementById('root')!);
         root.render(<Root options={options}/>);
@@ -144,6 +158,8 @@ const preview = {
     },
 
     connect: () => server?.connect(),
+    /** T-REQ-209: the detect requests of the page (with `requests`), in order. */
+    detectUrls: [] as string[],
     notes: () => notes.slice(),
     connectionState: () => (server ? String(server.connectionState) : null),
     stateLog: () => stateLog.slice(),

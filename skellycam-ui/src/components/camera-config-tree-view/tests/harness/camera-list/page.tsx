@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 to T-REQ-159, T-REQ-172, T-REQ-174 to T-REQ-177, T-REQ-181, T-REQ-193 to T-REQ-198, T-REQ-205 to T-REQ-208
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 to T-REQ-159, T-REQ-172, T-REQ-174 to T-REQ-177, T-REQ-181, T-REQ-193 to T-REQ-198, T-REQ-205 to T-REQ-208, T-REQ-210 to T-REQ-212
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -25,14 +25,15 @@ import {RecordingCompleteDialog} from '@/components/recording-info-panel/Recordi
 import {RecordingPathTreeItem} from '@/components/recording-info-panel/RecordingPathTreeItem';
 import {AutoUpdateProvider} from '@/hooks/AutoUpdateContext';
 import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
-import {applyCameraSettings, detectCameras} from '@/store/slices/cameras/cameras-thunks';
+import {applyCameraSettings, detectCameras, searchExposure} from '@/store/slices/cameras/cameras-thunks';
 import {USER_DETECT} from '@/store/slices/cameras/camera-updates';
 import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
 import type {RecordingCompletionData} from '@/store/slices/recording/recording-types';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
-import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
+import {areConfigsEqual, createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera, CameraConfig} from '@/store/slices/cameras/cameras-types';
 import {cameraDesiredConfigUpdated} from '@/store/slices/cameras/cameras-slice';
+import {buildPersistedEntry, loadPersistedCameraSettings} from '@/store/slices/cameras/camera-settings-storage';
 import type {AppStateMessage} from '@/store/slices/connection/connection-types';
 
 export interface StartOptions {
@@ -54,7 +55,7 @@ function seedCamera(i: number, can60: boolean, names: Record<number, string> = {
     const config = createDefaultCameraConfig(id, index, name);
     const {width, height} = config.resolution;
     return {
-        id, index, name, actualConfig: config, desiredConfig: {...config, framerate: framerate ?? config.framerate}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config, framerate: framerate ?? config.framerate},
         connectionStatus: 'available', selected: true,
         deviceInfo: {usbLink: i % 2 ? 'USB 2' : 'USB 3', supportedModes: can60 ? [{width, height, framerates: [30, 60]}] : []},
     };
@@ -189,10 +190,11 @@ const cameraList = {
         store.dispatch(cameraDesiredConfigUpdated({cameraId, config}));
     },
 
-    /** T-REQ-172, T-REQ-177: the desired config, the actual config and the mismatch flag of a camera of the store. */
+    /** T-REQ-172, T-REQ-177: the desired config, the actual config and their mismatch (camera-requests.md 1.8a) of a
+     * camera of the store. */
     camera(cameraId: string): {desired: CameraConfig; actual: CameraConfig; mismatch: boolean} | null {
         const camera = store.getState().cameras.cameras.find(c => c.id === cameraId);
-        return camera ? {desired: camera.desiredConfig, actual: camera.actualConfig, mismatch: camera.hasConfigMismatch} : null;
+        return camera ? {desired: camera.desiredConfig, actual: camera.actualConfig, mismatch: !areConfigsEqual(camera.actualConfig, camera.desiredConfig)} : null;
     },
 
     /** T-REQ-200: the settings thunk dispatched directly, with no control (its own guard, camera-requests.md 1.8b item 1). */
@@ -205,6 +207,33 @@ const cameraList = {
         void store.dispatch(detectCameras(USER_DETECT));
     },
 
+    /** T-REQ-210: a live state with one group of the cameras `ids` (default configs), each `ready` with a fall back to
+     * 30 fps (`rate_fallback`), before any detection. */
+    fallbackState(ids: string[]): void {
+        const configs = Object.fromEntries(ids.map((id, i) => [id, createDefaultCameraConfig(id, i, NAMES[i % NAMES.length])]));
+        const cameras = Object.fromEntries(ids.map(id => [id, {status: {state: 'ready', warnings: [{kind: 'rate_fallback', text: 'The cameras fell back to 30 fps.'}]}}]));
+        const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: false};
+        store.dispatch(serverStateReceived({message_type: 'app_state', server_pid: 1, state: {camera_groups: {g: group}}} as unknown as AppStateMessage));
+    },
+
+    /** T-REQ-211: the answer of the exposure search (camera-requests.md 1.5): `done` for each camera of `ids`, with the
+     * configs of the answer equal to the desired configs, in `AUTO`. */
+    searchDone(ids: string[]): void {
+        const cams = store.getState().cameras.cameras.filter(c => ids.includes(c.id));
+        const payload = {camera_configs: Object.fromEntries(cams.map(c => [c.id, {...c.desiredConfig, exposure_mode: 'AUTO'}])),
+                         results: Object.fromEntries(cams.map(c => [c.id, {state: 'done'}])), warnings: []};
+        store.dispatch(searchExposure.fulfilled(payload as never, 'camera-list-search', ids));
+    },
+
+    /** T-REQ-210 to T-REQ-212: the stored settings (localStorage) of each camera. */
+    stored: () => loadPersistedCameraSettings(),
+
+    /** T-REQ-212: the stored settings equal the entries of the rows of the list. */
+    storedFollowsList(): boolean {
+        const rows = Object.fromEntries(store.getState().cameras.cameras.map(c => [c.id, buildPersistedEntry(c.desiredConfig, c.selected)]));
+        return JSON.stringify(rows) === JSON.stringify(loadPersistedCameraSettings());
+    },
+
     /** T-REQ-142: a live state with no camera group and `device_changes` set. */
     noGroup(deviceChanges: number, detectedChanges: number): void {
         const message = {message_type: 'app_state', server_pid: 1, state: {camera_groups: {}, device_changes: deviceChanges, detected_changes: detectedChanges}};
@@ -214,7 +243,7 @@ const cameraList = {
 
     /** The apply requests and detections that run (the store's count): 0 when each answer has arrived. */
     loading(): number {
-        return store.getState().cameras.loading;
+        return store.getState().cameras.loadingIds.length;
     },
 
     /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is

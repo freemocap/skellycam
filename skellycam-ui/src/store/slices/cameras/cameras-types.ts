@@ -75,7 +75,6 @@ export interface Camera {
     name: string;                  // Human-readable name, e.g. "Logitech C920" - not necessarily unique
     actualConfig: CameraConfig;     // Configuration extracted from camera stream
     desiredConfig: CameraConfig;    // User's desired configuration
-    hasConfigMismatch: boolean;     // Whether actual differs from desired
     connectionStatus: 'available' | 'connected' | 'error';  // Connection state
     selected: boolean;              // UI selection state
     failure?: CameraFailure;        // The server failure object while connectionStatus is 'error' (camera-state.ts)
@@ -91,13 +90,6 @@ export interface Camera {
         productId?: string;
         needsDetect?: boolean;      // the row says that Detect is needed to read its modes (camera-requests.md 1.8)
         hung?: boolean;             // its mode read hung: a replug or a restart is needed (camera-requests.md 1.8)
-    };
-
-    // Performance metrics (optional, updated from websocket)
-    metrics?: {
-        fps: number;
-        droppedFrames: number;
-        lastFrameTime: number;
     };
 }
 
@@ -118,7 +110,6 @@ export interface CamerasState {
     noSpareNote: string[] | null;  // the line of a reopen of all cameras, with the failed cameras it left closed
     ringNote: string[] | null;  // the cameras of each warning ring_not_closed since the server was found [ADR-W5TP]
     loadingIds: string[];  // the request ids of the apply requests and detections that run (loadingStarted, loadingEnded)
-    loading: number;  // loadingIds.length (selectIsLoading reads loadingIds)
     applyingIds: string[];  // the cameras of the apply request that runs: their box shows "Applying…" (1.8a)
     // the applied configs of the settings request that runs: a refusal or a lost server puts them back (1.8a)
     applyRestore: { requestId: string; configs: Record<string, CameraConfig> } | null;

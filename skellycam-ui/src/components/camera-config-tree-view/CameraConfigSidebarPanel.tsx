@@ -1,8 +1,9 @@
-import { AUTO_DETECT, USER_DETECT } from "@/store/slices/cameras/camera-updates";
+import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import React, { useEffect, useCallback, useId, useState } from 'react';
 import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
-import { camerasConnectOrUpdate, closeCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
-import { displayPauseToggled, cameraErrorCleared, frameRateChosen, selectionSettled } from '@/store/slices/cameras/cameras-slice';
+import { camerasConnectOrUpdate, closeCameras, retryCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
+import { displayPauseToggled, cameraErrorCleared, frameRateChosen } from '@/store/slices/cameras/cameras-slice';
+import { startCameraRequests } from '@/store/slices/cameras/camera-listeners';
 import { selectError, selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
 import { CameraTreeItem } from './CameraTreeItem';
 import { NoCamerasPlaceholder } from './NoCamerasPlaceholder';
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import ButtonSm from '@/components/ui-components/ButtonSm';
 import IconButton from "@/components/ui-components/IconButton";
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
-import { autoRescanDue, pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
+import { pendingCameraChanges } from '@/store/slices/cameras/camera-updates';
 import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
 import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, OFFER_60, offeredRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
@@ -29,7 +30,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // The error of each apply (Update Cameras, Connect, the menu, the settings) and of Detect: the store keeps it
     const cameraError = useAppSelector(selectError);
     const dispatch = useAppDispatch();
-    const { isConnected, connectedCameraIds } = useServer();
+    const { connectedCameraIds } = useServer();
     const { t } = useTranslation();
     const { requestGuardedAction } = useRecordingGuard();
     const cameras = useAppSelector(selectCameras);
@@ -46,12 +47,6 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     useEffect(() => { dispatch(cameraErrorCleared()); }, [selectionKey, dispatch]);
 
     useEffect(() => {
-        if (isConnected && cameras.length === 0) {
-            dispatch(detectCameras(AUTO_DETECT));
-        }
-    }, [isConnected, cameras.length, dispatch]);
-
-    useEffect(() => {
         if (isStoppingCameras && !hasGroup) {
             setIsStoppingCameras(false);
         }
@@ -66,42 +61,17 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const changes = pendingCameraChanges(cameras, Object.keys(groupConfigs), groupConfigs);
     const hasChanges = changes.retry.length > 0;
 
-    // While cameras are open, a tick opens and an untick closes at once: one request at a time, with the ticks that
-    // wait (camera-requests.md 1.8, must 1 of ADR-H6MG) [ADR-6YX0]. Ticks are disabled during a recording (Q1054).
-    const selectionPending = useAppSelector((state) => state.cameras.selectionPending);
-    const selectionWaits = useAppSelector((state) => state.cameras.selectionWaitsForState);
-    const selectionAnswered = useAppSelector((state) => state.cameras.selectionAnswered);
     const noSpareNote = useAppSelector((state) => state.cameras.noSpareNote);
     const ringNote = useAppSelector((state) => state.cameras.ringNote);
-    useEffect(() => {
-        const blocked = isLoading || isRecording || selectionWaits;
-        const configs = selectionRequest(cameras, groupConfigs, selectionPending, blocked, selectionAnswered);
-        if (configs) dispatch(camerasConnectOrUpdate({ configs, kind: 'select' }));  // the store keeps an error
-        // nothing to send (a tick and an untick of one camera); with no live group yet, the ticks wait for it
-        else if (!blocked && selectionPending.length > 0 && Object.keys(groupConfigs).length > 0) dispatch(selectionSettled());
-    });
-
-    // A camera was plugged in or out (windows-capture.md 7.6): the Detect path, with the modes of new cameras only. It
-    // waits for a detection, an apply and a recording (Q1062). After the selection effect, and it reads the store,
-    // so that an apply that this render started blocks it (camera-requests.md 1.8) [ADR-13D4].
+    // the tick requests and the rescan go while the list is shown (camera-requests.md 1.8)
+    useEffect(() => dispatch(startCameraRequests()), [dispatch]);
     const store = useStore<RootState>();
-    const deviceChanges = useAppSelector((state) => state.cameras.deviceChanges);
-    const detectedChanges = useAppSelector((state) => state.cameras.detectedChanges);
-    useEffect(() => {
-        const now = store.getState();
-        const { deviceChanges: changes, detectedChanges, deviceChangesSeen, loading } = now.cameras;
-        if (autoRescanDue(changes, detectedChanges, deviceChangesSeen, loading > 0 || now.recording.isRecording)) {
-            dispatch(detectCameras({ filterVirtual: true, newOnly: true }));
-        }
-    }, [deviceChanges, detectedChanges, isLoading, isRecording, store, dispatch]);
 
-    // Send only the retries (specs/windows-capture.md 8.3): the server keeps each camera that a request does not
-    // name, so open cameras are not closed or reopened. Disabled during a recording (ADR-F2KY), so no recording guard.
+    // Disabled during a recording (ADR-F2KY), so no recording guard
     const handleUpdateCameras = async () => {
         setIsUpdating(true);
         try {
-            const configs = updateRequestConfigs(cameras, { ...changes, close: [], add: [], renumber: [] }, groupConfigs);
-            await dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry: changes.retry })).unwrap();
+            await dispatch(retryCameras()).unwrap();
         } catch {
             // the store keeps the error; the error line shows it
         } finally {

@@ -204,6 +204,7 @@ export interface OpenOptions {
     viewer?: ViewerMode;
     gridHeight?: number;
     env?: Record<string, string>;
+    requests?: boolean;
 }
 
 async function wrap(app: ElectronApplication, page: Page): Promise<PreviewWindow> {
@@ -234,7 +235,7 @@ export class PreviewKit {
         this.apps.push(app);
         await allowServer(app, server);
         const win = await wrap(app, page);
-        await page.evaluate(opts => window.preview.start(opts), {port: server.port, cameras, viewer: o.viewer ?? null, gridHeight: o.gridHeight});
+        await page.evaluate(opts => window.preview.start(opts), {port: server.port, cameras, viewer: o.viewer ?? null, gridHeight: o.gridHeight, requests: o.requests});
         return win;
     }
 
