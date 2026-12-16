@@ -395,7 +395,7 @@ def _detect(backend, stops, deadline, over, modes=True, state=None):
     activates no camera. `state.detection` keeps a detection that reads modes, for its kill at the end of the run
     (`_kill_detection`, Q1621)."""
     if backend != "media-foundation":
-        return dict(name="detect", result="not-run", reason="not-built"), []
+        return check_rows._row("detect", "not-run", "not-built"), []
     from skellycam.core.camera.capture.media_foundation import detect
 
     box, progress = {}, {}
@@ -420,13 +420,13 @@ def _detect(backend, stops, deadline, over, modes=True, state=None):
         return None, box["devices"]
     error = box.get("error")
     if error is not None and not (getattr(error, "silent", False) and stops.cause() is not None):  # 9.3.1 rule 5
-        return dict(name="detect", result="fail", reason="timed-out" if getattr(error, "code", None) == "hung"
-                    else "crashed"), []
+        return check_rows._row("detect", "fail", "timed-out" if getattr(error, "code", None) == "hung"
+                               else "crashed"), []
     if stops.cause() is not None:
-        return dict(name="detect", result="not-run", reason="cancelled"), []
+        return check_rows._row("detect", "not-run", "cancelled"), []
     if limit < DETECT_LIMIT_S:
-        return dict(name="detect", result="not-run", reason=over), []
-    return dict(name="detect", result="fail", reason="timed-out"), []
+        return check_rows._row("detect", "not-run", over), []
+    return check_rows._row("detect", "fail", "timed-out"), []
 
 
 def _quick_sync(stops):
@@ -515,10 +515,10 @@ def _rate_rows(case, result) -> dict:
 
 
 def _detect_row(devices, seconds):
-    return dict(name="detect", result="pass", reason=None,
-                numbers=dict(seconds=round(seconds, 2), cameras=sum(1 for d in devices if not d.virtual),
-                             virtual=sum(1 for d in devices if d.virtual),
-                             modes_read=all(d.modes_read for d in devices if not d.virtual)))
+    return check_rows._row("detect", "pass", None, seconds=round(seconds, 2),
+                           cameras=sum(1 for d in devices if not d.virtual),
+                           virtual=sum(1 for d in devices if d.virtual),
+                           modes_read=all(d.modes_read for d in devices if not d.virtual))
 
 
 def _host() -> dict:
