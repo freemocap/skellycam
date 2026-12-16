@@ -194,7 +194,7 @@ The final list comes with the spec step of step 3, after the UI store lane of `d
 - When the variable names a module that does not import, `current()` raises. It does not fall back to
   `<root>.certify_values`.
 - A frozen build holds the values module as a hidden import, because `current()` imports it by name. `skellycam.spec`
-  has `skellycam.certify_values`. The FreeMoCap build adds `freemocap.certify_values` (FreeMoCap work).
+  has `skellycam.certify_values`. The FreeMoCap build has `freemocap.certify_values` (FreeMoCap `b690b3af`).
 - `INTERFACE_VERSION` becomes 4, because `current()` changes.
 - **The tests of the folder** go with it [S4 6]. A test comes to `skellycam/tests/certify/` when it needs only
   the folder, the standard library, the test packages and `skellycam`, with a fake second app in place of
