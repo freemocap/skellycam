@@ -201,6 +201,7 @@ class Replay:
 
 
 @pytest.mark.real_data
+@pytest.mark.alone  # the 3 % rate check: one stall of 50 ms at the start or end of its 1.4 s window fails it
 async def test_concurrent_replay_pause_and_group_shutdown(monkeypatch):
     """Each frame of each video after the warm-up reaches the ring in order and matches the video;
     the ring frame counts stay within one frame; while the group is paused, neither the video cursors
