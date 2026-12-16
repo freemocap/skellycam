@@ -6,7 +6,7 @@ import test from 'node:test';
 import type {z} from 'zod';
 import type {CameraStateName as PlayerStateName, TileTimingSummary as Summary} from '@skellycam/player';
 import type {StopRecordingResponseSchema} from '../../../../store/slices/recording/recording-types.ts';
-import {generate, SCHEMA_FILE, TYPES_FILE} from '../../server-contract-gen.ts';
+import {generate, PACKAGE_TYPES_FILES, SCHEMA_FILE, TYPES_FILE} from '../../server-contract-gen.ts';
 import type {CameraStateName, StopRecordingResponse, TimingSummary} from '../../server-contract.ts';
 
 // Mutual assignability, not strict identity: an intersection such as `{where: string} & Stats` is the same shape as
@@ -19,8 +19,10 @@ same<Same<PlayerStateName, CameraStateName>>();
 same<Same<Summary, TimingSummary>>();
 same<Same<z.infer<typeof StopRecordingResponseSchema>, StopRecordingResponse>>();
 
-test('T-PRV-76: server-contract.ts is the output of the generator for the tracked schema', async () => {
+test('T-PRV-76: server-contract.ts and each package copy are the output of the generator for the tracked schema', async () => {
     const generated = await generate(readFileSync(SCHEMA_FILE, 'utf8'));
     assert.ok(!generated.includes('\r'), 'the generator wrote a CR');
     assert.equal(readFileSync(TYPES_FILE, 'utf8'), generated);
+    assert.ok(PACKAGE_TYPES_FILES.length > 0);
+    for (const file of PACKAGE_TYPES_FILES) assert.equal(readFileSync(file, 'utf8'), generated, file);
 });
