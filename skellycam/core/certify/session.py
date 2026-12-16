@@ -31,7 +31,6 @@ import cv2
 import numpy as np
 
 from skellycam.core.camera.camera_manager import CamerasNotClosed
-from skellycam.core.camera.capture.camera_loop import grid_value
 from skellycam.core.camera.capture.failure_codes import WEDGE_CODES
 from skellycam.core.camera.capture.modes import RAW_FORMATS, at_floor, rates_equal
 from skellycam.core.camera.capture.source import CONTROL_NAMES, HASH_COUNT
@@ -831,7 +830,6 @@ class Session:
         group = self.group()
         if group is None:
             return
-        from skellycam.core.certify import focus  # a top import would be a cycle
         self.fact("closing", None)  # 9.3: from here the caller does not kill the tree before the close limit
         workers = dict(group.cameras.camera_workers)
         not_closed = None
@@ -864,6 +862,7 @@ class Session:
                     and any(data.get(f"{name}_before_auto") is not None for name in CONTROL_NAMES)) or (
                     not_closed is not None and unit.camera_id in not_closed.failures):  # [P VV36 item 3]: no reopen
                 self.fact("release", (unit.label, "camera-not-restored"))
+        from skellycam.core.certify import focus  # a top import would be a cycle
         focus.focus_close(self, group)
         for unit in self.closing:  # 3.6.2 [U Q646]: the camera gave no product failure code up to the end of the close
             name = f"{unit.label}:{catalog.LIVE}"

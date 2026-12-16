@@ -3555,7 +3555,8 @@ today. The session sends `"on"` from step 5 or from `close_step` (the notice, ab
    run keeps the rule of today: `clean` is also false when the close ran to its end and the session then raised
    (`CamerasNotClosed`), and phase G then re-checks the cameras that closed (T-CERT-179, ADR-VV36).
 6. At the end of the session, the stop of the run is the held stop, as `deferred` is today. A stop in a window stays
-   a stop for the report. The caller fills the rows that did not end by the rule of that stop (9.3). A cancel or an
+   a stop for the report. An `end` with the class name of an error gives `crashed`, also with a held stop (`_drive`,
+   T-CERT-395). The caller fills the rows that did not end by the rule of that stop (9.3). A cancel or an
    abandon gives `not-run` `cancelled` (`STOPS`, `_fill`). A time-out with a refused
    `begin("<label>:control:autofocus")` leaves nothing in `pending`, so `_blame` does not touch it, and `_fill`
    gives `not-run` `prior-check-failed` (the reason of a check with no result and no stop of `STOPS`). A time-out

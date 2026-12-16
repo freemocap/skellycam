@@ -16,7 +16,7 @@
    so that `focus_close` finds them also when the step did not run.
 3. **The import is in the function**, because `focus.py` imports `Stopped`, `row` and `NO_WATCH` from `session.py`.
    It is the first statement of `Session.run`, so a broken `focus.py` fails before a camera opens. `close_step`
-   imports it after `if group is None: return`. The calls are `focus.focus_step(self)` and
+   imports it on the line before the call of `focus_close`. The calls are `focus.focus_step(self)` and
    `focus.focus_close(self, group)`, at the old places.
 4. **Each moved name has one home**: no shim and no copied constant in `session.py`, so a stale test patch fails.
    Build check: `git grep -nE "FOCUS_|CONTROL_READ_S|gray_eighth|four_digits|focus_read_true|def (focus_|kill_set|step_scan|next_frames|measure)" -- skellycam/core/certify/session.py`
@@ -52,19 +52,20 @@
 
 ## Evidence
 
-- A script compared the moved bodies with the old methods after one normal form (`self.<moved name>(` to
-  `<moved name>(session, `, `self.` to `session.`, no whitespace): the 9 functions are the same, and the helpers and
-  the 6 constant lines are the same text. The move added to `session.py` only the two imports and the two calls.
-- Mutants before the move, each with the tests that its asserts predict (`-x`). Killed by existing tests: no
-  `unanswered.add` at an `open-failed` (T-CERT-275 a, a2), no `focus_stopped` at a write that did not end, after the
-  write, at a failed read-back and after a step 5 with no `"on"` (T-CERT-275 b, 275 a, 282, 273), and no
-  `raise error` after a failed scan (T-CERT-282 c). Killed only by the new tests: no `windowed.discard`, `kill_set`
-  always false, no `unanswered.add` after an apply that did not end, no `raise error` at the end or after a camera
-  left, no return for a camera that left after step 4, and no `focus_stopped` for a camera that left in step 1, 2,
-  4 or 6. Two sites of `focus_stopped` are equivalent: both raise, the loop of `focus_step` ends, and only
-  `focus_camera` reads the flag. After the move the same tests killed the same mutants. Of the mutants of the
-  design review, N1, N2, N4, N7, N8, N14 and N16 were killed by existing tests, and N3, N18 and N20 only by
-  T-CERT-400 to T-CERT-402. N19 is equivalent: an import of `focus_step` in `run` binds at each call, after a patch.
+The scripts `certify_focus_*.py` are in `decisions/scripts/`. The tables are in
+[the evidence file](../evidence/B2R0-certify-focus-proof.md).
+
+- `certify_focus_compare.py`, after one normal form (`self.` to `session.`, no whitespace): the 9 moved functions,
+  the 3 helpers and the 6 constant lines are the same. The move added to `session.py` only two imports and two calls.
+- Mutants before the move, on the existing tests: N5 (no `windowed.discard`) survived the three focus files in full.
+  N6 (`kill_set` false) survived T-CERT-277 `[held-write]`, the only test that it ran. N10, N12, N15c and N13-3, -4,
+  -5, -9 were killed by their one predicted test. N9, N11, N15a, N15b, N17 and N13-1, -2, -7, -10 did not run on
+  an existing test. The new tests killed N5, N6 and these nine, before and after the move. N13-6 and N13-8 are
+  equivalent (the next statement raises, and only `focus_camera` reads the flag) and did not run.
+- After the move the same tests killed the same mutants. The mutants of the design review each ran one predicted
+  existing test: N1, N2, N4, N7, N8, N14 and N16 were killed. N3, N18 and N20 survived T-CERT-284 a, 280 and 275 a;
+  T-CERT-400 to T-CERT-402 kill them. N19 survived T-CERT-279 and is equivalent: an import in `run` binds at each
+  call.
 - Windows only. [NV] Linux and macOS (CI runs the tests), real cameras, and the PyInstaller collection of an import
   in a function.
 

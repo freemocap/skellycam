@@ -84,7 +84,7 @@ class Step:
             if self.units[0] in units:
                 self.scans += 1
                 if self.scans == leave_at:
-                    self.session.left["c"] = "process-ended"
+                    self.session.left["c"] = "stalled"  # a `left` reason of the real scan
 
         async def measure(session, unit):
             self.measures[unit.label] += 1
@@ -168,8 +168,7 @@ def test_t_cert_398_an_error_and_a_camera_that_left_go_out_with_no_step_5(monkey
 
 
 def test_t_cert_398_a_camera_that_left_in_step_4_gets_no_step_5(monkeypatch, tmp_path):
-    """T-CERT-398, 5.4.1 step 5: the camera left the run in step 4: no step 5, no `"on"`, and the step makes no
-    write to a later camera."""
+    """T-CERT-398, 5.4.1 step 5: the camera left the run in step 4: no step 5 and no `"on"`."""
     step = Step(monkeypatch, tmp_path, leave_at=6)
     step.run()
     assert step.cameras[0].asked == [30], "step 5 ran on a camera that left"
