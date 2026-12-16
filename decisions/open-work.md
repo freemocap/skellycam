@@ -21,8 +21,8 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
   skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
   (Q1511). This item is open until the change lands.
-- **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md)): `specs/frame-ring.md` 13
-  states the open work.
+- **Phase 2 of the frame ring** ([ADR-50G8](entries/50G8-phase-2-frame-ring-spec.md)): `specs/frame-ring.md`
+  13.1 states the open work.
 - **Phase 3 (Windows native capture)** ([ADR-2GS1](entries/2GS1-step-3a-choices-of-the-capture-code-and-its-fixes.md),
   `specs/windows-capture.md`).
   - Section 15 must name the macOS timing step (BM73 7); item 90 of section 18 is stale.
@@ -159,7 +159,7 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Leaked heartbeat threads** ([ADR-2S74](entries/2S74-choices-of-the-flaky-tests-lane.md)): four `TestWorkerRegistry`
   tests leave a `WorkerRegistry` running. The user decides on a fix.
 - **The tile draw callback** ([ADR-ASB7](entries/ASB7-choices-of-the-tile-draw-callback-lane.md)): `specs/player.md`
-  14.2 states the open work.
+  14.5 states the open work.
 - **The shared packages** ([ADR-8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md)):
   `shared-packages.md` 9 and 10. Q1443 and Q1450
   ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)): `player.md` 4.5.

@@ -574,8 +574,9 @@ The search of a camera with a gain control:
      retry. After a read-back, the config and the status hold the exposure and the gain of the read-back, and the
      text names them. After an error no read follows, so the code does not know the values: the config keeps the
      held values, which the next open sets, and the text says that the camera did not confirm them. The texts are
-     in 1.5. This is a choice of the agent (lane 3c-C2). The user decided that the code makes no retry [U Q1371,
-     [ADR-NXJ2](../decisions/entries/NXJ2-decisions-of-the-user-of-2026-12-09-q1370-to-q1381.md)].
+     in 1.5. The agent proposed these rules (lane 3c-C2). The user decided them: no retry, the values of the
+     read-back after a read-back, and the held values with the text "did not confirm" after an error [U Q1371,
+     [ADR-NXJ2](../decisions/entries/NXJ2-decisions-of-the-user-of-2026-12-09-q1370-to-q1381.md) item 2].
    - The config stores the gain that the last set holds: `gain_before` when there is no gain result. The
      warning `gain_search_failed` comes also after item 5 (lane 3c-C2).
    - A hang of a set: 1.3 item 7 ([cap 6.6]).

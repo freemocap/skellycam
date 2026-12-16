@@ -7210,8 +7210,9 @@ Each item is word for word. An item that names another source came from that sou
 - T-CERT-218 on macOS is not verified (the macOS jobs run only on a PR (`test.yml`) or by hand).
 - The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
   the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
-- Linux CI, until a CI run ([ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)):
-  the collect of 2.1.1, one browser worker, the test fixes of 58a1ecea7.
+- **Linux CI** ([ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). Not
+  verified until a CI run [NV]: the collect of `specs/certify.md` 2.1.1 (22.2 there), one browser worker, the test
+  fixes of 58a1ecea7.
 - The platform key of 2.5 (`camera_checks.current_platform`) on Linux and macOS: the `ID` and `VERSION_ID` of
   `/etc/os-release`, the major version of `platform.mac_ver()`, and `platform.machine()` of a Python under Rosetta 2
   or under the x64 emulation of Windows on Arm, until `host.os.key` of a certify report of that system gives it
