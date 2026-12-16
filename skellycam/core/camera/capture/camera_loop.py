@@ -791,9 +791,10 @@ class CameraLoop:
         timing, steps = self.timing, self.loop_steps
         if on:
             t = timing.clock()
-        image = None
+        image = decode_payload = None  # `decode_payload` None: the decode stage gets the checked JPEG (D9)
+        decode_source, full_range = "BGR", False
         if frame.format == "BGR":
-            image = frame.payload
+            image = decode_payload = frame.payload
             payload = cv2.imencode(".jpg", image, JPEG_Q90)[1].tobytes()
             if on:
                 t, t0 = timing.clock(), t
@@ -801,10 +802,13 @@ class CameraLoop:
             delivered_len = len(payload)
             self.encoded += 1
         elif jpeg is not None:
-            image, payload, delivered_len = bgr, jpeg, len(jpeg)
+            image = decode_payload = bgr
+            payload, delivered_len = jpeg, len(jpeg)
             self.encoded += bool(jpeg)
+            if bgr is None:  # 13.2: a raw frame of the wrong length goes to the decode stage raw, with its range
+                decode_payload, decode_source, full_range = frame.payload, frame.format, bool(self.full_range)
         else:
-            payload, delivered_len = frame.payload, frame.delivered_len
+            payload, delivered_len, decode_source = frame.payload, frame.delivered_len, "JPEG"
         # 13.2 [agent 36]: a raw frame of the wrong length is not encoded; its slot is flagged CAPTURE_ERROR
         payload, flags = check_jpeg(payload, delivered_len=delivered_len,
                                     driver_error=frame.driver_error or jpeg == b"")
@@ -847,14 +851,9 @@ class CameraLoop:
                 steps.add("arrival_to_published", t - frame.arrival_ns)
             if self.decode_stage is not None:
                 # The one decode is in the decode stage; the recorder needs none (recorder.md 10 item 6, D9).
-                if image is not None:
-                    item = DecodeInput(payload=image, source="BGR", first_group_frame=self.first_group_frame, **fields)
-                elif jpeg is not None:  # a raw frame with no BGR image (13.2: of the wrong length), with its range
-                    item = DecodeInput(payload=frame.payload, source=frame.format, full_range=bool(self.full_range),
-                                       first_group_frame=self.first_group_frame, **fields)
-                else:
-                    item = DecodeInput(payload=payload, source="JPEG", first_group_frame=self.first_group_frame, **fields)
-                self.decode_stage.waiting_place.put(item)
+                self.decode_stage.waiting_place.put(DecodeInput(
+                    payload=payload if decode_payload is None else decode_payload, source=decode_source,
+                    full_range=full_range, first_group_frame=self.first_group_frame, **fields))
         except Exception as error:  # a failing ring write does not stop capture or recording (ring 5.3)
             logger.exception(f"Frame ring write failed for camera {self.camera_id}: {error}")
         self.status.frame_count.value = number
