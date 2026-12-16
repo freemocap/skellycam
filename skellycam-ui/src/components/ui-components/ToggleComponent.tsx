@@ -24,15 +24,18 @@ const ToggleComponent: React.FC<ToggleProps> = ({
   const toggled = isToggled !== undefined ? isToggled : internalToggle;
 
   const handleToggle = () => {
-    if (disabled) return;
     const newState = !toggled;
     if (isToggled === undefined) setInternalToggle(newState);
     onToggle?.(newState);
   };
 
   return (
-    <div
-      className={`min-w-full button toggle-button gap-1 p-1 br-1 flex justify-content-space-between items-center h-25 ${className} ${disabled ? "disabled" : ""}`}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={toggled}
+      disabled={disabled}
+      className={`w-full min-w-full button toggle-button gap-1 p-1 br-1 flex justify-content-space-between items-center h-25 ${className} ${disabled ? "disabled" : ""}`}
       onClick={handleToggle}
     >
       <div className="text-container overflow-hidden flex items-center gap-1">
@@ -44,7 +47,7 @@ const ToggleComponent: React.FC<ToggleProps> = ({
       <div className={`icon toggle-container ${toggled ? "on" : "off"}`}>
         <div className="icon toggle-circle" />
       </div>
-    </div>
+    </button>
   );
 };
 

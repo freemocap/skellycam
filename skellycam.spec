@@ -6,7 +6,7 @@ import os
 
 datas = []
 binaries = []
-hiddenimports = ["encodings.idna"]
+hiddenimports = ["encodings.idna", "skellycam.certify_values"]  # the certify copy imports it by name
 
 # ── OpenCV ──
 # Only collect what we need from cv2 instead of collect_all which grabs
