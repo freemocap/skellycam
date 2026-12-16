@@ -1,4 +1,4 @@
-// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 to T-REQ-159, T-REQ-172, T-REQ-174 to T-REQ-177, T-REQ-181, T-REQ-193 to T-REQ-198, T-REQ-205 to T-REQ-207
+// The harness page `camera-list` of the ui-browser tests T-REQ-101, T-REQ-102, T-REQ-105 to T-REQ-109, T-REQ-114, T-REQ-115, T-REQ-128 to T-REQ-130, T-REQ-142 to T-REQ-144, T-REQ-148, T-REQ-150, T-REQ-151, T-REQ-156 to T-REQ-159, T-REQ-172, T-REQ-174 to T-REQ-177, T-REQ-181, T-REQ-193 to T-REQ-198, T-REQ-205 to T-REQ-208
 // (specs/camera-requests.md 0, 1.8, 2.10, 3.9). It mounts the real CameraConfigSidebarPanel in the sidebar of the app (the same panel group, sizes and
 // classes as BasePanelLayout.tsx), with fake detected cameras in the store of the app. It mounts no server
 // connection: the provider never connects. The tests call `window['camera-list']`.
@@ -6,7 +6,7 @@ import '../../../../../player/tests/harness/no-network.ts';   // first: no reque
 import {createRef, useEffect, useState} from 'react';
 import ReactDOM from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import {Provider} from 'react-redux';
+import {Provider, useSelector} from 'react-redux';
 import {Panel, PanelGroup, PanelResizeHandle} from 'react-resizable-panels';
 import {HashRouter} from 'react-router-dom';
 import type {ImperativePanelHandle} from 'react-resizable-panels';
@@ -18,6 +18,7 @@ import {serverUrls} from '@/services/server/server-helpers/server-urls';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {SidebarPanel} from '@/layout/SidebarPanel';
+import {CollapsedToolbar} from '@/components/ui-components/LeftSidePanelContent';
 import PromptTooltip from '@/components/ui-components/PromptTooltip';
 import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
 import {RecordingCompleteDialog} from '@/components/recording-info-panel/RecordingCompleteDialog';
@@ -101,6 +102,12 @@ function Page() {
             </ServerContextProvider>
         </Provider>
     );
+}
+
+/** T-REQ-208: the tool bar of the collapsed sidebar, with the recording of the store and a camera that streams. */
+function Toolbar() {
+    const isRecording = useSelector((state: ReturnType<typeof store.getState>) => state.recording.isRecording);
+    return <CollapsedToolbar onToggleCollapse={() => {}} isRecording={isRecording} noCameras={false} onRecordClick={() => {}}/>;
 }
 
 /** The welcome dialog, opened and closed as AppContent.tsx does it. */
@@ -330,6 +337,16 @@ const cameraList = {
         document.body.appendChild(host);
         ReactDOM.createRoot(host).render(
             <Provider store={store}><ServerContextProvider><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></ServerContextProvider></Provider>);
+    },
+
+    /** T-REQ-208: the tool bar of the collapsed sidebar (LeftSidePanelContent.tsx) at the top right, in a root of its own. */
+    collapsedToolbar(): void {
+        const host = document.createElement('div');
+        host.id = 'collapsed-toolbar';
+        host.style.cssText = 'position: fixed; right: 16px; top: 16px; width: 48px; height: 240px;';
+        document.body.appendChild(host);
+        flushSync(() => ReactDOM.createRoot(host).render(
+            <Provider store={store}><ServerContextProvider><RecordingGuardProvider><Toolbar/></RecordingGuardProvider></ServerContextProvider></Provider>));
     },
 
     /** T-REQ-129: the sidebar at `size` percent of the window, as a drag of the handle leaves it (the minimum of SidebarPanel applies). */

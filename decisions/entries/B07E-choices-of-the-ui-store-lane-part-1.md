@@ -19,6 +19,10 @@
    `metrics` stay until part 2 changes `cameras-thunks.ts`, which reads or writes them.
 4. One helper `resetLive(state)` of the cameras slice clears the live part of each row and the selection. A close of
    all cameras and a lost server use it. The lost server also clears its other fields, as before.
+5. The record button of the collapsed sidebar is disabled while a camera is `adjusting`, with the tooltip "Setting
+   exposure…", as the record button of the recording panel. It stays enabled while a recording runs, so that a stop is
+   always possible (T-REQ-208; finding L1 of the review of the contract lane). `CollapsedToolbar` is exported only for
+   this test.
 
 ## Reason
 
