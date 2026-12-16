@@ -1,4 +1,5 @@
-"""The product endpoint sends camera messages: T-PRV-26 to T-PRV-28 (specs/preview-4b.md 4.1, 4.2, 7.4).
+"""The product endpoint sends camera messages: T-PRV-26 to T-PRV-28 (specs/preview-4b.md 4.1, 4.2, 7.4), and each task
+of the connection ends by the kind of its error (4.1 item 2).
 
 ws tests. The Starlette test client connects to the product route `/skellycam/websocket/connect` of the `app`
 fixture of `skellycam/tests/conftest.py`. Real: the route, `WebsocketServer`, `PreviewRelay` and the ring package.
@@ -8,12 +9,16 @@ Fake: the manager of `preview_helpers.py` (also a `CameraGroupManager`, for the 
 A share of frames is a `pace` test (Q669, Q670 [ADR-F4N7]): T-PRV-26 is split on one run, as the 4a ws tests are.
 """
 
+import asyncio
 import logging
+import multiprocessing
 import time
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from skellycam.tests.pace import one_run
 from skellycam.tests.preview.preview_helpers import (
@@ -187,3 +192,71 @@ def test_t_prv_28_the_tasks_end_after_a_close(app, mock_camera_group_manager, cl
     assert any(ws.camera[cid] for cid in rings), "no camera message in 2 s"
     assert not app.state.global_kill_flag.value, "the global kill flag is set"
     assert errors_of(caplog) == []
+
+
+# ---------------------------------------------------------------------------
+# The end of each task of the connection (4.1 item 2)
+# ---------------------------------------------------------------------------
+
+ENDING = "Ending state sender task..."
+# (the error, the app ends (kill flag), the error goes on to the caller, the level of the log line of the end)
+TASK_ENDS = {
+    "cancel": (lambda: asyncio.CancelledError(), False, False, "debug"),
+    "disconnect": (lambda: WebSocketDisconnect(code=1000), False, False, "info"),
+    "assertion": (lambda: AssertionError("test: a send after the close"), False, False, "info"),
+    "closed": (lambda: RuntimeError("test: Cannot call send once a close message has been sent"), False, False, "info"),
+    "other runtime error": (lambda: RuntimeError("test: another fault"), False, True, None),
+    "other error": (lambda: ValueError("test: a fault"), True, True, "exception"),
+}
+
+
+def _raising(error):
+    def call(*args, **kwargs):
+        raise error
+
+    async def call_async(*args, **kwargs):
+        raise error
+
+    return call, call_async
+
+
+@pytest.mark.parametrize("end", list(TASK_ENDS))
+@pytest.mark.parametrize("task", ["preview", "logs", "state"])
+async def test_each_task_of_the_connection_ends_by_the_kind_of_its_error(monkeypatch, task, end):
+    """4.1 item 2: the preview relay, the log relay and the state sender end alike. A cancel, a disconnect or a closed
+    socket ends the task quietly; another `RuntimeError` goes on to the caller; another error also sets the global kill
+    flag, which ends the app. Each end calls `_signal_shutdown`; the state sender logs its end line after it."""
+    from skellycam.api.websocket import websocket_server as module
+
+    make_error, ends_app, goes_on, level = TASK_ENDS[end]
+    error = make_error()
+    call, call_async = _raising(error)
+    events = []
+    monkeypatch.setattr(module, "logger", SimpleNamespace(**{
+        name: (lambda text, *args, name=name, **kwargs: events.append((name, text)))
+        for name in ("trace", "debug", "info", "warning", "error", "exception")}))
+    server = object.__new__(module.WebsocketServer)
+    server.global_kill_flag = multiprocessing.Value("b", False)
+    server._websocket_should_continue, server.ws_tasks = True, []
+    server.websocket = Mock(client_state=WebSocketState.CONNECTED)
+    monkeypatch.setattr(server, "_signal_shutdown", lambda: events.append(("shutdown", "")))
+    if task == "preview":
+        server._preview = SimpleNamespace(run=call_async)
+        run = server._preview_relay
+    elif task == "logs":
+        monkeypatch.setattr(module, "get_websocket_log_queue", lambda: SimpleNamespace(empty=call))
+        run = server._logs_relay
+    else:
+        server._cgm = SimpleNamespace(to_state_dict=lambda: {"camera_groups": {}})
+        monkeypatch.setattr(server, "_send_msgspec_json", call_async)
+        run = server._app_state_sender
+    if goes_on:
+        with pytest.raises(type(error)) as raised:
+            await run()
+        assert raised.value is error
+    else:
+        await run()
+    assert bool(server.global_kill_flag.value) is ends_app
+    assert events[0][0] == "info" and events[0][1].startswith("Starting"), events
+    seen = [ENDING if (name, text) == ("info", ENDING) else name for name, text in events[1:]]
+    assert seen == ([level] if level else []) + ["shutdown"] + ([ENDING] if task == "state" else []), events
