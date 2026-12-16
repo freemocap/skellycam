@@ -27,7 +27,9 @@ proposed. Base: `dom/native-jpeg-next` at `1c0cdd808`.
 
 - The source files are at the top of the package folder, with no `src/` level. The player keeps its subfolders
   (`clock/`, `files/`, `reader/`, `tile/`, `main/`, `tests/`). Thus each move is a `git mv` of a folder [P 1].
-- Each package keeps its tests in its own `tests/` folder (`unit/`, `browser/`, and the support folders).
+- Each package keeps its tests in its own `tests/` folder (`unit/`, `browser/`, and the support folders). The tests
+  of the rules of section 3, 4 and 6, which read each package, are in `skellycam-ui/packages/tests/unit/`. The npm
+  script `test:cameras` runs them.
 - `skellycam-ui/package.json` gets `"workspaces": ["packages/*"]`. `npm install` then links each package into
   `skellycam-ui/node_modules/@skellycam/`.
 - The root `.gitignore` ignores each `index.ts` and `tsconfig.json`. An exception for `skellycam-ui/packages/`
@@ -93,12 +95,21 @@ Each package has a `package.json` of this form:
 
 | Export | File | For |
 |---|---|---|
-| `.` | `index.ts` | The 20 shared components, `states.ts` and `ui-component-types.ts` of `src/components/ui-components/` that `style-copy.toml` lists today |
-| `./styles.css` | `styles.css` | One file that imports the 10 shared CSS files of `style-copy.toml` (`color`, `utilities`, `animation`, `reset`, `components`, `button-sm`, `icons`, `tooltips`, `toggle`, `checkbox`) and `modal-window.css` |
-| `./icons/*` | `icons/*.svg` | The shared icons of `src/assets/icons/` |
-| `./stylelint.config.mjs`, `./eslint.ui-style.mjs` | the two lint files | The lint rules of the style. Each app config imports them. |
+| `.` | `index.ts` | The shared components of `components/` and the public names of `components/states.ts` and `components/ui-component-types.ts` |
+| `./styles.css` | `styles.css` | One file that imports the 10 shared CSS files of `styles/` (`reset`, `icons`, `color`, `animation`, `checkbox`, `components`, `tooltips`, `toggle`, `button-sm`, `utilities`) |
+| `./styles/*` | `styles/*.css` | One shared CSS file, for a host that keeps its own cascade order |
+| `./icons/*` | `assets/icons/*.svg` | The shared icons |
+| `./stylelint.config.mjs`, `./eslint.ui-style.mjs` | the two lint files | The lint rules of the style. Each app config imports them [U 14]. |
 
-- The host imports `@skellycam/style/styles.css` one time, in place of the 10 lines of its `App.css`.
+- The package folder keeps the layout of the app: `styles/`, `assets/icons/` and `components/`. Thus the `url()`
+  paths of `styles/icons.css` did not change at the move.
+- A host imports `./styles.css` one time, or each file of `./styles/*` in its own order. SkellyCam imports each file
+  in the order of its `App.css` before the move, between its own CSS files, so that the cascade does not change.
+- `components/ModalWindowControls.tsx` imports its own `modal-window.css`. `styles.css` does not import it.
+- Until step 4, the certify copy imports five shared components by their old app path
+  (`@/components/ui-components/{ButtonSm,Callout,Checkbox,Modal,SubactionHeader}`). The app keeps five one-line files
+  at these paths that re-export `@skellycam/style`, and `tools/certify_copy.py` allows only these five. Step 4 removes
+  them with the copy.
 - `font.css`, `App.css`, `camera.css`, `playback.css`, `framerate.css` and `log-terminal.css` stay in the app
   (`camera.css` goes to `cameras` in step 3).
 - The app-only files of `ui-components/` stay in the app: `UpdateBanner`, `VersionChip`, `WelcomeModal`, `Footer`,
@@ -238,7 +249,7 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
 | 3 cameras | the camera slice, the camera components, `camera.css`, the camera keys of the locale files, the unchecked gate → `packages/cameras/` | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` | the camera unit and browser tests from the new folder; T-PKG-6: the components run with a fake host that has the FreeMoCap form (SDK server, other storage key); T-PKG-7: each locale has the keys of `en`; T-PKG-8: the stored settings load under each key; T-PKG-9: the slots of the cell render |
-| 4 certify | `src/certify-app/` → `packages/certify/`; `tools/certify_copy.py`, `certify-copy.toml` and the "Certify screens" text go | step 1 | the clean-ups first: one `plural`, one place for the result texts with no import cycle, the export list, the generated types; the boundary test of FreeMoCap `test_certify_app_boundary.py` comes to `tools/tests/` for `skellycam/certify_app/`; T-CERT-338 changes with the copy rule |
+| 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `993cddd4` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`; `tools/certify_copy.py`, `certify-copy.toml` and the "Certify screens" text go | step 1 | the clean-ups first: one `plural`, one place for the result texts with no import cycle, the export list, the generated types; the boundary test of FreeMoCap `test_certify_app_boundary.py` comes to `tools/tests/` for `skellycam/certify_app/`; T-CERT-338 changes with the copy rule |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
 ## 10. Answers of the user that shape the steps
@@ -253,4 +264,5 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
    listed module imports. FreeMoCap checks that each `skellycam` import of its product code is in the list of its
    pinned SkellyCam checkout.
 4. The baseline lane [U 16]: after step 1, one lane adds the five missing colour tokens to `style` and removes the 14
-   findings of the baseline.
+   findings of the baseline. It also fixes the 6 findings of the four app files that `exclude` of `[check_ui_style]`
+   names as a shortcut since step 1, and removes those four lines [P 16].

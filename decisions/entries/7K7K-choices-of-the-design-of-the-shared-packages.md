@@ -17,7 +17,10 @@
    FreeMoCap: the folder of its `../skellycam` checkout). Vite bundles the packages, so electron-builder packs no
    link. The host sets `preserveSymlinks` in Vite, TypeScript and the Node test runner, so that a peer dependency
    resolves from the host and there is one React. `bumpver` writes the version into the four package files.
-5. The exports of `style`: the components (`.`), one stylesheet (`./styles.css`), the icons and the two lint files.
+5. The exports of `style`: the components (`.`), one stylesheet (`./styles.css`), each CSS file (`./styles/*`), the
+   icons and the two lint files. The package keeps the folder layout of the app (`styles/`, `assets/icons/`,
+   `components/`). SkellyCam imports each CSS file in its old order, so the cascade does not change. Until step 4, five
+   re-export files keep the old paths that the certify copy imports.
 6. The exports of `player`: `.`, `./main`, `./bridge` and, for test code only, `./tests/*`. The drawn signal is the
    tile option `onDrawn`.
 7. The exports of `cameras`: one entry file. The spec step of step 3 fixes the list.
@@ -35,6 +38,12 @@
 14. The wire types come from the OpenAPI generator of the UI store lane of `dom/review-fixes`. There is no second
     generator.
 15. Each move is a `git mv` commit with no content change, so that git carries over the changes of other lanes.
+16. The four app files that stayed in `src/components/ui-components/` (`BottomPanelContent`, `Footer`,
+    `LeftSidePanelContent`, `UpdateBanner`) keep the exemption that they had as files of the old component folder,
+    as named lines of `exclude` in `[check_ui_style]` of `kit.toml`. The baseline does not go up. The baseline lane
+    after step 1 fixes their 6 findings (5 inline styles, 1 raw `<button>`) and removes the lines. This is the choice
+    of the supervisor under the rule of the user for a choice that the answers do not cover (FreeMoCap ADR-9KFC, Q28:
+    the option closest to how SkellyCam works today). The user can choose differently (Q1653, open).
 
 ## Reason
 

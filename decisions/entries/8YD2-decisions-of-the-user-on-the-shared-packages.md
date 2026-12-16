@@ -45,8 +45,9 @@ Kept rules of the superseded entries:
 - [ADR-TTE0](TTE0-entry-files-of-the-player-module.md) items 1 and 3: a host imports only an export of a package; a
   name leaves an export only after a notice to the host. `specs/shared-packages.md` 5.2 states them.
 - VE43 item 5: SkellyCam gives its own values in `skellycam/certify_values.py`. No SkellyCam file imports `freemocap`.
-- M8NG items 2 to 4 (one tooltip, the status colours, the screens): `AGENTS.md#ui-style` and
-  `skellycam-ui/AGENTS.md#ui-rules` state them.
+- M8NG items 2 to 5 (one tooltip, the status colours, the screens, the check and its hooks):
+  [`skellycam-ui/AGENTS.md#ui-rules`](../../skellycam-ui/AGENTS.md#ui-rules) and
+  [`AGENTS.md#ui-style`](../../AGENTS.md#ui-style) state them.
 
 This entry supersedes KMJ3, TTE0, VE43 and M8NG.
 

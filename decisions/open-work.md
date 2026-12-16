@@ -177,8 +177,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
     the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
   - Q1505: a study that only reads looks for the causes of the other fails of the real-camera run. Delete this item when
     the user has its result and each fix that the user wants has its own item.
-  - Q1508: two of the four unused images, `close_icon_icon.svg` and `reset_icon.svg`, are still here. They are shared
-    files of FreeMoCap (`skellycam-ui/style-copy.toml`), so FreeMoCap must delete them first.
   - After the end-to-end test of the user, minor (Q1485): a host setting for the folder of the camera restore store.
 - **A cancelled full run** ([ADR-6NQA](entries/6NQA-choices-of-the-build-of-the-certify-auto-focus-step.md)): its
   summary has a `gate` whose row is `not-run` `cancelled`, so the validator refuses the report (since before 2c11faeb0).

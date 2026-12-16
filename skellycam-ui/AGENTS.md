@@ -7,10 +7,10 @@ This file holds only the UI rules of this module.
 
 The section "UI style" of the [root `AGENTS.md`](../AGENTS.md#ui-style) applies. Load the skill
 `ui-style-system`.
-FreeMoCap holds the source of the shared style. Do not edit a file that `style-copy.toml` lists.
-`tools/check_ui_style.py` reports such an edit as `copy-drift`.
+The shared style is the package `@skellycam/style` in `packages/style`. FreeMoCap imports it. A change
+there changes both apps.
 
-- Colours: Skull colours are the colour layer. Use the semantic tokens of `src/styles/color.css`.
+- Colours: Skull colours are the colour layer. Use the semantic tokens of `packages/style/styles/color.css`.
   `.accent` is the teal primary action. Status colours: error red, warning orange, info light teal,
   recording coral. Do not use yellow.
 - Fonts: Inter (`--font-sans`) for each control. JetBrains Mono (`--font-mono`) for data only:
