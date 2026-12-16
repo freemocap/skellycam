@@ -46,6 +46,7 @@ from skellycam.core.camera_group.camera_orchestrator import FRAME_LOCK_WAIT_S
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
 from skellycam.core.camera_group.camera_setup_failure import CameraSetupFailure
+from skellycam.core.camera_group.camera_status import SEARCHABLE_STATES
 from skellycam.core.ipc.frame_ring import (
     ERROR_FLAGS,
     DecodeInput,
@@ -1055,7 +1056,7 @@ class CameraLoop:
         """The button or "Search again" (camera-requests.md 1.2 (c)): the camera goes to `AUTO` and searches. Never
         during a take, and only on a stream that runs (1.5); the main process checks the states first."""
         if (self.search is None and self.take_writer is None and not self.status.should_pause.value
-                and not self.no_exposure and self.status.state in ("ready", "too_slow", "checking")):
+                and not self.no_exposure and self.status.state in SEARCHABLE_STATES):
             self._start_search()
             self.config = self.config.model_copy(update=dict(exposure_mode="AUTO"))
         self.status.search_requested.value = False  # last: the main process then sees the new count and state

@@ -31,6 +31,7 @@ from skellycam.core.camera.capture.source import CaptureFailure, CaptureRequest
 from skellycam.core.camera.config.camera_config import CameraConfigs, MAX_MANUAL_EXPOSURE
 from skellycam.core.camera_group.camera_group import CLOSING, REQUEST_RUNS, CameraGroup, RequestRefused, failure_keys, same_config
 from skellycam.core.camera_group.camera_start_failure import describe_start_failure
+from skellycam.core.camera_group.camera_status import FAILED_STATES, NO_CHANGE_STATES, SEARCHABLE_STATES
 from skellycam.core.certify import catalog
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -502,7 +503,7 @@ class CameraGroupManager:
             blocked =[f"camera {camera_id} is {statuses[camera_id].state}"
                        for camera_id, config in camera_configs.items()
                        if camera_id in camera_group.configs
-                       and (statuses[camera_id].state in ("starting", "waiting", "adjusting")
+                       and (statuses[camera_id].state in NO_CHANGE_STATES
                             or statuses[camera_id].search_requested.value)  # [GEH0]: a search is asked for
                        and config.use_this_camera and not same_config(config, camera_group.configs[camera_id])]
             if blocked:  # agent 45
@@ -527,7 +528,7 @@ class CameraGroupManager:
                 status.recording_in_progress.value for status in list(statuses.values())):
             raise RequestRefused(409, "A recording runs: the exposure cannot change")  # D36, 1.1 [G4]
         blocked = [f"camera {camera_id} is {status.state}" for camera_id, status in list(statuses.items())
-                   if status.state in ("starting", "waiting", "adjusting")]
+                   if status.state in NO_CHANGE_STATES]
         if self.searching or blocked or group.request_runs:  # 1.5; 2.4a item 7 [ADR-1T0S]: a change of the cameras runs
             raise RequestRefused(409, "An exposure search cannot start now: " + "; ".join(
                 blocked + ([REQUEST_RUNS] if group.request_runs else []) or ["a search runs"]))
@@ -539,7 +540,7 @@ class CameraGroupManager:
         lacking = {camera_id: item for camera_id in named for item in statuses[camera_id].warning_items(
             "camera_warnings") if item["kind"] == "no_manual_exposure"}  # 1.9 [K3]: skipped
         streaming = [camera_id for camera_id in named if camera_id not in opencv and camera_id not in lacking
-                     and statuses[camera_id].state in ("ready", "too_slow", "checking")]
+                     and statuses[camera_id].state in SEARCHABLE_STATES]
         self.searching = True
         group.fall_back_armed = None  # 2.4a item 5 [ADR-1T0S]: a search on request is not a request at 60 fps
         try:
@@ -716,7 +717,7 @@ class CameraGroupManager:
         cameras = set(self.opening_camera_ids)
         for group in list(self.camera_groups.values()):
             cameras |= {camera_id for camera_id, status in list(group.cameras.orchestrator.camera_statuses.items())
-                        if status.state not in ("failed", "dead")}
+                        if status.state not in FAILED_STATES}
             cameras |= {lost.camera_id for lost in list(group.cameras.lost_workers) if lost.worker.is_alive()}
             workers = {**group.cameras.camera_workers, **group.cameras.removed_workers}
             cameras |= {camera_id for camera_id, holder in list(workers.items()) if holder.worker.is_alive()}
@@ -740,7 +741,7 @@ class CameraGroupManager:
         for group in list(self.camera_groups.values()):
             cameras = group.cameras
             for camera_id, status in list(cameras.orchestrator.camera_statuses.items()):
-                if status.state in ("failed", "dead"):
+                if status.state in FAILED_STATES:
                     add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))
             for camera_id, status in list(cameras.removed_statuses.items()):
                 add(camera_id, memory_failure(status.info_dict()), group.configs.get(camera_id))

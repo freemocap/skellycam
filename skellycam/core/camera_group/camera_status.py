@@ -4,15 +4,20 @@ import multiprocessing
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from multiprocessing import parent_process
-from typing import Any
+from typing import Any, Literal, get_args
 
 logger = logging.getLogger(__name__)
 
 # The camera states of specs/windows-capture.md, section 8.1. "recording" is `ready` with a recording that runs.
 # `adjusting`: the exposure search runs (camera-requests.md 1.4); it is last so that the other indexes stay.
-STATES = ("starting", "waiting", "failed", "checking", "too_slow", "ready", "recording", "dead", "adjusting")
+type CameraStateName = Literal["starting", "waiting", "failed", "checking", "too_slow", "ready", "recording", "dead",
+                               "adjusting"]
+STATES = get_args(CameraStateName.__value__)  # the shared-memory index of a state is its place here (T-PRV-75)
 GATE_STATES = ("checking", "too_slow", "ready", "adjusting")  # 5.2: only these hold the gate back
 SETTLED_STATES = ("waiting", "failed", "checking", "too_slow", "ready", "dead")
+FAILED_STATES = ("failed", "dead")  # the camera is closed with its failure (8.1)
+NO_CHANGE_STATES = ("starting", "waiting", "adjusting")  # no changed config and no search now (camera-requests.md 1.5)
+SEARCHABLE_STATES = ("ready", "too_slow", "checking")  # a search on request can start on the open stream (1.2 (c))
 INFO_SIZE = 16384
 # A process that ends while it holds a lock of a shared object keeps that lock for ever. Thus each scalar of the
 # status has no lock (one writer at a time; an aligned scalar is read and written whole), and the wait for the
@@ -133,11 +138,11 @@ class CameraStatus:
             return empty
 
     @property
-    def state(self) -> str | None:
+    def state(self) -> CameraStateName | None:
         index = self.state_index.value
         return STATES[index] if index >= 0 else None
 
-    def set_state(self, state: str | None) -> None:
+    def set_state(self, state: CameraStateName | None) -> None:
         self.state_index.value = -1 if state is None else STATES.index(state)
 
     @property

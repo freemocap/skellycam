@@ -25,7 +25,7 @@ from skellycam.core.camera.capture.exposure_search import GAIN_LIMIT_NS
 from skellycam.core.camera.config.camera_config import CameraConfigs, CameraConfig, validate_camera_configs
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import FRAME_LOCK_WAIT_S
-from skellycam.core.camera_group.camera_status import SETTLED_STATES
+from skellycam.core.camera_group.camera_status import FAILED_STATES, SETTLED_STATES
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes, close_camera_group_pubsub_manager
 from skellycam.core.ipc.pubsub.pubsub_topics import (
     DeviceExtractedConfigMessage,
@@ -198,7 +198,7 @@ class CameraGroup:
         statuses = self.cameras.orchestrator.camera_statuses
         return self.ipc.running and any(
             worker.is_alive() and (status := statuses.get(camera_id)) is not None
-            and status.state not in ("failed", "dead") and not status.closed.value
+            and status.state not in FAILED_STATES and not status.closed.value
             and not status.closing.value and not status.error.value
             for camera_id, worker in list(self.cameras.camera_workers.items()))
 
@@ -306,7 +306,7 @@ class CameraGroup:
             worker = self.cameras.camera_workers.get(camera_id)
             if not config.use_this_camera:
                 removed.append(camera_id)
-            elif (statuses[camera_id].state in ("failed", "dead") or worker is None
+            elif (statuses[camera_id].state in FAILED_STATES or worker is None
                   or worker.worker.exitcode is not None):
                 if camera_id in retry:  # a live settings change never restarts a camera [Z7F3]
                     restart.append(camera_id)
@@ -404,7 +404,7 @@ class CameraGroup:
                 worker = self.cameras.camera_workers.get(camera_id)
                 if worker is not None and worker.worker.exitcode is not None:
                     self._mark_ended(camera_id, worker)
-                if worker is None or statuses[camera_id].state in ("failed", "dead"):
+                if worker is None or statuses[camera_id].state in FAILED_STATES:
                     pending.discard(camera_id)
             await await_10ms()
         return configs, warnings
@@ -460,7 +460,7 @@ class CameraGroup:
     def _failures(self, camera_ids: list) -> dict:
         statuses = self.cameras.orchestrator.camera_statuses
         return {camera_id: statuses[camera_id].info_dict().get("failure") for camera_id in camera_ids
-                if camera_id in statuses and statuses[camera_id].state in ("failed", "dead")
+                if camera_id in statuses and statuses[camera_id].state in FAILED_STATES
                 and statuses[camera_id].info_dict().get("failure")}
 
     def _watch_workers(self) -> None:
@@ -551,7 +551,7 @@ class CameraGroup:
         if status is None or self.cameras.camera_workers.get(camera_id) is not worker:
             return
         status.recording_in_progress.value = False  # an ended process cannot clear it; else each apply gets 409 (D36)
-        if status.state in ("failed", "dead"):
+        if status.state in FAILED_STATES:
             return
         stage, state = ("open", "failed") if status.state in ("starting", None) else ("streaming", "dead")
         reason = f"camera process ended (exit code {worker.worker.exitcode})"
@@ -975,7 +975,7 @@ class CameraGroup:
             dead[camera_id] = "disk stall"
         for camera_id in results:
             status = statuses.get(camera_id)
-            if camera_id not in dead and status is not None and status.state in ("dead", "failed"):
+            if camera_id not in dead and status is not None and status.state in FAILED_STATES:
                 dead[camera_id] = ((status.info_dict().get("failure") or {}).get("reason")) or status.state
         return results, dead, running
 
@@ -1162,7 +1162,7 @@ class CameraGroup:
         def ended(camera_id):
             status = statuses[camera_id]
             search = status.serialize()["exposure_search"] or {}
-            return status.state in ("failed", "dead") or (not status.search_requested.value and (
+            return status.state in FAILED_STATES or (not status.search_requested.value and (
                 status.search_count.value == counts[camera_id] or search.get("state") != "running"))
 
         while self.ipc.running and not all(ended(camera_id) for camera_id in camera_ids):
