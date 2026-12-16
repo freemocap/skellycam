@@ -168,7 +168,7 @@ def mounted(tmp_path):
 def _call(mounted, route, headers=None):
     client, _, bodies = mounted
     method, path, _ = ROUTES[route]
-    return getattr(client, method)(path, json=bodies.get(route), headers=headers)
+    return client.request(method.upper(), path, json=bodies.get(route), headers=headers)
 
 
 @pytest.mark.parametrize("route", ["detect", "apply", "exposure", "record start", "record stop"])
