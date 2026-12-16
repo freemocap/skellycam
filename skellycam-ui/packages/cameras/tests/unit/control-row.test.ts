@@ -1,18 +1,18 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/control-row.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/control-row.test.ts
 // The focus and gain rows of step 3c (specs/camera-requests.md 1.8): T-REQ-170 to T-REQ-173, T-REQ-177, T-REQ-181 and
 // T-REQ-188.
 // The reducer and the thunk parts of T-REQ-172, T-REQ-177 and T-REQ-181 are in camera-list-controls.spec.ts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { clampControls, controlChips, controlRow, dropOldControlFields, keepControls, withControlRanges } from '../../control-row.ts';
-import { areConfigsEqual, createDefaultCameraConfig, extractConfigSettings } from '../../cameras-types.ts';
-import { copyHeldValues } from '../../exposure-row.ts';
-import { buildPersistedEntry, storedDesiredConfig } from '../../camera-settings-storage.ts';
-import { applyRequestBody } from '../../camera-number.ts';
+import { clampControls, controlChips, controlRow, dropOldControlFields, keepControls, withControlRanges } from '../../store/control-row.ts';
+import { areConfigsEqual, createDefaultCameraConfig, extractConfigSettings } from '../../store/cameras-types.ts';
+import { copyHeldValues } from '../../store/exposure-row.ts';
+import { buildPersistedEntry, storedDesiredConfig } from '../../store/camera-settings-storage.ts';
+import { applyRequestBody } from '../../store/camera-number.ts';
 
-const source = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
-const en: Record<string, string> = JSON.parse(source('i18n/locales/en-english.json'));
+const source = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
+const en: Record<string, string> = JSON.parse(source('src/i18n/locales/en-english.json'));
 
 const range = { present: true, auto: false, value: 30, min: 0, max: 250, step: 5, default: 0 };
 const manual = { exposure_mode: 'MANUAL', focus: null, gain: null };
@@ -133,7 +133,7 @@ test('T-REQ-173: stored settings with focus_auto and gain_auto, or with no focus
     assert.equal(missing.gain, null);
     assert.equal(missing.exposure_mode, 'AUTO', 'the other normalizations still run');
     assert.equal(dropOldControlFields({ focus: 4 }).focus, 4);
-    assert.match(source('store/slices/cameras/cameras-thunks.ts'), /storedDesiredConfig\(defaultConfig, saved\.desiredConfig, saved\.focusRule\)/,
+    assert.match(source('packages/cameras/store/cameras-thunks.ts'), /storedDesiredConfig\(defaultConfig, saved\.desiredConfig, saved\.focusRule\)/,
         'a detection loads the stored settings with storedDesiredConfig and the marker of the entry');
     // T34V 6: an older build stored the focus that the camera read; the entry with no marker drops it one time
     const older = JSON.parse('{"selected": true, "desiredConfig": {"exposure": -8, "focus": 120}}');
@@ -174,8 +174,8 @@ test('T-REQ-181: before it sends, the UI clamps a value to the range of the stat
         [{ configs: { a: {} }, cameras: { a: { status: { controls: { focus: { ...range, max: 254 } } } } } }]);
     assert.equal(offGrid.a.focus, 250, 'a max off the grid: the nearest value of the grid inside the range');
     // the reopen of all cameras (a group with no spare place) has no browser test: its wiring stays a text check
-    assert.match(source('store/slices/cameras/cameras-thunks.ts'),
-        /reopenConfigs\(withControlRanges\(selectSelectedCameraConfigs\(getState\(\)\), getState\(\)\.connection\.cameraGroups\)/);
+    assert.match(source('packages/cameras/store/cameras-thunks.ts'),
+        /reopenConfigs\(withControlRanges\(selectSelectedCameraConfigs\(getState\(\)\), live\(\)\.cameraGroups\)/);
 });
 
 test('item 2 of the review: clampControls fits a desired value to the range; an apply answer keeps the remembered values', () => {

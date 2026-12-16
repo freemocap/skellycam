@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useMemo, memo } from 'react';
-import { useServer } from '@/services/server/ServerContextProvider';
-import { useAppSelector } from '@/store/hooks';
-import { selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
+import { useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
+import { selectIsPaused } from '../store/cameras-selectors.ts';
 import { useTranslation } from 'react-i18next';
 import { Tile } from '@skellycam/player';
 import type { TileTexts } from '@skellycam/player';
-import { previewStateTexts } from '@/services/server/preview/server-messages';
+import { previewStateTexts } from './preview-state-texts.ts';
 
 interface CameraViewProps {
     cameraId: string;
@@ -20,7 +19,7 @@ interface CameraViewProps {
  */
 export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, maxWidth }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const { setTile, getTileTimings } = useServer();
+    const { setTile, tileTimings: getTileTimings } = useCamerasHost().usePreview();
     const isPaused = useAppSelector(selectIsPaused);
     const { t } = useTranslation();
     const tileRef = useRef<Tile | null>(null);
@@ -37,10 +36,10 @@ export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, ma
         // capture-timings.md 7: the timing handle of the camera; skellycam-ui reads no summary, so no group id
         const tile = new Tile(canvas, { texts: textsRef.current }, {timing: getTileTimings().handle(cameraId, null)});
         tileRef.current = tile;
-        setTile(cameraId, tile);
+        setTile(cameraId, tile, canvas);
         return () => {
             tileRef.current = null;
-            setTile(cameraId, null);
+            setTile(cameraId, null, null);
             tile.close();
         };
     }, [cameraId, setTile, getTileTimings]);

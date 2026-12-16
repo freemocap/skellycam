@@ -1,8 +1,8 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/camera-number.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/camera-number.test.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { applyRequestBody, withDetectionNumbers } from '../../camera-number.ts';
+import { applyRequestBody, withDetectionNumbers } from '../../store/camera-number.ts';
 
 const stored = { camera_id: 'a1b2', camera_index: 0, camera_name: 'Old name', exposure: -7, use_this_camera: true };
 
@@ -27,16 +27,16 @@ test('the apply request body holds the numbers and the names of the current dete
 
 test('windows-capture.md 8.3 (ADR-Z7F3): only "Update Cameras" names failed cameras to open again', () => {
     assert.deepEqual(applyRequestBody({ a1b2: stored }, [], ['a1b2']).retry_camera_ids, ['a1b2']);
-    const thunks = readFileSync(new URL('../../cameras-thunks.ts', import.meta.url), 'utf8');
+    const thunks = readFileSync(new URL('../../store/cameras-thunks.ts', import.meta.url), 'utf8');
     assert.match(thunks, /kind = 'settings', retry = \[\], notNowModels = \[\] \}/, 'an apply with no retry list restarts no camera');
-    assert.match(thunks, /applyConfigs\(configs, getState\(\)\.cameras\.cameras, retry, false, notNowModels\)/);
-    assert.match(thunks, /applyConfigs\(all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the close-all fall back makes a new group: no retry');
+    assert.match(thunks, /applyConfigs\(host, configs, getState\(\)\.cameras\.cameras, retry, false, notNowModels\)/);
+    assert.match(thunks, /applyConfigs\(host, all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the close-all fall back makes a new group: no retry');
     // the one sender of a retry list is retryCameras: "Update Cameras" of the panel and Retry of a tile call it [ADR-32PN]
     assert.match(thunks, /camerasConnectOrUpdate\(\{ configs, kind: 'update-cameras', retry \}\)/);
     assert.match(thunks, /const retry = ids \?\? pendingCameraChanges\(/, 'with no ids: the ticked failed cameras');
     assert.equal((thunks.match(/camerasConnectOrUpdate\(\{[^)]*retry/g) ?? []).length, 1, 'no other apply of the thunks sends a retry list');
-    const panel = readFileSync(new URL('../../../../../components/camera-config-tree-view/CameraConfigSidebarPanel.tsx', import.meta.url), 'utf8');
-    const tile = readFileSync(new URL('../../../../../components/camera-views/CameraGridCell.tsx', import.meta.url), 'utf8');
+    const panel = readFileSync(new URL('../../camera-config-tree-view/CameraConfigSidebarPanel.tsx', import.meta.url), 'utf8');
+    const tile = readFileSync(new URL('../../camera-views/CameraGridCell.tsx', import.meta.url), 'utf8');
     assert.match(panel, /dispatch\(retryCameras\(\)\)/);
     assert.match(tile, /dispatch\(retryCameras\(\[cameraId\]\)\)/);
     for (const source of [panel, tile]) assert.equal((source.match(/retry:/g) ?? []).length, 0, 'no apply of the panel or a tile sends a retry list');
@@ -49,14 +49,14 @@ test('the Auto choice goes on the wire as AUTO (the exposure search of the serve
     const body = applyRequestBody({ a: auto, m: manual }, cameras);
     assert.deepEqual(body.camera_configs.a, auto);
     assert.deepEqual(body.camera_configs.m, manual);
-    assert.doesNotMatch(readFileSync(new URL('../../camera-number.ts', import.meta.url), 'utf8'), /RECOMMEND|shortcut:/);
+    assert.doesNotMatch(readFileSync(new URL('../../store/camera-number.ts', import.meta.url), 'utf8'), /RECOMMEND|shortcut:/);
 });
 
 test('the apply thunk sends the body of applyRequestBody', () => {
-    const thunks = readFileSync(new URL('../../cameras-thunks.ts', import.meta.url), 'utf8');
+    const thunks = readFileSync(new URL('../../store/cameras-thunks.ts', import.meta.url), 'utf8');
     // certify.md 22.6: the body of applyRequestBody, with the "Not now" fields of the pop-up when it has models
     assert.match(thunks, /const request(: \w+)? = withNotNow\(applyRequestBody\(configs, cameras, retry\), notNowModels\);/);
-    assert.match(thunks, /applyConfigs\(configs, getState\(\)\.cameras\.cameras, retry, false, notNowModels\)/);
-    assert.match(thunks, /applyConfigs\(all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the fall back sends the detection numbers too');
-    assert.match(thunks, /body: JSON\.stringify\(request\)/);
+    assert.match(thunks, /applyConfigs\(host, configs, getState\(\)\.cameras\.cameras, retry, false, notNowModels\)/);
+    assert.match(thunks, /applyConfigs\(host, all, getState\(\)\.cameras\.cameras, \[\], true, notNowModels\)/, 'the fall back sends the detection numbers too');
+    assert.match(thunks, /host\.server\.apply\(request\)/);
 });

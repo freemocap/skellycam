@@ -1,27 +1,26 @@
 // cameras-slice.ts
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type ActionReducerMapBuilder, type PayloadAction } from '@reduxjs/toolkit';
 import {
-    CamerasState,
-    CameraConfig, extractConfigSettings,
-} from './cameras-types';
+    type CamerasState,
+    type CameraConfig, extractConfigSettings,
+} from './cameras-types.ts';
 import {
     detectCameras,
     camerasConnectOrUpdate,
     closeCameras,
     searchExposure,
     desiredConfigsSet,
-} from './cameras-thunks';
-import { copyHeldValues, serverStatusOf } from './exposure-row';
-import { clampControls, keepControls } from './control-row';
-import { serverStateReceived, serverDisconnected } from '../connection/connection-slice';
-import { stopRecording } from '../recording/recording-thunks';
-import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from './camera-state';
+} from './cameras-thunks.ts';
+import { copyHeldValues, serverStatusOf } from './exposure-row.ts';
+import { clampControls, keepControls } from './control-row.ts';
+import type { CamerasMatchers } from '../host-types.ts';
+import { cameraStatesFromAppState, NOT_IN_GROUP, statusesAfterApply } from './camera-state.ts';
 import {
     BUSY_STATES, chosenRate, nextRateChecking, offeredRate, rateCheckingAtResponse, rateChoice, rateFallbackText, replacesDesired,
     withChosenRate,
-} from './rate-choice';
-import { labelText } from './camera-labels';
-import { keepTicks, loadingEnded, loadingStarted, pendingAfterDetect, pendingAfterReject, ringNotClosedIds } from './camera-updates';
+} from './rate-choice.ts';
+import { labelText } from './camera-labels.ts';
+import { keepTicks, loadingEnded, loadingStarted, pendingAfterDetect, pendingAfterReject, ringNotClosedIds } from './camera-updates.ts';
 
 /** One rate for each camera (camera-requests.md 2.2, 2.8): the desired config of each camera gets it. */
 const anyBusy = (state: CamerasState) => state.cameras.some(camera => BUSY_STATES.includes(camera.state ?? ''));
@@ -70,6 +69,8 @@ const initialState: CamerasState = {
     deviceChanges: null,
     detectedChanges: null,
     deviceChangesSeen: null,
+    openCameraSettingsId: null,
+    openCameraSettingsFrom: null,
 };
 
 /** The desired config of each named camera; the stored settings follow (camera-requests.md 1.8a, camera-listeners.ts). */
@@ -100,20 +101,17 @@ function resetLive(state: CamerasState): void {
     state.isPaused = false;
 }
 
-export const cameraSlice = createSlice({
-    name: 'cameras',
-    initialState,
-    reducers: {
+const reducers = {
         // Q495: pause freezes the display only; the cameras and a recording go on. Un-pause shows the current frame.
-        displayPauseToggled(state) {
+        displayPauseToggled(state: CamerasState) {
             state.isPaused = !state.isPaused;
         },
         // The camera list shows `error`; a new selection, Detect or Close makes it stale
-        cameraErrorCleared(state) {
+        cameraErrorCleared(state: CamerasState) {
             state.error = null;
         },
         // ========== Selection ==========
-        cameraSelectionToggled: (state, action: PayloadAction<string>) => {
+        cameraSelectionToggled: (state: CamerasState, action: PayloadAction<string>) => {
             const camera = state.cameras.find(cam => cam.id === action.payload);
             if (camera && !camera.deviceInfo.virtual) {  // virtual cameras are not supported yet
                 camera.selected = !camera.selected;
@@ -131,13 +129,13 @@ export const cameraSlice = createSlice({
             }
         },
         // The pending ticks give no request (a tick and an untick of one camera): nothing waits
-        selectionSettled(state) {
+        selectionSettled(state: CamerasState) {
             state.selectionPending = [];
         },
 
         // ========== Frame rate (camera-requests.md 2.8) ==========
         // A pick of the one rate selector; the panel sends it at once while cameras stream (`check`: a sent pick of 60)
-        frameRateChosen: (state, action: PayloadAction<{ rate: number; check: boolean }>) => {
+        frameRateChosen: (state: CamerasState, action: PayloadAction<{ rate: number; check: boolean }>) => {
             setRate(state, action.payload.rate);
             state.rateNote = null;
             state.rateChecking = action.payload.check;
@@ -146,7 +144,7 @@ export const cameraSlice = createSlice({
         // ========== Configuration ==========
         // User updates desired config
         cameraDesiredConfigUpdated: (
-            state,
+            state: CamerasState,
             action: PayloadAction<{
                 cameraId: string;
                 config: Partial<CameraConfig>
@@ -161,7 +159,7 @@ export const cameraSlice = createSlice({
         },
 
 
-        configCopiedToAll: (state, action: PayloadAction<string>) => {
+        configCopiedToAll: (state: CamerasState, action: PayloadAction<string>) => {
             const sourceCamera = state.cameras.find(cam => cam.id === action.payload);
             if (!sourceCamera) return;
 
@@ -178,11 +176,20 @@ export const cameraSlice = createSlice({
             });
         },
 
+        openCameraSettings: (state: CamerasState, action: PayloadAction<{ id: string; from: 'row' | 'tile' }>) => {
+            state.openCameraSettingsId = action.payload.id;
+            state.openCameraSettingsFrom = action.payload.from;
+        },
+        closeCameraSettings: (state: CamerasState) => {
+            state.openCameraSettingsId = null;
+            state.openCameraSettingsFrom = null;
+        },
+};
 
+// The action creators; createCamerasReducer makes a slice with the same name and reducers, so the types are equal.
+const cameraActions = createSlice({ name: 'cameras', initialState, reducers });
 
-    },
-
-    extraReducers: (builder) => {
+function addCases(builder: ActionReducerMapBuilder<CamerasState>, host: CamerasMatchers): void {
         builder
             // ========== Detect Cameras ==========
             .addCase(detectCameras.pending, (state, action) => {
@@ -277,9 +284,6 @@ export const cameraSlice = createSlice({
             .addCase(desiredConfigsSet, (state, action) => setDesiredConfigs(state, action.payload))
 
             // ========== Close Cameras ==========
-            .addCase(stopRecording.fulfilled, (state) => {
-                state.deviceChangesSeen = null;  // also a recording that no live state showed [13D4 20]
-            })
             .addCase(closeCameras.pending, (state) => {
                 state.closeCount += 1;
             })
@@ -290,9 +294,29 @@ export const cameraSlice = createSlice({
                 resetLive(state);
             })
 
+            .addCase(searchExposure.rejected, (state, action) => {
+                state.error = action.error.message || 'The exposure search failed';
+            })
+
+            // ========== Exposure search on request (camera-requests.md 1.5) ==========
+            // The server set each searched camera to Auto; its response carries the held values [A6].
+            .addCase(searchExposure.fulfilled, (state, action) => {
+                const { camera_configs: configs, results } = action.payload;
+                state.cameras.forEach(camera => {
+                    if (results[camera.id]?.state === 'done') camera.desiredConfig = { ...camera.desiredConfig, exposure_mode: 'AUTO' };
+                });
+                const cameras = Object.fromEntries(Object.entries(results).map(([id, result]) => [id, { status: { exposure_search: result } }]));
+                adoptHeldValues(state, { camera_groups: { response: { configs, cameras } } });
+            })
+
+            // ========== The actions of the host (specs/shared-packages.md 7): matchers come after the cases ==========
+            .addMatcher(host.isRecordingStopped, (state) => {
+                state.deviceChangesSeen = null;  // also a recording that no live state showed [13D4 20]
+            })
+
             // ========== Server state snapshot (authoritative) ==========
             // Reconcile the observed connection state from the pushed snapshot.
-            .addCase(serverStateReceived, (state, action) => {
+            .addMatcher(host.isServerState, (state, action) => {
                 const live = cameraStatesFromAppState(Object.values(action.payload.state.camera_groups));
                 state.cameras.forEach(camera => Object.assign(camera, live[camera.id] ?? NOT_IN_GROUP));
                 state.selectionWaitsForState = false;  // a request that got 409 goes now (1.8)
@@ -318,23 +342,8 @@ export const cameraSlice = createSlice({
                 state.rateFallbackSeen = fallback;
             })
 
-            .addCase(searchExposure.rejected, (state, action) => {
-                state.error = action.error.message || 'The exposure search failed';
-            })
-
-            // ========== Exposure search on request (camera-requests.md 1.5) ==========
-            // The server set each searched camera to Auto; its response carries the held values [A6].
-            .addCase(searchExposure.fulfilled, (state, action) => {
-                const { camera_configs: configs, results } = action.payload;
-                state.cameras.forEach(camera => {
-                    if (results[camera.id]?.state === 'done') camera.desiredConfig = { ...camera.desiredConfig, exposure_mode: 'AUTO' };
-                });
-                const cameras = Object.fromEntries(Object.entries(results).map(([id, result]) => [id, { status: { exposure_search: result } }]));
-                adoptHeldValues(state, { camera_groups: { response: { configs, cameras } } });
-            })
-
             // On websocket disconnect, reset to "not connected" so nothing goes stale.
-            .addCase(serverDisconnected, (state) => {
+            .addMatcher(host.isServerGone, (state) => {
                 // 1.8a: the lock ends with the connection; the request that runs did not change what the UI knows
                 if (state.applyRestore) setDesiredConfigs(state, state.applyRestore.configs);
                 state.applyRestore = null;
@@ -346,8 +355,13 @@ export const cameraSlice = createSlice({
                 state.detectedChanges = null;
                 state.deviceChangesSeen = null;
             });
-    },
-});
+}
+
+/** The reducer of the module, for the key `cameras` of the store of the host. `host` gives the three actions of the host
+ * that it takes in the same dispatch: the app_state message, the loss of the server and the end of a recording. */
+export function createCamerasReducer(host: CamerasMatchers) {
+    return createSlice({ name: 'cameras', initialState, reducers, extraReducers: builder => addCases(builder, host) }).reducer;
+}
 
 export const {
     displayPauseToggled,
@@ -357,4 +371,6 @@ export const {
     frameRateChosen,
     cameraDesiredConfigUpdated,
     configCopiedToAll,
-} = cameraSlice.actions;
+    openCameraSettings,
+    closeCameraSettings,
+} = cameraActions.actions;

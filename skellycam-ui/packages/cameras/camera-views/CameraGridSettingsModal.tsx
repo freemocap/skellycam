@@ -1,18 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { selectIsLoading, useAppDispatch, useAppSelector } from '@/store';
-import { cameraDesiredConfigUpdated, configCopiedToAll } from '@/store/slices/cameras/cameras-slice';
-import { applyCameraSettings, desiredConfigsSet, resetCameraSettings, searchExposure } from '@/store/slices/cameras/cameras-thunks';
-import { settingsLock, settingsRequest } from '@/store/slices/cameras/camera-updates';
-import { searchBlocked, serverStatusOf } from '@/store/slices/cameras/exposure-row';
-import { useServer } from '@/services/server';
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
+import { cameraDesiredConfigUpdated, configCopiedToAll } from '../store/cameras-slice.ts';
+import { applyCameraSettings, desiredConfigsSet, resetCameraSettings, searchExposure } from '../store/cameras-thunks.ts';
+import { settingsLock, settingsRequest } from '../store/camera-updates.ts';
+import { searchBlocked, serverStatusOf } from '../store/exposure-row.ts';
 import { useTranslation } from 'react-i18next';
-import { selectCameras } from '@/store/slices/cameras';
+import { selectCameras, selectIsLoading } from '../store/cameras-selectors.ts';
 import {ButtonSm, IconButton, NameDropdownSelector, SegmentedControl, ValueSelector, SubactionHeader} from '@skellycam/style';
-import { areConfigsEqual, Camera, CameraConfig, ExposureMode, RotationValue, ROTATION_OPTIONS, ROTATION_DEGREE_LABELS } from '@/store/slices/cameras/cameras-types';
-import { TrackingNote } from '@/components/camera-config-panel/TrackingNote';
-import { trackingLimited } from '@/store/slices/cameras/resolution-floor';
-import { CameraConfigControl } from '@/components/camera-config-panel/CameraConfigControl';
-import { controlRow, ControlName } from '@/store/slices/cameras/control-row';
+import { areConfigsEqual, type Camera, type CameraConfig, type ExposureMode, type RotationValue, ROTATION_OPTIONS, ROTATION_DEGREE_LABELS } from '../store/cameras-types.ts';
+import { TrackingNote } from '../camera-config-panel/TrackingNote.tsx';
+import { trackingLimited } from '../store/resolution-floor.ts';
+import { CameraConfigControl } from '../camera-config-panel/CameraConfigControl.tsx';
+import { controlRow, type ControlName } from '../store/control-row.ts';
 
 interface CameraGridSettingsModalProps {
     camera: Camera;
@@ -67,9 +66,10 @@ const Lockable: React.FC<{ locked: boolean; children: React.ReactNode }> = ({ lo
 export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = ({ camera, initialPos, onClose }) => {
     const dispatch = useAppDispatch();
     const allCameras = useAppSelector(selectCameras);
-    const groups = useAppSelector(state => state.connection.cameraGroups);
-    const isRecording = useAppSelector(state => state.recording.isRecording);
-    const { connectedCameraIds } = useServer();
+    const host = useCamerasHost();
+    const groups = useAppSelector(state => host.live(state).cameraGroups);
+    const isRecording = useAppSelector(state => host.live(state).isRecording);
+    const { connectedCameraIds } = host.usePreview();
     const { t } = useTranslation();
     const isLoading = useAppSelector(selectIsLoading);
     const applyingIds = useAppSelector(state => state.cameras.applyingIds);

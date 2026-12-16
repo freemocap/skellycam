@@ -11,7 +11,7 @@ import { PlaybackControls } from './PlaybackControls';
 import type { PlaybackSettings } from './SyncedVideoPlayer';
 import { electronTakeFiles, openTake, Tile } from '@skellycam/player';
 import type { PlayerState, TakePlayer, TileUpdate } from '@skellycam/player';
-import { autoLayout as tileLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from './tile-grid';
+import { autoLayout as tileLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from '@skellycam/cameras';
 
 interface CanvasTakePlayerProps {
     folderPath: string;

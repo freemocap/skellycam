@@ -1,6 +1,6 @@
 // T-PLAY-109 (specs/player.md F1, F2, ADR-B07E): the tile layout of the three camera grids (tile-grid.ts): the tiling,
 // the first layout, a drop onto a tile (a swap) or into free space (a move inside the grid), and the row height.
-// Run: node --experimental-strip-types --test src/components/playback/tests/unit/tile-grid.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/tile-grid.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LayoutItem } from 'react-grid-layout';

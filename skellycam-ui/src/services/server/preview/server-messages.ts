@@ -1,7 +1,7 @@
 // The values of the text messages for the preview (specs/preview-4b.md 5.4, 5.5): pure functions, so that the Node
 // unit tests load them. The provider calls them and stores the results.
-import type {CameraStateName, TileTexts} from '@skellycam/player';
-import {cameraLabel, shortCameraLabel} from '../../../store/slices/cameras/camera-labels.ts';
+import type {CameraStateName} from '@skellycam/player';
+import {cameraLabel, shortCameraLabel} from '@skellycam/cameras/labels';
 
 export interface ListedCamera {
     id: string;
@@ -70,17 +70,6 @@ export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]
     order.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     const gridCameraIds = order.map(([, id]) => id);
     return {overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(overlays[id].cameraState))};
-}
-
-/** The state texts that the preview gives each tile (5.4): no label for `ready`; while the display is paused, "Paused"
- * in place of `ready`, `starting`, `waiting` and `checking`. A problem state and `recording` keep their text: the
- * server goes on with them while the display pauses. `adjusting` has no label, also while paused: the search box of
- * `CameraGridCell` is its one text
- * ([ADR-G46F](../../../../../decisions/entries/G46F-choices-of-the-tile-style-lane.md),
- * [ADR-QT64](../../../../../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)). */
-export function previewStateTexts(paused: boolean, words: {paused: string; starting: string; waiting: string; checking: string}): Partial<TileTexts> {
-    const p = paused ? words.paused : null;
-    return {ready: p ?? '', starting: p ?? words.starting, waiting: p ?? words.waiting, checking: p ?? words.checking, adjusting: ''};
 }
 
 /** The guard of the `capture_timings` message (capture-timings.md 6.4): its switch sets `on` of the tile timings (7). */

@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useAppDispatch } from "@/store";
 import { localeToggled } from "@/store/slices/settings";
-import { displayPauseToggled } from "@/store/slices/cameras";
+import { displayPauseToggled } from "@skellycam/cameras";
 
 /**
  * Registers global keyboard shortcuts that should be active app-wide.

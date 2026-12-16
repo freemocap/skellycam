@@ -1,9 +1,9 @@
 // T-PRV-56: what the tile of a camera shows over its image and whether its buttons act (specs/preview-4b.md 5.6;
 // the request of the owner of 2026-12-08).
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/tile-controls.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/tile-controls.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tileControls } from '../../camera-state.ts';
+import { tileControls } from '../../store/camera-state.ts';
 
 const cam = (over: Record<string, unknown> = {}) =>
     ({ selected: true, connectionStatus: 'connected' as const, state: 'ready', deviceInfo: {}, ...over });

@@ -1,5 +1,5 @@
 // Type imports only: the node unit test loads this file directly.
-import type { CameraStateName } from '../../../services/server/server-contract.ts';
+import type { CameraStateName } from '../server-contract.ts';
 
 /**
  * A saved config with the "auto" rate (-1 or 0) loads as 30: the UI never sends -1 or 0, and the server refuses a

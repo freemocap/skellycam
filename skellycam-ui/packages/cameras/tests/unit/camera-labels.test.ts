@@ -1,10 +1,10 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/camera-labels.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/camera-labels.test.ts
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { cameraLabel, failureParts, labelText, linkChip, shortCameraLabel } from '../../camera-labels.ts';
+import { cameraLabel, failureParts, labelText, linkChip, shortCameraLabel } from '../../store/camera-labels.ts';
 
-const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
+const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
 
 const cameras = [
     { id: 'c3c6', index: 1, name: 'USB Camera' },
@@ -64,11 +64,13 @@ test('an id that no camera word leads stays: a bare state, a JSON number, a GUID
 });
 
 test('T-REQ-28: no file imports withCameraLabels', () => {
-    const src = new URL('../../../../../', import.meta.url);
-    const hits = (readdirSync(src, { recursive: true }) as string[])
-        .map(path => path.replaceAll('\\', '/'))
-        .filter(path => /\.tsx?$/.test(path) && !path.endsWith('camera-labels.test.ts'))
-        .filter(path => readFileSync(new URL(path, src), 'utf8').includes('withCameraLabels'));
+    const hits = ['../../../../src/', '../../'].flatMap(root => {
+        const src = new URL(root, import.meta.url);
+        return (readdirSync(src, { recursive: true }) as string[])
+            .map(path => path.replaceAll('\\', '/'))
+            .filter(path => /\.tsx?$/.test(path) && !path.endsWith('camera-labels.test.ts'))
+            .filter(path => readFileSync(new URL(path, src), 'utf8').includes('withCameraLabels'));
+    });
     assert.deepEqual(hits, []);
 });
 

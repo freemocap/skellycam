@@ -4,16 +4,14 @@ import ReactGridLayout, { noCompactor } from "react-grid-layout";
 import type { Layout, LayoutItem } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import { CameraGridCell } from "./CameraGridCell";
-import { useServer } from "@/services/server/ServerContextProvider";
+import { CameraGridCell } from "./CameraGridCell.tsx";
 import { useTranslation } from "react-i18next";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
-import { camerasConnectOrUpdate } from "@/store/slices/cameras/cameras-thunks";
-import CameraEmptyState from "@/components/ui-components/camerasEmptyState";
-import { useRecordingGuard } from "@/components/RecordingGuardProvider";
-import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from "@/components/playback/tile-grid";
-import type { Tiling } from "@/components/playback/tile-grid";
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from "../host.tsx";
+import { selectCameras } from "../store/cameras-selectors.ts";
+import { camerasConnectOrUpdate } from "../store/cameras-thunks.ts";
+import CameraEmptyState from "../camerasEmptyState.tsx";
+import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from "../tile-grid.ts";
+import type { Tiling } from "../tile-grid.ts";
 
 const MARGIN: [number, number] = [4, 4];
 
@@ -23,9 +21,10 @@ interface CameraViewsGridProps {
 }
 
 export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns, resetKey }) => {
-    const { gridCameraIds } = useServer();   // preview-4b.md 5.6: each camera of app_state, in the list order [Q5, Q7]
+    const host = useCamerasHost();
+    const { gridCameraIds } = host.usePreview();   // preview-4b.md 5.6: each camera of app_state, in the list order [Q5, Q7]
     const dispatch = useAppDispatch();
-    const { requestGuardedAction } = useRecordingGuard();
+    const { requestGuardedAction } = host.useGuard();
     const [isConnecting, setIsConnecting] = useState(false);
 
     const handleConnect = () => {
@@ -37,7 +36,7 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
         });
     };
     const { t } = useTranslation();
-    const isRecording = useAppSelector(state => state.recording.isRecording);
+    const isRecording = useAppSelector(state => host.live(state).isRecording);
     const containerRef = useRef<HTMLDivElement>(null);
     const [containerWidth, setContainerWidth] = useState<number>(800);
     const [containerHeight, setContainerHeight] = useState<number>(600);

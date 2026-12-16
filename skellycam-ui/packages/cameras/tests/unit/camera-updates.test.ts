@@ -1,7 +1,7 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/camera-updates.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/camera-updates.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeAllAndConnect, loadingEnded, loadingStarted, missingFromGroup, pendingCameraChanges, updateRequestConfigs } from '../../camera-updates.ts';
+import { closeAllAndConnect, loadingEnded, loadingStarted, missingFromGroup, pendingCameraChanges, updateRequestConfigs } from '../../store/camera-updates.ts';
 
 const cam = (id: string, over: object) => ({
     id, selected: true, inGroup: true, connectionStatus: 'connected', deviceInfo: {}, ...over,
@@ -110,7 +110,7 @@ const row = (id: string, over: object = {}) => ({
 });
 
 test('T-REQ-110: selectionRequest sends only the pending changes, as opens and closes', async () => {
-    const { selectionRequest } = await import('../../camera-updates.ts');
+    const { selectionRequest } = await import('../../store/camera-updates.ts');
     const group = { a: cfg('a', { exposure: -9 }), b: cfg('b', { exposure: -8 }) };
     const cameras = [
         row('a'), row('b'),
@@ -136,7 +136,7 @@ test('T-REQ-110: selectionRequest sends only the pending changes, as opens and c
 });
 
 test('T-REQ-110 (Q1053): a tick of a camera at 30 fps while the group runs at 60 sends each camera of the group at 30', async () => {
-    const { selectionRequest } = await import('../../camera-updates.ts');
+    const { selectionRequest } = await import('../../store/camera-updates.ts');
     const group = { a: cfg('a', { framerate: 60, exposure: -9 }), b: cfg('b', { framerate: 60, exposure: -8 }) };
     const cameras = [
         row('a', { desiredConfig: cfg('a', { exposure: -5 }) }), row('b'),
@@ -150,7 +150,7 @@ test('T-REQ-110 (Q1053): a tick of a camera at 30 fps while the group runs at 60
 });
 
 test('T-REQ-111: the tick of a camera after a detection, the changes sent at once, and a 409 that waits', async () => {
-    const { selectedAfterDetect, pendingAfterDetect, pendingAfterReject } = await import('../../camera-updates.ts');
+    const { selectedAfterDetect, pendingAfterDetect, pendingAfterReject } = await import('../../store/camera-updates.ts');
     assert.equal(selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, false), true, 'no group: as before');
     assert.equal(selectedAfterDetect({ virtual: false, inGroup: false }, false), true);
     assert.equal(selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, true), false, 'Q1061: unticked');
@@ -166,7 +166,7 @@ test('T-REQ-111: the tick of a camera after a detection, the changes sent at onc
 });
 
 test('T-REQ-112: the row texts "Opening…" and "Closing…"', async () => {
-    const { selectionRowKey } = await import('../../camera-updates.ts');
+    const { selectionRowKey } = await import('../../store/camera-updates.ts');
     const at = (over: object) => ({ id: 'x', selected: true, inGroup: true, connectionStatus: 'available', state: undefined, ...over });
     assert.equal(selectionRowKey(at({ state: 'starting' }), true, false), 'cameraOpening');
     assert.equal(selectionRowKey(at({ state: 'waiting' }), true, false), 'cameraOpening');
@@ -177,7 +177,7 @@ test('T-REQ-112: the row texts "Opening…" and "Closing…"', async () => {
     assert.equal(selectionRowKey(at({ selected: false, connectionStatus: 'connected', state: 'ready' }), true, false), null);
     assert.equal(selectionRowKey(at({ state: 'starting' }), false, true), null);
     const { readFileSync } = await import('node:fs');
-    const en = JSON.parse(readFileSync(new URL('../../../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
+    const en = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
     assert.equal(en.cameraOpening, 'Opening…');
     assert.equal(en.cameraClosing, 'Closing…');
 });
@@ -188,7 +188,7 @@ test('T-REQ-110: the close-all fall back also runs for a tick that the server le
 });
 
 test('T-REQ-117: the last answer of an apply request decides the membership until a live state agrees; Q1053 with a failed camera', async () => {
-    const { selectionRequest } = await import('../../camera-updates.ts');
+    const { selectionRequest } = await import('../../store/camera-updates.ts');
     const group = { a: cfg('a', { exposure: -9 }), b: cfg('b', { exposure: -8 }) };
     // B: the user unticked b, the close was answered, the live state still holds b; the user ticked b again
     assert.deepEqual(selectionRequest([row('a'), row('b')], group, ['b'], false, { b: false }),
@@ -206,7 +206,7 @@ test('T-REQ-117: the last answer of an apply request decides the membership unti
 });
 
 test('T-REQ-120: the reopen of all cameras (no spare place) sends each selected camera; the failed ones go to the warning line', async () => {
-    const { reopenConfigs } = await import('../../camera-updates.ts');
+    const { reopenConfigs } = await import('../../store/camera-updates.ts');
     const selected = { a: cfg('a'), f: cfg('f'), d: cfg('d') };
     const cameras = [row('a'), row('f', { connectionStatus: 'error', state: 'failed' }), row('d', { connectionStatus: 'error', state: 'dead' })];
     assert.deepEqual(reopenConfigs(selected, cameras), { configs: selected, failedIds: ['f', 'd'] });
@@ -214,14 +214,14 @@ test('T-REQ-120: the reopen of all cameras (no spare place) sends each selected 
 
 
 test('T-REQ-122: a failed camera that is not in the group is never opened by a tick', async () => {
-    const { selectionRequest } = await import('../../camera-updates.ts');
+    const { selectionRequest } = await import('../../store/camera-updates.ts');
     const group = { a: cfg('a') };
     const left = row('d', { inGroup: false, connectionStatus: 'error', failure: 'streaming: device removed' });
     assert.equal(selectionRequest([row('a'), left], group, ['d'], false), null);
 });
 
 test('T-REQ-125: the ticks of the current list stay over the ticks of a detection that started before them', async () => {
-    const { keepTicks } = await import('../../camera-updates.ts');
+    const { keepTicks } = await import('../../store/camera-updates.ts');
     const detected = [row('a'), row('b', { selected: false, desiredConfig: cfg('b', { use_this_camera: false }) }), row('n')];
     const current = [row('a', { selected: false }), row('b')];
     const kept = keepTicks(detected, current);
@@ -230,7 +230,7 @@ test('T-REQ-125: the ticks of the current list stay over the ticks of a detectio
 });
 
 test('T-REQ-140: a rescan runs while the live state shows a change since the last detection, once for each UI', async () => {
-    const { autoRescanDue } = await import('../../camera-updates.ts');
+    const { autoRescanDue } = await import('../../store/camera-updates.ts');
     assert.equal(autoRescanDue(null, null, null, false), false, 'no live state yet');
     assert.equal(autoRescanDue(2, 2, null, false), false, 'no change since the last detection (also of another UI)');
     assert.equal(autoRescanDue(3, 2, null, false), true, 'a change, also in the first live state of a connection');
@@ -241,7 +241,7 @@ test('T-REQ-140: a rescan runs while the live state shows a change since the las
 });
 
 test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera unticked, no open of a failed camera', async () => {
-    const { selectedAfterDetect, pendingAfterDetect, selectionRequest } = await import('../../camera-updates.ts');
+    const { selectedAfterDetect, pendingAfterDetect, selectionRequest } = await import('../../store/camera-updates.ts');
     const fresh = selectedAfterDetect({ virtual: false, savedSelected: true, inGroup: false }, true);
     assert.equal(fresh, false, 'Q1061: a new camera is listed unticked while cameras are open');
     const group = { a: cfg('a'), f: cfg('f') };
@@ -259,7 +259,7 @@ test('T-REQ-141: a rescan while cameras are open opens nothing: the new camera u
 });
 
 test('T-REQ-149: the row note of a hung camera, and no default tick for a row whose modes were not read', async () => {
-    const { deviceRowNote, selectedAfterDetect } = await import('../../camera-updates.ts');
+    const { deviceRowNote, selectedAfterDetect } = await import('../../store/camera-updates.ts');
     assert.equal(deviceRowNote({ hung: true, needsDetect: true }), 'cameraHung', 'Q1159: a Detect does not read it');
     assert.equal(deviceRowNote({ hung: true }), 'cameraHung');
     assert.equal(deviceRowNote({ needsDetect: true }), 'modesNotRead');
@@ -273,7 +273,7 @@ test('T-REQ-149: the row note of a hung camera, and no default tick for a row wh
 });
 
 test('T-REQ-152: only a Detect that the user started says so; each other detection holds each held camera', async () => {
-    const { detectQuery, AUTO_DETECT, USER_DETECT } = await import('../../camera-updates.ts');
+    const { detectQuery, AUTO_DETECT, USER_DETECT } = await import('../../store/camera-updates.ts');
     assert.equal(detectQuery(AUTO_DETECT), '', 'the effect of an empty list: the automatic default (7.6 item 17)');
     assert.equal(detectQuery({}), '', 'a request with no flag is automatic');
     assert.equal(detectQuery(USER_DETECT), '?user_act=true', 'the Detect button and the menu');
@@ -281,7 +281,7 @@ test('T-REQ-152: only a Detect that the user started says so; each other detecti
 });
 
 test('T-REQ-155: the cameras of the warning ring_not_closed of an apply answer go to the warning line', async () => {
-    const { ringNotClosedIds } = await import('../../camera-updates.ts');
+    const { ringNotClosedIds } = await import('../../store/camera-updates.ts');
     assert.equal(ringNotClosedIds(undefined), null, 'an answer with no warnings list (an older server)');
     assert.equal(ringNotClosedIds([{ kind: 'camera_not_retried', camera_ids: ['a'] }]), null);
     assert.deepEqual(ringNotClosedIds([

@@ -6,7 +6,7 @@ import { useServer } from '@/services/server/ServerContextProvider';
 import { LanguageSwitcher } from '@/components/languages/LanguageSwitcher';
 import { VersionChip } from '@/components/ui-components/VersionChip';
 import { useAppDispatch } from '@/store';
-import { camerasConnectOrUpdate } from '@/store/slices/cameras/cameras-thunks';
+import { camerasConnectOrUpdate } from '@skellycam/cameras';
 import { EXTERNAL_URLS } from '@/constants/external-urls';
 import {Checkbox as DesignerCheckbox, ButtonSm, ButtonCard, Modal} from '@skellycam/style';
 

@@ -5,7 +5,7 @@
 @import '@skellycam/style/styles/animation.css';
 @import './log-terminal.css';
 @import './framerate.css';
-@import './camera.css';
+@import '@skellycam/cameras/camera.css';
 @import '@skellycam/style/styles/checkbox.css';
 @import '@skellycam/style/styles/components.css';
 @import './playback.css';

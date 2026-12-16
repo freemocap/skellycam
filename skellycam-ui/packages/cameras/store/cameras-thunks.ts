@@ -1,52 +1,46 @@
 // cameras-thunks.ts
 import { createAction, createAsyncThunk, miniSerializeError, type SerializedError } from '@reduxjs/toolkit';
-import { RootState, type AppDispatch } from '../../types';
-import { serverUrls } from '@/services';
-import { backendFetch } from '@/services/electron-ipc/backend-fetch';
+import type { CamerasDispatch, CamerasExtra, CamerasHost, CamerasRoot } from '../host-types.ts';
 import {
-    Camera,
-    CameraConfig,
-    DetectCamerasRequest,
-    DetectCamerasResponse,
-    CamerasConnectOrUpdateRequest,
-    ConnectCamerasResponse,
+    type Camera,
+    type CameraConfig,
+    type DetectCamerasRequest,
+    type DetectCamerasResponse,
+    type CamerasConnectOrUpdateRequest,
+    type ConnectCamerasResponse,
     createDefaultCameraConfig,
     areConfigsEqual,
-} from './cameras-types';
-import { selectIsLoading, selectSelectedCameraConfigs } from './cameras-selectors';
-import { applyRequestBody } from './camera-number';
-import { ApplyKind, closeAllAndConnect, detectQuery, pendingCameraChanges, reopenConfigs, resetConfig, selectedAfterDetect, settingsRequest, updateRequestConfigs } from './camera-updates';
-import { serverStatusOf } from './exposure-row';
-import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state';
-import { withControlRanges } from './control-row';
-import { errorDetail } from '../error-detail';
-import { CAMERA_UNCHECKED, CAMERA_UNCHECKED_EVENT, uncheckedEventDetail, uncheckedRefusal, withNotNow } from './unchecked-gate';
-import type { UncheckedModel } from '@/certify-app/types';
-import type { NotNowModel } from '@/certify-app/unchecked-camera';
+} from './cameras-types.ts';
+import { selectIsLoading, selectSelectedCameraConfigs } from './cameras-selectors.ts';
+import { applyRequestBody } from './camera-number.ts';
+import { type ApplyKind, closeAllAndConnect, detectQuery, pendingCameraChanges, reopenConfigs, resetConfig, selectedAfterDetect, settingsRequest, updateRequestConfigs } from './camera-updates.ts';
+import { serverStatusOf } from './exposure-row.ts';
+import { cameraStatesFromAppState, NOT_IN_GROUP } from './camera-state.ts';
+import { withControlRanges } from './control-row.ts';
+import { errorDetail } from '../error-detail.ts';
+import { CAMERA_UNCHECKED, CAMERA_UNCHECKED_EVENT, type NotNowModel, type UncheckedModel, uncheckedEventDetail, uncheckedRefusal, withNotNow } from './unchecked-gate.ts';
 import {
     loadPersistedCameraSettings,
     savePersistedCameraSettings,
     storedDesiredConfig,
-    PersistedCameraSettingsMap,
-} from './camera-settings-storage';
+    type PersistedCameraSettingsMap,
+} from './camera-settings-storage.ts';
+
+/** The thunk types of the module: its own state and the host as the extra argument (specs/shared-packages.md 7). */
+type ThunkApi = { state: CamerasRoot; extra: CamerasExtra };
 
 export const detectCameras = createAsyncThunk<
     Camera[],
     DetectCamerasRequest | undefined,
-    { state: RootState }
+    ThunkApi
 >(
     'cameras/detect',
-    async (request = { filterVirtual: true }, { getState }) => {
+    async (request = { filterVirtual: true }, { getState, extra: { cameras: host } }) => {
         const state = getState();
         const existingCameras = state.cameras.cameras;
 
         // windows-capture.md 7.6 item 6: the automatic rescan reads the modes only of new cameras (Q1060)
-        const url = serverUrls.endpoints.detectCameras + detectQuery(request);  // and 7.6 item 17 (user_act)
-        const response = await backendFetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
+        const response = await host.server.detect(detectQuery(request), request);  // and 7.6 item 17 (user_act)
 
         if (!response.ok) {
             throw new Error(`Failed to detect cameras: ${response.statusText}`);
@@ -57,7 +51,7 @@ export const detectCameras = createAsyncThunk<
         // Load persisted settings from localStorage
         let persisted: PersistedCameraSettingsMap = {};
         try {
-            persisted = loadPersistedCameraSettings();
+            persisted = loadPersistedCameraSettings(host.storageKeys.settings);
         } catch {
             // Storage was corrupted and has been cleared — proceed with defaults
         }
@@ -65,7 +59,7 @@ export const detectCameras = createAsyncThunk<
         const detectedIds = new Set(data.cameras.map(c => c.camera_id));
         // The live state of each camera comes from the last app state: a detection does not reset it (the server sends
         // the app state only when it changes).
-        const live = cameraStatesFromAppState(getState().connection.cameraGroups);
+        const live = cameraStatesFromAppState(host.live(getState()).cameraGroups);
         const groupOpen = Object.keys(live).length > 0;
 
         // Prune persisted entries for cameras that are no longer detected
@@ -75,7 +69,7 @@ export const detectCameras = createAsyncThunk<
                 prunedPersisted[id] = settings;
             }
         }
-        savePersistedCameraSettings(prunedPersisted);
+        savePersistedCameraSettings(host.storageKeys.settings, prunedPersisted);
 
         return data.cameras.map((serverCamera): Camera => {
             const cameraId = serverCamera.camera_id;
@@ -122,16 +116,12 @@ export const detectCameras = createAsyncThunk<
     }
 );
 
-async function applyConfigs(configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = [],
+async function applyConfigs(host: CamerasHost, configs: Record<string, CameraConfig>, cameras: Camera[], retry: string[] = [],
                             carry = false, notNowModels: NotNowModel[] = []): Promise<ConnectCamerasResponse> {
     // A stored config can hold the number of an earlier detection: the request never sends it (camera-requests.md 8.1)
     const request: CamerasConnectOrUpdateRequest = withNotNow(applyRequestBody(configs, cameras, retry), notNowModels);
     if (carry) request.carry_failures = true;  // windows-capture.md 11.3 [U Q1078]
-    const response = await backendFetch(serverUrls.endpoints.camerasConnectOrUpdate, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request),
-    });
+    const response = await host.server.apply(request);
     if (!response.ok) {
         const body = await response.json().catch(() => null);
         const models = uncheckedRefusal(response.status, body);
@@ -165,10 +155,11 @@ export const camerasConnectOrUpdate = createAsyncThunk<
     // notNowModels: the answer "Not now" of the pop-up of an unchecked camera model, for these models (certify.md 22.6)
     { configs?: Record<string, CameraConfig>; kind?: ApplyKind; retry?: string[]; restore?: Record<string, CameraConfig>;
       notNowModels?: NotNowModel[] } | undefined,
-    { state: RootState; serializedErrorType: ThunkError }
+    ThunkApi & { serializedErrorType: ThunkError }
 >(
     'cameras/connect',
-    async ({ configs: onlyConfigs, kind = 'settings', retry = [], notNowModels = [] } = {}, { getState, dispatch, requestId }) => {
+    async ({ configs: onlyConfigs, kind = 'settings', retry = [], notNowModels = [] } = {}, { getState, dispatch, requestId, extra: { cameras: host } }) => {
+        const live = () => host.live(getState());
         // The pop-up opens only for a current request: no close and no lost server since it was sent (certify.md 22.4)
         const current = (closeCount: number, closes: number, loadingIds: string[]) =>
             closeCount === closes && loadingIds.includes(requestId);
@@ -179,12 +170,12 @@ export const camerasConnectOrUpdate = createAsyncThunk<
             throw error;
         };
         // focus and gain fit the range of the live status before they go (camera-requests.md 1.8) [AP5N 15]
-        const configs = withControlRanges(onlyConfigs ?? selectSelectedCameraConfigs(getState()), getState().connection.cameraGroups);
+        const configs = withControlRanges(onlyConfigs ?? selectSelectedCameraConfigs(getState()), live().cameraGroups);
         if (Object.keys(configs).length === 0) {
             throw new Error('No cameras selected for connection');
         }
         const closesAtSend = getState().cameras.closeCount;
-        const response = await applyConfigs(configs, getState().cameras.cameras, retry, false, notNowModels)
+        const response = await applyConfigs(host, configs, getState().cameras.cameras, retry, false, notNowModels)
             .catch(announce(closesAtSend));
         if (!closeAllAndConnect(kind, configs, response.camera_configs)) {
             return { ...response, sentIds: Object.keys(configs), closesAtSend };
@@ -192,16 +183,16 @@ export const camerasConnectOrUpdate = createAsyncThunk<
         // The server left out a camera to open (a running group with no spare place left, windows-capture.md 11.3, or an
         // empty group): close all, connect the selected (Q1055), with carry_failures and no retry list: the server keeps
         // each failed or dead camera failed in the new group, from its own memory (windows-capture.md 11.3, Q1078).
-        const { configs: all, failedIds } = reopenConfigs(withControlRanges(selectSelectedCameraConfigs(getState()), getState().connection.cameraGroups), getState().cameras.cameras);
-        const stateAtClose = getState().connection.cameraGroups;  // each live state makes a new array
+        const { configs: all, failedIds } = reopenConfigs(withControlRanges(selectSelectedCameraConfigs(getState()), live().cameraGroups), getState().cameras.cameras);
+        const stateAtClose = live().cameraGroups;  // each live state makes a new array
         try {
             await dispatch(closeCameras()).unwrap();
         } catch (error) {
             // 1.8 [U Q1174]: a group with a camera that did not close stays in the live state (host-api.md 6)
-            if (!await groupGoneAfter(stateAtClose, getState)) throw error;
+            if (!await groupGoneAfter(stateAtClose, live)) throw error;
         }
         const reopenAtSend = getState().cameras.closeCount;  // after the own close: this answer counts
-        return { ...(await applyConfigs(all, getState().cameras.cameras, [], true, notNowModels).catch(announce(reopenAtSend))),
+        return { ...(await applyConfigs(host, all, getState().cameras.cameras, [], true, notNowModels).catch(announce(reopenAtSend))),
                  sentIds: Object.keys(all), closesAtSend: reopenAtSend, reopenedAll: true, failedIds };
     },
     { serializeError: serializeRefusal }
@@ -211,9 +202,9 @@ export const camerasConnectOrUpdate = createAsyncThunk<
 /** "Update Cameras" (no `ids`: each ticked failed camera) and the Retry of a tile (`ids`: that camera): the request
  * opens only these cameras again; the server keeps each camera that it does not name, so open cameras are not closed
  * or reopened (windows-capture.md 8.3). The one sender of a retry list (ADR-Z7F3) [ADR-32PN]. */
-export const retryCameras = (ids?: string[]) => (dispatch: AppDispatch, getState: () => RootState) => {
-    const { cameras, connection } = getState();
-    const groupConfigs: Record<string, CameraConfig> = Object.assign({}, ...connection.cameraGroups.map(group => group.configs));
+export const retryCameras = (ids?: string[]) => (dispatch: CamerasDispatch, getState: () => CamerasRoot, { cameras: host }: CamerasExtra) => {
+    const { cameras } = getState();
+    const groupConfigs: Record<string, CameraConfig> = Object.assign({}, ...host.live(getState()).cameraGroups.map(group => group.configs));
     const retry = ids ?? pendingCameraChanges(cameras.cameras, Object.keys(groupConfigs), groupConfigs).retry;
     const configs = updateRequestConfigs(cameras.cameras, { retry, close: [], add: [], renumber: [] }, groupConfigs);
     return dispatch(camerasConnectOrUpdate({ configs, kind: 'update-cameras', retry }));
@@ -227,14 +218,10 @@ export interface ExposureSearchResponse {
 }
 
 /** The button "Auto-set exposure (all cameras)" (no ids) and "Search again" (one id). The live state shows the rest. */
-export const searchExposure = createAsyncThunk<ExposureSearchResponse, string[] | undefined, { state: RootState }>(
+export const searchExposure = createAsyncThunk<ExposureSearchResponse, string[] | undefined, ThunkApi>(
     'cameras/searchExposure',
-    async (cameraIds) => {
-        const response = await backendFetch(serverUrls.endpoints.exposureAuto, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(cameraIds ? { camera_ids: cameraIds } : null),
-        });
+    async (cameraIds, { extra: { cameras: host } }) => {
+        const response = await host.server.searchExposure(cameraIds);
         if (!response.ok) {
             throw new Error(errorDetail(await response.json().catch(() => null), response.statusText));
         }
@@ -242,12 +229,10 @@ export const searchExposure = createAsyncThunk<ExposureSearchResponse, string[] 
     }
 );
 
-export const closeCameras = createAsyncThunk<void, void, { state: RootState }>(
+export const closeCameras = createAsyncThunk<void, void, ThunkApi>(
     'cameras/close',
-    async () => {
-        const response = await backendFetch(serverUrls.endpoints.closeAll, {
-            method: 'DELETE',
-        });
+    async (_arg, { extra: { cameras: host } }) => {
+        const response = await host.server.closeAll();
 
         if (!response.ok) {
             throw new Error(`Failed to close cameras: ${errorDetail(await response.json().catch(() => null), response.statusText)}`);
@@ -256,9 +241,9 @@ export const closeCameras = createAsyncThunk<void, void, { state: RootState }>(
 );
 
 /** True when a live state that came after `before` shows no camera group, within 3 s (camera-requests.md 1.8). */
-async function groupGoneAfter(before: unknown[], getState: () => RootState): Promise<boolean> {
+async function groupGoneAfter(before: unknown[], live: () => { cameraGroups: unknown[]; serverPid: number | null }): Promise<boolean> {
     for (const end = Date.now() + 3000; Date.now() < end; await new Promise(resolve => setTimeout(resolve, 100))) {
-        const { cameraGroups, serverPid } = getState().connection;
+        const { cameraGroups, serverPid } = live();
         if (cameraGroups !== before && serverPid !== null && cameraGroups.length === 0) return true;
     }
     return false;
@@ -272,12 +257,13 @@ export const desiredConfigsSet = createAction<Record<string, CameraConfig>>('cam
  * `ids` (no `ids`: "Update Settings" and "Reset all") that stream, take a change now and differ from their applied
  * config. A change that does not go stays in the desired config. A refused request puts the applied config back, and
  * nothing goes again by itself. */
-export const applyCameraSettings = createAsyncThunk<void, string[] | undefined, { state: RootState }>(
+export const applyCameraSettings = createAsyncThunk<void, string[] | undefined, ThunkApi>(
     'cameras/applySettings',
-    async (ids, { getState, dispatch }) => {
+    async (ids, { getState, dispatch, extra: { cameras: host } }) => {
         const state = getState();
-        if (state.recording.isRecording || selectIsLoading(state)) return;  // locked (1.8b item 1): no queue
-        const applied: Record<string, CameraConfig> = Object.assign({}, ...state.connection.cameraGroups.map(group => group.configs));
+        const { isRecording, cameraGroups } = host.live(state);
+        if (isRecording || selectIsLoading(state)) return;  // locked (1.8b item 1): no queue
+        const applied: Record<string, CameraConfig> = Object.assign({}, ...cameraGroups.map(group => group.configs));
         const configs = settingsRequest(state.cameras.cameras, applied, ids, (a, d) => !areConfigsEqual(a, d));
         if (!configs) return;
         // a refusal puts `restore` back (the rejected reducer); the error line shows the reason
@@ -286,13 +272,14 @@ export const applyCameraSettings = createAsyncThunk<void, string[] | undefined, 
 );
 
 /** "Reset" of one camera (`ids`) or of all cameras (camera-requests.md 1.8a): the defaults, then ONE settings apply. */
-export const resetCameraSettings = createAsyncThunk<void, string[] | undefined, { state: RootState }>(
+export const resetCameraSettings = createAsyncThunk<void, string[] | undefined, ThunkApi>(
     'cameras/resetSettings',
-    async (ids, { getState, dispatch }) => {
-        const { cameras, connection } = getState();
+    async (ids, { getState, dispatch, extra: { cameras: host } }) => {
+        const { cameras } = getState();
+        const { cameraGroups } = host.live(getState());
         dispatch(desiredConfigsSet(Object.fromEntries(cameras.cameras.filter(camera => !ids || ids.includes(camera.id))
             .map(camera => [camera.id, resetConfig(createDefaultCameraConfig(camera.id, camera.index, camera.name),
-                camera.desiredConfig, serverStatusOf(connection.cameraGroups, camera.id)?.controls?.focus ?? undefined)]))));
+                camera.desiredConfig, serverStatusOf(cameraGroups, camera.id)?.controls?.focus ?? undefined)]))));
         await dispatch(applyCameraSettings(ids));
     }
 );

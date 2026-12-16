@@ -1,18 +1,18 @@
 // cameras-selectors.ts
 import {createSelector} from '@reduxjs/toolkit';
-import {RootState} from '../../types';
-import {CameraConfig} from './cameras-types';
+import type {CamerasRoot} from '../host-types.ts';
+import type {CameraConfig} from './cameras-types.ts';
 
 // ========== Basic Selectors ==========
-export const selectCameras = (state: RootState) => state.cameras.cameras;
-export const selectIsPaused = (state: RootState) => state.cameras.isPaused;
+export const selectCameras = (state: CamerasRoot) => state.cameras.cameras;
+export const selectIsPaused = (state: CamerasRoot) => state.cameras.isPaused;
 // a detection or an apply request of this UI runs
-export const selectIsLoading = (state: RootState) => state.cameras.loadingIds.length > 0;
-export const selectError = (state: RootState) => state.cameras.error;
+export const selectIsLoading = (state: CamerasRoot) => state.cameras.loadingIds.length > 0;
+export const selectError = (state: CamerasRoot) => state.cameras.error;
 
 // ========== Derived Selectors ==========
 export const selectCameraById = createSelector(
-    [selectCameras, (_: RootState, cameraId: string) => cameraId],
+    [selectCameras, (_: CamerasRoot, cameraId: string) => cameraId],
     (cameras, cameraId) => cameras.find(cam => cam.id === cameraId)
 );
 

@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ControlRowView } from '@/store/slices/cameras/control-row';
+import type { ControlRowView } from '../store/control-row.ts';
 import {Tooltip, ButtonSm} from '@skellycam/style';
 
 

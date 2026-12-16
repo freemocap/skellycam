@@ -4,7 +4,7 @@ import { RootState } from '@/store/types';
 import {serverUrls} from "@/services";
 import { backendFetch } from '@/services/electron-ipc/backend-fetch';
 import { RecordingCompletionData, StopRecordingResponseSchema } from './recording-types';
-import { errorDetail } from '../error-detail';
+import { errorDetail } from '@skellycam/cameras';
 
 const RecordStartRequestSchema = z.object({
     recording_name: z.string(),

@@ -3,8 +3,6 @@ import { dropOldControlFields } from './control-row.ts';
 import { normalizeExposureMode } from './exposure-row.ts';
 import { normalizeFramerate } from './rate-choice.ts';
 
-const STORAGE_KEY = 'skellycam-camera-settings';
-
 // What we persist per camera: the user-tunable settings + selection state
 export interface PersistedCameraSettings {
     selected: boolean;
@@ -16,26 +14,27 @@ const FOCUS_RULE = 2;
 
 export type PersistedCameraSettingsMap = Record<string, PersistedCameraSettings>;
 
-export function loadPersistedCameraSettings(): PersistedCameraSettingsMap {
-    const raw = localStorage.getItem(STORAGE_KEY);
+/** `key`: the localStorage key of the host (`storageKeys.settings`, specs/shared-packages.md 7). */
+export function loadPersistedCameraSettings(key: string): PersistedCameraSettingsMap {
+    const raw = localStorage.getItem(key);
     if (raw === null) {
         return {};
     }
     try {
         const parsed: unknown = JSON.parse(raw);
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-            throw new Error(`Expected object in localStorage key "${STORAGE_KEY}", got ${typeof parsed}`);
+            throw new Error(`Expected object in localStorage key "${key}", got ${typeof parsed}`);
         }
         return parsed as PersistedCameraSettingsMap;
     } catch (e) {
         // Corrupted data — nuke it and start fresh
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(key);
         throw new Error(`Failed to parse persisted camera settings, cleared storage: ${e}`);
     }
 }
 
-export function savePersistedCameraSettings(settings: PersistedCameraSettingsMap): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+export function savePersistedCameraSettings(key: string, settings: PersistedCameraSettingsMap): void {
+    localStorage.setItem(key, JSON.stringify(settings));
 }
 
 /** The desired config of a detected camera from its stored settings: the defaults, then the stored fields, normalized.

@@ -1,5 +1,5 @@
-// Only a relative import: the node unit test loads this file directly.
-import { cameraLabel, labelText } from '../cameras/camera-labels.ts';
+// The label file alone (no .tsx): the node unit test loads this file directly.
+import { cameraLabel, labelText } from '@skellycam/cameras/labels';
 
 /** The fields of a camera group in the live state for a take that ended by itself with an error (recorder.md 8.4). */
 export interface GroupTakeState {

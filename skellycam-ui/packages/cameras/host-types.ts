@@ -1,0 +1,76 @@
+// What a host app gives the camera module (specs/shared-packages.md 7). Types only: the node unit tests load the store
+// files that import this file.
+import type { Action, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import type { Tile, TileTimings } from '@skellycam/player';
+import type { CameraGroupState } from './server-contract.ts';
+import type { CamerasState, DetectCamerasRequest } from './store/cameras-types.ts';
+
+/** The answer of a server call, as a fetch Response gives it. */
+export interface CamerasResponse {
+    ok: boolean;
+    status: number;
+    statusText: string;
+    json(): Promise<any>;  // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/** The four camera routes of the server. */
+export interface CamerasServer {
+    /** `query` is the query text of POST /camera/detect; `request` is the request that the query came from. */
+    detect(query: string, request: DetectCamerasRequest): Promise<CamerasResponse>;
+    apply(body: object, signal?: AbortSignal): Promise<CamerasResponse>;
+    searchExposure(cameraIds?: string[]): Promise<CamerasResponse>;
+    closeAll(): Promise<CamerasResponse>;
+}
+
+/** The host state that the module reads, from the app_state message of the host. */
+export interface CamerasLive {
+    cameraGroups: CameraGroupState[];
+    isRecording: boolean;
+    serverPid: number | null;
+}
+
+export interface CamerasPreview {
+    /** The tile of a camera for the preview of the host, or null when it goes. */
+    setTile(cameraId: string, tile: Tile | null, canvas: HTMLCanvasElement | null): void;
+    tileTimings(): TileTimings;
+    connectedCameraIds: string[];
+    gridCameraIds: string[];
+    isConnected: boolean;
+}
+
+export interface CamerasHost {
+    server: CamerasServer;
+    // a method, so that a host can declare its own root state type for the argument
+    live(root: CamerasRoot): CamerasLive;
+    /** A React hook: the values of the preview of the host. */
+    usePreview(): CamerasPreview;
+    /** A React hook: the recording guard of the host. */
+    useGuard(): { requestGuardedAction: (label: string, action: () => void) => void };
+    storageKeys: { settings: string; filterVirtual: string };
+}
+
+/** The state of the module: the host mounts its reducer under the key `cameras`. */
+export interface CamerasRoot {
+    cameras: CamerasState;
+}
+
+/** The `extraArgument` of the thunk middleware of the host. */
+export interface CamerasExtra {
+    cameras: CamerasHost;
+}
+
+export type CamerasDispatch = ThunkDispatch<CamerasRoot, CamerasExtra, UnknownAction>;
+
+/** The three actions of the host that the reducer takes (specs/shared-packages.md 7, "Store"). */
+export interface CamerasMatchers {
+    isServerState: (action: Action) => action is Action & { payload: { state: CamerasAppState } };
+    isServerGone: (action: Action) => boolean;
+    isRecordingStopped: (action: Action) => boolean;
+}
+
+/** The part of the `state` of an app_state message that the reducer reads. A host with no rescan counts leaves them out. */
+export interface CamerasAppState {
+    camera_groups: Record<string, CameraGroupState>;
+    device_changes?: number | null;
+    detected_changes?: number | null;
+}

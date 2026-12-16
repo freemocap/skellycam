@@ -1,5 +1,5 @@
 // Type imports only: the node unit test loads this file directly.
-import type { CameraFailure, CameraStateName } from '../../../services/server/server-contract.ts';
+import type { CameraFailure, CameraStateName } from '../server-contract.ts';
 
 // The failure object of the server (windows-capture.md 12); only `rate-low` has the two rates.
 export type { CameraFailure };

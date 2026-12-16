@@ -1,11 +1,10 @@
 // src/hooks/useMenuActions.ts
-import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { themeModeToggled } from '@/store/slices/theme';
-import { detectCameras, camerasConnectOrUpdate, closeCameras, displayPauseToggled } from '@/store/slices/cameras';
+import { detectCameras, camerasConnectOrUpdate, closeCameras, displayPauseToggled, USER_DETECT } from '@skellycam/cameras';
 import { stopRecording } from '@/store/slices/recording';
 import { selectVideoLoadFolder } from '@/store/slices/videos';
 import { localeChanged, selectLocale, localeToggled } from '@/store/slices/settings';

@@ -14,9 +14,7 @@ import {RecordingCompleteDialog} from "@/components/recording-info-panel/Recordi
 import {RecordingPathModal} from "@/components/recording-info-panel/RecordingPathModal";
 import {ButtonSm, TextSelector} from '@skellycam/style';
 import { useTranslation } from "react-i18next";
-import { anyAdjusting } from "@/store/slices/cameras/exposure-row";
-import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
-import { labelText } from "@/store/slices/cameras/camera-labels";
+import { anyAdjusting, labelText, selectCameras } from "@skellycam/cameras";
 import { takeErrorText } from "@/store/slices/recording/ended-take";
 
 interface RecordingOperation {

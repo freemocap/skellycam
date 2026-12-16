@@ -4,7 +4,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary';
 import { SyncedVideoPlayer } from '@/components/playback/SyncedVideoPlayer';
 import { CanvasTakePlayer } from '@/components/playback/CanvasTakePlayer';
 import { chooseTakePlayer } from '@/components/playback/take-route';
-import { CamerasViewSettingsOverlay } from '@/components/camera-view-settings-overlay/CamerasViewSettingsOverlay';
+import { CamerasViewSettingsOverlay } from '@skellycam/cameras';
 import { useElectronIPC } from '@/services';
 import { useTranslation } from 'react-i18next';
 import {IconButton} from '@skellycam/style';

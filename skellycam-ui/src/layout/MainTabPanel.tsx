@@ -5,7 +5,7 @@ import {SegmentedControl} from '@skellycam/style';
 import { BaseContentRouter } from '@/layout/BaseContentRouter';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useAppSelector } from '@/store';
-import { selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
+import { selectIsPaused } from '@skellycam/cameras';
 import { CertificationButton } from '@/certify-app/CertificationDialog';
 
 export const MainTabPanel: React.FC = () => {

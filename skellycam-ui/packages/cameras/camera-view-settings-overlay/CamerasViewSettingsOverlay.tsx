@@ -1,11 +1,11 @@
-import { AUTO_DETECT } from "@/store/slices/cameras/camera-updates";
+import { AUTO_DETECT } from "../store/camera-updates.ts";
 import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import {ToggleComponent, SubactionHeader, ValueSelector, ButtonSm, IconButton} from '@skellycam/style';
-import { useServer } from '@/services/server/ServerContextProvider';
 import { useTranslation } from 'react-i18next';
-import { useAppDispatch, useAppSelector, selectCameras } from '@/store';
-import { camerasConnectOrUpdate, detectCameras } from '@/store/slices/cameras/cameras-thunks';
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
+import { selectCameras } from '../store/cameras-selectors.ts';
+import { camerasConnectOrUpdate, detectCameras } from '../store/cameras-thunks.ts';
 
 interface CameraSettings { columns: number | null; }
 
@@ -21,7 +21,7 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
     onSettingsChange,
     inline = false,
 }) => {
-    const { connectedCameraIds, gridCameraIds, isConnected } = useServer();
+    const { connectedCameraIds, gridCameraIds, isConnected } = useCamerasHost().usePreview();
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const cameras = useAppSelector(selectCameras);

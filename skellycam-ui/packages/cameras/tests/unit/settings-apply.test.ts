@@ -1,12 +1,12 @@
-// Run: node --experimental-strip-types --test src/store/slices/cameras/tests/unit/settings-apply.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/settings-apply.test.ts
 // Each setting applies at once (specs/camera-requests.md 1.8a, 1.8b): T-REQ-189 to T-REQ-192. The store and request
 // parts are in camera-list-settings.spec.ts (T-REQ-193 to T-REQ-198).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { resetConfig, settingsLock, settingsRequest } from '../../camera-updates.ts';
-import { areConfigsEqual, createDefaultCameraConfig } from '../../cameras-types.ts';
-import type { CameraConfig } from '../../cameras-types.ts';
+import { resetConfig, settingsLock, settingsRequest } from '../../store/camera-updates.ts';
+import { areConfigsEqual, createDefaultCameraConfig } from '../../store/cameras-types.ts';
+import type { CameraConfig } from '../../store/cameras-types.ts';
 
 const cfg = (id: string, patch: Partial<CameraConfig> = {}): CameraConfig => ({ ...createDefaultCameraConfig(id, 0, id), ...patch });
 const differs = (applied: CameraConfig, desired: CameraConfig) => !areConfigsEqual(applied, desired);
@@ -50,7 +50,7 @@ test('T-REQ-190 settingsLock: the first row that applies gives the text; the Eng
     for (const state of ['ready', 'checking', 'too_slow', undefined]) {
         assert.equal(settingsLock({ id: 'a', state }, false, false, []), null, String(state));
     }
-    const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../../i18n/locales/en-english.json', import.meta.url), 'utf8'));
+    const en: Record<string, string> = JSON.parse(readFileSync(new URL('../../../../src/i18n/locales/en-english.json', import.meta.url), 'utf8'));
     assert.equal(en.stopRecordingToChangeSettings, 'Stop the recording to change camera settings');
     assert.equal(en.applyingSettings, 'Applying…');
     assert.equal(en.otherCameraChangeRuns, 'Another camera change runs. Wait for it to end.');
@@ -75,7 +75,7 @@ test('T-REQ-191 resetConfig: the defaults with the rate and the tick of the came
 });
 
 test('T-REQ-192 the settings box never stops a recording and sends only through the thunks of 1.8a', () => {
-    const box = readFileSync(new URL('../../../../../components/camera-views/CameraGridSettingsModal.tsx', import.meta.url), 'utf8');
+    const box = readFileSync(new URL('../../camera-views/CameraGridSettingsModal.tsx', import.meta.url), 'utf8');
     assert.doesNotMatch(box, /requestGuardedAction|RecordingGuardProvider/);
     assert.doesNotMatch(box, /\bClear\b/);
     assert.doesNotMatch(box, /camerasConnectOrUpdate/);

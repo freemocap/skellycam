@@ -5,7 +5,7 @@ import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import { PlaybackControls } from './PlaybackControls';
 import { useTranslation } from 'react-i18next';
-import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from './tile-grid';
+import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from '@skellycam/cameras';
 
 interface VideoEntry {
     videoId: string;

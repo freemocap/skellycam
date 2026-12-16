@@ -1,9 +1,8 @@
 import {useCallback, useEffect, useState} from 'react';
 import {useAppDispatch} from '@/store';
-import {camerasConnectOrUpdate} from '@/store/slices/cameras/cameras-thunks';
 import {
-    CAMERA_UNCHECKED_EVENT, type CameraUncheckedDetail, promptAfterEvent, promptClosed, type PromptState, turnOnRequest,
-} from '@/store/slices/cameras/unchecked-gate';
+    CAMERA_UNCHECKED_EVENT, type CameraUncheckedDetail, camerasConnectOrUpdate, promptAfterEvent, promptClosed, type PromptState, turnOnRequest,
+} from '@skellycam/cameras';
 import {UncheckedCameraDialog} from '@/certify-app/UncheckedCameraDialog';
 import type {NotNowModel} from '@/certify-app/unchecked-camera';
 

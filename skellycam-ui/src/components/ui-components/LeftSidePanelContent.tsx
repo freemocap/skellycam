@@ -8,10 +8,9 @@ import {useServer} from "@/services/server/ServerContextProvider";
 import {RecordingInfoPanel} from "@/components/recording-info-panel/RecordingInfoPanel";
 import {getTimestampString} from "@/components/recording-info-panel/getTimestampString";
 import {ServerConnectionStatus} from "@/components/ServerConnectionStatus";
-import {CameraConfigSidebarPanel} from "@/components/camera-config-tree-view/CameraConfigSidebarPanel";
+import {anyAdjusting, CameraConfigSidebarPanel} from "@skellycam/cameras";
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
 import {ButtonSm, IconButton} from '@skellycam/style';
-import {anyAdjusting} from "@/store/slices/cameras/exposure-row";
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;

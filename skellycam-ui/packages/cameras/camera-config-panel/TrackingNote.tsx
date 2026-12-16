@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from 'react-i18next';
-import { trackingLimited } from "@/store/slices/cameras/resolution-floor";
+import { trackingLimited } from "../store/resolution-floor.ts";
 
 /**
  * windows-capture.md 22.2 (Q888): below 1280x720, a note under a resolution control tells the user that hand and face

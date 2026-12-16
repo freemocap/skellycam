@@ -2,18 +2,16 @@ import React, { useId, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { CameraGridSettingsModal } from "@/components/camera-views/CameraGridSettingsModal";
+import { CameraGridSettingsModal } from "../camera-views/CameraGridSettingsModal.tsx";
 import {Checkbox as DesignerCheckbox, Tooltip, IconButton} from '@skellycam/style';
-import { ROTATION_DEGREE_LABELS, RotationValue, useAppDispatch, useAppSelector } from "@/store";
-import { cameraSelectionToggled } from "@/store/slices/cameras/cameras-slice";
-import { openCameraSettings, closeCameraSettings } from "@/store/slices/ui/ui-slice";
-import { Camera } from "@/store/slices/cameras/cameras-types";
-import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
-import { cameraLabel, failureParts, labelText, linkChip } from "@/store/slices/cameras/camera-labels";
-import { useServer } from "@/services/server";
-import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
-import { deviceRowNote, selectionRowKey } from "@/store/slices/cameras/camera-updates";
-import { controlChips } from "@/store/slices/cameras/control-row";
+import { ROTATION_DEGREE_LABELS, type RotationValue, type Camera } from "../store/cameras-types.ts";
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from "../host.tsx";
+import { cameraSelectionToggled, openCameraSettings, closeCameraSettings } from "../store/cameras-slice.ts";
+import { selectCameras } from "../store/cameras-selectors.ts";
+import { cameraLabel, failureParts, labelText, linkChip } from "../store/camera-labels.ts";
+import { exposureRowText, serverModeRate, serverStatusOf } from "../store/exposure-row.ts";
+import { deviceRowNote, selectionRowKey } from "../store/camera-updates.ts";
+import { controlChips } from "../store/control-row.ts";
 
 
 interface CameraTreeItemProps {
@@ -34,18 +32,19 @@ const getConfigSummary = (config: any): string[] => {
 export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const dispatch = useAppDispatch();
     const { t } = useTranslation();
-    const { connectedCameraIds } = useServer();
+    const host = useCamerasHost();
+    const { connectedCameraIds } = host.usePreview();
     const [modalPos, setModalPos] = useState<{ top: number; left: number }>({ top: 80, left: 40 });
     const settingsBtnRef = useRef<HTMLButtonElement>(null);
     const rowId = useId();
 
-    const openCameraSettingsId = useAppSelector(state => state.ui.openCameraSettingsId);
-    const openCameraSettingsFrom = useAppSelector(state => state.ui.openCameraSettingsFrom);
+    const openCameraSettingsId = useAppSelector(state => state.cameras.openCameraSettingsId);
+    const openCameraSettingsFrom = useAppSelector(state => state.cameras.openCameraSettingsFrom);
     // this row's box: a box that a tile opened belongs to the tile (one box at a time, camera-requests.md 1.8)
     const settingsOpen = openCameraSettingsId === camera.id && openCameraSettingsFrom === 'row';
     const cameras = useAppSelector(selectCameras);
-    const isRecording = useAppSelector(state => state.recording.isRecording);
-    const groups = useAppSelector(state => state.connection.cameraGroups);
+    const isRecording = useAppSelector(state => host.live(state).isRecording);
+    const groups = useAppSelector(state => host.live(state).cameraGroups);
     // "Opening…" and "Closing…" while a tick waits or its request runs (camera-requests.md 1.8) [ADR-6YX0]
     const inTransit = useAppSelector(state => state.cameras.selectionPending.includes(camera.id)
         || state.cameras.selectionSending.includes(camera.id));

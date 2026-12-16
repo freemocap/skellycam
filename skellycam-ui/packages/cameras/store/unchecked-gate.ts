@@ -1,8 +1,10 @@
-// Only type imports: the node unit test loads this file directly.
-import type {UncheckedModel} from '@/certify-app/types';
-import type {NotNowModel} from '@/certify-app/unchecked-camera';
-
 /** The pop-up glue of an unchecked camera model (specs/certify.md 22.4 item 6, 22.6). */
+
+/** An unchecked camera model of a refusal of the gate. The module declares its own model types, so that it imports
+ * nothing of the certify screens (specs/shared-packages.md 7, "The gate"); the host passes the models between them. */
+export interface UncheckedModel {device: string; product?: string | null; name?: string; camera_ids?: string[]}
+/** A model of the answer "Not now". */
+export type NotNowModel = {device: string; product: string | null};
 
 /** The error code of a refusal of the gate; the HTTP code `409` would send a tick again (camera-requests.md 1.8). */
 export const CAMERA_UNCHECKED = 'camera-unchecked';

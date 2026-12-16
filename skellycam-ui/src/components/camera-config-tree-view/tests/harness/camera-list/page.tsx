@@ -12,11 +12,10 @@ import {HashRouter} from 'react-router-dom';
 import type {ImperativePanelHandle} from 'react-resizable-panels';
 import '@/index.css';
 import i18n from '@/i18n/i18n';
-import {store} from '@/store';
+import {camerasHost, store} from '@/store';
 import {ServerContextProvider} from '@/services/server/ServerContextProvider';
 import {serverUrls} from '@/services/server/server-helpers/server-urls';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
-import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {SidebarPanel} from '@/layout/SidebarPanel';
 import {CollapsedToolbar} from '@/components/ui-components/LeftSidePanelContent';
 import {PromptTooltip} from '@skellycam/style';
@@ -24,16 +23,14 @@ import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
 import {RecordingCompleteDialog} from '@/components/recording-info-panel/RecordingCompleteDialog';
 import {RecordingPathTreeItem} from '@/components/recording-info-panel/RecordingPathTreeItem';
 import {AutoUpdateProvider} from '@/hooks/AutoUpdateContext';
-import {CameraGridCell} from '@/components/camera-views/CameraGridCell';
-import {applyCameraSettings, detectCameras, searchExposure} from '@/store/slices/cameras/cameras-thunks';
-import {USER_DETECT} from '@/store/slices/cameras/camera-updates';
+import {
+    applyCameraSettings, areConfigsEqual, buildPersistedEntry, CameraConfigSidebarPanel, cameraDesiredConfigUpdated, CameraGridCell,
+    CamerasHostProvider, createDefaultCameraConfig, detectCameras, loadPersistedCameraSettings, searchExposure, USER_DETECT,
+} from '@skellycam/cameras';
+import type {Camera, CameraConfig} from '@skellycam/cameras';
 import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
 import type {RecordingCompletionData} from '@/store/slices/recording/recording-types';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
-import {areConfigsEqual, createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
-import type {Camera, CameraConfig} from '@/store/slices/cameras/cameras-types';
-import {cameraDesiredConfigUpdated} from '@/store/slices/cameras/cameras-slice';
-import {buildPersistedEntry, loadPersistedCameraSettings} from '@/store/slices/cameras/camera-settings-storage';
 import type {AppStateMessage} from '@/store/slices/connection/connection-types';
 
 export interface StartOptions {
@@ -82,6 +79,7 @@ function Page() {
     return (
         <Provider store={store}>
             <ServerContextProvider>
+                <CamerasHostProvider host={camerasHost}>
                 <RecordingGuardProvider>
                     <Mounted/>
                     <div className="main-app-container" style={{display: 'flex', flexDirection: 'column', height: '100vh'}}>
@@ -100,6 +98,7 @@ function Page() {
                         </PanelGroup>
                     </div>
                 </RecordingGuardProvider>
+                </CamerasHostProvider>
             </ServerContextProvider>
         </Provider>
     );
@@ -232,12 +231,12 @@ const cameraList = {
     },
 
     /** T-REQ-210 to T-REQ-212: the stored settings (localStorage) of each camera. */
-    stored: () => loadPersistedCameraSettings(),
+    stored: () => loadPersistedCameraSettings(camerasHost.storageKeys.settings),
 
     /** T-REQ-212: the stored settings equal the entries of the rows of the list. */
     storedFollowsList(): boolean {
         const rows = Object.fromEntries(store.getState().cameras.cameras.map(c => [c.id, buildPersistedEntry(c.desiredConfig, c.selected)]));
-        return JSON.stringify(rows) === JSON.stringify(loadPersistedCameraSettings());
+        return JSON.stringify(rows) === JSON.stringify(loadPersistedCameraSettings(camerasHost.storageKeys.settings));
     },
 
     /** T-REQ-142: a live state with no camera group and `device_changes` set. */
@@ -371,7 +370,7 @@ const cameraList = {
         host.style.cssText = 'position: fixed; right: 16px; top: 16px; width: 480px; height: 270px;';
         document.body.appendChild(host);
         ReactDOM.createRoot(host).render(
-            <Provider store={store}><ServerContextProvider><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></ServerContextProvider></Provider>);
+            <Provider store={store}><ServerContextProvider><CamerasHostProvider host={camerasHost}><RecordingGuardProvider><CameraGridCell cameraId={cameraId}/></RecordingGuardProvider></CamerasHostProvider></ServerContextProvider></Provider>);
     },
 
     /** T-REQ-208: the tool bar of the collapsed sidebar (LeftSidePanelContent.tsx) at the top right, in a root of its own. */

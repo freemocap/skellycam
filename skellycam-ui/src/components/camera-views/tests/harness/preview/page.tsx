@@ -11,18 +11,16 @@ import ReactDOM from 'react-dom/client';
 import {Provider} from 'react-redux';
 import '@/index.css';
 import i18n from '@/i18n/i18n';
-import {store} from '@/store';
+import {camerasHost, store} from '@/store';
 import {ServerContextProvider, useServer} from '@/services/server/ServerContextProvider';
 import {serverUrls} from '@/services/server/server-helpers/server-urls';
-import {CameraViewsGrid} from '@/components/camera-views/CameraViewsGrid';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import FramerateViewerPanel from '@/components/framerate-viewer/FrameRateViewer';
-import {CamerasViewSettingsOverlay} from '@/components/camera-view-settings-overlay/CamerasViewSettingsOverlay';
-import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
-import {detectCameras} from '@/store/slices/cameras/cameras-thunks';
-import {displayPauseToggled} from '@/store/slices/cameras/cameras-slice';
-import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
-import type {Camera} from '@/store/slices/cameras/cameras-types';
+import {
+    CameraConfigSidebarPanel, CamerasHostProvider, CamerasViewSettingsOverlay, CameraViewsGrid, createDefaultCameraConfig, detectCameras,
+    displayPauseToggled,
+} from '@skellycam/cameras';
+import type {Camera} from '@skellycam/cameras';
 import type {TileOverlay} from '@skellycam/player';
 import type {PreviewTiles} from '@/services/server/preview/preview-tiles';
 import {canvasPoint} from '@skellycam/player/tests/fixtures/barcode.ts';
@@ -104,6 +102,7 @@ function Root({options}: {options: StartOptions}) {
     return (
         <Provider store={store}>
             <ServerContextProvider>
+                <CamerasHostProvider host={camerasHost}>
                 <RecordingGuardProvider>
                     <Bridge/>
                     <div id="grid" style={{width: gridWidth, height: gridHeight, position: 'relative', overflow: 'hidden'}}>
@@ -117,6 +116,7 @@ function Root({options}: {options: StartOptions}) {
                         </div>
                     )}
                 </RecordingGuardProvider>
+                </CamerasHostProvider>
             </ServerContextProvider>
         </Provider>
     );

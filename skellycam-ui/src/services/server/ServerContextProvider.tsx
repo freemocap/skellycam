@@ -12,6 +12,7 @@ import type { AppStateLike, CameraOverlay } from "@/services/server/preview/serv
 import { TileTimings } from '@skellycam/player';
 import type { Tile } from '@skellycam/player';
 import { store } from "@/store/store";
+import { selectCameras } from "@skellycam/cameras";
 import { serverStateReceived, wsConnectionChanged, serverDisconnected } from "@/store/slices/connection/connection-slice";
 import type { AppStateMessage } from "@/store/slices/connection/connection-types";
 
@@ -116,7 +117,7 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
         const applyAppState = (): void => {
             const message = lastAppStateRef.current;
             if (!message) return;
-            const values = appStateValues(message, store.getState().cameras.cameras);
+            const values = appStateValues(message, selectCameras(store.getState()));
             const labels: Record<string, string> = {};
             for (const [id, overlay] of Object.entries(values.overlays) as [string, CameraOverlay][]) {
                 setOverlay(id, {label: overlay.label, cameraState: overlay.cameraState});
@@ -128,9 +129,9 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
         };
 
         // a new camera list (a detection) changes the labels and the order with no new app_state
-        let cameraList = store.getState().cameras.cameras;
+        let cameraList = selectCameras(store.getState());
         const unsubscribe = store.subscribe(() => {
-            const next = store.getState().cameras.cameras;
+            const next = selectCameras(store.getState());
             if (next !== cameraList) {
                 cameraList = next;
                 applyAppState();

@@ -1,4 +1,4 @@
-// Run: node --experimental-strip-types --test src/store/slices/tests/unit/error-detail.test.ts
+// Run: node --experimental-strip-types --test packages/cameras/tests/unit/error-detail.test.ts
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { errorDetail } from '../../error-detail.ts';

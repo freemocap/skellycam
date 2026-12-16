@@ -1,5 +1,5 @@
 // Type imports only: the node unit test loads this file directly.
-import type { CameraStateName } from '../../../services/server/server-contract.ts';
+import type { CameraStateName } from '../server-contract.ts';
 
 interface CameraForUpdate {
     id: string;

@@ -1,7 +1,7 @@
 // cameras-types.ts
 import { z } from 'zod';
-import type { GroupWarning } from '@/services/server/server-contract';
-import type { CameraFailure } from './camera-state';
+import type { GroupWarning } from '../server-contract.ts';
+import type { CameraFailure } from './camera-state.ts';
 
 // ==================== Constants ====================
 export const PIXEL_FORMATS = ['RGB', 'BGR', 'GRAY'] as const;
@@ -120,6 +120,9 @@ export interface CamerasState {
     deviceChanges: number | null;
     detectedChanges: number | null;
     deviceChangesSeen: number | null;
+    openCameraSettingsId: string | null;
+    // the button that opened the box: one camera settings box is open at a time, from a row or a tile (camera-requests.md 1.8)
+    openCameraSettingsFrom: 'row' | 'tile' | null;
 }
 
 // ==================== API Types ====================

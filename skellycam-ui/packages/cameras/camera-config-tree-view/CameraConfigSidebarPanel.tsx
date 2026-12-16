@@ -1,22 +1,20 @@
-import { USER_DETECT } from "@/store/slices/cameras/camera-updates";
+import { USER_DETECT } from "../store/camera-updates.ts";
 import React, { useEffect, useCallback, useId, useState } from 'react';
-import { useAppDispatch, useAppSelector, selectCameras, selectConnectedCameras, selectIsLoading, detectCameras } from '@/store';
-import { camerasConnectOrUpdate, closeCameras, retryCameras, searchExposure } from '@/store/slices/cameras/cameras-thunks';
-import { displayPauseToggled, cameraErrorCleared, frameRateChosen } from '@/store/slices/cameras/cameras-slice';
-import { startCameraRequests } from '@/store/slices/cameras/camera-listeners';
-import { selectError, selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
-import { CameraTreeItem } from './CameraTreeItem';
-import { NoCamerasPlaceholder } from './NoCamerasPlaceholder';
-import { useServer } from '@/services/server/ServerContextProvider';
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
+import type { CamerasRoot } from '../host-types.ts';
+import { camerasConnectOrUpdate, closeCameras, detectCameras, retryCameras, searchExposure } from '../store/cameras-thunks.ts';
+import { displayPauseToggled, cameraErrorCleared, frameRateChosen } from '../store/cameras-slice.ts';
+import { startCameraRequests } from '../store/camera-listeners.ts';
+import { selectCameras, selectConnectedCameras, selectError, selectIsLoading, selectIsPaused } from '../store/cameras-selectors.ts';
+import { CameraTreeItem } from './CameraTreeItem.tsx';
+import { NoCamerasPlaceholder } from './NoCamerasPlaceholder.tsx';
 import { useTranslation } from 'react-i18next';
 import {ButtonSm, IconButton, SegmentedControl} from '@skellycam/style';
-import { useRecordingGuard } from '@/components/RecordingGuardProvider';
-import { pendingCameraChanges } from '@/store/slices/cameras/camera-updates';
-import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
-import { searchBlocked } from '@/store/slices/cameras/exposure-row';
-import { chosenRate, groupRate, OFFER_60, offeredRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
+import { pendingCameraChanges } from '../store/camera-updates.ts';
+import { cameraLabel, labelText } from '../store/camera-labels.ts';
+import { searchBlocked } from '../store/exposure-row.ts';
+import { chosenRate, groupRate, OFFER_60, offeredRate, rateChoice, rateRequestConfigs } from '../store/rate-choice.ts';
 import { useStore } from 'react-redux';
-import type { RootState } from '@/store/types';
 
 
 // An empty live region stays mounted but out of the layout (1.8)
@@ -28,15 +26,16 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     // The error of each apply (Update Cameras, Connect, the menu, the settings) and of Detect: the store keeps it
     const cameraError = useAppSelector(selectError);
     const dispatch = useAppDispatch();
-    const { connectedCameraIds } = useServer();
+    const host = useCamerasHost();
+    const { connectedCameraIds } = host.usePreview();
     const { t } = useTranslation();
-    const { requestGuardedAction } = useRecordingGuard();
+    const { requestGuardedAction } = host.useGuard();
     const cameras = useAppSelector(selectCameras);
     const connectedCameras = useAppSelector(selectConnectedCameras);
     const isLoading = useAppSelector(selectIsLoading);
     const isPaused = useAppSelector(selectIsPaused);
-    const isRecording = useAppSelector((state) => state.recording.isRecording);
-    const groups = useAppSelector((state) => state.connection.cameraGroups);
+    const isRecording = useAppSelector((state) => host.live(state).isRecording);
+    const groups = useAppSelector((state) => host.live(state).cameraGroups);
     const groupConfigs = Object.assign({}, ...groups.map(group => group.configs));
     // The group buttons show while the server has a camera group, also when each camera of it failed
     const hasGroup = cameras.some(cam => cam.inGroup) || Object.keys(groupConfigs).length > 0;
@@ -63,7 +62,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const ringNote = useAppSelector((state) => state.cameras.ringNote);
     // the tick requests and the rescan go while the list is shown (camera-requests.md 1.8)
     useEffect(() => dispatch(startCameraRequests()), [dispatch]);
-    const store = useStore<RootState>();
+    const store = useStore<CamerasRoot>();
 
     // Disabled during a recording (ADR-F2KY), so no recording guard
     const handleUpdateCameras = async () => {
@@ -111,7 +110,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
             await dispatch(camerasConnectOrUpdate({ configs: rateRequestConfigs(groupConfigs, picked), kind: 'rate' })).unwrap();
         } catch {
             // the server keeps its rate (read now: a fall back can have come meanwhile); the error line shows why
-            const live = Object.assign({}, ...store.getState().connection.cameraGroups.map(group => group.configs));
+            const live = Object.assign({}, ...host.live(store.getState()).cameraGroups.map(group => group.configs));
             dispatch(frameRateChosen({ rate: groupRate(live, rate), check: false }));
         }
     };

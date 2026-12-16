@@ -1,5 +1,6 @@
 // T-PKG-1 to T-PKG-4: the package files and the boundary rule of specs/shared-packages.md sections 3 and 6, for each
-// folder of packages/ that has a package.json. The player part of T-PKG-1 replaces T-PLAY-35.
+// folder of packages/ that has a package.json. The player part of T-PKG-1 replaces T-PLAY-35; the cameras part is of
+// step 3.
 import assert from 'node:assert/strict';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
@@ -43,6 +44,9 @@ function specifiers(file: string): string[] {
 // shortcut: this url() names public/images/ of the host app at run time, not a file of the package; remove the entry
 // when the rule or the image moves (a question of step 2 to the user).
 const HOST_FILES = new Set(['@skellycam/style/styles/components.css: ../images/splashmodal_art.webp']);
+// shortcut: the CSS of react-resizable, a dependency of the peer react-grid-layout that the app does not list, so it
+// cannot be an exact peer (T-PKG-2); remove the entry when the import moves to the host or the app lists the package.
+const PEER_OF_PEER = new Set(['@skellycam/cameras/camera-views/CameraViewsGrid.tsx: react-resizable/css/styles.css']);
 
 const packageName = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
@@ -54,6 +58,7 @@ function exported(manifest: Manifest, spec: string): boolean {
 test('T-PKG-1 a package file imports only its own files, an export of a dependency, or a peer dependency', async () => {
     assert.ok(byName.has('@skellycam/style'));
     assert.ok(byName.has('@skellycam/player'));
+    assert.ok(byName.has('@skellycam/cameras'));
     const problems: string[] = [];
     for (const {dir, manifest} of packages) {
         for (const file of walk(dir, /\.(ts|tsx|mts|mjs|js|css)$/)) {
@@ -75,7 +80,7 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
                     else if (!target || !exported(target.manifest, spec)) problems.push(`${where}: ${spec} is not an export of ${name}`);
                     continue;
                 }
-                if (manifest.peerDependencies?.[name]) continue;
+                if (manifest.peerDependencies?.[name] || PEER_OF_PEER.has(`${where}: ${spec}`)) continue;
                 const node = spec.startsWith('node:');
                 if (area === 'main' && (node || spec === 'electron')) continue;
                 if (area === 'tests' && (node || spec === 'electron' || spec === '@playwright/test')) continue;
@@ -91,10 +96,15 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
     }
     assert.deepEqual(problems, []);
 
-    // Rule 4: the Node test runner loads each .ts file of the player. A type import without `import type` fails at the
-    // load. The files of main/ import electron, which Node cannot load.
+    // Rule 4: the Node test runner loads each .ts file of the player and the .ts files of cameras. A type import without
+    // `import type` fails at the load. The files of main/ import electron, which Node cannot load; index.ts of cameras
+    // imports the .tsx screens.
     const player = byName.get('@skellycam/player')!;
     for (const file of walk(player.dir, /\.ts$/).filter(f => !/^(main|tests)[\\/]/.test(path.relative(player.dir, f)))) {
+        await import(pathToFileURL(file).href);
+    }
+    const cameras = byName.get('@skellycam/cameras')!;
+    for (const file of walk(cameras.dir, /\.ts$/).filter(f => !/^(tests[\\/]|index\.ts$)/.test(path.relative(cameras.dir, f)))) {
         await import(pathToFileURL(file).href);
     }
 });

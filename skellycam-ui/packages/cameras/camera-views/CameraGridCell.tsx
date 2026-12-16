@@ -2,15 +2,14 @@ import React, { useState, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { useAppDispatch, useAppSelector } from '@/store';
-import { selectCameraById, selectCameras } from '@/store/slices/cameras/cameras-selectors';
-import { cameraSelectionToggled } from '@/store/slices/cameras/cameras-slice';
-import { retryCameras } from '@/store/slices/cameras/cameras-thunks';
-import { tileControls } from '@/store/slices/cameras/camera-state';
-import { cameraLabel, failureParts } from '@/store/slices/cameras/camera-labels';
-import { openCameraSettings, closeCameraSettings } from '@/store/slices/ui/ui-slice';
-import { CameraView } from './CameraView';
-import { CameraGridSettingsModal } from './CameraGridSettingsModal';
+import { useCamerasDispatch as useAppDispatch, useCamerasHost, useCamerasSelector as useAppSelector } from '../host.tsx';
+import { selectCameraById, selectCameras } from '../store/cameras-selectors.ts';
+import { cameraSelectionToggled, openCameraSettings, closeCameraSettings } from '../store/cameras-slice.ts';
+import { retryCameras } from '../store/cameras-thunks.ts';
+import { tileControls } from '../store/camera-state.ts';
+import { cameraLabel, failureParts } from '../store/camera-labels.ts';
+import { CameraView } from './CameraView.tsx';
+import { CameraGridSettingsModal } from './CameraGridSettingsModal.tsx';
 import {IconButton, ButtonSm} from '@skellycam/style';
 
 interface CameraGridCellProps {
@@ -24,9 +23,10 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     const { t } = useTranslation();
     const camera = useAppSelector(state => selectCameraById(state, cameraId));
     const cameras = useAppSelector(selectCameras);
-    const isRecording = useAppSelector(state => state.recording.isRecording);
+    const host = useCamerasHost();
+    const isRecording = useAppSelector(state => host.live(state).isRecording);
     // one camera settings box at a time, from a row or a tile (camera-requests.md 1.8, preview-4b.md 5.6)
-    const settingsOpen = useAppSelector(state => state.ui.openCameraSettingsId === cameraId && state.ui.openCameraSettingsFrom === 'tile');
+    const settingsOpen = useAppSelector(state => state.cameras.openCameraSettingsId === cameraId && state.cameras.openCameraSettingsFrom === 'tile');
     const [modalPos, setModalPos] = useState<{ top: number; left: number }>({ top: 80, left: 40 });
     const [retrying, setRetrying] = useState(false);
     const settingsBtnRef = useRef<HTMLButtonElement>(null);
