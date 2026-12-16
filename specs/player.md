@@ -1904,8 +1904,10 @@ A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workfl
   away at the next update of the archive (5FBS 11 of [ADR-4D94](../decisions/entries/4D94-step-6a-choices-of-the-canvas-player.md)); job `player-macos` on `macos-15`, with its own concurrency group and a
   time limit of 40 minutes, as the macOS job of `capture.yml`.
 - In each job the test steps run only when `npm ci` passed (5FBS 11).
-- The browser suite runs with one worker in `player-linux` and with two workers in the other jobs [U Q1501]. All
-  workers of the Linux job share one virtual display. A window of one test can then end the hover of another test.
+- The browser suite runs with one worker in `player-linux` [U Q1501] and in `player-macos` [U Q1658], and with two
+  workers in `player-windows`. All workers of the Linux job share one virtual display. A window of one test can then
+  end the hover of another test. The one worker on macOS changes how CI runs the tests, not a limit
+  [ADR-KK62](../decisions/entries/KK62-choices-of-the-macos-fake-delivery-lane.md).
 - The workflow does not run the benchmarks.
 
 ## 13. Format changes that the player contributes
