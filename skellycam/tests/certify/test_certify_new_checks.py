@@ -236,3 +236,35 @@ def test_no_window_with_an_older_skellylogs(monkeypatch, tmp_path):
     monkeypatch.setattr(session_host, "LogWindow", None)
     assert session_host._window(()) is None
     assert session_host.write_windows(None, [dict(name="b", result="fail", reason="x")], {}, tmp_path, "id") == []
+
+
+# ----- host.os.label (3.3 of the format) -----
+
+def windows_host(monkeypatch, os_key):
+    """`_host` on a faked Windows: the version, the release and the OS key are fakes; the CPU name read stays."""
+    run = product(RUN)
+    checks = importlib.import_module("skellycam.core.camera.capture.camera_checks")
+    monkeypatch.setattr(run.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(run.platform, "release", lambda: "11")
+    monkeypatch.setattr(run.platform, "version", lambda: "10.0.26200")
+    monkeypatch.setattr(checks, "native_machine", lambda *a, **k: "AMD64")
+    monkeypatch.setattr(checks, "current_platform", lambda: "windows-11-x86_64")
+    monkeypatch.setattr(checks, "current_os_key", os_key)
+    return run._host(None)["os"]
+
+
+def test_the_windows_label_has_the_feature_release(monkeypatch):
+    """Format 3.3: `os.label` is the OS as a person reads it and keeps the feature release (format 3.10), from
+    `current_os_key` (certify.md 11.2). A missing helper must not leave the label null in silence."""
+    os_info = windows_host(monkeypatch, lambda: "11 26H2")
+    assert os_info["label"] == "Windows 11 26H2"
+    assert os_info["build"] == 26200
+
+
+def test_a_failed_registry_read_gives_no_label_and_no_raise(monkeypatch):
+    """`_host` never raises into the report: an OS error of the registry read leaves the label null."""
+    def broken():
+        raise OSError("no key")
+
+    os_info = windows_host(monkeypatch, broken)
+    assert os_info["label"] is None and os_info["build"] == 26200

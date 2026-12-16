@@ -582,9 +582,11 @@ def _host(recording_disk=None) -> dict:
                    label=None, arch=arch, key=camera_checks.current_platform(), distro=None)  # C 3.10
     cpu = platform.processor() or None
     if system == "Windows":
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(ValueError):
             os_info["build"] = int(platform.version().split(".")[-1])
-            os_info["label"] = f"Windows {camera_checks.windows_feature_label()}"
+        # Only the registry error: a blanket suppress here once hid a call of a missing helper, and the label was null
+        with contextlib.suppress(OSError):
+            os_info["label"] = f"Windows {camera_checks.current_os_key()}"
         with contextlib.suppress(Exception):
             import winreg
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
