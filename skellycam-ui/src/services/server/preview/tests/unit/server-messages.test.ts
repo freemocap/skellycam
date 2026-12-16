@@ -32,6 +32,8 @@ const LIST = [
     {id: 'c3', index: 6, name: 'c922 Pro Stream Webcam'},
 ];
 
+const COUNTED = new Set([...STREAMING, 'adjusting']);   // streamingCameraIds, for the "N Streaming" count only (48PY)
+
 test('T-PRV-40 the camera state of each camera, and connectedCameraIds and streamingCameraIds for each state [Q7, Q10]', async () => {
     const {appStateValues} = await serverMessages();
     for (const state of STATES) {
@@ -40,7 +42,7 @@ test('T-PRV-40 the camera state of each camera, and connectedCameraIds and strea
         assert.deepEqual(values.gridCameraIds, ['c3'], `${state}: the camera has a tile`);
         assert.deepEqual(values.connectedCameraIds, STREAMING.has(state) ? ['c3'] : [], `${state}: connectedCameraIds`);
         // 48PY: only the "N Streaming" count takes `adjusting`; the other users of connectedCameraIds stay as they were
-        assert.deepEqual(values.streamingCameraIds, STREAMING.has(state) || state === 'adjusting' ? ['c3'] : [], `${state}: streamingCameraIds`);
+        assert.deepEqual(values.streamingCameraIds, COUNTED.has(state) ? ['c3'] : [], `${state}: streamingCameraIds`);
     }
     for (const status of [{state: null}, {state: 'unknown'}, undefined] as Status[]) {
         const values = appStateValues(appState({g1: {alive: true, cameras: {c3: status}}}) as never, LIST);

@@ -56,7 +56,7 @@ export function cameraStateOf(status: {state?: unknown} | null | undefined): Cam
 export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]): AppStateValues {
     const overlays: Record<string, CameraOverlay> = {};
     const order: [number, string][] = [];
-    const states: Record<string, CameraStateName | null> = {};
+    const states: Record<string, unknown> = {};   // the state as the server gives it
     for (const group of Object.values(message.state?.camera_groups ?? {})) {
         for (const [id, camera] of Object.entries(group?.cameras ?? {})) {
             const listed = cameraList.find(c => c.id === id);
@@ -66,15 +66,15 @@ export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]
             const cameraState = cameraStateOf(camera?.status);
             const known = index === undefined || name === undefined ? null : {id, index, name};
             overlays[id] = {label: known && shortCameraLabel(known), fullLabel: known && cameraLabel(known), cameraState};
-            states[id] = cameraState;
+            states[id] = camera?.status?.state;
             order.push([index ?? Number.MAX_SAFE_INTEGER, id]);
         }
     }
     order.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     const gridCameraIds = order.map(([, id]) => id);
     return {
-        overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] ?? '')),
-        streamingCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] ?? '') || states[id] === 'adjusting'),
+        overlays, gridCameraIds, connectedCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] as string)),
+        streamingCameraIds: gridCameraIds.filter(id => STREAMING.has(states[id] as string) || states[id] === 'adjusting'),
     };
 }
 

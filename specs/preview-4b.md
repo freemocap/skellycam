@@ -1239,12 +1239,14 @@ order [Q5, Q7].
   29.97.
 - Pass: `cameraState` is each state, then `null`, `null`, `null`; for the nine states,
   `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready` and
-  `recording` [Q10], and `streamingCameraIds` for these and `adjusting` ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
+  `recording` [Q10]; `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
   numbers 2, 4, 6, 9); for the group that is not alive, `connectedCameraIds` holds only `c3`; the
   label of `c3` is
   `Cam 6 · c922 Pro Stream Webcam` [U Q1368]; the label of `c4` is `Cam 4 · USB Camera`; no label holds
   a camera id; `labelText('camera c3 is failed', list)` gives
-  `Camera 6 · c922 Pro Stream Webcam is failed` [Q13]; `rateText` is `null` and `"30.0 fps"`.
+  `Camera 6 · c922 Pro Stream Webcam is failed` [Q13]; `rateText` is `null` and `"30.0 fps"`;
+  `streamingCameraIds` holds the camera for the states of `connectedCameraIds` and for `adjusting`
+  ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
 - Must not: import the store or React.
 
 **T-PRV-41** (unit). The frame rate store keeps each camera and each count apart.
