@@ -1,8 +1,8 @@
 """Camera identity (specs/certify.md 3.1, 9.4): the backend of the system, the USB id, the model and the label of a
 camera, its product text and its name. The gate of unchecked models and the detection of the main process use it,
-and certify uses it (ADR-CM2T). Pure functions: no camera, no process. The one read of the system is the firmware
-product text of a camera (`firmware_text`, 9.4 rule 3), with no open of the camera, and the read of the shipped list
-of known cameras.
+and certify uses it (ADR-CM2T). No camera, no process. The reads of the system are the firmware product text of a
+camera (`firmware_text`, 9.4 rule 3), with no open of the camera, the shipped list of known cameras, and the user name
+and the host name (`machine_terms`).
 """
 
 import functools

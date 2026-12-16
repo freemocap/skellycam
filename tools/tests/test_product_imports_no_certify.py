@@ -2,7 +2,8 @@
 
 The entry points that start certify on purpose can import it, but only inside a function: `import skellycam` and
 each spawned child then load no certify code. The check resolves relative imports. Known gaps: it does not find
-`importlib.import_module`, `__import__` or a module name in a string (a spawn target, `-m`).
+`importlib.import_module`, `__import__`, a module name in a string (a spawn target, `-m`) or an entry point that calls
+its own importing function at import time.
 """
 
 from __future__ import annotations

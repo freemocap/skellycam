@@ -10,7 +10,8 @@ of `dom/native-jpeg`; the supervisor accepted the design review).
    `product_mark`, `model_name`, `label`, `model_of`, `camera_units`, `APPLE_CLASSES`, `apple_class`, and the whole
    camera-name block of `specs/certify.md` 9.4 (`machine_terms`, `known_key`, `known_entry`, `known_cameras`,
    `KNOWN_CAMERAS`, `NO_USB_ID`, `firmware_text`, `model_product`, `camera_name`, `name_filter` and their helpers).
-   The label form `cam.<backend>.<vid>-<pid>[-<h>].<n>`, the names and the signatures do not change.
+   The label form `cam.<backend>.<vid>-<pid>[-<h>].<n>`, the names and the signatures do not change. Only the path
+   expression of `KNOWN_CAMERAS` is new; it gives the same file.
 2. **The writer of the record is in `camera_checks.py`, beside its reader.** `write_record`, `record_row`,
    `RECORD_KEY` and `ROW_FIELDS` move from `catalog.py`. Thus `camera_checks.py` now writes a file. Only certify
    (`run.py`) calls the writer. The manager and the detection never call it.

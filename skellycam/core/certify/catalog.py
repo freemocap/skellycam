@@ -1,6 +1,7 @@
 """The names, the check list, the summary item rule, the gate and the rules of the rows of the local record of a
-certify run of skellycam (specs/certify.md 2.5, 3, 11.3). Pure functions: no camera, no process, no read of the
-system. Camera identity (labels, models, names) is in `skellycam.core.camera.identity` (ADR-CM2T).
+certify run of skellycam (specs/certify.md 2.5, 3, 11.3). No camera, no process, no read of the system of its own:
+`opencv_units` reads the firmware product text through `identity`. Camera identity (labels, models, names) is in
+`skellycam.core.camera.identity` (ADR-CM2T).
 
 The plan and the run use the same check list (`planned_checks`), so `total` of the plan is the count of the checks
 that the run reports.
