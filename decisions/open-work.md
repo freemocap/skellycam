@@ -169,8 +169,9 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **The tile draw callback** ([ADR-ASB7](entries/ASB7-choices-of-the-tile-draw-callback-lane.md)): T-PLAY-106 ran one time on
   2026-12-08 (callback p95 0.2 ms, 8 tiles at 1080p; not a quiet machine); its numbers are in no tracked file.
   Open: item 6 (`capture-timings.md` 7) and `rotationCwDeg` (`player.md` 8.3).
-- **The player module for FreeMoCap** ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)):
-  code steps 1 and 2, then Q1443 and Q1450 after the push; `player.md` 4.5 states them.
+- **The shared packages** ([ADR-8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md)):
+  `shared-packages.md` 9 and 10. Q1443 and Q1450
+  ([ADR-KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md)): `player.md` 4.5.
 - **Answers of 2026-12-10** ([ADR-M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md)).
   - Q1504: the focus step of certify `full` made no write on the C930e (sharpness 70, floor 100). When the user is at
     the machine, run it again for the C930e, with a page of text or a textured object in front of the camera.
