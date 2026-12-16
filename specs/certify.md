@@ -6230,7 +6230,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-338 | 3 OS, no camera [P, 22.1 item 9, 22.2]. `certify_app()`, and `current()` of the copy. | `current()` returns the app of `skellycam.certify_values`. `name` `skellycam`, the data folder of the test, `platform_key` equal to `skellycam.platform_key()`, `lock_on_new_platform` `True`, the default `gated_kinds`, `lock_condition` the camera condition of 22.2; `unchecked_cameras` and `cameras_checked` are the functions of 22.2 [U Q1628]; `INTERFACE_VERSION` is 3. |
 | T-CERT-339 | 3 OS, no camera [U Q1628, 22.2]. A stand-in camera group manager: a hung camera; `wedged_camera_ids()` with a `stalled` camera and a `camera-close-cut` camera with no name; a `closed_failures` entry that `wedged_camera_ids()` does not give; one unchecked model. | `hung_cameras` gives the hung camera. `wedged_cameras` gives the two cameras of `wedged_camera_ids()` with their name and code, and not the entry of `closed_failures`. `unchecked_cameras()` gives the model. |
 | T-CERT-340 | 3 OS, no camera [P, 22.3 item 4]. `holds()` with an open group, a group that records, a Detect that holds the lock, and claims. | `cameras` for the open group, `recording` for the other, `detect`, and each claim one time. |
-| T-CERT-341 | 3 OS, no camera [U Q1629, 22.2 `jobs`, `plans`]. The quick job with a stand-in of `skellycam.certify` that returns a report: with no `cameras`; with `cameras` and `only_cameras` false; with `cameras` `[]`; with `cameras` and `only_cameras` true, and no record; the plan with and with no `cameras`. | The stand-in gets `recording_folder` `<data folder>/certify` and a `wedged_out` set each time. The report is in the hand-in list. The start check record has the platform of this system. The stand-in gets `cameras` `None`, the labels, `[]`, then the labels; only the last run writes no record. The plan calls `certify_plan` with the `cameras` of the call (`None` when there are none). |
+| T-CERT-341 | 3 OS, no camera [U Q1629, 22.2 `jobs`, `plans`]. The quick job with a stand-in of `skellycam.certify` that returns a report: with no `cameras`; with `cameras` and `only_cameras` false; with `cameras` `[]`; with `cameras` and `only_cameras` true, and no record; the plan with and with no `cameras`. | The stand-in gets `recording_folder` `<data folder>/certify` and a `wedged_out` set each time. The report is in the hand-in list. The start check record has the platform of this system. The stand-in gets `cameras` `None`, the labels, `None` for `[]` [U Q1642], then the labels; only the last run writes no record. The plan calls `certify_plan` with the `cameras` of the call (`None` when there are none or for `[]`). |
 | T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager: plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message ends with ": the live view (press Close all cameras to turn it off). Stop it first." The hold texts of `hold_text` are "the live view (press Close all cameras to turn it off)" and "a recording (press Stop Recording first)". |
 | T-CERT-343 | 3 OS, no camera [P, 22.3 item 2]. The SkellyCam app while a check runs, after a good status read: an apply, a record start and a Detect. | Each gets 409 `quick-check-running`. `camera_router.dependencies` is empty. |
 | T-CERT-344 | 3 OS, no camera [P, 22.3 item 6]. `app_state` before the first refresh, after a start, and with no check manager. | `certification` is `null`, then the state with the run, then `null`. |
@@ -6907,8 +6907,8 @@ inside its functions, because each process imports it, also the spawn child of a
 | `stores` | No other store |
 | `relay_url`, `relay_url_env_var`, `relay_repository` | The relay address and the repository of freemocap; the variable `SKELLYCAM_CERTIFY_RELAY_URL` |
 | `has_checks` | Always true. A plan enumerates the cameras in a child, and the copy reads `has_checks` each 5 s. |
-| `jobs` | `quick`: `run_start_check` with one package run of `skellycam.certify` (`recording_folder` `<base>/certify`, `keep_report` true, `cameras` true). It gives `only_cameras` to `run_start_check`, and `cameras` of the start route to `skellycam.certify` [U Q1629] (22.4 item 5). Each job makes one new `wedged_out` set and gives it to `skellycam.certify` and to the `PackageRun` [U Q1628], so `cameras_checked` gets the wedged cameras (22.6 item 6). `full`: the same with `run_full_check`, with no `cameras`. |
-| `plans` | `(skellycam.certify_plan(level, cameras=cameras),)`: the estimate is for the cameras of the start [U Q1629] |
+| `jobs` | `quick`: `run_start_check` with one package run of `skellycam.certify` (`recording_folder` `<base>/certify`, `keep_report` true, `cameras` true). It gives `only_cameras` to `run_start_check`, and `cameras` of the start route to `skellycam.certify` [U Q1629] (22.4 item 5); with `only_cameras` false, `[]` becomes `None` [U Q1642]. Each job makes one new `wedged_out` set and gives it to `skellycam.certify` and to the `PackageRun` [U Q1628], so `cameras_checked` gets the wedged cameras (22.6 item 6). `full`: the same with `run_full_check`, with no `cameras`. |
+| `plans` | `(skellycam.certify_plan(level, cameras=cameras or None),)`: the estimate is for the cameras of the start; `[]` gives each camera [U Q1629, Q1642] |
 | `manager`, `holds` | From `skellycam/api/certify_checks.py` (22.3) |
 | `hung_cameras` | `hung_camera_ids` of the camera group manager |
 | `wedged_cameras` | `{camera_id: (name, code)}` of `wedged_camera_ids()` (host-api.md 6a) [U Q1628]. The name is the one of that function. |
@@ -6961,17 +6961,20 @@ inside its functions, because each process imports it, also the spawn child of a
 4. `MainTabPanel.tsx` shows the `CertificationButton` of the copy after the "Cameras / Video playback" control.
 5. **"Run quick checks" checks only the unchecked models** [U Q1629]. `StartCheckSection.tsx` of the copy sends
    `cameras`: the labels of `plan.unchecked` (one camera of each model), read one time for each connection; none while
-   the plan is not read, which checks each camera. With no unchecked model it sends `[]`, and the camera part checks no
-   camera (9.1). The gate (2.5.1) catches a model that the plan did not list, for example a camera plugged in after the
-   plan. "Check all cameras again" sends no labels and checks each camera.
+   the plan is not read, which checks each camera. With no unchecked model it sends `[]`; the quick job and the plan
+   then check each camera, as before the gate, so the start check record has a row of the cameras and the full
+   benchmark is not refused [U Q1642]. The gate (2.5.1) catches a model that the plan did not list, for example a
+   camera plugged in after the plan. "Check all cameras again" sends no labels and checks each camera.
 6. **The pop-up of an unchecked model** [P, [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)]. `skellycam-ui/src/components/certification/UncheckedCameraPrompt.tsx`
    mounts the `UncheckedCameraDialog` of the copy for each 409 `camera-unchecked` of a camera turn-on, with a new key
    for each refusal. `AppContent.tsx` mounts it inside the provider of the copy and outside the part that the lock
    makes `inert`. The apply thunk keeps the models of the refusal in its error (code `camera-unchecked`). It announces
    the refusal only when the request is still current: no close and no lost server came since it was sent. The
    answer "Not now" or the end of "Check now" sends a new Connect of each selected camera with the current settings
-   and the "Not now" models (`unchecked`, `not_now_models`), never a saved body. The error line shows the `message`
-   of a refusal with an object detail.
+   and the "Not now" models (`unchecked`, `not_now_models`), never a saved body, as FreeMoCap does [U Q1638]. A group
+   with no spare place then closes and opens each camera, and the line "No spare camera place" shows. The error line
+   shows the `message` of a refusal with an object detail, also for the other refusals of the certify screens
+   [U Q1640].
 
 ### 22.5 Build 1: the live view, the lock and the records [P]
 
@@ -6996,7 +6999,7 @@ inside its functions, because each process imports it, also the spawn child of a
 5. **An unknown platform key** [U Q1575 to Q1583]. The copy stores the key `null` and compares `null` with `null`. So the app
    does not lock at each start.
 
-### 22.6 Build 2: the pop-up, the gate and "Not now" [U Q1579, Q1580, Q1628, Q1629; P]
+### 22.6 Build 2: the pop-up, the gate and "Not now" [U Q1579, Q1580, Q1628, Q1629, Q1637 to Q1642; P]
 
 SkellyCam builds no pop-up of its own. The user decided (Q1599): "no, wait for freemocap to build the pop-up". The
 shared pop-up is in the copy since FreeMoCap `4b566483` (`UncheckedCameraDialog.tsx`, `INTERFACE_VERSION` 3). The rules
@@ -7005,18 +7008,17 @@ of the gate are in 2.5.1. The user decided to turn on the gate in the SkellyCam 
 the pop-up (22.4 item 6). The choices of the lane are in [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md). These rules apply:
 
 1. The screen asks the server by the turn-on itself: the 409 `camera-unchecked` names the models, and the screen then
-   shows the pop-up [P; a question to the user, [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)].
-2. The server refuses to turn on an unchecked camera, unless the request says "not now" (2.5.1 item 5) or the model
-   is checked [P; a question to the user, [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)].
+   shows the pop-up [U Q1641].
+2. The server refuses to turn on an unchecked camera, unless the request says "not now" (2.5.1 item 5) [U Q1641].
 3. "Not now" lasts until the server restarts. The server keeps it, not the screen.
 4. The gate acts only in the SkellyCam app. freemocap mounts the same `camera_router`, so the gate is off unless the
    app turns it on.
 5. A tick request that gets the 409 `camera-unchecked` does not go again by itself: the refused cameras stay ticked
-   and closed, and the other cameras of the request go again (camera-requests.md 1.8) [P].
+   and closed, and the pop-up asks [U Q1637]. The other cameras of the request go again (camera-requests.md 1.8) [P].
 6. **The hook `cameras_checked`** [P]. It holds first, then calls `refresh_checked()`: a fault of the mark does not
    lose the hold. It holds the IDs that certify gave (`wedged_ids`); with none, each camera of the wedged labels by
    rule (a) (`camera_ids_for_labels`); after a stop that is not clean also each camera of the selected models (`None`:
-   each camera; `[]`: none). The copy runs it in the thread of the refresh, while `run` is still set, so the admission
+   each camera, also after a crash of "Check all cameras again" or of the full benchmark [U Q1639]; `[]`: none). The copy runs it in the thread of the refresh, while `run` is still set, so the admission
    refuses each apply and Detect until the hold is in place.
 
 ### 22.7 Build plan
@@ -7096,9 +7098,7 @@ Each item is word for word. An item that names another source came from that sou
   list of `camera_ids_for_labels` (a child with a limit of 20 s on Windows) before the run ends; at an exit,
   `end_check()` waits for it. The hook calls `hold_hung` in the thread of the refresh, while a device notification
   can call `_release` on the event loop: both change `hung_camera_ids` in place, and a removal that comes during the
-  hold can be lost, so that camera stays held until the next replug. A question to the user (M2 of [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)): with no
-  unchecked model, "Run quick checks" checks no camera, so the start check record has no `pass` row of skellycam,
-  and the full benchmark stays refused (`start-check-not-passed`) until "Check all cameras again" passes.
+  hold can be lost, so that camera stays held until the next replug.
 
 - **T-CERT-218.** Low review points: on Linux and macOS, assert the close count and that the kept process still runs
   at the return; `_kill` in `run.py` catches only `NoSuchProcess`.

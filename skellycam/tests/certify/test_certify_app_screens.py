@@ -175,7 +175,8 @@ def _options(calls) -> list:
 
 
 def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
-    """22.2 `jobs` [U Q1629]: `cameras` of the start route goes to certify in each quick run."""
+    """22.2 `jobs` [U Q1629, Q1642]: `cameras` of the start route goes to certify in each quick run; with no label
+    "Run quick checks" checks each camera."""
     values, shared = values_env(monkeypatch, tmp_path)
     from skellycam.certify_app import start_check
     calls = []
@@ -203,8 +204,8 @@ def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
     # "Run quick checks" sends the planned unchecked labels; certify checks only them [U Q1629]
     assert job(cameras=["cam-a"], only_cameras=False) == [("quick", {"recording_folder": folder, "cameras": ["cam-a"]})]
     assert start_check.record_path().is_file()
-    # no unchecked model in the plan: no camera
-    assert job(cameras=[], only_cameras=False) == [("quick", {"recording_folder": folder, "cameras": []})]
+    # no unchecked model in the plan: each camera, so that the record has a row of the cameras [U Q1642]
+    assert job(cameras=[], only_cameras=False) == [("quick", {"recording_folder": folder, "cameras": None})]
 
     start_check.record_path().unlink()  # "Check now" of the pop-up: the labels go to certify, and no record is written
     assert job(cameras=["cam-a"], only_cameras=True) == [("quick", {"recording_folder": folder, "cameras": ["cam-a"]})]
@@ -212,13 +213,14 @@ def test_t_cert_341_the_quick_job_runs_skellycam_certify(monkeypatch, tmp_path):
 
 
 def test_t_cert_341_the_plan_takes_the_labels(monkeypatch, tmp_path):
-    """22.2 `plans` [U Q1629]: the estimate is for the cameras of the start."""
+    """22.2 `plans` [U Q1629, Q1642]: the estimate is for the cameras of the start; no label: each camera."""
     values, shared = values_env(monkeypatch, tmp_path)
     seen = []
     monkeypatch.setattr(skellycam, "certify_plan", lambda level, **options: seen.append((level, options)) or dict(PLAN))
     assert shared.current().plans("quick", blender_exe_path=None, cameras=["cam-a"]) == (PLAN,)
     assert shared.current().plans("quick") == (PLAN,)
-    assert seen == [("quick", {"cameras": ["cam-a"]}), ("quick", {"cameras": None})]
+    assert shared.current().plans("quick", cameras=[]) == (PLAN,)  # no unchecked model: each camera [U Q1642]
+    assert seen == [("quick", {"cameras": ["cam-a"]}), ("quick", {"cameras": None}), ("quick", {"cameras": None})]
 
 
 def test_t_cert_348_the_identity_is_the_package_block_of_the_report(monkeypatch, tmp_path):

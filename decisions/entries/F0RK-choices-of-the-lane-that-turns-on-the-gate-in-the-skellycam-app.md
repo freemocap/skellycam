@@ -1,8 +1,7 @@
 # F0RK — Choices of the lane that turns on the gate in the SkellyCam app
 
-**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-gate-on`; the design review of the supervisor). Q1628 and
-Q1629 are decisions of the user. Each item below is a choice of the agent. Items 11 to 17 are visible behaviour: the
-user answers them before the switch merges.
+**Status:** proposed, 2026-12-15 (agent, lane `dom/certify-gate-on`; the design review of the supervisor). Q1628,
+Q1629 and Q1637 to Q1642 are decisions of the user (items 11 to 17). The other items are choices of the agent.
 
 ## Decision
 
@@ -27,23 +26,25 @@ in [`specs/host-api.md`](../../specs/host-api.md) 6b and in [`specs/camera-reque
 8. A refusal of the gate of a tick request puts back each sent camera but the refused ones (`pendingAfterReject`).
 9. `errorDetail` shows the `message` of an object detail.
 10. The switch merges in its own last commit, after the glue.
-11. **Q-C (visible).** A refused tick stays ticked and closed. Proposed answer: yes. Alternative: untick it.
-12. **Q-D (visible).** "Not now" and the end of "Check now" send a new Connect of each selected camera with the current
-    settings, as FreeMoCap. Proposed answer: yes.
-13. **Q-G (visible).** After a crash of "Check all cameras again", each camera stays held until a replug or a restart
-    (rule (a) of Q1604 with no selection). Proposed answer: keep, as FreeMoCap.
-14. **Q-H (visible).** The error line shows the sentence of the gate under the pop-up. Proposed answer: yes; it also
-    shows the sentence of the other 409 answers of the copy in place of JSON.
-15. **Q-I (visible).** Rule 1 of 22.6: the 409 of the turn-on is the question to the server; the screen does not read
-    the unchecked list first. Proposed answer: yes, as FreeMoCap.
-16. **Rule 2 of 22.6 (visible).** The old words "unless the request says "checked" or "not now"" contradict 2.5.1 item
-    5 and Q1603 (the request field takes only "not-now"; the server decides what is checked). Proposed words: "unless
-    the request says "not now" or the model is checked".
-17. **M2 (visible).** With no unchecked model, "Run quick checks" sends `cameras: []` and checks no camera. The start
-    check record then has no `pass` row of skellycam, so the full benchmark stays refused (`start-check-not-passed`)
-    until "Check all cameras again" passes. Built as Q1629 says. Proposed fix: with no unchecked model, the quick job
-    gives `cameras` `None` when the record of this platform has no `pass` row of skellycam. Cost: about 30 s of camera
-    checks on such a run, and one read of the start check record in the job.
+11. **Q1637 (user, "yes").** "With the gate on, when the server refuses a camera of an unchecked model, the box stays
+    ticked and the camera stays closed. It is not sent again; the pop-up asks instead." Keep it ticked, not unticked.
+12. **Q1638 (user, "yes").** "After 'Not now', or after a check passes, the app sends a fresh Connect of every selected
+    camera, as FreeMoCap does. If a group is already open with no spare place, every camera closes and reopens, and the
+    'No spare camera place' line shows."
+13. **Q1639 (user, "yes").** "After a crash of 'Check all cameras again' or of the full benchmark, every camera stays
+    closed with the camera_hung warning until it is replugged or the app restarts. This follows Q1604."
+14. **Q1640 (user, "yes").** "The error line under the pop-up, and the other refusals of the certify screens, show the
+    server's sentence instead of raw JSON."
+15. **Q1641 (user, "yes").** Rule 1 of 22.6: "the server's 409 refusal counts as 'the screen asks the server'". Rule 2
+    of 22.6: "Q1603 and ADR-6M27 allow only 'not now', so rule 2 changes to 'not now' only."
+16. **Q1642 (user, "(a)").** "When no model is unchecked, 'Run quick checks' checks every camera, as it does today." The
+    quick job and `plans` give `cameras` `None` for `[]` (not for "Check now"), so the start check record has a row of
+    the cameras and the full benchmark is not refused (`start-check-not-passed`). No copied file changes.
+17. **HTTP clients (agent).** With the switch on, an HTTP client of the SkellyCam server gets the 409 for an unchecked
+    model on Windows. It sends `unchecked: "not-now"` with the models (host-api.md 6b).
+18. **The hook thread (agent).** host-api.md 6b allows `refresh_checked` and `hold_hung` in another thread while the
+    host refuses each apply and Detect, as the hook of the copy runs. A removal that comes during the hold can be lost
+    (certify.md 23.3).
 
 ## Reason
 
