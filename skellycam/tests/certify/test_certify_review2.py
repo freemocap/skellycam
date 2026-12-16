@@ -479,16 +479,22 @@ GRANDCHILD = ("import subprocess, sys, time\n"
 
 
 def test_t_cert_393_kill_tree_kills_a_child_and_its_child():
-    """T-CERT-393, C 2.4, 9.3: `kill_tree` of a child of the test that has a child of its own ends both processes. The
-    test holds a handle of each process before the kill and checks the parent of the grandchild, so it kills no
+    """T-CERT-393, C 2.4, 9.3: `kill_tree` of a child of the test that has a child of its own ends each process of
+    that tree. On Windows the `python.exe` of a venv is a launcher that starts the interpreter as its child, so the tree
+    is the launcher, the interpreter and the grandchild; elsewhere it is the child and the grandchild. The test holds a
+    handle of each process before the kill and checks that the child is a parent of the grandchild, so it kills no
     process that it did not start."""
     with subprocess.Popen([sys.executable, "-c", GRANDCHILD], stdout=subprocess.PIPE, text=True) as child:
         tree = [psutil.Process(child.pid)]
         try:
-            tree.append(psutil.Process(int(child.stdout.readline())))
-            assert tree[1].ppid() == child.pid, "the pid is not a child of the child of the test"
+            grandchild = psutil.Process(int(child.stdout.readline()))
+            parents = grandchild.parents()
+            pids = [parent.pid for parent in parents]
+            assert child.pid in pids, f"the child of the test {child.pid} is not a parent of {grandchild.pid}: {pids}"
+            tree = [*parents[:pids.index(child.pid) + 1], grandchild]
             processes.kill_tree(child.pid)
             _, alive = psutil.wait_procs(tree, timeout=10)
+            assert grandchild not in alive, f"the grandchild {grandchild.pid} lives after kill_tree"
             assert not alive, f"left after kill_tree: {[p.pid for p in alive]}"
         finally:
             for process in tree:  # psutil checks the create time, so it does not kill a reused pid
