@@ -21,6 +21,13 @@ the user).
    ticked failed cameras of `pendingCameraChanges`) and the Retry of a tile (`[cameraId]`). It reads the store at the
    click, not the values of the last render. `camera-number.test.ts` now asserts the request text in the thunk, one
    sender of a retry list in the thunks, and no `retry:` in the panel or the tile (before: one in the panel).
+6. A store listener sends the tick requests and the rescan (`startCameraRequests` of `camera-listeners.ts`), in place
+   of two effects of the panel. The panel starts it at mount and stops it at unmount, so the pause of the hidden list
+   stays. It runs at the start and after each action: the tick request on the state of the action, then the rescan on
+   a fresh read, only when `deviceChanges`, `detectedChanges`, the loading flag or the recording changed (the inputs of
+   the old effect). Each start makes a new effect, because RTK merges a listener with the same effect. The gate of
+   unchecked models (ADR-F0RK) does not change this: a refused tick leaves `selectionPending` by `pendingAfterReject`,
+   so the other ticks go at the rejected action, as at the render after it before. No text that T-CERT-379 reads moved.
 
 ## Reason
 
@@ -29,6 +36,9 @@ the user).
   change. With 11 writers, each new reducer could forget the write.
 - Item 4: a stored copy of a derived value can go stale; `loading` and `loadingIds` were two counts of one thing.
 - Item 5: the panel and the tile built the same request in two copies.
+- Item 6: an effect after a render read render values, older than the store; the listener reads the action. With the
+  automatic Detect of the list gone, the tick request is the first step, so the state of the action is the fresh
+  state, and a close still goes while the Detect of the overlay runs, as before (finding B1 of the design review).
 - CR17 of the user: two effects sent two full detections one after the other at each connect with an empty list.
 
 ## Consequences
@@ -41,3 +51,7 @@ the user).
   config fails T-REQ-211 and T-REQ-212; a write at each action fails T-REQ-210. No compare of the tick survives: each
   change of a tick also makes a new desired config (`use_this_camera`, `keepTicks`, `withChosenRate`), so no reachable
   action changes only the tick. The compare stays, because the tick is a stored field.
+- Mutants of the request listener (the `camera-list` browser tests each): the rescan before the tick request, and the
+  rescan on the state of the action, fail T-REQ-206; the rescan with no compare of its inputs fails T-REQ-207; no stop
+  at unmount fails T-REQ-205 (A) to (E); no first run at the start fails T-REQ-205 (A) to (E); no `selectionSettled`
+  survived the old tests and fails the new T-REQ-213. "The tick request reads fresh" is now the same code as item 6.

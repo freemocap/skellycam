@@ -1,6 +1,6 @@
 // ui-browser tests of the selection while cameras are open (specs/camera-requests.md 1.8, ADR-H6MG): T-REQ-114 (a tick
 // opens and an untick closes at once, one request at a time, the checkboxes during a recording, "Update Cameras" only
-// to retry) and T-REQ-115 (one camera settings box between a row and a tile; item 19 of ADR-B4CD). The harness page
+// to retry), T-REQ-213 (an untick and a tick of one camera leave nothing) and T-REQ-115 (one camera settings box between a row and a tile; item 19 of ADR-B4CD). The harness page
 // `camera-list` with fake cameras in the store; the apply route answers only when the test releases it.
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Locator, Page} from '@playwright/test';
@@ -75,6 +75,26 @@ test('T-REQ-114 a tick opens and an untick closes at once; one request at a time
         await expect.poll(async () => (await sent(page)).length).toBe(3);
         expect(opens((await sent(page))[2])).toEqual({cam3: true});
         expect((await sent(page))[2].retry_camera_ids).toEqual(['cam3']);
+    });
+});
+
+test('T-REQ-213 an untick and a tick of one camera while a request runs leave nothing waiting: a later live state sends no request', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await box(page, 3).click();
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        await box(page, 3).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await box(page, 1).click();
+        await box(page, 1).click();
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await page.waitForTimeout(300);
+        // the server leaves camera 1 out; a tick that still waited would open it now
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam2', 'cam3']));
+        await page.waitForTimeout(300);
+        expect(bodiesOf(await sent(page)), 'the untick and the tick of camera 1 cancel and leave nothing').toEqual([{cam3: true}]);
     });
 });
 
