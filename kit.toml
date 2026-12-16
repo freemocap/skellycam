@@ -128,6 +128,7 @@ ui_roots = ["skellycam-ui/src", "skellycam-ui/packages"]
 # The test harness pages and the player benches stand in for a host app and draw test pictures.
 exclude = [
     "skellycam-ui/packages/player/tests",
+    "skellycam-ui/packages/cameras/tests",
     "skellycam-ui/src/components/camera-config-tree-view/tests",
     "skellycam-ui/src/components/camera-views/tests",
     "skellycam-ui/src/components/playback/tests",

@@ -1,6 +1,7 @@
 // What a host app gives the camera module (specs/shared-packages.md 7). Types only: the node unit tests load the store
 // files that import this file.
 import type { Action, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import type { ReactNode } from 'react';
 import type { Tile, TileTimings } from '@skellycam/player';
 import type { CameraGroupState } from './server-contract.ts';
 import type { CamerasState, DetectCamerasRequest } from './store/cameras-types.ts';
@@ -47,6 +48,9 @@ export interface CamerasHost {
     /** A React hook: the recording guard of the host. */
     useGuard(): { requestGuardedAction: (label: string, action: () => void) => void };
     storageKeys: { settings: string; filterVirtual: string };
+    /** The slot at the bottom left of the image of a preview tile, as a layer over it; none: no layer. Called in the
+     * render of the tile, so a hook belongs in a component that it returns. */
+    bottomLeft?(cameraId: string): ReactNode;
 }
 
 /** The state of the module: the host mounts its reducer under the key `cameras`. */

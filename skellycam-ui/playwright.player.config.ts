@@ -1,13 +1,13 @@
 // The component and electron tests of the player (specs/player.md section 12.1), the component tests of the
-// step 4b preview (specs/preview-4b.md 7.4), the ui-browser tests of the camera list (specs/camera-requests.md 0)
-// and the tests of the shared components (ADR-M8NG). Run them with `npm run test:player:browser`, which builds the
-// harness first.
+// step 4b preview (specs/preview-4b.md 7.4), the ui-browser tests of the camera list (specs/camera-requests.md 0),
+// the tests of the shared components (ADR-M8NG) and the browser tests of the cameras package (specs/shared-packages.md
+// 9). Run them with `npm run test:player:browser`, which builds the harness first.
 import {defineConfig} from '@playwright/test';
 import os from 'node:os';
 
 export default defineConfig({
     testDir: '.',
-    testMatch: ['packages/player/tests/browser/**/*.spec.ts', 'src/components/playback/tests/**/*.spec.ts', 'src/components/camera-views/tests/browser/**/*.spec.ts', 'src/components/camera-config-tree-view/tests/browser/**/*.spec.ts', 'src/components/ui-components/tests/browser/**/*.spec.ts'],
+    testMatch: ['packages/player/tests/browser/**/*.spec.ts', 'src/components/playback/tests/**/*.spec.ts', 'src/components/camera-views/tests/browser/**/*.spec.ts', 'src/components/camera-config-tree-view/tests/browser/**/*.spec.ts', 'src/components/ui-components/tests/browser/**/*.spec.ts', 'packages/cameras/tests/browser/**/*.spec.ts'],
     timeout: 60_000,
     expect: {timeout: 10_000},
     // Each test launches its own Electron app with its own temporary folders, so tests run in parallel (276 s at 1 worker, 48 s at 8).

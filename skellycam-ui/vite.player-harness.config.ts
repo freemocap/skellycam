@@ -1,7 +1,7 @@
 // The test Vite config of the player harness (specs/player.md section 12.1): it builds the harness main
 // process, its preload script, the bare harness page, the host-view page, the page `preview` of the step 4b
-// preview (specs/preview-4b.md 7.2) and the page `camera-list` (specs/camera-requests.md 0) into
-// dist-player-harness/.
+// preview (specs/preview-4b.md 7.2), the page `camera-list` (specs/camera-requests.md 0) and the page `fake-host` of
+// the cameras package (specs/shared-packages.md 9) into dist-player-harness/.
 // A product module that does not exist yet becomes a module that throws "product module missing" when
 // it loads, so the harness builds and launches, and each test fails on its own.
 import {existsSync} from 'node:fs';
@@ -67,6 +67,7 @@ export default defineConfig({
                 host: path.join(SRC, 'components', 'playback', 'tests', 'harness', 'host', 'index.html'),
                 preview: path.join(SRC, 'components', 'camera-views', 'tests', 'harness', 'preview', 'index.html'),
                 'camera-list': path.join(SRC, 'components', 'camera-config-tree-view', 'tests', 'harness', 'camera-list', 'index.html'),
+                'fake-host': path.join(UI, 'packages', 'cameras', 'tests', 'harness', 'fake-host', 'index.html'),
             },
         },
     },

@@ -76,6 +76,7 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     return (
         <div data-tile={cameraId} className="pos-rel w-full h-full">
             <CameraView cameraId={cameraId} />
+            {host.bottomLeft && <div className="camera-tile-bottom-left">{host.bottomLeft(cameraId)}</div>}
 
             {/* The search of this camera: a text box over the image, at full brightness */}
             {searching && (

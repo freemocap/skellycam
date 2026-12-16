@@ -34,6 +34,7 @@
   ],
   "exclude": [
     "packages/player/tests",
+    "packages/cameras/tests/browser",
     "src/components/playback/tests",
     "src/components/camera-views/tests",
     "src/components/camera-config-tree-view/tests",

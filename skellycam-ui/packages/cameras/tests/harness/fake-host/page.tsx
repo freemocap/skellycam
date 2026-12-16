@@ -1,0 +1,154 @@
+// The harness page `fake-host` of T-PKG-6, T-PKG-8 and T-PKG-9 (specs/shared-packages.md 7, 9): the screens of
+// @skellycam/cameras in a host of the FreeMoCap form, with no file of the SkellyCam app. Its server is a client object
+// (as the SDK of FreeMoCap), not fetch; its actions, its storage key and its i18n are its own; its app_state has no
+// device_changes and no detected_changes. The tests call `window['fake-host']`.
+import '@skellycam/player/tests/harness/no-network.ts';   // first: no request leaves the page (ADR-8HHG)
+import {configureStore, createAction, createListenerMiddleware, createSlice} from '@reduxjs/toolkit';
+import i18next from 'i18next';
+import {initReactI18next} from 'react-i18next';
+import ReactDOM from 'react-dom/client';
+import {flushSync} from 'react-dom';
+import {Provider} from 'react-redux';
+import {TileTimings} from '@skellycam/player';
+import type {Tile} from '@skellycam/player';
+import '@skellycam/style/styles.css';
+import '../../../camera.css';
+import en from '../../../locales/en-english.json';
+import {
+    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, selectError,
+    startCameraListeners, USER_DETECT,
+} from '../../../index.ts';
+import type {CamerasAppState, CamerasDispatch, CamerasHost, CamerasPreview, CamerasResponse, CamerasRoot} from '../../../index.ts';
+import type {CameraGroupState} from '../../../server-contract.ts';
+
+export interface StartOptions {
+    settingsKey: string;    // storageKeys.settings of the host
+    cameras: number;        // the cameras that the fake server detects, `cam0` to `cam<n-1>`
+    gridIds?: string[];     // the tiles of the preview; default: each detected camera
+    slot?: boolean;         // the host gives bottomLeft
+}
+
+// The actions of the host: other names and other payloads than the actions of SkellyCam
+const appState = createAction<{state: CamerasAppState}>('freemocap/websocket/appState');
+const serverLost = createAction('freemocap/websocket/closed');
+const recordingStopped = createAction('freemocap/recording/stopped');
+
+const hostState = createSlice({
+    name: 'freemocap',
+    initialState: {cameraGroups: [] as CameraGroupState[]},
+    reducers: {},
+    extraReducers: builder => builder
+        .addCase(appState, (state, action) => { state.cameraGroups = Object.values(action.payload.state.camera_groups); })
+        .addCase(serverLost, state => { state.cameraGroups = []; }),
+});
+
+type HostRoot = CamerasRoot & {freemocap: ReturnType<typeof hostState.reducer>};
+
+const answer = (json: unknown): CamerasResponse => ({ok: true, status: 200, statusText: 'OK', json: async () => json});
+
+const calls: {route: string; query?: string; body?: unknown}[] = [];
+const setTiles: {cameraId: string; tile: boolean; canvas: boolean}[] = [];
+const slotCalls: string[] = [];
+let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
+
+// stable functions: CameraView starts its tile again when they change
+const setTile = (cameraId: string, tile: Tile | null, canvas: HTMLCanvasElement | null) =>
+    setTiles.push({cameraId, tile: tile !== null, canvas: canvas !== null});
+const timings = new TileTimings();
+const tileTimings = () => timings;
+
+let store: ReturnType<typeof makeStore> | null = null;
+
+function makeStore(host: CamerasHost) {
+    const listener = createListenerMiddleware();
+    const made = configureStore({
+        reducer: {
+            cameras: createCamerasReducer({isServerState: appState.match, isServerGone: serverLost.match, isRecordingStopped: recordingStopped.match}),
+            freemocap: hostState.reducer,
+        },
+        middleware: getDefault => getDefault({thunk: {extraArgument: {cameras: host}}}).prepend(listener.middleware),
+    });
+    startCameraListeners(listener.startListening.withTypes<CamerasRoot, CamerasDispatch>());
+    return made;
+}
+
+const state = () => store!.getState();
+const dispatch = (action: Parameters<CamerasDispatch>[0]) => (store!.dispatch as CamerasDispatch)(action);
+
+const fakeHost = {
+    calls, setTiles, slotCalls,
+
+    /** Make the store and the host, and mount the camera list and the grid (once). */
+    async start(options: StartOptions): Promise<void> {
+        await i18next.use(initReactI18next).init({lng: 'en', fallbackLng: 'en', resources: {en: {cameras: en}}, interpolation: {escapeValue: false}});
+        detected = Array.from({length: options.cameras}, (_, i) => ({
+            camera_id: `cam${i}`, index: i, name: `Camera ${i}`, virtual: false, usb_link: 'USB 3', supported_modes: [],
+        }));
+        const preview: CamerasPreview = {
+            setTile, tileTimings, connectedCameraIds: [], gridCameraIds: options.gridIds ?? detected.map(c => c.camera_id), isConnected: true,
+        };
+        const host: CamerasHost = {
+            server: {
+                detect: async (query, request) => { calls.push({route: 'detect', query, body: request}); return answer({cameras: detected}); },
+                apply: async body => {
+                    calls.push({route: 'apply', body});
+                    const configs = Object.fromEntries(Object.entries((body as {camera_configs: Record<string, {use_this_camera: boolean}>}).camera_configs)
+                        .filter(([, config]) => config.use_this_camera));
+                    return answer({camera_configs: configs, camera_failures: {}, warnings: []});
+                },
+                searchExposure: async cameraIds => { calls.push({route: 'exposure', body: cameraIds}); return answer({camera_configs: {}, results: {}, warnings: []}); },
+                closeAll: async () => { calls.push({route: 'closeAll'}); return answer({}); },
+            },
+            live: root => ({cameraGroups: (root as HostRoot).freemocap.cameraGroups, isRecording: false, serverPid: 7}),
+            usePreview: () => preview,
+            useGuard: () => ({requestGuardedAction: (_label, action) => action()}),
+            storageKeys: {settings: options.settingsKey, filterVirtual: 'freemocap:cameras.filterVirtualCameras'},
+            ...(options.slot ? {bottomLeft: (cameraId: string) => {
+                slotCalls.push(cameraId);
+                return <span className="text sm" data-testid={`slot-${cameraId}`}>{cameraId}</span>;
+            }} : {}),
+        };
+        store = makeStore(host);
+        flushSync(() => ReactDOM.createRoot(document.getElementById('root')!).render(
+            <Provider store={store!}>
+                <CamerasHostProvider host={host}>
+                    <div style={{display: 'flex', height: '100vh'}}>
+                        <div id="list" style={{width: 420, height: '100%', overflow: 'hidden'}}>
+                            <CameraConfigSidebarPanel/>
+                        </div>
+                        <div id="grid" style={{width: 800, height: 600}}>
+                            <CameraViewsGrid manualColumns={null} resetKey={0}/>
+                        </div>
+                    </div>
+                </CamerasHostProvider>
+            </Provider>));
+    },
+
+    /** A Detect of the user through the real thunk. */
+    detect: () => { void dispatch(detectCameras(USER_DETECT)); },
+
+    /** An app_state of the host with one group of the cameras `ids`, each `ready`. `counts`: device_changes and
+     * detected_changes, which the app_state of FreeMoCap does not have. */
+    liveState(ids: string[], counts: {device_changes: number; detected_changes: number} | null = null): void {
+        const cams = state().cameras.cameras.filter(c => ids.includes(c.id));
+        const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig]));
+        const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {state: 'ready', warnings: []}}]));
+        const group = {id: 'g', configs, cameras, alive: true, recording_in_progress: false};
+        store!.dispatch(appState({state: {camera_groups: {g: group as unknown as CameraGroupState}, ...(counts ?? {})}}));
+    },
+    lose: () => { store!.dispatch(serverLost()); },
+    recordingStopped: () => { store!.dispatch(recordingStopped()); },
+
+    cameras: () => state().cameras.cameras.map(c => ({id: c.id, selected: c.selected, connectionStatus: c.connectionStatus, desired: c.desiredConfig})),
+    counts: () => ({deviceChanges: state().cameras.deviceChanges, detectedChanges: state().cameras.detectedChanges, seen: state().cameras.deviceChangesSeen}),
+    loading: () => state().cameras.loadingIds.length,
+    error: () => selectError(state()),
+};
+
+declare global {
+    interface Window {
+        'fake-host': typeof fakeHost;
+    }
+}
+
+window['fake-host'] = fakeHost;
