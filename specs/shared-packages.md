@@ -8,7 +8,7 @@ proposed. The choices of the spec step of step 4 are in
 [ADR-H3MQ](../decisions/entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) (marked **[S4 n]**), also
 proposed. The choices of the spec step of step 3 are in
 [ADR-AZ3J](../decisions/entries/AZ3J-choices-of-the-spec-step-of-step-3-cameras.md) (marked **[S3 n]**), also
-proposed. Base of steps 1 and 2: `dom/native-jpeg-next` at `1c0cdd808`. Base of the spec of step 3: `391655f96`,
+proposed; its item 13 holds decisions of the user. Base of steps 1 and 2: `dom/native-jpeg-next` at `1c0cdd808`. Base of the spec of step 3: `391655f96`,
 with the camera behaviour of `dom/review-fixes` at `ffefeb5f5`.
 
 ## 1. Purpose and scope
@@ -165,11 +165,12 @@ The module that moves [U 9] [S3 1]: `src/store/slices/cameras/` (16 files), `com
 `previewStateTexts` of `services/server/preview/server-messages.ts`, `store/slices/error-detail.ts`, and the camera
 texts of the locale files. The `ui` slice goes: it holds only the open state of the settings pop-out, which moves into
 `cameras`. The preview cell is `CameraGridCell.tsx`. The rotation selector is the "Rotate" row of
-`CameraGridSettingsModal.tsx`, the settings pop-out of the cell; it moves with it [U 9].
+`CameraGridSettingsModal.tsx`, the settings pop-out of the cell; it moves with it [U 9]. After the move commits, the
+FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and pan").
 
 | Export | For |
 |---|---|
-| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CamerasViewSettingsOverlay`. The store: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasState`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `closeCameras`, `displayPauseToggled`, `USER_DETECT`. The selectors: `selectCameras`, `selectIsPaused`, `anyAdjusting`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`. The helpers: `previewStateTexts`, `errorDetail`, the functions of `tile-grid.ts`. The texts: `CAMERAS_LOCALES` |
+| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CamerasViewSettingsOverlay`. The store: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasState`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `closeCameras`, `displayPauseToggled`, `resetCameraSettings`, `filterVirtualCamerasToggled`, `USER_DETECT`. The selectors: `selectCameras`, `selectIsPaused`, `selectFilterVirtualCameras`, `anyAdjusting`. The hook `useZoomTransform`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`. The helpers: `previewStateTexts`, `errorDetail`, the functions of `tile-grid.ts`. The texts: `CAMERAS_LOCALES` |
 | `./camera.css` | The CSS of the module, for the cascade of the host (8.2) |
 
 - The list is the names that the app code of SkellyCam imports at `391655f96` [S3 2]. Step 3 makes it again from
@@ -287,10 +288,11 @@ CamerasHost {
                   isConnected }
                          // a React hook; SkellyCam gives the values of useServer()
   useGuard(): { requestGuardedAction(label, action) }       // a React hook; SkellyCam gives useRecordingGuard()
-  storageKey: string     // 'skellycam-camera-settings' or 'freemocap-camera-settings'
+  storageKeys: { settings: string, filterVirtual: string }   // the localStorage keys of the host (below)
 }
 createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // three action matchers of the host
 CameraGridCell slot: bottomLeft?(cameraId)                                  // a React node over the image
+CameraTreeItem slot: rowEnd?(cameraId)                                      // a React node at the end of the row
 ```
 
 - **Store.** The host mounts `createCamerasReducer(...)` under the key `cameras`. The reducer reacts to three actions
@@ -321,6 +323,9 @@ CameraGridCell slot: bottomLeft?(cameraId)                                  // a
 - **The slot** [S3 5]. FreeMoCap shows the camera label, the display rate, the keypoint count and the charuco line at
   the bottom left of the image today. `CameraGridCell` gives one slot, `bottomLeft`, as an absolute layer over the
   image. A cell of a camera with no row renders no slot, as today.
+- **The row slot** [S3 13] [S3 17]. `CameraTreeItem` gives one slot, `rowEnd`, at the end of the camera row.
+  FreeMoCap puts its switch "use in realtime" there (`CameraTreeItem.tsx:63-79` of FreeMoCap `27e14cb8`) and keeps
+  its `realtimeEnabled` state and its storage. SkellyCam gives no `rowEnd`, so its row stays as today.
 - **Pause** [U 9] [S3 6]. The display-only pause of
   [ADR-V8RS](../decisions/entries/V8RS-pause-freezes-the-ui-display-only.md) holds in both apps, also during live
   tracking. The package holds `isPaused` and its button, and exports `displayPauseToggled` and `selectIsPaused`. The
@@ -329,13 +334,41 @@ CameraGridCell slot: bottomLeft?(cameraId)                                  // a
   names this case: "A freeze of the display only, as skellycam ADR-V8RS describes pause, can come back as a new
   feature. It needs a new decision of the owner." 8YD2 item 9 is that decision. FreeMoCap writes its entry and changes
   its `AGENTS.md` at its switch (FreeMoCap work).
-- **Saved settings.** The stored form of SkellyCam holds in both apps, under the key of the host [U 9]. FreeMoCap
-  converts its old stored entries one time at its switch (FreeMoCap work).
+- **Saved settings.** The stored form of SkellyCam holds in both apps, under the key `storageKeys.settings` of the
+  host [U 9]: `skellycam-camera-settings` and `freemocap-camera-settings`, the keys of today. FreeMoCap converts its
+  old stored entries one time at its switch (FreeMoCap work).
+- **Virtual-camera filter** [S3 13] [S3 18]. The package holds `filterVirtualCameras`. Its default is true: virtual
+  cameras are not in the list, as in FreeMoCap today. The package stores it as a JSON boolean under
+  `storageKeys.filterVirtual`: `skellycam-filter-virtual-cameras`, and `freemocap:cameras.filterVirtualCameras` (the
+  FreeMoCap key and form of today, so a saved choice carries over). `detectCameras` reads the setting from the state,
+  so each detect uses it: the automatic detect, the Detect button, the menu detect and the rescan after a plug-in.
+  `AUTO_DETECT`, `USER_DETECT` and the rescan lose their fixed `filterVirtual: true`. A change of the setting starts
+  no detect: the next detect uses it, as in FreeMoCap. With the filter off, a virtual camera is a row as today: grey,
+  with no tick and no settings
+  ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-each-open-and-camera-requests.md) G9). The host shows
+  the switch, with `selectFilterVirtualCameras` and `filterVirtualCamerasToggled`: FreeMoCap in its `SettingsModal`,
+  as today; SkellyCam below the camera list in the left sidebar (`LeftSidePanelContent.tsx`), with the label "Show
+  virtual cameras" (app text).
+- **Reset all** [S3 13] [S3 19]. The "Clear saved settings" of FreeMoCap is the "Reset all" of SkellyCam today, in
+  the settings pop-out ([`camera-requests.md`](camera-requests.md) 1.8a): the defaults of each camera, then one apply.
+  The listener of the saved settings then writes the defaults over the stored values. Both apps get it with the
+  pop-out, as it is. It differs from FreeMoCap `savedSettingsCleared` in three points: it keeps the ticks (FreeMoCap
+  ticks each camera that is not virtual), it sends the apply (FreeMoCap only marks a change), and it keeps a stored
+  entry for each listed camera, with the defaults (FreeMoCap deletes the key). FreeMoCap can set its realtime switches
+  on in a matcher of `resetCameraSettings` (FreeMoCap work).
+- **Zoom and pan** [S3 13] [S3 20]. `CameraView` uses `useZoomTransform` (from FreeMoCap `27e14cb8`) on the live tile in
+  both apps: the wheel zooms at the cursor (1 to 100 times), a drag pans while zoomed, two fingers pinch, a double
+  click resets. The hook gives its transform as the CSS custom properties `--zoom`, `--pan-x` and `--pan-y`, and a
+  class of `camera.css` applies them, because `check_ui_style.py` refuses an inline style that sets other properties.
+  The package exports the hook: the tiles of the FreeMoCap player (`TakeTile.tsx`, `ZoomableVideoTile.tsx`) import it.
+  At zoom 1 a drag moves the tile in the grid, as today. While zoomed, a drag pans and does not move the tile. The
+  hook stops the `pointerdown` event, but `react-grid-layout` starts its drag on `mousedown`, so the cell must also
+  stop the grid drag while zoomed (for example with the `cancel` selector of `dragConfig`). T-PKG-12 checks it.
 - **The gate** [U 13]. `unchecked-gate.ts` and the window event `CAMERA_UNCHECKED_EVENT` stay as today. The gate
   declares its own types of an unchecked model and a "Not now" model, so that `cameras` imports nothing of
   `certify` [S3 7]. The host passes the models between the two packages.
 - **Removed in FreeMoCap.** The auto-apply switch and "Recommend" [U 9]. SkellyCam has neither today. Section 10
-  item 5 lists the other FreeMoCap camera features. They are open for the user.
+  item 5 lists the other FreeMoCap camera features and the answers of the user.
 
 ## 8. Texts, CSS, tsconfig, wire types
 
@@ -412,7 +445,7 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 |---|---|---|---|
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
-| 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `ffefeb5f5` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests); the answers of the user to section 10 item 5 | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers, an app_state with no `device_changes` and no `detected_changes`); T-PKG-7: `en` of the package has each key that a file of the module uses, no other locale of the package has a key that `en` does not have, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
+| 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app; the moves and the host interface first, with no change of behaviour; then one commit for each new feature of section 10 item 5, with its tests: the row slot, the virtual-camera filter, zoom and pan | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `ffefeb5f5` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests) | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers, an app_state with no `device_changes` and no `detected_changes`); T-PKG-7: `en` of the package has each key that a file of the module uses, no other locale of the package has a key that `en` does not have, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row, and the `rowEnd` slot renders at the end of the row, and nothing with no `rowEnd`; T-PKG-11: the filter is on with no stored value, each of the four detect paths sends the setting, a change starts no detect, and the setting loads under each `storageKeys.filterVirtual`, also the stored FreeMoCap form; T-PKG-12: the wheel zooms at the cursor, a double click resets, a drag pans while zoomed and does not move the tile, and a drag at zoom 1 moves the tile; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
 | 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says; T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333; T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-new: with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
@@ -436,15 +469,16 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
    The preview cell is in `cameras` [U 4]. FreeMoCap keeps the skeleton overlay and the charuco line, through the
    slot of the cell (7). The rotation selector goes in the package (5.3).
 
-   FreeMoCap `27e14cb8` has camera features that SkellyCam does not have. The answers of 8YD2 do not name them. They
-   are open for the user [S3 13]. The code of step 3 waits for the answers.
+   FreeMoCap `27e14cb8` has camera features that SkellyCam does not have. The answers of 8YD2 do not name them. The
+   user answered on 2026-12-16 [S3 13]: each stays, and the ones that SkellyCam does not have go in the package for
+   both apps.
 
-   | FreeMoCap feature | SkellyCam today | Where in FreeMoCap | State |
-   |---|---|---|---|
-   | A per-camera switch "use in realtime"; the realtime pipeline takes only those cameras | none | `CameraTreeItem.tsx:63-79`, `realtime-thunks.ts:43` | a decision of the user of 2026-12-08 (FreeMoCap `freemocap-ui` ADR-XAK5). Recommended: a second slot, in the camera row, with its state in FreeMoCap |
-   | A setting "filter virtual cameras" | none: detect always filters virtual cameras | `SettingsModal.tsx:198` | open |
-   | "Clear saved settings" | none | `savedSettingsCleared`, `clearPersistedCameraSettings` | open |
-   | Zoom and pan on the live tile | none, in `camera-views` and in the player | `CameraView.tsx:35`, `useZoomTransform` | open |
+   | FreeMoCap feature | SkellyCam today | Where in FreeMoCap | Answer of the user | In the package |
+   |---|---|---|---|---|
+   | A per-camera switch "use in realtime"; the realtime pipeline takes only those cameras | none | `CameraTreeItem.tsx:63-79`, `realtime-thunks.ts:43` | keep it, with one more slot in the camera row and its state in FreeMoCap (FreeMoCap `freemocap-ui` ADR-XAK5) | the `rowEnd` slot (7) |
+   | A setting "filter virtual cameras" | none: detect always filters virtual cameras | `SettingsModal.tsx:198`, `cameras-slice.ts:34` | keep it, and SkellyCam gets it too: "I want to be able to exclude virtual cameras from the list" | the filter (7) |
+   | "Clear saved settings" | "Reset all" in the settings pop-out | `savedSettingsCleared`, `clearPersistedCameraSettings` | keep it, and SkellyCam gets it too | "Reset all" (7) |
+   | Zoom and pan on the live tile | none, in `camera-views` and in the player | `CameraView.tsx:35`, `hooks/useZoomTransform.ts` | keep it in the package, and SkellyCam gets it too | `useZoomTransform` (7) |
 
    "Copy settings to all cameras" is in both apps (SkellyCam `CameraGridSettingsModal.tsx:181`, `configCopiedToAll`).
    The capture format is a text of the camera row in both apps, not a setting.
@@ -477,6 +511,10 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
   `84d997cc`). [NV] on Linux and macOS.
 
 ### 11.3 Weak points
+
+- Zoom scales the drawn image with CSS. The display size that FreeMoCap sends to the server comes from `clientWidth`
+  and `clientHeight` of the canvas (7), and a CSS transform does not change them. Thus a zoomed tile shows an image of
+  the unzoomed size, scaled up, as in FreeMoCap today.
 
 - T-PKG-1 lets one CSS url through: `../images/splashmodal_art.webp` in `style/styles/components.css`. The host serves
   the file from its `public/images/` folder, so the package does not hold all of its files

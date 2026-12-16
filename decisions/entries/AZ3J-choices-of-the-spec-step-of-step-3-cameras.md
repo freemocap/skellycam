@@ -2,7 +2,8 @@
 
 **Status:** proposed, 2026-12-16 (agent of the lane `dom/shared-ui-package`, the spec step of step 3 of
 [ADR-8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md); choices under the rule of the user for a choice that
-the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today).
+the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today). Item 13 is a decision of
+the user (2026-12-16, given through the session "Skellycam test coordination").
 
 ## Decision
 
@@ -30,10 +31,13 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
     draft for `cameras` only.
 12. The generator of `server_contract.py` also writes `packages/cameras/server-contract.ts`. T-PRV-74 and T-PRV-76
     compare each copy.
-13. The FreeMoCap camera features that SkellyCam does not have are open for the user, and the code of step 3 waits
-    for the answers (section 10 item 5): the realtime switch of a camera (a decision of the user, FreeMoCap
-    `freemocap-ui` ADR-XAK5; recommended: a slot in the camera row, with its state in FreeMoCap), the virtual-camera
-    filter setting, "clear saved settings", and zoom and pan on the live tile.
+13. Decision of the user, for the FreeMoCap camera features that SkellyCam does not have (section 10 item 5):
+    - The realtime switch of a camera: keep it, with one more slot in the camera row and its state in FreeMoCap.
+    - Zoom and pan on the live tile: keep it in the package, and SkellyCam gets it too. The base is FreeMoCap
+      `useZoomTransform`.
+    - The virtual-camera filter: "keep this, and skellycam gets it too - I want to be able to exclude virtual cameras
+      from the list".
+    - Clear saved settings: "keep this, and skellycam gets it too".
 14. `setTile` also gets the canvas of the tile, for the display size that FreeMoCap sends to the server.
 15. When the app_state message has no `device_changes` or `detected_changes` (FreeMoCap today), the reducer takes
     null: no automatic detect and no error. T-PKG-6 checks it.
@@ -41,6 +45,12 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
     host adds the `en` bundle of `cameras` first, so a missing key shows its English text. T-PKG-7 checks that `en`
     has each key and that no other locale has a key that `en` lacks. The English texts in code stay for a later
     change (`specs/shared-packages.md` 11.1).
+17. The realtime slot is `rowEnd` of `CameraTreeItem`, at the end of the row.
+18. The package holds the filter (default on) and stores it under a key of the host: FreeMoCap keeps its key and form
+    of today. `detectCameras` reads it, so each detect path uses it. A change starts no detect. FreeMoCap shows the
+    switch in its settings dialog; SkellyCam below the camera list.
+19. "Clear saved settings" is the "Reset all" of SkellyCam, as it is: it keeps the ticks and sends one apply.
+20. The zoom hook gives CSS custom properties, not an inline transform. The cell stops the grid drag while zoomed.
 
 ## Reason
 
@@ -60,6 +70,8 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
 - 3, 4: the shortest change from the code of today. 9: the real path is outside `node_modules`, so type stripping
   works (`specs/shared-packages.md` 4).
 - 11: a component import would move the camera rules to another place of the cascade.
+- 18 to 20: the facts are in `specs/shared-packages.md` 7. SkellyCam has no settings screen (`/settings` goes to
+  `/cameras`), and it has "Reset all" today.
 
 ## Alternatives rejected
 
@@ -68,3 +80,4 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
   dispatch later than today.
 - 5: three slots. FreeMoCap uses one place today.
 - 1: a copy of `errorDetail` in the package. Two copies of one rule.
+- 19: the FreeMoCap form (delete the key, tick each camera, no apply). It changes SkellyCam.
