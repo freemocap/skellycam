@@ -52,12 +52,6 @@ HASH_WAIT_S = 6.0
 NEAR_ARRIVAL_MS = 200.0  # 10.2, cap 4.2
 END_ROWS = 3  # 4.5: a gap in the last three rows is in `end_gaps`
 WEDGED = {"hung": "hung", "process-ended": "crashed", "device-removed": "device-removed"}  # code: reason (10.5)
-# 5.4.1, the auto focus step [C8GP 7, 8]; not calibrated
-FOCUS_FRAMES, FOCUS_MOST_FRAMES, FOCUS_SKIP_FRAMES = 30, 90, 60  # a measure: 30 frames that decode of at most 90
-FOCUS_WAIT_S = 5.0  # each frame wait
-FOCUS_READ_WAIT_S = 2.2  # after step 1: the control thread reads the controls each second (cap 11.4)
-FOCUS_APPLY_LIMIT_S = 35.0  # the product gives up on an apply after 30 s (PARENT_WAIT_LIMIT_S)
-CONTROL_READ_S = 1.1  # one periodic control read (cap 11.4), as `settings_step`
 
 
 class Stopped(Exception):
@@ -153,27 +147,6 @@ def luma(payloads) -> float | None:
         if image is not None:
             values.append(float(image.mean()))
     return round(sum(values) / len(values), 1) if values else None
-
-
-def gray_eighth(payload) -> np.ndarray | None:
-    """The gray frame at 1/8 size (4.6, the measure of T-CAP-77), or None when it does not decode."""
-    if payload is None:
-        return None
-    return cv2.imdecode(np.frombuffer(payload, np.uint8), cv2.IMREAD_REDUCED_GRAYSCALE_8)
-
-
-def four_digits(value):
-    """C 5.8 rule 6: 4 significant digits."""
-    return None if value is None else float(f"{value:.4g}")
-
-
-def focus_read_true(sharpness_auto, sharpness_off, sharpness_auto_again):
-    """5.4.1 [U Q1422; C8GP 9]: True when the sharpness with auto focus off is at least `SHARPNESS_RATIO_MIN` times
-    the sharpness with auto focus on; None when the sharpness with auto focus on again is not known or below that."""
-    floor = catalog.SHARPNESS_RATIO_MIN * sharpness_auto
-    if sharpness_auto_again is None or sharpness_auto_again < floor:
-        return None
-    return sharpness_off >= floor
 
 
 def decodes(payload: bytes) -> bool:
@@ -368,6 +341,7 @@ class Session:
     # ----- steps -----
 
     async def run(self):
+        from skellycam.core.certify import focus  # a top import would be a cycle
         try:
             self.detect_rows()
             await self.open_step()
@@ -381,7 +355,7 @@ class Session:
             self.closing = [unit for unit in self.takers  # a camera whose take checks have their results [0Z6Q 15]
                             if unit.label not in self.wedged and unit.label not in self.left
                             and f"{unit.label}:records:rows-complete" in self.results]
-            await self.focus_step()  # 5.4.1: inside the window of `live-at-close`; its message comes after the step
+            await focus.focus_step(self)  # 5.4.1: inside the window of `live-at-close`; its message comes after the step
             for unit in self.closing:
                 name = f"{unit.label}:{catalog.LIVE}"
                 if name not in self.results and unit.label not in self.wedged and unit.label not in self.left:
@@ -845,227 +819,8 @@ class Session:
         self.done(row(names[3], *result, unit.module, **sequence_numbers))
         self.done(row(names[4], "not-run", "has-sequence" if available else "not-built", unit.module))
 
-    # ----- the auto focus step (5.4.1) -----
-
-    async def focus_step(self):
-        """5.4.1: one camera at a time, the first unit of each model, each Kiyo Pro last."""
-        last = tuple(u.label for u in self.units if catalog.kiyo_pro(u.device))
-        for label in catalog.focus_order([u.label for u in self.units], last):
-            unit = next(u for u in self.units if u.label == label)
-            names = catalog.camera_names(unit.label, unit.base, self.level, self.unix)["focus"]
-            if names and unit in self.live:  # a camera that never got `ready`: its rows are filled (`prior`)
-                await self.focus_camera(unit, *names)
-
-    def kill_set(self) -> bool:
-        flag = getattr(self.manager, "global_kill_flag", None)
-        return bool(getattr(flag, "value", False))
-
     def gone(self, unit) -> bool:
         return unit.label in self.wedged or unit.label in self.left
-
-    def focus_status(self, unit) -> dict:
-        return (self.status(unit).get("controls") or {}).get("focus") or {}
-
-    def step_scan(self, unit, running):
-        """After each step: the camera under test with its running check, each other live camera with its first check
-        with no result (`live-at-close`)."""
-        self.scan([unit], running=lambda u: running)
-        self.scan([u for u in self.live if u is not unit])
-
-    async def next_frames(self, unit, usable, most, limit_s=FOCUS_WAIT_S) -> list:
-        """The next frames of the ring of the camera (4.4), up to `usable` frames that decode out of at most `most`
-        frames, in at most `limit_s`: the gray frames at 1/8 size."""
-        watch = self.watches.get(unit.label, NO_WATCH)
-        tap, images, seen = [], [], 0
-        if watch is NO_WATCH:
-            await asyncio.sleep(limit_s)
-            return images
-        watch.taps.append(tap)
-        try:
-            deadline = time.monotonic() + limit_s
-            while len(images) < usable and seen < most and time.monotonic() < deadline:
-                while tap and len(images) < usable and seen < most:
-                    seen += 1
-                    image = gray_eighth(tap.pop(0))
-                    if image is not None:
-                        images.append(image)
-                await asyncio.sleep(0.005)
-        finally:
-            watch.taps.remove(tap)
-        return images
-
-    async def measure(self, unit) -> tuple:
-        """(sharpness, luma) of the next 30 frames that decode (the measure of T-CAP-77), or (None, None)."""
-        images = await self.next_frames(unit, FOCUS_FRAMES, FOCUS_MOST_FRAMES)
-        if len(images) < FOCUS_FRAMES:
-            return None, None
-        sharpness = sum(cv2.Laplacian(image, cv2.CV_64F).var() for image in images) / len(images)
-        return float(sharpness), float(sum(image.mean() for image in images) / len(images))
-
-    async def focus_apply(self, unit, value) -> bool:
-        """One live change of focus through the product (the slider, or the button "Auto"). False when the apply did
-        not end in 35 s; it is not cancelled (5.4.1, the waits)."""
-        group = self.group()
-        task = asyncio.ensure_future(self.manager.create_or_update_camera_group(
-            {unit.camera_id: group.configs[unit.camera_id].model_copy(update=dict(focus=value))}))
-        ended, _ = await asyncio.wait({task}, timeout=FOCUS_APPLY_LIMIT_S)
-        if not ended:
-            self.applies.append(task)
-            return False
-        if task.exception() is not None:  # the status and the scan tell what the camera did
-            logger.warning(f"certify: the focus change of {unit.label} failed: {task.exception()!r}")
-        return True
-
-    async def focus_camera(self, unit, af, autofocus):
-        label, module = unit.label, unit.module
-
-        def both(reason, **numbers):  # a `not-run` before the write: `done` rows with no `begin`
-            self.done(row(af, "not-run", reason, module))
-            self.done(row(autofocus, "not-run", reason, module, **numbers))
-
-        def prior_row():  # the camera left or wedged: no row here. `_fill` gives each check with no result the reason
-            return None   # of the `prior` fact, and `_not_reached` folds them into one row [ADR-0Z6Q item 11; 6NQA 6]
-
-        self.scan([unit])
-        if self.gone(unit) or self.status(unit).get("state") not in ("ready", "too_slow"):
-            return prior_row()  # wedged: `prior-failure`; left or not ready: `prior-check-failed`
-        if self.focus_stopped:
-            return both("focus-step-stopped")
-        focus = self.focus_status(unit)
-        before_auto = (self.before.get(label, {}).get("focus") or {}).get("auto")
-        if not focus.get("present"):
-            return both("control-absent")
-        # 3.8 item 5: a camera known to have no auto focus, also on a source that does not set focus; no range is not
-        # known (min and max null), so it falls to the rows below
-        if focus.get("auto_supported") is False or (focus.get("min") is not None and focus.get("min") == focus.get("max")):
-            return both("no-auto-focus")
-        if focus.get("settable") is not True:
-            return both("focus-not-settable")
-        if focus.get("auto_supported") is not True or focus.get("min") == focus.get("max"):
-            return both("no-auto-focus")
-        if focus.get("auto") is not True or before_auto is False:
-            return both("auto-off-as-found")
-        if before_auto is None:
-            return both("focus-before-unknown")
-        # step 1: measure A, auto focus on
-        sharpness_auto, luma_mean = await self.measure(unit)
-        self.step_scan(unit, af)
-        if self.gone(unit):
-            self.focus_stopped = True
-            return prior_row()
-        measured = dict(sharpness_auto=four_digits(sharpness_auto), luma_mean=four_digits(luma_mean))
-        if sharpness_auto is None:
-            return both("no-frame")
-        for reason, low in (("too-dark", luma_mean < catalog.DARK_LUMA), ("too-bright", luma_mean > catalog.BRIGHT_LUMA),
-                            ("too-little-detail", sharpness_auto < catalog.SHARPNESS_FLOOR)):
-            if low:
-                return both(reason, **measured)
-        # step 2: the write
-        await asyncio.to_thread(time.sleep, FOCUS_READ_WAIT_S)
-        self.step_scan(unit, af)
-        if self.gone(unit):
-            self.focus_stopped = True
-            return prior_row()
-        focus = self.focus_status(unit)
-        if focus.get("value") is None:
-            return both("no-focus-value", **measured)
-        control_range = tuple(focus.get(k) for k in ("min", "max", "step", "default", "auto_supported"))
-        focus_value = grid_value(focus["value"], control_range if None not in control_range[:3] else None)
-        self.begin(af)  # a refusal raises `Stopped`: no write
-        self.windowed.add(label)
-        if not await self.focus_apply(unit, focus["value"]):
-            self.done(row(af, "fail", "timed-out", module, focus_value=focus_value))
-            self.unanswered.add(label)
-            self.focus_stopped = True
-            return prior_row()
-        self.step_scan(unit, af)
-        if self.gone(unit):
-            self.focus_stopped = True
-            if self.left.get(label) == "open-failed":
-                self.unanswered.add(label)
-            return prior_row()
-        focus = self.focus_status(unit)
-        passed = refused = False
-        if focus.get("auto") is False and focus.get("value") == focus_value:
-            self.done(row(af, "pass", None, module, focus_value=focus_value))
-            try:
-                self.begin(autofocus)
-                passed = True
-            except Stopped:
-                refused = True
-        else:
-            self.done(row(af, "fail", "auto-not-off" if focus.get("auto") else "readback-differs", module,
-                          focus_value=focus_value, readback_auto=focus.get("auto"), readback_value=focus.get("value")))
-            self.focus_stopped = True
-        sharpness_off = error = None
-        if passed:  # steps 3 and 4: settle, then measure B (a stop cause waits for their end)
-            try:
-                await self.next_frames(unit, FOCUS_FRAMES, FOCUS_FRAMES)
-                self.step_scan(unit, autofocus)
-                if not self.gone(unit):
-                    sharpness_off, _ = await self.measure(unit)
-                    self.step_scan(unit, autofocus)
-            except Exception as caught:  # step 5 still runs after the answered write; the error goes on after it
-                error = caught
-                try:  # step 5 only for a camera that a scan since the write found live [6NQA 9]
-                    self.scan([unit])
-                except Exception:  # not checked: no step 5; the close restore and the notice apply
-                    self.focus_stopped = True
-                    raise error
-            if self.gone(unit):
-                self.focus_stopped = True
-                if error is not None:
-                    raise error
-                return
-        # step 5: the restore at once
-        on = False
-        try:
-            if not self.kill_set():
-                if not await self.focus_apply(unit, "auto"):
-                    if autofocus not in self.results and passed:
-                        self.done(row(autofocus, "fail", "timed-out", module))
-                    self.unanswered.add(label)
-                else:
-                    await asyncio.to_thread(time.sleep, CONTROL_READ_S)  # a failed set publishes nothing (cap 11.4)
-                    self.step_scan(unit, autofocus)
-                    if self.gone(unit) and self.left.get(label) == "open-failed":
-                        self.unanswered.add(label)
-                    on = not self.gone(unit) and self.focus_status(unit).get("auto") is True
-        except Exception as late:
-            if error is None:
-                raise
-            self.focus_stopped = True
-            raise late from error  # the first error stays in the chain [6NQA 9]
-        if on:
-            self.windowed.discard(label)
-            self.fact("focus", (label, "on"))
-        else:
-            self.focus_stopped = True
-        if error is not None:
-            raise error
-        if refused:
-            raise Stopped()
-        if autofocus in self.results:
-            return
-        if not passed:  # `auto-off:af` failed
-            return self.done(row(autofocus, "not-run", "prior-check-failed", module))
-        if sharpness_off is None:
-            return self.done(row(autofocus, "not-run", "no-frame", module, **measured))
-        # step 6: measure C, auto focus on again
-        sharpness_again = None
-        if on:
-            await self.next_frames(unit, FOCUS_SKIP_FRAMES, FOCUS_SKIP_FRAMES)
-            self.step_scan(unit, autofocus)
-            if not self.gone(unit):
-                sharpness_again, _ = await self.measure(unit)
-                self.step_scan(unit, autofocus)
-            if self.gone(unit):
-                self.focus_stopped = True
-                return
-        self.done(row(autofocus, "pass", None, module,
-                      focus_read_true=focus_read_true(sharpness_auto, sharpness_off, sharpness_again),
-                      sharpness_auto=four_digits(sharpness_auto), sharpness_off=four_digits(sharpness_off),
-                      sharpness_auto_again=four_digits(sharpness_again), luma_mean=four_digits(luma_mean)))
 
     async def close_step(self):
         """Phase G of quick (8.3): the close restores each camera. `camera-not-restored`: a restore that failed, or a
@@ -1076,6 +831,7 @@ class Session:
         group = self.group()
         if group is None:
             return
+        from skellycam.core.certify import focus  # a top import would be a cycle
         self.fact("closing", None)  # 9.3: from here the caller does not kill the tree before the close limit
         workers = dict(group.cameras.camera_workers)
         not_closed = None
@@ -1108,7 +864,7 @@ class Session:
                     and any(data.get(f"{name}_before_auto") is not None for name in CONTROL_NAMES)) or (
                     not_closed is not None and unit.camera_id in not_closed.failures):  # [P VV36 item 3]: no reopen
                 self.fact("release", (unit.label, "camera-not-restored"))
-        self.focus_close(group)
+        focus.focus_close(self, group)
         for unit in self.closing:  # 3.6.2 [U Q646]: the camera gave no product failure code up to the end of the close
             name = f"{unit.label}:{catalog.LIVE}"
             if name in self.results:
@@ -1126,21 +882,6 @@ class Session:
                 self.done(row(name, "pass", None, unit.module))
         if not_closed is not None:
             raise not_closed
-
-    def focus_close(self, group):
-        """5.4.1, the notice [C8GP 13, 24]: "on" for a camera whose window is open when its close dict shows that a
-        restore ran in the close (`t_close_ms` and `restore_ok` not null) and gives `focus_auto` true; never for a
-        wedged camera. A camera with a give-up or a time-out at a focus write and no "on" is `camera-not-restored`."""
-        for unit in self.units:
-            if unit.label not in self.windowed or unit.label in self.wedged:
-                continue
-            data = group.camera_diagnostics.get(unit.camera_id) or {}
-            if (data.get("t_close_ms") is not None and data.get("restore_ok") is not None
-                    and data.get("focus_auto") is True):
-                self.windowed.discard(unit.label)
-                self.fact("focus", (unit.label, "on"))
-            elif unit.label in self.unanswered:
-                self.fact("release", (unit.label, "camera-not-restored"))
 
     def late_codes(self, group, workers) -> dict:
         """label: (code, failure object, last dict) of each camera of `closing` with a product failure code after

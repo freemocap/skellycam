@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 SESSION = importlib.import_module("skellycam.core.certify.session")
-STEP, STEP_VALUES = SESSION.Session, SESSION  # the home of the functions of the step, and of its limits
+STEP = STEP_VALUES = importlib.import_module("skellycam.core.certify.focus")  # the home of the step and of its limits
 SHARPNESS = [(1000.0, 120.0), (900.0, 120.0), (1000.0, 120.0)]  # A, B and C: no blur, mid grey
 
 

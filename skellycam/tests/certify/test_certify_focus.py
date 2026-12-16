@@ -29,6 +29,7 @@ RUN = importlib.import_module("skellycam.core.certify.run")
 SESSION_HOST = importlib.import_module("skellycam.core.certify.session_host")
 CHECK_ROWS = importlib.import_module("skellycam.core.certify.check_rows")
 SESSION = importlib.import_module("skellycam.core.certify.session")
+FOCUS = importlib.import_module("skellycam.core.certify.focus")
 CATALOG = importlib.import_module("skellycam.core.certify.catalog")
 IDENTITY = importlib.import_module("skellycam.core.camera.identity")
 FOCUS_ON = (("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, True, 30))
@@ -75,7 +76,7 @@ class Watch:
 
     def __init__(self, monkeypatch, manager=None):
         self.order, self.scans, self.facts, self.begins = [], [], [], []
-        done, begin, step_scan = SESSION.Session.done, SESSION.Session.begin, SESSION.Session.step_scan
+        done, begin, step_scan = SESSION.Session.done, SESSION.Session.begin, FOCUS.step_scan
         well_formed = SESSION_HOST._well_formed
 
         def on_done(session, result):
@@ -89,7 +90,7 @@ class Watch:
 
         def on_scan(session, unit, running):
             step_scan(session, unit, running)
-            self.scans.append((unit.label, session.status(unit).get("state"), session.focus_status(unit)))
+            self.scans.append((unit.label, session.status(unit).get("state"), FOCUS.focus_status(session, unit)))
 
         def on_event(event, rows):
             if isinstance(event, tuple) and len(event) == 2 and event[0] == "fact":
@@ -97,7 +98,7 @@ class Watch:
             return well_formed(event, rows)
         monkeypatch.setattr(SESSION.Session, "done", on_done)
         monkeypatch.setattr(SESSION.Session, "begin", on_begin)
-        monkeypatch.setattr(SESSION.Session, "step_scan", on_scan)
+        monkeypatch.setattr(FOCUS, "step_scan", on_scan)
         monkeypatch.setattr(SESSION_HOST, "_well_formed", on_event)
         if manager is not None:
             self.responses = []
@@ -242,10 +243,10 @@ def test_t_cert_267_the_flag(monkeypatch, tmp_path, case, blurs, fault, flag):
 
 def test_t_cert_267_b_the_flag_at_the_ratio():
     """T-CERT-267 (b): B at exactly 0.8 of A, C equal to A, gives true (the rule of the flag, with no image)."""
-    assert SESSION.focus_read_true(1000.0, 800.0, 1000.0) is True
-    assert SESSION.focus_read_true(1000.0, 799.9, 1000.0) is False
-    assert SESSION.focus_read_true(1000.0, 900.0, 799.9) is None
-    assert SESSION.focus_read_true(1000.0, 900.0, None) is None
+    assert FOCUS.focus_read_true(1000.0, 800.0, 1000.0) is True
+    assert FOCUS.focus_read_true(1000.0, 799.9, 1000.0) is False
+    assert FOCUS.focus_read_true(1000.0, 900.0, 799.9) is None
+    assert FOCUS.focus_read_true(1000.0, 900.0, None) is None
 
 
 # ---------------------------------------------------------------------------
@@ -328,7 +329,7 @@ def test_t_cert_270_the_scene(monkeypatch, tmp_path, case, script, reason):
     `not-run` with the reason of the scene; `control:autofocus` holds `luma_mean` and `sharpness_auto` where step 1
     measured them; no focus set."""
     if case == "no-decode":
-        monkeypatch.setattr(SESSION, "gray_eighth", lambda payload: None)
+        monkeypatch.setattr(FOCUS, "gray_eighth", lambda payload: None)
     out = full_run(monkeypatch, tmp_path, [focus(**script)])
     label = out.labels[0]
     assert rows_of(out.report, label) == [("not-run", reason)] * 2
@@ -398,7 +399,7 @@ def test_t_cert_279_cameras_that_failed_earlier(monkeypatch, tmp_path):
         out.logs_now = [out.app.factory.logs[cid] for cid in out.ids]
         out.logs_now[0].arm_hang()
         out.logs_now[1].arm()
-    status, step = SESSION.Session.status, SESSION.Session.focus_step
+    status, step = SESSION.Session.status, FOCUS.focus_step
 
     def slow_status(session, unit):
         found = status(session, unit)
@@ -410,7 +411,7 @@ def test_t_cert_279_cameras_that_failed_earlier(monkeypatch, tmp_path):
         session.in_step = True
         return await step(session)
     monkeypatch.setattr(SESSION.Session, "status", slow_status)
-    monkeypatch.setattr(SESSION.Session, "focus_step", in_step)
+    monkeypatch.setattr(FOCUS, "focus_step", in_step)
     slow = labels(FakeSourceFactory(scripts).device_infos())[3]
     out = full_run(monkeypatch, tmp_path, scripts, workers="process", prepare=until_taking(arm))
     hung, stalled, readback, slow = out.labels
@@ -457,7 +458,7 @@ def test_t_cert_281_the_value_of_the_write(monkeypatch, tmp_path):
     read after step 1. Case 2: the status gives 31 on a range with step 2: `focus_value` 32, the response has
     `control_value_clamped`, and `auto-off:af` `pass` with a read-back of 32."""
     def prepare(app, out):
-        measure = SESSION.Session.measure
+        measure = FOCUS.measure
         moved = []
 
         async def on_measure(session, unit):
@@ -465,7 +466,7 @@ def test_t_cert_281_the_value_of_the_write(monkeypatch, tmp_path):
                 moved.append(1)
                 app.factory.sources[out.ids[0]].drift(focus=34)
             return await measure(session, unit)
-        monkeypatch.setattr(SESSION.Session, "measure", on_measure)
+        monkeypatch.setattr(FOCUS, "measure", on_measure)
     scripts = [focus(),
                focus(controls=(("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, True, 31)),
                      control_ranges=(("focus", 0, 254, 2, 30, True),), product_id=7)]
@@ -504,14 +505,14 @@ def test_t_cert_282_step_5_after_a_read_back_that_stays_auto(monkeypatch, tmp_pa
 def test_t_cert_282_b_step_5_after_an_error_in_step_4(monkeypatch, tmp_path):
     """Safety property (b): an unexpected error in measure B, after the answered write: step 5 still sends
     `focus: "auto"` before the close, the caller gets `"on"`, and then the error ends the session [6NQA 7]."""
-    measure, calls = SESSION.Session.measure, []
+    measure, calls = FOCUS.measure, []
 
     async def failing(session, unit):
         calls.append(unit.label)
         if len(calls) == 2:  # measure A is call 1; measure B is call 2
             raise RuntimeError("an error in measure B")
         return await measure(session, unit)
-    monkeypatch.setattr(SESSION.Session, "measure", failing)
+    monkeypatch.setattr(FOCUS, "measure", failing)
 
     def prepare(app, out):
         close = app.manager.close_all_camera_groups
@@ -569,19 +570,19 @@ def test_t_cert_283_each_wait_just_under_its_limit(monkeypatch, tmp_path):
     """T-CERT-283: each frame wait and each apply just under its limit: the step ends within the sum of the limits
     plus 2 s, with no `timed-out`, and step 5 runs. The limits are scaled by 1/10 (0.5 s and 3.5 s) to keep the test
     short; the waits of 2.2 s and 1.1 s stay."""
-    monkeypatch.setattr(SESSION, "FOCUS_WAIT_S", 0.5)
-    monkeypatch.setattr(SESSION, "FOCUS_APPLY_LIMIT_S", 3.5)
+    monkeypatch.setattr(FOCUS, "FOCUS_WAIT_S", 0.5)
+    monkeypatch.setattr(FOCUS, "FOCUS_APPLY_LIMIT_S", 3.5)
     y, x = np.indices((60, 80))
     image = np.where((x // 4 + y // 4) % 2, 168, 88).astype(np.uint8)  # sharpness far above the floor
 
     async def slow_frames(session, unit, usable, most, limit_s=None):
         await asyncio.sleep(0.48)
         return [image] * usable
-    monkeypatch.setattr(SESSION.Session, "next_frames", slow_frames)
+    monkeypatch.setattr(FOCUS, "next_frames", slow_frames)
     times = {}
 
     def prepare(app, out):
-        create, focus_camera = app.manager.create_or_update_camera_group, SESSION.Session.focus_camera
+        create, focus_camera = app.manager.create_or_update_camera_group, FOCUS.focus_camera
 
         async def slow(configs, *args, **kwargs):
             if any(c.focus is not None for c in configs.values()):
@@ -595,9 +596,9 @@ def test_t_cert_283_each_wait_just_under_its_limit(monkeypatch, tmp_path):
                 return await focus_camera(session, unit, *names)
             finally:
                 times["end"] = time.monotonic()
-        monkeypatch.setattr(SESSION.Session, "focus_camera", timed)
+        monkeypatch.setattr(FOCUS, "focus_camera", timed)
     out = full_run(monkeypatch, tmp_path, [focus()], prepare=prepare)
-    limit = 5 * 0.5 + 2 * 3.5 + SESSION.FOCUS_READ_WAIT_S + SESSION.CONTROL_READ_S
+    limit = 5 * 0.5 + 2 * 3.5 + FOCUS.FOCUS_READ_WAIT_S + FOCUS.CONTROL_READ_S
     assert times["end"] - times["start"] <= limit + 2.0
     assert not [c for c in out.report["checks"] if c["reason"] == "timed-out"]
     assert out.watch.on(out.labels[0]) and rows_of(out.report, out.labels[0]) == [("pass", None)] * 2

@@ -25,6 +25,7 @@ from skellycam.tests.certify.test_certify import IDENTITY, by_name, good, labels
 RUN = importlib.import_module("skellycam.core.certify.run")
 SESSION_HOST = importlib.import_module("skellycam.core.certify.session_host")
 SESSION = importlib.import_module("skellycam.core.certify.session")
+FOCUS = importlib.import_module("skellycam.core.certify.focus")
 FOCUS_ON = (("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, True, 30))
 AF, AUTOFOCUS = "auto-off:af", "control:autofocus"
 FIRST, SECOND = "Fake camera 0", "Fake camera 1"  # the camera names of the notices
@@ -77,8 +78,8 @@ class Spy:
                     self.marks["armed"] = len(logged(set_log))
             return well_formed(event, rows)
         monkeypatch.setattr(SESSION_HOST, "_well_formed", spy)
-        close_step, step_scan, focus_close = (SESSION.Session.close_step, SESSION.Session.step_scan,
-                                              SESSION.Session.focus_close)
+        close_step, step_scan, focus_close = (SESSION.Session.close_step, FOCUS.step_scan,
+                                              FOCUS.focus_close)
 
         async def close(session):
             self.marks["close"] = time.time()
@@ -91,15 +92,15 @@ class Spy:
 
         def scan(session, unit, running):
             step_scan(session, unit, running)
-            self.scans.append((time.time(), unit.label, session.gone(unit), session.focus_status(unit)))
+            self.scans.append((time.time(), unit.label, session.gone(unit), FOCUS.focus_status(session, unit)))
 
         def close_facts(session, group):
             self.marks["close_dicts"] = {unit.label: dict(group.camera_diagnostics.get(unit.camera_id) or {})
                                          for unit in session.units}
             return focus_close(session, group)
         monkeypatch.setattr(SESSION.Session, "close_step", close)
-        monkeypatch.setattr(SESSION.Session, "step_scan", scan)
-        monkeypatch.setattr(SESSION.Session, "focus_close", close_facts)
+        monkeypatch.setattr(FOCUS, "step_scan", scan)
+        monkeypatch.setattr(FOCUS, "focus_close", close_facts)
         create = app.manager.create_or_update_camera_group
 
         async def request(configs, *args, **kwargs):
@@ -343,11 +344,11 @@ def test_t_cert_292_step_5_reads_the_status_after_one_periodic_read(monkeypatch,
         return state
     monkeypatch.setattr(FakeSource, "set_controls", took_then_raised)
     if not wait:
-        monkeypatch.setattr(SESSION, "CONTROL_READ_S", 0.0)
+        monkeypatch.setattr(FOCUS, "CONTROL_READ_S", 0.0)
     reads = []
 
     def prepare(app, out):
-        focus_apply, focus_status = SESSION.Session.focus_apply, SESSION.Session.focus_status
+        focus_apply, focus_status = FOCUS.focus_apply, FOCUS.focus_status
 
         async def apply(session, unit, value):
             answered = await focus_apply(session, unit, value)
@@ -359,8 +360,8 @@ def test_t_cert_292_step_5_reads_the_status_after_one_periodic_read(monkeypatch,
             state = focus_status(session, unit)
             reads.append(("read", time.monotonic(), state.get("auto")))
             return state
-        monkeypatch.setattr(SESSION.Session, "focus_apply", apply)
-        monkeypatch.setattr(SESSION.Session, "focus_status", status)
+        monkeypatch.setattr(FOCUS, "focus_apply", apply)
+        monkeypatch.setattr(FOCUS, "focus_status", status)
     out = focus_run(monkeypatch, tmp_path, focus, second=False, prepare=prepare)
     assert focus_sets(out.paths[0], before=out.spy.marks["close"]) == [(False, 30), (True, 30)]
     index = next(i for i, item in enumerate(reads) if item[0] == "returned")
@@ -368,7 +369,7 @@ def test_t_cert_292_step_5_reads_the_status_after_one_periodic_read(monkeypatch,
     _, read_at, auto = next(item for item in reads[index + 1:] if item[0] == "read")  # the status read of step 5
     assert at_once is False  # with no wait the read gives the state from before
     if wait:
-        assert read_at - returned >= SESSION.CONTROL_READ_S - 0.01
+        assert read_at - returned >= FOCUS.CONTROL_READ_S - 0.01
         assert auto is True
         assert before_close(out.spy.on(out.first), out)
         assert_focus_off_notice(out, False)
@@ -408,7 +409,7 @@ def test_t_cert_275_b_the_write_does_not_end(monkeypatch, tmp_path):
     `timed-out` after the limit plus at most 1 s; the apply task is not cancelled; no step 5 and no further focus
     call from certify; the close runs while the task runs and restores focus (`auto=True` in the fake log); the close
     sends `"on"`, so no cleanup row and no `camera-focus-off`; the next model is stopped."""
-    monkeypatch.setattr(SESSION, "FOCUS_APPLY_LIMIT_S", SHORT_APPLY_LIMIT_S)
+    monkeypatch.setattr(FOCUS, "FOCUS_APPLY_LIMIT_S", SHORT_APPLY_LIMIT_S)
     # PROCESS workers, as in a real run (the session child): with THREAD workers the last dict of a camera can miss
     # its close dict (the queue of the topic), so the close rules would read the periodic dict.
     out = focus_run(monkeypatch, tmp_path, focus, prepare=hang_after_apply(monkeypatch, 30), workers="process")
@@ -431,7 +432,7 @@ def test_t_cert_275_c_the_auto_change_does_not_end(monkeypatch, tmp_path):
     """T-CERT-275 (c): the apply of the `"auto"` change awaits the real apply and then waits for ever:
     `control:autofocus` `fail` `timed-out`; the close restores; `camera-focus-off` only when the close sends no
     `"on"`."""
-    monkeypatch.setattr(SESSION, "FOCUS_APPLY_LIMIT_S", SHORT_APPLY_LIMIT_S)
+    monkeypatch.setattr(FOCUS, "FOCUS_APPLY_LIMIT_S", SHORT_APPLY_LIMIT_S)
     # PROCESS workers, as in a real run (the session child): with THREAD workers the last dict of a camera can miss
     # its close dict (the queue of the topic), so the close rules would read the periodic dict.
     out = focus_run(monkeypatch, tmp_path, focus, prepare=hang_after_apply(monkeypatch, "auto"), workers="process")
@@ -453,9 +454,9 @@ def test_t_cert_275_d_no_new_frame_in_step_3(monkeypatch, tmp_path):
     waits = []
 
     def prepare(app, out):
-        next_frames = SESSION.Session.next_frames
+        next_frames = FOCUS.next_frames
 
-        async def frames(session, unit, usable, most, limit_s=SESSION.FOCUS_WAIT_S):
+        async def frames(session, unit, usable, most, limit_s=FOCUS.FOCUS_WAIT_S):
             index = sum(1 for wait in waits if wait[0] == unit.label) + 1  # 1: step 1, 2: step 3, 3: step 4
             start, watch = time.monotonic(), session.watches.get(unit.label)
             if index in (2, 3):
@@ -466,11 +467,11 @@ def test_t_cert_275_d_no_new_frame_in_step_3(monkeypatch, tmp_path):
                 session.watches[unit.label] = watch
             waits.append((unit.label, time.monotonic() - start, len(images), session.status(unit).get("state")))
             return images
-        monkeypatch.setattr(SESSION.Session, "next_frames", frames)
+        monkeypatch.setattr(FOCUS, "next_frames", frames)
     out = focus_run(monkeypatch, tmp_path, focus, second=False, prepare=prepare)
     assert result(out, AUTOFOCUS) == ("not-run", "no-frame")
     for label, seconds, count, state in waits[1:3]:
-        assert count == 0 and SESSION.FOCUS_WAIT_S <= seconds <= SESSION.FOCUS_WAIT_S + 1.0 and state == "ready", waits
+        assert count == 0 and FOCUS.FOCUS_WAIT_S <= seconds <= FOCUS.FOCUS_WAIT_S + 1.0 and state == "ready", waits
     assert [value for _, value in out.spy.asked(out.ids[0])] == [30, "auto"]
     assert before_close(out.spy.on(out.first), out)
 
