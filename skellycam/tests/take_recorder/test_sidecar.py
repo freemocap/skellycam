@@ -186,6 +186,28 @@ def test_t_rec_12_damaged_frames_are_placeholder_rows(tmp_path, runs, case):
     assert sidecar_check.read(run.csv("ff00")).end["missing"] == 0
 
 
+@pytest.mark.parametrize("case", list(ERROR_BITS), ids=str.lower)
+def test_a_flagged_frame_with_a_readable_jpeg_is_a_missing_row(tmp_path, runs, case):
+    """7.2: the error bit alone makes the row `missing`, also when the frame has a readable SOF. The spec has
+    no layout and frame 0 is flagged with another size: the placeholder takes its layout from the first good
+    frame (6.4)."""
+    run = Run(tmp_path / "take", [take_camera("0a1b", layout=None)])
+    runs.append(run)
+    other = jpeg_tools.synthetic_jpeg(0, 320, 240)
+    run.give("0a1b", 0, payload=other, flags=ERROR_BITS[case])
+    for k in range(1, 10):
+        run.give("0a1b", k, flags=ERROR_BITS[case] if k == 5 else 0)
+    run.finish(10)
+    sidecar = sidecar_check.read(run.csv("0a1b"))
+    data = run.mkv("0a1b").read_bytes()
+    assert [row.frame for row in sidecar.rows if row.flags & sidecar_check.MISSING] == [0, 5]
+    assert other not in data and run.frames(5) not in data
+    reference = jpeg_tools.parse_sof(run.frames(1))
+    for row in sidecar.rows[0], sidecar.rows[5]:
+        sof = jpeg_tools.parse_sof(data[row.byte_offset:row.byte_offset + row.byte_size])
+        assert (sof.width, sof.height, sof.factors) == (reference.width, reference.height, reference.factors)
+
+
 def test_t_rec_13_one_write_for_each_row(tmp_path, runs, disk):
     """T-REC-13 [SFF-744, SFF-787]: a spy on the writes of the CSV file object. One `write` call for
     each row, with its LF; the file on disk holds only complete lines after each call."""
