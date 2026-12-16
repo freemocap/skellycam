@@ -399,7 +399,7 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     orchestrator = CameraOrchestrator.from_statuses({})
     orchestrator.first_recording_frame_number.value = 3
     writer, topic = Mock(), Mock()
-    writer.abandon.return_value = None
+    writer.abandon.return_value = writer.end.return_value = None  # an unbounded wait fails at the time bound
     topics = {TopicTypes.RECORDING_FINISHED: topic}
     timing = TimingControl(time.perf_counter_ns)
     take = TakeSink("c1", SimpleNamespace(recording_in_progress=SimpleNamespace(value=True)), orchestrator,
@@ -428,3 +428,66 @@ def test_the_camera_end_with_no_take_level_waits_at_most_its_bound_for_the_last_
     message = topic.publish.call_args.args[0]
     assert message.error == f"camera c1: no lock of the last frame of the take in {FRAME_LOCK_WAIT_S:g} s"
     assert orchestrator.last_frame == -1 and take.status.recording_in_progress.value is False
+
+
+def take_sink_alone(orchestrator, should_continue):
+    """A `TakeSink` with a mock writer and stub IPC, and the topic of its result messages."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from skellycam.core.camera.capture.loop_timings import LoopTimings
+    from skellycam.core.camera.capture.take_sink import TakeSink
+    from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
+
+    timing = TimingControl(time.perf_counter_ns)
+    status = SimpleNamespace(recording_in_progress=SimpleNamespace(value=True),
+                             should_close=SimpleNamespace(value=False), frame_count=SimpleNamespace(value=0))
+    take = TakeSink("c1", status, orchestrator, SimpleNamespace(should_continue=should_continue, pubsub=SimpleNamespace(
+        topics={TopicTypes.RECORDING_FINISHED: Mock()})), LoopTimings(timing, StepSet(timing, LOOP_STEPS)))
+    take.writer = Mock()
+    take.writer.end.return_value = None
+    return take
+
+
+@pytest.mark.parametrize("first, gate_count, other, last", [(3, 20, None, 22), (3, 20, 25, 27), (30, 20, None, 30)])
+def test_the_first_camera_that_ends_with_no_take_level_sets_the_last_frame_two_group_frames_on(first, gate_count,
+                                                                                               other, last):
+    """recorder.md 9 (ADR-82AA item 1): with no take level, the first camera that ends sets the last frame two group
+    frames after the latest group frame (its own count or the largest count of the gate: the gate lets one camera be
+    one frame ahead), at least the first frame, and ends its writer with that frame count."""
+    from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
+
+    statuses = {}
+    if other is not None:
+        statuses["c2"] = CameraStatus()
+        statuses["c2"].set_state("ready")
+        statuses["c2"].frame_count.value = other
+    orchestrator = CameraOrchestrator.from_statuses(statuses)
+    orchestrator.first_recording_frame_number.value = first
+    take = take_sink_alone(orchestrator, should_continue=False)
+    writer = take.writer
+    take.end(gate_count)
+    assert orchestrator.last_frame == last
+    writer.end.assert_called_once_with(last - first)
+
+
+def test_a_dead_camera_gives_placeholders_to_the_last_frame_with_no_camera_left_in_the_gate():
+    """recorder.md 7.3, 10 item 7 [M1]: with no camera left in the gate, a dead camera gives one placeholder for each
+    group frame up to the last frame of the take - 1, then returns (bounded here, so a short count fails, not hangs)."""
+    import threading
+
+    from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
+
+    orchestrator = CameraOrchestrator.from_statuses({})
+    orchestrator.first_recording_frame_number.value = 3
+    orchestrator.last_frame = 10
+    take = take_sink_alone(orchestrator, should_continue=True)
+    filler = threading.Thread(target=take._missing_until_end, args=(5,), daemon=True)
+    filler.start()
+    try:
+        filler.join(2)
+        assert not filler.is_alive()
+        assert take.writer.give_missing.call_count == 4 and take.status.frame_count.value == 9  # frames 6 to 9
+    finally:
+        take.status.should_close.value = True
+        filler.join(2)
