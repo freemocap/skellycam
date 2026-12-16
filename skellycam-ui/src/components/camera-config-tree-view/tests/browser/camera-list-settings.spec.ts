@@ -234,6 +234,8 @@ test('T-REQ-197 Reset of one camera asks nothing; Reset all asks one question an
         await page.evaluate(() => window['camera-list'].desire('cam2', {rotation: 1}));
         const manualFocus = {cam0: {controls: {focus: {...FOCUS, value: 120, auto: false, auto_supported: true}}}};
         await page.evaluate(s => window['camera-list'].group(['cam0', 'cam1'], {statuses: s}), manualFocus);
+        const others = async () => [(await camera(page, 'cam1'))?.desired, (await camera(page, 'cam2'))?.desired];
+        const othersBefore = await others();
         await openBox(page, 0);
         await resetOne(page).click();
         await expect(modal(page).getByText('Reset all cameras to the default settings?')).toHaveCount(0);
@@ -243,6 +245,7 @@ test('T-REQ-197 Reset of one camera asks nothing; Reset all asks one question an
         const reset = one.camera_configs.cam0;
         expect([reset.rotation, reset.resolution, reset.exposure_mode, reset.focus, reset.framerate])
             .toEqual([-1, {width: 1280, height: 720}, 'AUTO', 'auto', 30]);
+        expect(await others(), '(A) the desired configs of the other cameras do not change').toEqual(othersBefore);
         await page.evaluate(() => window['camera-list'].releaseApply(0));
         await idle(page);
         const autoFocus = {cam0: {controls: {focus: {...FOCUS, auto: true, auto_supported: true}}}};
