@@ -30,7 +30,7 @@ import {USER_DETECT} from '@/store/slices/cameras/camera-updates';
 import {startRecording, stopRecording} from '@/store/slices/recording/recording-thunks';
 import type {RecordingCompletionData} from '@/store/slices/recording/recording-types';
 import {serverDisconnected, serverStateReceived} from '@/store/slices/connection/connection-slice';
-import {createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
+import {areConfigsEqual, createDefaultCameraConfig} from '@/store/slices/cameras/cameras-types';
 import type {Camera, CameraConfig} from '@/store/slices/cameras/cameras-types';
 import {cameraDesiredConfigUpdated} from '@/store/slices/cameras/cameras-slice';
 import {buildPersistedEntry, loadPersistedCameraSettings} from '@/store/slices/cameras/camera-settings-storage';
@@ -55,7 +55,7 @@ function seedCamera(i: number, can60: boolean, names: Record<number, string> = {
     const config = createDefaultCameraConfig(id, index, name);
     const {width, height} = config.resolution;
     return {
-        id, index, name, actualConfig: config, desiredConfig: {...config, framerate: framerate ?? config.framerate}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config, framerate: framerate ?? config.framerate},
         connectionStatus: 'available', selected: true,
         deviceInfo: {usbLink: i % 2 ? 'USB 2' : 'USB 3', supportedModes: can60 ? [{width, height, framerates: [30, 60]}] : []},
     };
@@ -190,10 +190,11 @@ const cameraList = {
         store.dispatch(cameraDesiredConfigUpdated({cameraId, config}));
     },
 
-    /** T-REQ-172, T-REQ-177: the desired config, the actual config and the mismatch flag of a camera of the store. */
+    /** T-REQ-172, T-REQ-177: the desired config, the actual config and their mismatch (camera-requests.md 1.8a) of a
+     * camera of the store. */
     camera(cameraId: string): {desired: CameraConfig; actual: CameraConfig; mismatch: boolean} | null {
         const camera = store.getState().cameras.cameras.find(c => c.id === cameraId);
-        return camera ? {desired: camera.desiredConfig, actual: camera.actualConfig, mismatch: camera.hasConfigMismatch} : null;
+        return camera ? {desired: camera.desiredConfig, actual: camera.actualConfig, mismatch: !areConfigsEqual(camera.actualConfig, camera.desiredConfig)} : null;
     },
 
     /** T-REQ-200: the settings thunk dispatched directly, with no control (its own guard, camera-requests.md 1.8b item 1). */
@@ -242,7 +243,7 @@ const cameraList = {
 
     /** The apply requests and detections that run (the store's count): 0 when each answer has arrived. */
     loading(): number {
-        return store.getState().cameras.loading;
+        return store.getState().cameras.loadingIds.length;
     },
 
     /** T-REQ-114, T-REQ-116, T-REQ-119: the apply route answers only when the test releases it. Each request body is

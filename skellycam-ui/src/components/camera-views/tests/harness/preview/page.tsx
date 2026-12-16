@@ -69,7 +69,7 @@ const notes: string[] = [];
 function seedCamera({id, index, name}: SeedCamera): Camera {
     const config = createDefaultCameraConfig(id, index, name);
     return {
-        id, index, name, actualConfig: config, desiredConfig: {...config}, hasConfigMismatch: false,
+        id, index, name, actualConfig: config, desiredConfig: {...config},
         connectionStatus: 'available', selected: true, deviceInfo: {usbLink: 'USB 3'},
     };
 }

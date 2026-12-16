@@ -83,8 +83,8 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const detectedChanges = useAppSelector((state) => state.cameras.detectedChanges);
     useEffect(() => {
         const now = store.getState();
-        const { deviceChanges: changes, detectedChanges, deviceChangesSeen, loading } = now.cameras;
-        if (autoRescanDue(changes, detectedChanges, deviceChangesSeen, loading > 0 || now.recording.isRecording)) {
+        const { deviceChanges: changes, detectedChanges, deviceChangesSeen } = now.cameras;
+        if (autoRescanDue(changes, detectedChanges, deviceChangesSeen, selectIsLoading(now) || now.recording.isRecording)) {
             dispatch(detectCameras({ filterVirtual: true, newOnly: true }));
         }
     }, [deviceChanges, detectedChanges, isLoading, isRecording, store, dispatch]);

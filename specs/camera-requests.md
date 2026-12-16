@@ -1399,8 +1399,10 @@ others" is the only control that uses the button "Update Settings". "Clear" beco
   that took the copy. A camera that does not stream keeps the copy for its next open. The button is enabled only
   when such a camera exists, no recording runs and no apply request or detection of the UI runs. It has no other
   use [U Q1433] [SW0V 7].
-- `hasConfigMismatch` of the store: the desired config differs from the last config that an answer gave for the
-  camera. No component of the app shows it (no `.tsx` file reads it). Its meaning stays. A difference now comes
+- A config mismatch: the desired config differs from the last config that an answer gave for the camera
+  (`!areConfigsEqual(actualConfig, desiredConfig)`). The store does not keep it as a field: the camera-list harness
+  computes it, and no component of the app shows it
+  [[ADR-32PN](../decisions/entries/32PN-choices-of-the-ui-store-lane-part-2.md), proposed]. Its meaning stays. A difference now comes
   only from "Copy to N others", from a change of a camera that does not stream, or from a change that a failed open
   kept. This lane adds no mark [SW0V 13].
 - Reset of one camera: the button "Reset" in the footer of the box, with the tooltip "Reset this camera to the

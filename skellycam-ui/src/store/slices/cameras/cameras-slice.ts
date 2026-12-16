@@ -2,7 +2,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import {
     CamerasState,
-    CameraConfig, extractConfigSettings, areConfigsEqual,
+    CameraConfig, extractConfigSettings,
 } from './cameras-types';
 import {
     detectCameras,
@@ -29,7 +29,6 @@ const anyBusy = (state: CamerasState) => state.cameras.some(camera => BUSY_STATE
 function setRate(state: CamerasState, rate: number): void {
     state.cameras.forEach(camera => {
         camera.desiredConfig.framerate = offeredRate(rate);  // a stored or picked 60 ends at 30 while OFFER_60 is off
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
     });
 }
 
@@ -47,7 +46,6 @@ function fitDesiredToRanges(state: CamerasState, groups: Parameters<typeof serve
         const fitted = clampControls(camera.desiredConfig, serverStatusOf(groups, camera.id)?.controls);
         if (fitted === camera.desiredConfig) return;
         camera.desiredConfig = fitted;
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
     });
 }
 
@@ -65,7 +63,6 @@ const initialState: CamerasState = {
     noSpareNote: null,
     ringNote: null,
     loadingIds: [],
-    loading: 0,
     applyingIds: [],
     applyRestore: null,
     closeCount: 0,
@@ -81,14 +78,12 @@ function setDesiredConfigs(state: CamerasState, configs: Record<string, CameraCo
         const config = configs[camera.id];
         if (!config) return;
         camera.desiredConfig = config;
-        camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
     });
 }
 
 /** An apply request or a detection starts or ends: nothing goes while one runs (camera-requests.md 1.8). */
 function setLoading(state: CamerasState, ids: string[]): void {
     state.loadingIds = ids;
-    state.loading = ids.length;
 }
 
 /** The UI no longer has a camera group (a close of all cameras, a lost server): no row is live, and no selection
@@ -101,8 +96,6 @@ function resetLive(state: CamerasState): void {
     state.noSpareNote = null;
     state.cameras.forEach(camera => {
         Object.assign(camera, NOT_IN_GROUP);
-        camera.metrics = undefined;
-        camera.hasConfigMismatch = false;
     });
     state.isPaused = false;
 }
@@ -164,8 +157,6 @@ export const cameraSlice = createSlice({
             );
             if (camera) {
                 camera.desiredConfig = { ...camera.desiredConfig, ...action.payload.config };
-                // Check if there's now a mismatch
-                camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
             }
         },
 
@@ -183,7 +174,6 @@ export const cameraSlice = createSlice({
                         ...camera.desiredConfig,
                         ...settings
                     };
-                    camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
                 }
             });
         },
@@ -261,7 +251,6 @@ export const cameraSlice = createSlice({
                     camera.actualConfig = config;
                     // a camera not in the request, and each camera of a pick, keeps its unsaved edits (camera-requests.md 2.8)
                     if (replacesDesired(kind, sent, Boolean(failures?.[camera.id]))) camera.desiredConfig = keepControls(config, camera.desiredConfig);
-                    camera.hasConfigMismatch = !areConfigsEqual(camera.actualConfig, camera.desiredConfig);
                 });
             })
             .addCase(camerasConnectOrUpdate.rejected, (state, action) => {

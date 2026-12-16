@@ -13,7 +13,7 @@ import {
     createDefaultCameraConfig,
     areConfigsEqual,
 } from './cameras-types';
-import { selectSelectedCameraConfigs } from './cameras-selectors';
+import { selectIsLoading, selectSelectedCameraConfigs } from './cameras-selectors';
 import { applyRequestBody } from './camera-number';
 import { ApplyKind, closeAllAndConnect, detectQuery, reopenConfigs, resetConfig, selectedAfterDetect, settingsRequest } from './camera-updates';
 import { serverStatusOf } from './exposure-row';
@@ -106,7 +106,6 @@ export const detectCameras = createAsyncThunk<
                 index: serverCamera.index,
                 actualConfig: existing?.actualConfig || defaultConfig,
                 desiredConfig,
-                hasConfigMismatch: existing?.hasConfigMismatch ?? false,
                 ...(live[cameraId] ?? NOT_IN_GROUP),
                 selected,
                 deviceInfo: {
@@ -118,7 +117,6 @@ export const detectCameras = createAsyncThunk<
                     needsDetect: Boolean(serverCamera.needs_detect),
                     hung: Boolean(serverCamera.hung),
                 },
-                metrics: existing?.metrics,
             };
         });
     }
@@ -267,7 +265,7 @@ export const applyCameraSettings = createAsyncThunk<void, string[] | undefined, 
     'cameras/applySettings',
     async (ids, { getState, dispatch }) => {
         const state = getState();
-        if (state.recording.isRecording || state.cameras.loading > 0) return;  // locked (1.8b item 1): no queue
+        if (state.recording.isRecording || selectIsLoading(state)) return;  // locked (1.8b item 1): no queue
         const applied: Record<string, CameraConfig> = Object.assign({}, ...state.connection.cameraGroups.map(group => group.configs));
         const configs = settingsRequest(state.cameras.cameras, applied, ids, (a, d) => !areConfigsEqual(a, d));
         if (!configs) return;
