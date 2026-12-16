@@ -42,9 +42,10 @@ The exclusions of HS5Q item 8 apply.
      `self.log.taken[-1] >= start + 90`). With 20 frames the write is not live change 2, so the fake does not hold
      it: a first run with 20 frames failed 8 of these cases. The same rule applies to
      `live_set_delay_s`, `live_set_faults`, `rate_after_change`, `hold_after_change`, `hold_first_change` and
-     `slow_period(at_next_set=True)`. HS5Q item 8 does not name them. `fakes()` and `focus_run()` refuse a warm-up
-     under 90 with such a field. The case `[step-6]` of the close past its limit gets 20 frames and no held write:
-     its rule (phase G re-checks the camera) needs no held write.
+     `slow_period(at_next_set=True)`. HS5Q item 8 does not name them. Q1596 ends it
+     ([ADR-H6PK](H6PK-the-fake-counts-a-live-change-from-the-warm-up-that-is-set.md)). The case `[step-6]` of the
+     close past its limit gets 20 frames and no held write: its rule (phase G re-checks the camera) needs no held
+     write.
    - T-CERT-293: it runs the OpenCV block, and `opencv_rate` copies `WARM_UP_FRAMES` at import (HS5Q item 8).
    - T-CERT-256 (OpenCV case of `ctrl_c_child.py`) and `test_certify_opencv_rate.py`: the rate check of 10.8.
    - review2 N1: `exit_at="frame:110"`. With 20 frames the crash comes about 3 s after `ready`, not 20 frames after
