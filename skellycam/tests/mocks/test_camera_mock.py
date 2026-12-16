@@ -43,8 +43,10 @@ class TestMockVideoCapture:
         cap.release()
 
     def test_rate_holds_under_late_wakes(self, monkeypatch):
-        """ADR-4H48: with a fake clock whose each sleep wakes 10 ms late, and a 1 s gap from the open to the
-        first read, the first read still waits one interval and 60 reads keep the set rate within 1 %."""
+        """ADR-4H48: with a fake clock whose each sleep wakes 10 ms late, a 1 s gap from the open to the
+        first read, and one 0.2 s stall between two reads, the first read still waits one interval and 60 reads
+        keep the set rate within 1 %. The stall is longer than one interval: a late read does not sleep, and the
+        next due time does not move."""
         from types import SimpleNamespace
 
         from skellycam.tests.mocks import camera_mock
@@ -62,7 +64,9 @@ class TestMockVideoCapture:
         start = clock[0]
         assert cap.read()[0]
         assert clock[0] - start >= 1 / fps, "the first read did not wait one interval"
-        for _ in range(59):
+        for index in range(59):
+            if index == 30:
+                clock[0] += 0.2
             assert cap.read()[0]
         assert abs(60 / (clock[0] - start) - fps) <= 0.01 * fps, 60 / (clock[0] - start)
         cap.release()
