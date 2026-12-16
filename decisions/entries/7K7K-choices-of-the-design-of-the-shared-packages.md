@@ -40,7 +40,9 @@ session "Skellycam test coordination", 2026-12-16).
     generator.
 15. Each move is a `git mv` commit with no content change, so that git carries over the changes of other lanes.
 16. **Q1653, decision of the user.** The "Restart to update" button of `UpdateBanner.tsx` is a `ButtonSm`, with its
-    4 px hover corners (`br-1`) in place of the square corners of the raw `<button>`. Its `exclude` line in
+    4 px hover corners (`br-1`) in place of the square corners of the raw `<button>`. It also fixes a fault of
+    reading: the raw button had black text on the dark green banner, because `reset.css` gives a button no colour;
+    `ButtonSm` gives grey text (Chromium render of the supervisor). Its `exclude` line in
     `[check_ui_style]` of `kit.toml` and the `--update-progress` default in `App.css` that served only that line go.
     A square-corner prop of `ButtonSm` is rejected: a shared variant for one button.
 17. The framerate legend line is a CSS gradient (`.framerate-legend-line`, dash "4 3") in place of a raw `<svg>`. The

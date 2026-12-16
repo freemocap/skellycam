@@ -1,12 +1,15 @@
 # Shared packages specification: the UI packages that SkellyCam owns and FreeMoCap imports
 
-Status: draft 1, 2026-12-15. Not built. The decisions of the user are in
+Status: draft 2, 2026-12-16. Steps 1 and 2 are built; steps 3 to 5 are not. The decisions of the user are in
 [ADR-8YD2](../decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) (marked **[U n]**, item n).
 The choices of the agent are in
 [ADR-7K7K](../decisions/entries/7K7K-choices-of-the-design-of-the-shared-packages.md) (marked **[P n]**). They are
 proposed. The choices of the spec step of step 4 are in
 [ADR-H3MQ](../decisions/entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) (marked **[S4 n]**), also
-proposed. Base: `dom/native-jpeg-next` at `1c0cdd808`.
+proposed. The choices of the spec step of step 3 are in
+[ADR-AZ3J](../decisions/entries/AZ3J-choices-of-the-spec-step-of-step-3-cameras.md) (marked **[S3 n]**), also
+proposed. Base of steps 1 and 2: `dom/native-jpeg-next` at `1c0cdd808`. Base of the spec of step 3: `391655f96`,
+with the camera behaviour of `dom/review-fixes` at `ffefeb5f5`.
 
 ## 1. Purpose and scope
 
@@ -47,11 +50,19 @@ Each package has a `package.json` of this form:
   "version": "2.0.0-alpha.6",
   "private": true,
   "type": "module",
-  "exports": { ".": "./index.ts" },
+  "exports": { ".": "./index.ts", "./camera.css": "./camera.css" },
   "dependencies": { "@skellycam/style": "file:../style", "@skellycam/player": "file:../player" },
-  "peerDependencies": { "react": "19.3.1", "react-dom": "19.3.1" }
+  "peerDependencies": {
+    "@reduxjs/toolkit": "2.14.0", "clsx": "2.1.1", "i18next": "27.1.5", "react": "19.3.1", "react-dom": "19.3.1",
+    "react-grid-layout": "2.3.0", "react-i18next": "18.0.2", "react-redux": "9.3.1", "zod": "4.6.7"
+  }
 }
 ```
+
+The peer dependencies of `cameras` are each third-party package that its files import today [S3 8]. A package file
+resolves its imports from the folder of the link in the host, so each of them must be in the host anyway. FreeMoCap
+`27e14cb8` has the same versions of `react`, `@reduxjs/toolkit`, `react-redux`, `i18next`, `react-i18next` and `zod`
+[NV: `clsx` and `react-grid-layout`].
 
 - `exports` is the public surface [U 2]. A name that an exported file does not export is not public.
 - `private: true`: npm never publishes the package [U 2].
@@ -91,8 +102,15 @@ Each package has a `package.json` of this form:
 - Node refuses type stripping for a file below `node_modules`. With `--preserve-symlinks` the path of a linked package
   stays below `node_modules`, so Node cannot load a `.ts` file of the package. A host runs a Node test that loads
   `@skellycam/player` without `--preserve-symlinks`: the player has no peer dependency
-  ([ADR-GHX0](../decisions/entries/GHX0-choices-of-step-2-of-the-shared-packages.md) item 1). The form for `cameras`
-  is open (11.1).
+  ([ADR-GHX0](../decisions/entries/GHX0-choices-of-step-2-of-the-shared-packages.md) item 1).
+- SkellyCam runs the Node unit tests of a package by the real path of each test file, without `--preserve-symlinks`
+  [S3 9]. A package unit test loads only `.ts` files, no `.tsx` and no React. A runtime import of a peer dependency
+  (for example `zod`) then resolves from `skellycam-ui/node_modules`, an upper folder of `skellycam-ui/packages/`.
+- A host that bundles its tests with esbuild (FreeMoCap) sets `preserveSymlinks: true` and `jsx: 'automatic'` in
+  each bundle, because esbuild reads no `tsconfig.json` below `node_modules`. Without `preserveSymlinks`, a second React
+  loads with no error when `../skellycam/skellycam-ui/node_modules` exists. A bundle with no output path needs the
+  loader `.css: 'empty'`, because a package component can import a CSS file (`ModalWindowControls.tsx`).
+- The Vite dev server of a host needs `server.fs.allow` for `skellycam-ui/packages` of the SkellyCam checkout.
 - T-PKG-5 makes a throwaway second host in a test folder, with no `node_modules` in `skellycam-ui/`. It links
   `@skellycam/style` with `file:`, then runs a Vite build, a `tsc` and a render of one component.
 
@@ -142,12 +160,28 @@ Each package has a `package.json` of this form:
 
 ### 5.3 `@skellycam/cameras` [U 4] [U 9] [P 7]
 
-The final list comes with the spec step of step 3, after the UI store lane of `dom/review-fixes` and
-`dom/certify-gate-on` merge (section 9). The draft:
+The module that moves [U 9] [S3 1]: `src/store/slices/cameras/` (16 files), `components/camera-config-panel/`,
+`components/camera-config-tree-view/`, `components/camera-views/`, `components/camera-view-settings-overlay/`,
+`components/ui-components/camerasEmptyState.tsx`, `components/playback/tile-grid.ts`, `styles/camera.css`,
+`previewStateTexts` of `services/server/preview/server-messages.ts`, `store/slices/error-detail.ts`, and the camera
+texts of the locale files. The `ui` slice goes: it holds only the open state of the settings pop-out, which moves into
+`cameras`. The preview cell is `CameraGridCell.tsx`. The rotation selector is the "Rotate" row of
+`CameraGridSettingsModal.tsx`, the settings pop-out of the cell; it moves with it [U 9].
 
 | Export | For |
 |---|---|
-| `.` (`index.ts`) | The camera list (`CameraConfigSidebarPanel`), the settings panel and pop-out, the grid (`CameraViewsGrid`), the preview cell (`PreviewCell`) with the rotation selector, the settings overlay; `camerasReducer`, its actions and selectors; the thunks; the pure helpers (`camera-labels`, `camera-state`, `camera-updates` and the other pure files); `CamerasHostProvider` and the host types; `CAMERAS_LOCALES`; the wire types of the camera routes |
+| `.` (`index.ts`) | The screens: `CameraConfigSidebarPanel`, `CameraViewsGrid`, `CamerasViewSettingsOverlay`. The store: `createCamerasReducer`, `startCameraListeners`, `startCameraRequests`, `CamerasHostProvider`, the types `CamerasHost`, `CamerasState`. The actions and thunks: `detectCameras`, `camerasConnectOrUpdate`, `closeCameras`, `displayPauseToggled`, `USER_DETECT`. The selectors: `selectCameras`, `selectIsPaused`, `anyAdjusting`. The labels: `cameraLabel`, `shortCameraLabel`, `labelText`. The gate: `CAMERA_UNCHECKED_EVENT`, `CameraUncheckedDetail`, `promptAfterEvent`, `promptClosed`, `PromptState`, `turnOnRequest`. The helpers: `previewStateTexts`, `errorDetail`, the functions of `tile-grid.ts`. The texts: `CAMERAS_LOCALES` |
+| `./camera.css` | The CSS of the module, for the cascade of the host (8.2) |
+
+- The list is the names that the app code of SkellyCam imports at `391655f96` [S3 2]. Step 3 makes it again from
+  both apps at its start, as step 4 does (5.4). FreeMoCap reports the names that its menu, its shortcuts, its realtime
+  thunks and its other callers need.
+- `ServerContextProvider.tsx` reads `store.getState().cameras.cameras` today. It uses `selectCameras` after the move.
+- The unit tests of the module go to `packages/cameras/tests/unit/` and import the package files by relative path.
+  A part of a unit test that reads an app file stays in an app test: `unchecked-gate.test.ts` reads `AppContent.tsx`
+  and `UncheckedCameraPrompt.tsx`, and `ui-texts.test.ts` reads the app locale (it then reads the package locale).
+- The browser tests, their harness pages and the bench stay in the app, in the `tests/` folders of today. A harness
+  page is a host app: it imports the store, the i18n and the server context of the app.
 
 ### 5.4 `@skellycam/certify` [U 8] [P 8] [S4 1] [S4 2]
 
@@ -238,32 +272,62 @@ This rule replaces [`player.md`](player.md) 4.2 and T-PLAY-35. T-PKG-1 checks it
 
 ## 7. The cameras host interface [U 9] [P 10]
 
-The package owns the camera state and logic. The host gives four things. One object `CamerasHost` carries them. The
-host gives it to the components with `<CamerasHostProvider host={...}>`, and to the thunks as the
+The package owns the camera state and logic. One object `CamerasHost` carries what the host gives [S3 3]. The host
+gives it to the components with `<CamerasHostProvider host={...}>`, and to the thunks and listeners as the
 `extraArgument` of the thunk middleware of Redux Toolkit (`configureStore({ middleware: g => g({ thunk: {
 extraArgument: { cameras: host } } }) })`).
 
 ```text
 CamerasHost {
-  server: { detect(request), apply(body), searchExposure(cameraIds), closeAll() }   // each gives { ok, status, json }
-  live(root): { cameraGroups, isRecording }       // read-only host state, from the app_state message
-  preview: { setTile(cameraId, tile | null), tileTimings(cameraId), setStreamPaused(paused) }
-  storageKey: string                              // 'skellycam-camera-settings' or 'freemocap-camera-settings'
+  server: { detect(query), apply(body, signal), searchExposure(cameraIds), closeAll() }
+                         // each gives { ok, status, statusText, json() }, as a fetch Response does
+  live(root): { cameraGroups, isRecording, serverPid }      // read-only host state, from the app_state message
+  usePreview(): { setTile(cameraId, tile | null), tileTimings(), connectedCameraIds, gridCameraIds, isConnected }
+                         // a React hook; SkellyCam gives the values of useServer()
+  useGuard(): { requestGuardedAction(label, action) }       // a React hook; SkellyCam gives useRecordingGuard()
+  storageKey: string     // 'skellycam-camera-settings' or 'freemocap-camera-settings'
 }
-PreviewCell slots: topRight?, bottomLeft?, below?  // React nodes; FreeMoCap puts the charuco line and the overlay stats in `below`
+createCamerasReducer({ isServerState, isServerGone, isRecordingStopped })   // three action matchers of the host
+CameraGridCell slot: bottomLeft?(cameraId)                                  // a React node over the image
 ```
 
-- **Store.** The host mounts `camerasReducer` under the key `cameras`. The open state of the settings pop-out moves
-  from the `ui` slice into `cameras`. The package reads host state only through `live(root)`.
-- **Server.** SkellyCam builds `server` from `backendFetch` and `serverUrls`. FreeMoCap builds it from its SDK. The
-  wire types come from the OpenAPI of the SkellyCam server (section 8.4).
-- **Overlay drawing.** The skeleton overlay stays in the live transport of FreeMoCap (`live-tiles.ts`), which draws on
-  the tile canvas today. The cell gives only the DOM slots.
-- **Pause.** The display-only pause of [ADR-V8RS](../decisions/entries/V8RS-pause-freezes-the-ui-display-only.md) holds in both apps, also during live tracking [U 9]. The
-  package calls `preview.setStreamPaused`.
+- **Store.** The host mounts `createCamerasReducer(...)` under the key `cameras`. The reducer reacts to three actions
+  of the host in the same dispatch as today [S3 4]: the app_state message (`serverStateReceived` in SkellyCam; the
+  reducer reads `state.camera_groups`, `device_changes` and `detected_changes` of its payload), the loss of the
+  server (`serverDisconnected`) and the end of a recording (`stopRecording.fulfilled`). The host gives a matcher for
+  each. The open state of the settings pop-out moves from the `ui` slice into `cameras`, and the `ui` slice goes. The
+  package reads other host state only through `live(root)`.
+- **Listeners.** `startCameraListeners(startListening)` starts the listeners of today (the saved settings, the
+  automatic detect) on the listener middleware of the host. `startCameraRequests` stays a thunk that the camera list
+  starts at its mount.
+- **Types.** The package types its thunks with its own state `{ cameras: CamerasState }` and its `extraArgument`. It
+  imports no `RootState` of a host.
+- **Server.** SkellyCam builds `server` from `backendFetch` and `serverUrls` (the four routes `/skellycam/camera/detect`,
+  `/group/apply`, `/group/exposure/auto`, `/group/close/all`). FreeMoCap builds it from its SDK. The wire types are in
+  8.4.
+- **Preview and guard.** These are React hooks of the host, because the values come from React contexts of the host
+  (`ServerContextProvider`, `RecordingGuardProvider`) today.
+- **Overlay drawing.** The skeleton overlay stays in the live transport of FreeMoCap (`live-tiles.ts`) [U 9]. The
+  host gets each tile through `setTile` and sets its own `draw` option on it, as it does today. The package draws
+  nothing of it.
+- **The slot** [S3 5]. FreeMoCap shows the camera label, the display rate, the keypoint count and the charuco line at
+  the bottom left of the image today. `CameraGridCell` gives one slot, `bottomLeft`, as an absolute layer over the
+  image. A cell of a camera with no row renders no slot, as today.
+- **Pause** [U 9] [S3 6]. The display-only pause of
+  [ADR-V8RS](../decisions/entries/V8RS-pause-freezes-the-ui-display-only.md) holds in both apps, also during live
+  tracking. The package holds `isPaused` and its button, and exports `displayPauseToggled` and `selectIsPaused`. The
+  host stops the stream of the preview from `selectIsPaused`, as `MainTabPanel.tsx` does today. Thus the host keeps
+  the call of `setStreamPaused`. In FreeMoCap this changes the rule of FreeMoCap ADR-SF47 ("No pause"). Its item 5
+  names this case: "A freeze of the display only, as skellycam ADR-V8RS describes pause, can come back as a new
+  feature. It needs a new decision of the owner." 8YD2 item 9 is that decision. FreeMoCap writes its entry and changes
+  its `AGENTS.md` at its switch (FreeMoCap work).
 - **Saved settings.** The stored form of SkellyCam holds in both apps, under the key of the host [U 9]. FreeMoCap
   converts its old stored entries one time at its switch (FreeMoCap work).
-- **Removed in FreeMoCap.** The auto-apply switch and "Recommend" [U 9]. SkellyCam has neither today.
+- **The gate** [U 13]. `unchecked-gate.ts` and the window event `CAMERA_UNCHECKED_EVENT` stay as today. The gate
+  declares its own types of an unchecked model and a "Not now" model, so that `cameras` imports nothing of
+  `certify` [S3 7]. The host passes the models between the two packages.
+- **Removed in FreeMoCap.** The auto-apply switch and "Recommend" [U 9]. SkellyCam has neither today. Section 10
+  item 5 lists the other FreeMoCap camera features that the package does not have.
 
 ## 8. Texts, CSS, tsconfig, wire types
 
@@ -274,14 +338,25 @@ PreviewCell slots: topRight?, bottomLeft?, below?  // React nodes; FreeMoCap put
 - The package exports `CAMERAS_LOCALES`: a loader for each language. The i18n loader of the host calls
   `i18n.addResourceBundle(lang, 'cameras', texts)` for the language that it loads. The components call
   `useTranslation('cameras')`. i18next and react-i18next are peer dependencies.
+- A key moves when a file of the module uses it, also through a key that a pure helper gives (`t(key)`). A key that
+  app code also uses (for example `settingExposure` in `RecordingInfoPanel.tsx` and `LeftSidePanelContent.tsx`)
+  moves too, and the app reads it with `{ ns: 'cameras' }` [S3 10]. Step 3 counts the keys at its start: 60 literal
+  keys today, plus the keys of the helpers [NV: the exact count].
+- The English texts in code (for example "Camera settings", "Rotate", "Resolution", "Exposure") stay in code, as
+  today.
+- FreeMoCap has its own translations of some camera texts. After its switch it shows the texts of the package.
 - `style` has no texts: its components take texts as props. `player` has no i18n (its tile takes `TileTexts`).
   `certify` keeps its English texts in code, as today.
 
 ### 8.2 CSS [P 12]
 
 - `style`: the host imports `./styles.css` one time (5.1).
-- `cameras` and `certify`: each component imports its own CSS file, as the certify screens do today. The host
-  imports no CSS file of these packages.
+- `certify`: each component imports its own CSS file, as the certify screens do today. The host imports no CSS file
+  of this package.
+- `cameras`: no component imports CSS today. `camera.css` loads through `App.css` (`@import './camera.css';`), in the
+  cascade of the app. The package exports it as `./camera.css`, and the host imports it at the same place of its
+  cascade, so that no rule changes its order [S3 11]. Step 3 moves the classes of `camera.css` that no module file
+  uses to an app CSS file [NV: whether there are such classes].
 - `tools/check_ui_style.py`: `[check_ui_style]` of `kit.toml` adds `skellycam-ui/packages` to `ui_roots`, changes
   `token_files`, `component_dir`, `literal_paths` and `exclude` to the new paths, and loses `copy_record`. The rules
   of the check do not change.
@@ -299,6 +374,11 @@ PreviewCell slots: topRight?, bottomLeft?, below?  // React nodes; FreeMoCap put
   the UI store lane of `dom/review-fixes` adds (`server-contract.ts`). No second generator.
 - `certify/types.ts` becomes aliases of the generated types. A FreeMoCap-only route (EP, GPU) keeps its FreeMoCap
   type.
+- A package file cannot import the generated `skellycam-ui/src/services/server/server-contract.ts`, an app file
+  (section 6). Five files of `cameras` import it today. The generator of `skellycam/api/server_contract.py` thus
+  also writes the same text to `packages/cameras/server-contract.ts` (and at step 4 to `packages/certify/`)
+  [S3 12]. T-PRV-74 and T-PRV-76, which compare the generated files with the server, compare each copy. The app file
+  stays where it is for the other app code.
 
 ## 9. Steps and their tests
 
@@ -310,13 +390,15 @@ includes of the tsconfig files, and `[check_ui_style]` of `kit.toml`. A path fil
 job with no error.
 
 The UI store lane of `dom/review-fixes` adds one pure module with the grid math (tiling and drag-swap), first as
-`components/playback/tile-grid.ts`. The app and `cameras` both use it. The spec step of step 3 decides its package.
+`components/playback/tile-grid.ts`. The app and `cameras` both use it. It goes to `cameras`, and the playback code of
+the app (`CanvasTakePlayer.tsx`, `SyncedVideoPlayer.tsx`) imports it from there [S3 1]. The player is not its place:
+the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-layout`.
 
 | Step | Moves | Waits for | New and changed tests |
 |---|---|---|---|
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
-| 3 cameras | the camera slice, the camera components, `camera.css`, the camera keys of the locale files, the unchecked gate → `packages/cameras/` | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` | the camera unit and browser tests from the new folder; T-PKG-6: the components run with a fake host that has the FreeMoCap form (SDK server, other storage key); T-PKG-7: each locale has the keys of `en`; T-PKG-8: the stored settings load under each key; T-PKG-9: the slots of the cell render |
+| 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `ffefeb5f5` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests) | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers); T-PKG-7: each locale of the package has the keys of `en`, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
 | 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says; T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333; T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-new: with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
@@ -334,22 +416,44 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
 4. The baseline lane [U 16]: after step 1, one lane adds the five missing colour tokens to `style` and removes the 14
    findings of the baseline. It also fixes the 6 findings of the four app files that `exclude` of `[check_ui_style]`
    names as a shortcut since step 1, and removes those four lines [P 16].
+5. The camera module [U 9]. The whole module moves, with the SkellyCam build as the base and the same look. FreeMoCap
+   switches in one step. The display-only pause holds in both apps, also during live tracking (7). A change applies at
+   once: the auto-apply switch and "Recommend" of FreeMoCap go. The package owns its texts and translations (8.1).
+   The preview cell is in `cameras` [U 4]. FreeMoCap keeps the skeleton overlay and the charuco line, through the
+   slot of the cell (7). The rotation selector goes in the package (5.3).
+
+   FreeMoCap `27e14cb8` has camera features that SkellyCam does not have. The answers do not name them. Each is a
+   product choice, so the package takes the behaviour of SkellyCam today, and the list goes to the user [S3 13]:
+
+   | FreeMoCap feature | In the package | Where in FreeMoCap |
+   |---|---|---|
+   | A per-camera switch "use in realtime"; the realtime pipeline takes only those cameras | no: the realtime pipeline takes the selected cameras | `CameraTreeItem.tsx:63-79`, `realtime-thunks.ts:43` |
+   | A setting "filter virtual cameras" | no: detect always filters virtual cameras, as in SkellyCam | `SettingsModal.tsx:198` |
+   | "Copy settings to all cameras" | no | `CameraSettingsModal.tsx`, `CameraConfigPanel.tsx` (`configCopiedToAll`) |
+   | "Clear saved settings" | no | `savedSettingsCleared`, `clearPersistedCameraSettings` |
+   | Per-tile zoom and pan, and an exposure pop-over on the tile | the cell and the settings pop-out of SkellyCam [NV: whether SkellyCam has zoom and pan] | `CameraViewWithOverlay.tsx`, `useZoomTransform` |
+   | The capture-format fields of its config (`pixel_format`, `capture_fourcc`, `writer_fourcc`, `color_channels`) in the settings | the settings of SkellyCam, by the wire types of the SkellyCam server | `cameras-types.ts` |
+
+   The menu actions, the keyboard shortcuts, the welcome tutorial and the error banner of FreeMoCap stay in FreeMoCap.
+   They call the exports of the package.
 
 ## 11. Not built, not verified, weak points
 
 ### 11.1 Not built
 
-- The Node test runner and the pure `.ts` files of `cameras`: Node needs the real path for type stripping (4), and
-  React must resolve from the host. Step 3 decides the form before its spec step. The certify tests that come from
-  FreeMoCap at step 4 use the same form.
+- The certify tests that come from FreeMoCap at step 4 are React component tests that FreeMoCap bundles with esbuild
+  (4). SkellyCam has no such runner today. Step 4 decides their runner in its code step.
 - No CI job runs `tsc -p packages/player` (no job ran it for `src/player` either). A CI change adds it to
   `frontend-typecheck.yml`.
 
 ### 11.2 Not verified
 
 - [NV] Linux and macOS CI with the linked packages.
-- [NV] The Vite dev server and an electron-builder package with the linked packages. In dev, Vite pre-bundles a
-  linked package, so an edit of a package needs a restart of the dev server.
+- [NV] An electron-builder package with the linked packages. In dev, Vite pre-bundles a linked package, so an edit of
+  a package needs a restart of the dev server.
+- The Vite dev server, the Vite build, `tsc` and the esbuild test bundles of FreeMoCap with `@skellycam/style` and
+  `@skellycam/player`, with one React: verified on Windows by FreeMoCap at its switch (its commits `42b161cc` and
+  `84d997cc`). [NV] on Linux and macOS.
 
 ### 11.3 Weak points
 
@@ -368,3 +472,7 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
 - A host that forgets `SKELLYCAM_CERTIFY_VALUES` gets no error: its reports go to the data folder of SkellyCam, under
   the name of SkellyCam. `current()` cannot see this. At its switch, FreeMoCap adds a test that `current().name` is
   `freemocap` in the process and in a spawn child (5.5).
+- Two copies of `server-contract.ts` (the app and `cameras`, and at step 4 `certify`) are the same generated text
+  (8.4). Only T-PRV-74 and T-PRV-76 keep them equal.
+- `errorDetail` reads the error body of the SkellyCam server. It moves into `cameras`, so the recording thunks and
+  the error boundary of the app import it from `@skellycam/cameras` (5.3), although they are not camera code.
