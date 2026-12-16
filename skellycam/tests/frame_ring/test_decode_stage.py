@@ -284,6 +284,22 @@ def test_t_ring_41_decode_failure(cleanup, stages):
     assert header["frames_committed"] == 2
 
 
+def test_the_count_line_at_the_stop_of_the_decode_stage(cleanup, stages, caplog):
+    """Section 8.2 (ADR-CE8C, ADR-PR43): `DecodeStage.stop()` logs one INFO line with the name of the BGR ring, the
+    frames committed, the frames skipped and the decode errors, read from the counters of the writer."""
+    import logging
+
+    fr, writer, reader, shm = _bgr_ring(cleanup)
+    stage = start_stage(stages, writer)
+    for k, jpeg in enumerate((synthetic_jpeg(), _jpeg_that_imdecode_rejects())):
+        stage.waiting_place.put(decode_input(jpeg, "JPEG", k))
+        wait_committed(shm, k + 1)
+    with caplog.at_level(logging.INFO, logger=decode_module().__name__):
+        stage.stop()
+    lines = [record.getMessage() for record in caplog.records if record.name == decode_module().__name__]
+    assert lines == [f"BGR ring {writer.name}: 2 frames committed, 0 skipped, 1 decode errors"], lines
+
+
 @pytest.mark.parametrize("sampling", ["420", "422"])
 def test_t_ring_41_valid_jpeg_decodes_to_imdecode_pixels(cleanup, stages, sampling):
     """T-RING-41 control, sections 5.5 and 8.4 (steps 3 and 5) [A41]: a valid synthetic JPEG
