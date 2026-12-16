@@ -1,7 +1,12 @@
 # QEB4 — Two-phase test runs with pytest-xdist (Q1584)
 
-**Status:** proposed, 2026-12-15 (agent). The user answered Q1584 "yes" on 2026-12-15. The items under "Choices of
-the lane" are choices of the agent.
+**Status:** accepted, 2026-12-15 (user, Q1635; commit to dom/accept-entries; was proposed, 2026-12-15 (agent)). The
+user answered Q1584 "yes" on 2026-12-15. The user accepted the "Choices of the lane" by Q1635, word for word: "Q1584
+is yours. The lane chose items 1–7 (xdist pins from skellytracker since no FreeMoCap pin was found; phase-2 marker
+set; marker `alone`, its tests and the `# Q1584:` comments; `one_run` handling; worker-safety finding; lock modes;
+CI step left to 766Q). Yes: accept items 1–7 and mark QEB4 accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15. It stays accepted: no absorb
+document states the comment `# Q1584: <reason>` of each `alone` test (item 3), or that phase 1 of the quick set can
+share the lock again after a trial beside other runs (item 6).
 
 ## Decision
 

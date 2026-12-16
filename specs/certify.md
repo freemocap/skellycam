@@ -365,7 +365,7 @@ This spec owns the local record. The details [A]:
   - An old row has no processor type. It counts for the processor type of this system.
   - Thus no model becomes unchecked because of this change. The risk: an old Linux row also counts after an upgrade
     of the distribution, so the person does not get the pop-up for that model one time.
-  - `platform` is only for "checked". The local pass of 11.3 keeps the OS key of 11.2 [J83M 6]. The choice of a
+  - `platform` is only for "checked". The local pass of 11.3 keeps the OS key of 11.2 [J83M 6] [U Q1595]. The choice of a
     route from `controls` also keeps it [P].
   - The report gives the same key in `host.os.key`. So each certify report shows the platform of its system. The key
     on Linux and macOS is [NV] (23.2).
