@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+from collections.abc import Awaitable  # noqa: TC003 — beartype checks annotations at runtime
 
 import msgspec
 from starlette.websockets import WebSocket, WebSocketState, WebSocketDisconnect
@@ -120,108 +121,87 @@ class WebsocketServer:
                 if not task.done():
                     task.cancel()
 
-    async def _preview_relay(self):
-        """The camera messages of this connection (preview-4b.md 4.1 item 2): `PreviewRelay.run`, with the `except`
-        clauses of `_logs_relay`."""
-        logger.info("Starting preview relay...")
+    async def _until_end(self, work: Awaitable[None], name: str) -> None:
+        """The end of each task of the connection (preview-4b.md 4.1 item 2). A cancel, a disconnect or a closed socket
+        ends the task quietly. Another error (for example a send that fails) ends the app: the client would lose its
+        data with no sign. Each end stops the other tasks."""
         try:
-            await self._preview.run()
+            await work
         except asyncio.CancelledError:
-            logger.debug("Preview relay task cancelled")
+            logger.debug(f"{name.capitalize()} task cancelled")
         except (WebSocketDisconnect, AssertionError):
-            logger.info("Client disconnected, ending preview relay task...")
+            logger.info(f"Client disconnected, ending {name} task...")
         except RuntimeError as e:
             if "close" in str(e).lower():
-                logger.info("Websocket closed during preview send, ending task...")
+                logger.info(f"Websocket closed during {name} send, ending task...")
             else:
-                raise
+                raise  # a raise in an except clause skips the clause below: no kill flag
         except Exception as e:
-            logger.exception(f"Error in preview relay: {e.__class__}: {e}")
+            logger.exception(f"Error in {name}: {e.__class__}: {e}")
             self.global_kill_flag.value = True
             raise
         finally:
             self._signal_shutdown()
 
+    async def _preview_relay(self):
+        """The camera messages of this connection (preview-4b.md 4.1 item 2): `PreviewRelay.run`."""
+        logger.info("Starting preview relay...")
+        await self._until_end(self._preview.run(), "preview relay")
+
     async def _logs_relay(self, ws_log_level: int = LogLevels.TRACE.value):
         logger.info("Starting websocket log relay listener...")
         logs_queue = get_websocket_log_queue()
-        try:
-            while self.should_continue:
-                if not logs_queue.empty():
-                    log_record: LogRecordModel = LogRecordModel(**logs_queue.get_nowait())
-                    if log_record.levelno < ws_log_level:
-                        continue
-                    log_data = log_record.model_dump()
-                    await self._send_msgspec_json(log_data)
-                else:
-                    await await_10ms()
-        except asyncio.CancelledError:
-            logger.debug("Log relay task cancelled")
-        except (WebSocketDisconnect, AssertionError):
-            logger.info("Client disconnected, ending log relay task...")
-        except RuntimeError as e:
-            if "close" in str(e).lower():
-                logger.info("Websocket closed during log relay send, ending task...")
+        await self._until_end(self._send_logs(logs_queue, ws_log_level), "log relay")
+
+    async def _send_logs(self, logs_queue, ws_log_level: int) -> None:
+        while self.should_continue:
+            if not logs_queue.empty():
+                log_record: LogRecordModel = LogRecordModel(**logs_queue.get_nowait())
+                if log_record.levelno < ws_log_level:
+                    continue
+                log_data = log_record.model_dump()
+                await self._send_msgspec_json(log_data)
             else:
-                raise
-        except Exception as e:
-            logger.exception(f"Error in websocket log relay: {e.__class__}: {e}")
-            self.global_kill_flag.value = True
-            raise
-        finally:
-            self._signal_shutdown()
+                await await_10ms()
 
     async def _app_state_sender(self):
         """
         Periodically send the application state to the frontend.
         """
         logger.info("Starting state sender task...")
+        try:
+            await self._until_end(self._send_states(), "state sender")
+        finally:
+            logger.info("Ending state sender task...")
+
+    async def _send_states(self) -> None:
         previous_state: dict | None = None
         timings_failed = False  # one log line for a timings message that cannot be built
-        try:
-            while self.should_continue:
-                try:
-                    state_dict = {**self._cgm.to_state_dict(), "certification": certify_checks.certification_state()}
-                except Exception as error:  # one state read: the next tick reads again; no kill of the app for it
-                    logger.exception(f"The app state could not be read; the next tick tries again: {error!r}")
-                    await asyncio.sleep(1.0)
-                    continue
-                if previous_state is None or state_dict != previous_state:
-                    state_message = {
-                        "message_type": WebsocketMessageType.APP_STATE,
-                        "server_pid": os.getpid(),
-                        "state": state_dict
-                    }
-                    await self._send_msgspec_json(state_message)
-                try:  # capture-timings.md 6.4: a fault of the timings never ends the app, also not during a take
-                    timings_text = _ws_json_encoder.encode(self._capture_timings_message()).decode("utf-8")
-                except Exception as error:
-                    timings_text = None
-                    if not timings_failed:
-                        timings_failed = True
-                        logger.exception(f"The capture timings message could not be built; no message: {error!r}")
-                if timings_text is not None:
-                    await self._send_text(timings_text)
-                await asyncio.sleep(CAPTURE_TIMINGS_INTERVAL_S)
-                previous_state = state_dict
-        except asyncio.CancelledError:
-            logger.debug("State sender task cancelled")
-        except (WebSocketDisconnect, AssertionError):
-            logger.info("Client disconnected, ending state sender task...")
-        except RuntimeError as e:
-            if "close" in str(e).lower():
-                logger.info("Websocket closed during state send, ending task...")
-            else:
-                raise
-        except Exception as e:
-            # A fault of the sender itself (a send that fails, not a disconnect): the client would lose the state
-            # with no sign, so the app ends, as for the other tasks of this connection.
-            logger.exception(f"Error in state sender: {e.__class__}: {e}")
-            self.global_kill_flag.value = True
-            raise
-        finally:
-            self._signal_shutdown()
-            logger.info("Ending state sender task...")
+        while self.should_continue:
+            try:
+                state_dict = {**self._cgm.to_state_dict(), "certification": certify_checks.certification_state()}
+            except Exception as error:  # one state read: the next tick reads again; no kill of the app for it
+                logger.exception(f"The app state could not be read; the next tick tries again: {error!r}")
+                await asyncio.sleep(1.0)
+                continue
+            if previous_state is None or state_dict != previous_state:
+                state_message = {
+                    "message_type": WebsocketMessageType.APP_STATE,
+                    "server_pid": os.getpid(),
+                    "state": state_dict
+                }
+                await self._send_msgspec_json(state_message)
+            try:  # capture-timings.md 6.4: a fault of the timings never ends the app, also not during a take
+                timings_text = _ws_json_encoder.encode(self._capture_timings_message()).decode("utf-8")
+            except Exception as error:
+                timings_text = None
+                if not timings_failed:
+                    timings_failed = True
+                    logger.exception(f"The capture timings message could not be built; no message: {error!r}")
+            if timings_text is not None:
+                await self._send_text(timings_text)
+            await asyncio.sleep(CAPTURE_TIMINGS_INTERVAL_S)
+            previous_state = state_dict
 
     def _capture_timings_message(self) -> dict:
         """capture-timings.md 6.4: the body of `capture_timings()`, with the preview summaries of this connection."""
