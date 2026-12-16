@@ -30,9 +30,13 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
     draft for `cameras` only.
 12. The generator of `server_contract.py` also writes `packages/cameras/server-contract.ts`. T-PRV-74 and T-PRV-76
     compare each copy.
-13. The FreeMoCap camera features that SkellyCam does not have (the realtime switch of a camera, the virtual-camera
-    filter setting, copy to all, clear saved settings, tile zoom and pan, the capture-format fields) are not in the
-    package. Section 10 item 5 lists them for the user.
+13. The FreeMoCap camera features that SkellyCam does not have are open for the user, and the code of step 3 waits
+    for the answers (section 10 item 5): the realtime switch of a camera (a decision of the user, FreeMoCap
+    `freemocap-ui` ADR-XAK5; recommended: a slot in the camera row, with its state in FreeMoCap), the virtual-camera
+    filter setting, "clear saved settings", and zoom and pan on the live tile.
+14. `setTile` also gets the canvas of the tile, for the display size that FreeMoCap sends to the server.
+15. When the app_state message has no `device_changes` or `detected_changes` (FreeMoCap today), the reducer takes
+    null: no automatic detect and no error. T-PKG-6 checks it.
 
 ## Reason
 
@@ -46,6 +50,9 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyC
   - The gate imports `UncheckedModel` and `NotNowModel` from `src/certify-app/` (type only).
   - No component imports CSS. `App.css` imports `camera.css`.
   - FreeMoCap shows its stats and charuco line at the bottom left of the image (`CameraView.tsx`).
+  - The supervisor "Skellycam test coordination" checked the spec against both apps. It found the canvas of
+    `live-tiles.ts:38`, the absent fields, the copy action in SkellyCam (`CameraGridSettingsModal.tsx:181`), no zoom
+    and pan in SkellyCam, and that the realtime switch is a decision of the user.
 - 3, 4: the shortest change from the code of today. 9: the real path is outside `node_modules`, so type stripping
   works (`specs/shared-packages.md` 4).
 - 11: a component import would move the camera rules to another place of the cascade.
