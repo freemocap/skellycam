@@ -21,17 +21,20 @@ export const CamerasViewSettingsOverlay: React.FC<CamerasViewSettingsOverlayProp
     onSettingsChange,
     inline = false,
 }) => {
-    const { connectedCameraIds, gridCameraIds, isConnected } = useCamerasHost().usePreview();
+    const host = useCamerasHost();
+    const { connectedCameraIds, gridCameraIds, isConnected } = host.usePreview();
+    const detectBlocked = useAppSelector(state => !!host.live(state).detectBlocked);
     const { t } = useTranslation('cameras');
     const dispatch = useAppDispatch();
     const cameras = useAppSelector(selectCameras);
 
-    // the one automatic Detect of the UI: the camera page and the Playback page mount this overlay (CR17)
+    // the one automatic Detect of the UI: the camera page and the Playback page mount this overlay (CR17). It waits for
+    // a blocked detect of the host and goes when the block ends, as the rescan does (specs/shared-packages.md 7)
     useEffect(() => {
-        if (isConnected && cameras.length === 0) {
+        if (isConnected && cameras.length === 0 && !detectBlocked) {
             dispatch(detectCameras(AUTO_DETECT));
         }
-    }, [isConnected, cameras.length, dispatch]);
+    }, [isConnected, cameras.length, detectBlocked, dispatch]);
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [isAuto, setIsAuto] = useState<boolean>(true);
     const [manualColumns, setManualColumns] = useState<number>(2);

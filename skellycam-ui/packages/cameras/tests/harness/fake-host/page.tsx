@@ -15,7 +15,7 @@ import '@skellycam/style/styles.css';
 import '../../../camera.css';
 import en from '../../../locales/en-english.json';
 import {
-    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, createCamerasReducer, detectCameras, displayPauseToggled, filterVirtualCamerasToggled,
+    CameraConfigSidebarPanel, CameraViewsGrid, CamerasHostProvider, CamerasViewSettingsOverlay, createCamerasReducer, detectCameras, displayPauseToggled, filterVirtualCamerasToggled,
     selectError, selectFilterVirtualCameras, startCameraListeners, USER_DETECT,
 } from '../../../index.ts';
 import type {CameraStateName} from '../../../server-contract.ts';
@@ -28,22 +28,26 @@ export interface StartOptions {
     slot?: boolean;         // the host gives bottomLeft
     rowEnd?: boolean;       // the host gives rowEnd
     filterKey?: string;     // storageKeys.filterVirtual of the host; default: the key of FreeMoCap
-    virtual?: boolean;
-    labelOff?: boolean;     // the host turns off the label of each tile in setTile, as FreeMoCap does (its label is in bottomLeft)      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
+    virtual?: boolean;      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
+    labelOff?: boolean;     // the host turns off the label of each tile in setTile, as FreeMoCap does (its label is in bottomLeft)
+    overlay?: boolean;      // mount CamerasViewSettingsOverlay, which sends the first detect
+    blocked?: boolean;      // the host starts with detectBlocked true; no value: the host gives no detectBlocked field
 }
 
 // The actions of the host: other names and other payloads than the actions of SkellyCam
 const appState = createAction<{state: CamerasAppState}>('freemocap/websocket/appState');
 const serverLost = createAction('freemocap/websocket/closed');
 const recordingStopped = createAction('freemocap/recording/stopped');
+const blockSet = createAction<boolean | undefined>('freemocap/check/blocked');
 
 const hostState = createSlice({
     name: 'freemocap',
-    initialState: {cameraGroups: [] as CamerasGroup[]},
+    initialState: {cameraGroups: [] as CamerasGroup[], detectBlocked: undefined as boolean | undefined},
     reducers: {},
     extraReducers: builder => builder
         .addCase(appState, (state, action) => { state.cameraGroups = Object.values(action.payload.state.camera_groups); })
-        .addCase(serverLost, state => { state.cameraGroups = []; }),
+        .addCase(serverLost, state => { state.cameraGroups = []; })
+        .addCase(blockSet, (state, action) => { state.detectBlocked = action.payload; }),
 });
 
 type HostRoot = CamerasRoot & {freemocap: ReturnType<typeof hostState.reducer>};
@@ -118,7 +122,10 @@ const fakeHost = {
                 searchExposure: async cameraIds => { calls.push({route: 'exposure', body: cameraIds}); return answer({camera_configs: {}, results: {}, warnings: []}); },
                 closeAll: async () => { calls.push({route: 'closeAll'}); return answer({}); },
             },
-            live: root => ({cameraGroups: (root as HostRoot).freemocap.cameraGroups, isRecording: false, serverPid: 7}),
+            live: root => {
+                const {cameraGroups, detectBlocked} = (root as HostRoot).freemocap;
+                return {cameraGroups, isRecording: false, serverPid: 7, ...(detectBlocked === undefined ? {} : {detectBlocked})};
+            },
             usePreview: () => preview,
             useGuard: () => ({requestGuardedAction: (_label, action) => action()}),
             storageKeys: {settings: options.settingsKey, filterVirtual: options.filterKey ?? 'freemocap:cameras.filterVirtualCameras'},
@@ -132,6 +139,7 @@ const fakeHost = {
             }} : {}),
         };
         store = makeStore(host);
+        if (options.blocked !== undefined) store.dispatch(blockSet(options.blocked));
         flushSync(() => ReactDOM.createRoot(document.getElementById('root')!).render(
             <Provider store={store!}>
                 <CamerasHostProvider host={host}>
@@ -140,6 +148,7 @@ const fakeHost = {
                             <CameraConfigSidebarPanel/>
                         </div>
                         <div id="grid" style={{width: 800, height: 600}}>
+                            {options.overlay && <CamerasViewSettingsOverlay onSettingsChange={() => {}} onResetLayout={() => {}}/>}
                             <CameraViewsGrid manualColumns={null} resetKey={0}/>
                         </div>
                     </div>
@@ -171,6 +180,7 @@ const fakeHost = {
             rateText: null, cameraState: null, mark: null});
         return tile.overlay;
     },
+    block: (on: boolean) => { store!.dispatch(blockSet(on)); },
     toggleFilter: () => { dispatch(filterVirtualCamerasToggled()); },
     filterOn: () => selectFilterVirtualCameras(state()),
     lose: () => { store!.dispatch(serverLost()); },

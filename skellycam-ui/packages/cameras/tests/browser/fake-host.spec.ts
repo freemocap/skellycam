@@ -264,3 +264,20 @@ test('the stream icon of the primary Connect Cameras button is a mask in the on-
         expect(style.colour).toBe(style.onPrimary);
     });
 });
+
+test('the first detect of the overlay waits while the host blocks a detect, and goes one time when the block ends; a host with no detectBlocked field detects at once', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1, overlay: true, blocked: true}, async page => {
+        await page.waitForTimeout(500);
+        expect(await detects(page), 'no detect while blocked').toEqual([]);
+        await page.evaluate(() => window['fake-host'].block(false));
+        await expect.poll(async () => (await detects(page)).map(call => call.query)).toEqual(['']);
+        await idle(page);
+        await page.evaluate(() => window['fake-host'].block(true));
+        await page.evaluate(() => window['fake-host'].block(false));
+        await page.waitForTimeout(500);
+        expect(await detects(page), 'one time: the list is no longer empty').toHaveLength(1);
+    });
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1, overlay: true}, async page => {
+        await expect.poll(async () => (await detects(page)).map(call => call.query), 'no field: as before').toEqual(['']);
+    });
+});
