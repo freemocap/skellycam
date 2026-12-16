@@ -1,6 +1,6 @@
 # 99EA — A camera model is unchecked again only on a new platform
 
-**Status:** accepted, 2026-12-15 (user, Q1634; commit to dom/accept-entries; was proposed, 2026-12-14 (agent, from
+**Status:** absorbed into [`specs/certify.md#25-checked-camera-models-and-the-local-record-u-a`](../../specs/certify.md#25-checked-camera-models-and-the-local-record-u-a), [`specs/certify.md#112-the-data-file-u`](../../specs/certify.md#112-the-data-file-u), [`specs/certify.md#114-the-prompt-for-a-new-platform-or-camera-a`](../../specs/certify.md#114-the-prompt-for-a-new-platform-or-camera-a), [`specs/certify.md#206-public-calls-for-freemocap-q790-q792`](../../specs/certify.md#206-public-calls-for-freemocap-q790-q792), [`specs/certify.md#232-not-verified`](../../specs/certify.md#232-not-verified), 2026-12-16 (commit to dom/absorb-entries; was accepted, 2026-12-15 (user, Q1634; commit to dom/accept-entries); was proposed, 2026-12-14 (agent, from
 the answers of the user of 2026-12-14)). Items 1 and 2 are answers of the user. The user answered Q1595 "yes" on
 2026-12-15, word for word: "Native capture on Linux and macOS after an OS update ... No, keep native capture per
 kernel. ... The cost is one certify prompt after each Linux kernel update, and macOS only changes on a major
@@ -10,8 +10,7 @@ version." Thus the first rule of item 5 is a decision of the user: the local pas
 the rest of item 5; old rows with no `platform` count by OS name on Windows and macOS; app prompt at first detection
 of a new platform; plan and run use the real platform with no new argument; the report writes the same key in
 host.os.key, format 1.13.0; skellycam.platform_key() gives the key to FreeMoCap). Yes: accept items 3–10 and mark
-99EA accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15. It stays accepted: no absorb document states item 8 (a run and a plan use the real
-platform of this system, with no new argument; a test replaces `current_platform`).
+99EA accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15.
 
 ## Decision
 

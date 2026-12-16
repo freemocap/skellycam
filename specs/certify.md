@@ -367,6 +367,9 @@ This spec owns the local record. The details [A]:
     of the distribution, so the person does not get the pop-up for that model one time.
   - `platform` is only for "checked". The local pass of 11.3 keeps the OS key of 11.2 [J83M 6] [U Q1595]. The choice of a
     route from `controls` also keeps it [P].
+  - A run and a plan use the real platform of this system (`camera_checks.current_platform()`). `plan()` and `run()`
+    get no new argument for it. A test replaces `current_platform` [P]
+    ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
   - The report gives the same key in `host.os.key`. So each certify report shows the platform of its system. The key
     on Linux and macOS is [NV] (23.2).
 - **The container** [ADR-AC5B](../decisions/entries/AC5B-choices-of-the-third-consistency-check.md). The file is one JSON object `{"format": 1, "rows": [ ... ]}`, with
@@ -4489,6 +4492,15 @@ When the filter gives `Camera vvvv:pppp`, `name_usb` is `null`. A name of a pers
 [C 4.1]. The firmware text of a USB camera rarely holds such a name, and a camera with no USB id never has its
 text copied.
 
+Known limits, not fixed [P, [ADR-SPZ0](../decisions/entries/SPZ0-choices-of-the-camera-name-order-and-plan-total-lane.md)
+items 5 and 7b]:
+
+- A text with the word `MAC` for another meaning also gets the class of rule 2: `MAC Address Cam` gives
+  `Mac built-in camera`. That is a wrong name, not a leak.
+- U+00B4, U+2018, U+2032 and the grave accent used as an apostrophe: step 5 does not remove the possessive.
+- A Unicode space that splits a possessive or a serial: step 5 or step 6 does not find it.
+- A quick report on Linux or macOS is empty with no reason when the native detection is not built (3.6.1).
+
 **This rule and rule 16 of the contract [U Q1428, [ADR-ZP56](../decisions/entries/ZP56-decisions-of-the-user-on-the-camera-name-order-and-the-exact-plan-total-q1428-to-q1430.md)].**
 The rules 1 to 4 have the order of the sources 1 to 4 of rule 16 (skellycertify ADR-PS04). The filter does the
 steps of rule 16: NFKC (step 1), a space for each character that is not a letter, a mark, a number, the space or a
@@ -7177,6 +7189,16 @@ Each item is word for word. An item that names another source came from that sou
   item 7): the caller opens a window when it answers `True` to `begin("<label>:auto-off:af")`, before the answer
   leaves (5.4.1 the caller, item 1); the limit of a window starts at the cause, and the limit of the close starts at
   `closing` (9.3); a held stop of a window becomes a hold of the close at `closing`, with a new start time (item 4 (b)).
+- The certify test lane ([ADR-ZRA6](../decisions/entries/ZRA6-choices-of-the-certify-test-lane.md)). Q821, for the
+  self-check lane (Q48), test first: the product key `rate_luma_mean` (3.5.15 P5), and why certify gets no
+  diagnostics dict of a camera that fails its start-up rate check; then T-CERT-09 (a strict `xfail`) passes. The run
+  parts of T-CERT-23 (Auto checks of `full`) and T-CERT-121 (`details.cameras`) wait for that code. T-CERT-32 runs on
+  Windows only until phase 7 (Q777). The frozen case of T-CERT-18 waits for T-CERT-90 on a real build (ZRA6 item 14).
+- Camera names of 9.4
+  ([ADR-4P4M](../decisions/entries/4P4M-decisions-of-the-user-on-the-camera-name-filter-q1202-to-q1205.md),
+  [ADR-51AH](../decisions/entries/51AH-choices-of-the-camera-name-filter-lane.md)): the record-only check
+  `<label>:firmware-text` (the [NV] firmware read on each system); `name_usb` and `details.cameras` (T-CERT-95);
+  T-CERT-146 needs the contract file in the tests.
 
 ### 23.2 Not verified
 
@@ -7188,6 +7210,9 @@ Each item is word for word. An item that names another source came from that sou
 - T-CERT-218 on macOS is not verified (the macOS jobs run only on a PR (`test.yml`) or by hand).
 - The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
   the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
+- **Linux CI** ([ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). Not
+  verified until a CI run [NV]: the collect of `specs/certify.md` 2.1.1 (22.2 there), one browser worker, the test
+  fixes of 58a1ecea7.
 - The platform key of 2.5 (`camera_checks.current_platform`) on Linux and macOS: the `ID` and `VERSION_ID` of
   `/etc/os-release`, the major version of `platform.mac_ver()`, and `platform.machine()` of a Python under Rosetta 2
   or under the x64 emulation of Windows on Arm, until `host.os.key` of a certify report of that system gives it

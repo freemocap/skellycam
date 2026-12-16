@@ -1,6 +1,6 @@
 # VE43 — The two certify folders are a pulled copy of FreeMoCap
 
-**Status:** accepted, 2026-12-15 (user, Q1569, and the words of the user "use a copy script to copy the process in").
+**Status:** absorbed into [`specs/certify.md#221-the-copy-of-the-shared-certify-folders-u-q1569`](../../specs/certify.md#221-the-copy-of-the-shared-certify-folders-u-q1569), [`specs/certify.md#222-the-values-of-skellycam-skellycamcertify_valuespy-p`](../../specs/certify.md#222-the-values-of-skellycam-skellycamcertify_valuespy-p), [`AGENTS.md#certify-screens`](../../AGENTS.md#certify-screens), [`AGENTS.md#4-project-rules`](../../AGENTS.md#4-project-rules), 2026-12-16 (commit to dom/absorb-entries; was accepted, 2026-12-15 (user, Q1569, and the words of the user "use a copy script to copy the process in")).
 
 ## Decision
 

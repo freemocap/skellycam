@@ -1,6 +1,6 @@
 # 8HHG — No request outside the browser test harness
 
-**Status:** accepted, 2026-12-09 (user, Q1481 of [ADR-6KDS](6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md); commit to dom/answers-q1475; was proposed, 2026-12-09 (lane `dom/harness-no-network`)). It stays accepted: no absorb document states the limit of item 2 that a request that starts during the close is not checked, or item 4 (the page `camera-list` sets the server URL to `no-server.invalid:9`; only a code comment inside `page.tsx` states it).
+**Status:** absorbed into [`specs/player.md#121-kinds-and-runners-agent-34`](../../specs/player.md#121-kinds-and-runners-agent-34), [`specs/player.md#123-test-list`](../../specs/player.md#123-test-list), 2026-12-16 (commit to dom/absorb-entries; was accepted, 2026-12-09 (user, Q1481 of [ADR-6KDS](6KDS-decisions-of-the-user-of-2026-12-09-q1475-to-q1488.md); commit to dom/answers-q1475); was proposed, 2026-12-09 (lane `dom/harness-no-network`)).
 
 ## Decision
 
