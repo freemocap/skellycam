@@ -60,7 +60,7 @@ each camera once per second. FreeMoCap shows the summaries [U Q565].
   `offscreen-renderer.worker.ts`. Step 4b deletes them [U Q586].
 - A per-frame bar in the FreeMoCap timeline for a capture step [U Q576].
 - The times of an open or a close. The diagnostics keys D-6 (`t_*_ms`) give them [unix 4.6.2].
-- The control thread (`_ControlThread`, `camera_loop.py:979-1069`). It reads the controls once per
+- The control thread (`_ControlThread` of `camera_loop.py`). It reads the controls once per
   second on its own thread. It is not on the path of a frame.
 - The decode of the prefetch of the player [player 9.1]. The player is not live capture.
 - The arrival intervals and the frame rate. `framerate_update` and certify give them (section 9).
@@ -162,19 +162,19 @@ ids are stable `snake_case` [U Q587 5].
 
 | id | kind | cadence | where | Bracket (commit c6532a21d) | Known cost | Platform |
 |---|---|---|---|---|---|---|
-| `camera_wait` | wait | frame | `camera_loop` | Each call `frame = self._read()` in `CameraLoop._pass` (`camera_loop.py:233`). The sample of a frame is the sum of the calls since the last frame, also the calls that gave no frame. On the OpenCV source, minus the `opencv_retrieve` sample of the frame [U Q587 6]. The reads of the start-up are not measured. | Up to one frame period. Not measured as its own number. | all |
-| `gate_wait` | wait | frame | `camera_loop` | In each pass that reaches the gate: from a clock read before `should_grab_by_id` (`camera_loop.py:229`) to the read after `time.sleep(0.001)` that exists (`:231`) for a refused pass, or to the read after `should_grab_by_id` for the granted pass. The sample of a frame is the sum over its passes. `_publish_diagnostics`, `_check_updates` and `_search_step` are outside it [U Q587 6]. | Not measured in this loop. Prototype gate: median 0.03 to 6.4 ms for each camera [M `research/frame_ring_buffer/docs/frame_ring_buffer_report.md`, 5 cameras, 60 fps]. | all |
+| `camera_wait` | wait | frame | `camera_loop` | Each call `frame = self._read()` in `CameraLoop._pass`. The sample of a frame is the sum of the calls since the last frame, also the calls that gave no frame. On the OpenCV source, minus the `opencv_retrieve` sample of the frame [U Q587 6]. The reads of the start-up are not measured. | Up to one frame period. Not measured as its own number. | all |
+| `gate_wait` | wait | frame | `camera_loop` | In each pass that reaches the gate: from a clock read before `should_grab_by_id` in `CameraLoop._pass` to the read after `time.sleep(0.001)` that exists there for a refused pass, or to the read after `should_grab_by_id` for the granted pass. The sample of a frame is the sum over its passes. `_publish_diagnostics`, `_check_updates` and `_search_step` are outside it [U Q587 6]. | Not measured in this loop. Prototype gate: median 0.03 to 6.4 ms for each camera [M `research/frame_ring_buffer/docs/frame_ring_buffer_report.md`, 5 cameras, 60 fps]. | all |
 | `camera_sample_copy` | work | frame | `camera_callback` | All of `MediaFoundationSource._frame` (`skellycam/core/camera/capture/media_foundation/source.py:338-363`): `ConvertToContiguousBuffer`, `_copy` (`:413-420`), `GetSampleTime`, the discontinuity flag, `FrameLog.add`. | Not measured. | Windows (Media Foundation) |
 | `opencv_retrieve` | work | frame | `camera_loop` | `self._capture.retrieve()` between `pre_ns` and `post_ns` (`skellycam/core/camera/capture/opencv_source.py:84-86`); both reads come from the clock of `TimingControl`. It holds the hidden MJPG decode of OpenCV. On Windows DirectShow, `grab()` returns at once, so it also holds the camera wait. | About 32 ms median at 720p on DirectShow, camera wait included [M `research/frame_ring_buffer/prototypes/results/p9_real_camera.md`]. | OpenCV source (Linux, macOS; Windows only with `SKELLYCAM_WINDOWS_CAPTURE=opencv`) |
-| `jpeg_encode` | work | frame | `camera_loop` | `cv2.imencode(".jpg", image, JPEG_Q90)[1].tobytes()` (`camera_loop.py:506`). | 1.53 / 2.97 ms median at 720p / 1080p, q90 4:2:0 [M ring 11.1] | OpenCV source |
-| `capture_check` | work | frame | `camera_loop` | `check_jpeg(...)` (`camera_loop.py:511`; `skellycam/core/ipc/frame_ring/capture_check.py:28-43`). A DHT insertion copies the full frame (`:43`). | 2.8 µs p50 with a DHT; 7.4 / 12.6 µs p50 with a DHT insertion, 720p / 1080p [M ADR-3TYP] | all |
-| `frame_hash` | work | frame | `camera_loop` | `self._hash(...)` (`camera_loop.py:519`, `:908-912`): two SHA-256 and `dqt_segments`. Only the first 30 frames after each trigger (D-11). | 124 / 274 µs p50 at 720p / 1080p [M ADR-3TYP] | all |
-| `recorder_give` | wait | frame | `camera_loop` | `self._give(...)` (`camera_loop.py:524`, `:713-730`) to `CameraTakeWriter._put` (`skellycam/core/take_recorder/camera_writer.py`). It waits when the queue is full. Only during a take. | Longest wait 6.97 to 6.99 s in a 10 s disk stall test [M ADR-8RES]. Normal: not measured. | all |
-| `ring_write` | work | frame | `camera_loop` | `self.ring_writer.write(payload, **fields)` of the JPEG ring (`camera_loop.py:532`; `skellycam/core/ipc/frame_ring/writer.py:59-116`). | 600 kB: p50 185 µs, p99 224 µs in a tight loop; p99 744 µs paced by a sleep [M ring 14 item 66] | all |
-| `exposure_search_brightness` | work | event | `camera_loop` | All of `CameraLoop._brightness` (`camera_loop.py:474-481`), called by `search.frame` (`:544-545`): `decode_jpeg` when the source gives a JPEG, then `np.mean`. About one call for each trial of a search. Each source that searches; the OpenCV source of Windows has its BGR image and does only the mean. | Mean: 1.36 / 3.07 ms p50 at 720p / 1080p; decode and mean: 4.89 / 11.00 ms p50, synthetic JPEGs [M ADR-3TYP]. Decode of camera JPEGs: 2.60 / 5.42 ms median [M ring 11.1]. | all |
-| `diagnostics_publish` | work | second | `camera_loop` | All of `CameraLoop._publish_diagnostics` (`camera_loop.py:937-952`), only when the loop thread calls it: `source.diagnostics()`, `_loop_diagnostics()`, the build of the summary, `pickle.dumps` and the publish. Its sample goes into the next window. | The pickle with a summary: 24.5 µs p50; the summary build (20 steps): 56.9 µs p50 [M ADR-3TYP]. `source.diagnostics()`: not measured. | all |
-| `take_start` | work | event | `camera_loop` | `start_take_writer(...)` in `_start_take` (`camera_loop.py:701-702`): the file opens, the MKV header, the CSV header, the thread start. | Not measured. | all |
-| `take_end` | wait | event | `camera_loop` | `writer.end(...)` or `writer.abandon()` in `_end_take` (`camera_loop.py:763`, `:747`). It waits for the recorder thread to write each queued frame and to finish the files. | Up to the stall limit of the take (10 s) [rec 5.3]. Not measured. | all |
+| `jpeg_encode` | work | frame | `camera_loop` | `cv2.imencode(".jpg", image, JPEG_Q90)[1].tobytes()` in `CameraLoop._process`. | 1.53 / 2.97 ms median at 720p / 1080p, q90 4:2:0 [M ring 11.1] | OpenCV source |
+| `capture_check` | work | frame | `camera_loop` | `check_jpeg(...)` in `CameraLoop._process` (`skellycam/core/ipc/frame_ring/capture_check.py:28-43`). A DHT insertion copies the full frame (`:43`). | 2.8 µs p50 with a DHT; 7.4 / 12.6 µs p50 with a DHT insertion, 720p / 1080p [M ADR-3TYP] | all |
+| `frame_hash` | work | frame | `camera_loop` | `self._hash(...)` in `CameraLoop._process` (`CameraLoop._hash`): two SHA-256 and `dqt_segments`. Only the first 30 frames after each trigger (D-11). | 124 / 274 µs p50 at 720p / 1080p [M ADR-3TYP] | all |
+| `recorder_give` | wait | frame | `camera_loop` | `self.take.give(...)` in `CameraLoop._process` (`TakeSink.give` of `take_sink.py`) to `CameraTakeWriter._put` (`skellycam/core/take_recorder/camera_writer.py`). It waits when the queue is full. Only during a take. | Longest wait 6.97 to 6.99 s in a 10 s disk stall test [M ADR-8RES]. Normal: not measured. | all |
+| `ring_write` | work | frame | `camera_loop` | `self.ring_writer.write(payload, **fields)` of the JPEG ring in `CameraLoop._process` (`skellycam/core/ipc/frame_ring/writer.py:59-116`). | 600 kB: p50 185 µs, p99 224 µs in a tight loop; p99 744 µs paced by a sleep [M ring 14 item 66] | all |
+| `exposure_search_brightness` | work | event | `camera_loop` | All of `brightness` of `exposure_search.py`, called by `search.frame` in `CameraLoop._process` through `CameraLoop._measured_brightness`: `decode_jpeg` when the source gives a JPEG, then `np.mean`. About one call for each trial of a search. Each source that searches; the OpenCV source of Windows has its BGR image and does only the mean. | Mean: 1.36 / 3.07 ms p50 at 720p / 1080p; decode and mean: 4.89 / 11.00 ms p50, synthetic JPEGs [M ADR-3TYP]. Decode of camera JPEGs: 2.60 / 5.42 ms median [M ring 11.1]. | all |
+| `diagnostics_publish` | work | second | `camera_loop` | All of `CameraLoop._publish_diagnostics`, only when the loop thread calls it: `source.diagnostics()`, `_loop_diagnostics()`, the build of the summary, `pickle.dumps` and the publish. Its sample goes into the next window. | The pickle with a summary: 24.5 µs p50; the summary build (20 steps): 56.9 µs p50 [M ADR-3TYP]. `source.diagnostics()`: not measured. | all |
+| `take_start` | work | event | `camera_loop` | `start_take_writer(...)` in `TakeSink.start` (`take_sink.py`): the file opens, the MKV header, the CSV header, the thread start. | Not measured. | all |
+| `take_end` | wait | event | `camera_loop` | `writer.end(...)` or `writer.abandon()` in `TakeSink.end` (`take_sink.py`). It waits for the recorder thread to write each queued frame and to finish the files. | Up to the stall limit of the take (10 s) [rec 5.3]. Not measured. | all |
 | `bgr_decode` | work | frame | `decode_thread` | `self._to_bgr(item)` in `DecodeStage._run` (`skellycam/core/camera/capture/decode.py:132-137`): `cv2.imdecode` of a JPEG, or `cv2.cvtColor` of YUY2 or NV12. No sample for a BGR input, which needs no work. Only with a BGR ring. | 2.60 / 5.42 ms median [M ring 11.1]; 8 processes: 3.17 / 7.11 ms | all |
 | `bgr_ring_write` | work | frame | `decode_thread` | `writer.write(bgr, ...)` of the BGR ring (`skellycam/core/camera/capture/decode.py:146-152`; `writer.py:59-116`). Only with a BGR ring. | 0.79 / 1.83 ms median, 1.24 / 2.46 ms p99 at 720p / 1080p [M ADR-ETJ1] | all |
 | `mkv_mux` | work | frame | `recorder_thread` | `self._mkv.mux(block, self._k)` in `CameraTakeWriter._write` (`camera_writer.py`; `MkvFile.mux` of `skellycam/core/take_recorder/mkv.py`). | One write call: p50 0.01 ms, p99 0.09 to 0.10 ms, max 3.7 to 46 ms [M ADR-8RES] | all |
@@ -198,10 +198,10 @@ Thus a part that becomes slow still shows in that delay.
 
 | Part | Code | p50 / p99 for each call |
 |---|---|---|
-| The status update | `status.frame_count.value`, `status.replaced_count.value` (`camera_loop.py:540-541`) | 0.1 / 0.2 µs (two stores) |
-| The frame decision of a take | `should_record_frame_number` (`camera_loop.py:502`) | 0.5 / 0.5 µs, with no other holder of the lock. A lock that a killed process holds waits up to 1.5 s one time (ADR-QJH6 item 3); `arrival_to_published` shows it. |
-| The hand-over to the decode thread | `decode_stage.waiting_place.put(item)` (`camera_loop.py:537`) | 0.5 / 0.6 µs |
-| The rate checks | `_feed_check`, `_feed_block` (`camera_loop.py:542`, `:546`) | 0.4 / 1.1 µs. The end of a check writes the status one time for each live change. |
+| The status update | `status.frame_count.value`, `status.replaced_count.value` in `CameraLoop._process` | 0.1 / 0.2 µs (two stores) |
+| The frame decision of a take | `should_record_frame_number` in `CameraLoop._process` | 0.5 / 0.5 µs, with no other holder of the lock. A lock that a killed process holds waits up to 1.5 s one time (ADR-QJH6 item 3); `arrival_to_published` shows it. |
+| The hand-over to the decode thread | `decode_stage.waiting_place.put(...)` in `CameraLoop._process` | 0.5 / 0.6 µs |
+| The rate checks | `_feed_check`, `_feed_block` in `CameraLoop._process` | 0.4 / 1.1 µs. The end of a check writes the status one time for each live change. |
 | The waiting place of the callback | `CaptureWaitingPlace.put` (`source.py:123-130`) | 0.5 / 0.6 µs |
 | The SOF parse of the recorder | `parse_sof(payload)` in `CameraTakeWriter._write` (`camera_writer.py`) | 2.8 / 3.3 µs |
 | The tick of the preview sender | `PreviewRelay._tick` (`preview_relay.py:178`) | Four times per second, not for each frame. Its reads are `read_newest` calls: 0.08 / 0.16 ms at 720p, 0.25 / 0.44 ms at 1080p [M ADR-HDC9]. |
@@ -259,9 +259,10 @@ Rules and limits:
 - `StepSet`: the `StepSamples` of one writer instance. Each writer instance makes its own `StepSet`
   when it starts: each source, each `DecodeStage`, each `CameraTakeWriter`, each websocket
   connection. The `CameraLoop` has its own `StepSet` for the steps of the loop thread.
-- A source names its steps in the class attribute `timing_steps`. `CameraLoop._new_source` gives each new source
-  its own `StepSet` (`timing_set`). The loop keeps the sets of the other writer instances by role in
-  `timing_sets`: `source`, `decode`, `writer`. A source that no loop measures uses `OFF_SET`, which is never on. A set that
+- A source names its steps in the class attribute `timing_steps` (`()` for none). `CameraLoop._new_source` gives
+  each new source with steps its own `StepSet` (`timing_set`). The loop keeps the sets of the other writer instances
+  by role in `LoopTimings.sets` (`loop_timings.py`): `source`, `decode`, `writer`. A source that no loop measures
+  uses `OFF_SET`, which is never on. A set that
   another thread reads gets each step id at its creation, so its dict never changes size during a read. The set of
   a connection grows by key (group, camera or None, step) on its event loop thread [A, [ADR-JFG4](../decisions/entries/JFG4-choices-of-the-capture-timings-build.md) items 4, 5].
 - One thread writes each `StepSet`. A new take, a new decode stage or a new open makes a new
@@ -274,7 +275,7 @@ Rules and limits:
   id go into one step entry: one `n`, and one sort for the percentiles.
 - **One reader.** Only the loop thread reads the `StepSet`s of the camera process, in
   `_publish_diagnostics`. When another thread calls `_publish_diagnostics` (the control thread calls
-  `_fail` at a hang, `camera_loop.py:1009`), that publish reads no buffer and records no sample: it
+  `_fail` at a hang, in `_ControlThread._run`), that publish reads no buffer and records no sample: it
   sends the last summary again, with the same `seq`. When there is no earlier summary (for example a
   hang during the start-up), it sends `timings = None`.
 - The reader keeps the `total` of its last read of each buffer. The samples of the window are the
@@ -292,9 +293,10 @@ Rules and limits:
 ### 5.2 Window and statistics [U Q568] [U Q587 8]
 
 - The window of a camera is from one summary to the next. The loop thread makes a summary at each
-  publish of `_publish_diagnostics` (`DIAGNOSTICS_INTERVAL_NS`, 1 s, `camera_loop.py:71`), also at
-  the end of an open, at a failure on the loop thread and at the close (`:322`, `:821`, `:861`). The
-  camera loop publishes also when the camera is paused or in `waiting` (`:212-215`). The publish at
+  publish of `_publish_diagnostics` (`DIAGNOSTICS_INTERVAL_NS` of `camera_loop.py`, 1 s), also at
+  the end of an open, at a failure on the loop thread and at the close (`CameraLoop._start_up`, `CameraLoop._fail`,
+  `CameraLoop._end`). The camera loop publishes also when the camera is paused or in `waiting`
+  (`CameraLoop._pass`). The publish at
   the end of an open holds the callback samples of the warm-up. The main process window is from one
   `capture_timings` message to the next. The window of the tile is from one read of the host to the
   next (section 7).
@@ -319,7 +321,8 @@ Rules and limits:
   `exposure_search_brightness`) adds its own 2 reads on its frame (Q838). Adjacent brackets share one read,
   so a few short lines between two brackets fall into the next one; `should_record_frame_number` stays outside
   each bracket, and the OpenCV `camera_wait` ends at `pre_ns`.
-  The gate uses the read that exists at `camera_loop.py:231`. The OpenCV source uses its `pre_ns` and
+  The gate uses the read that exists after the refused grab in `CameraLoop._pass`. The OpenCV source uses its
+  `pre_ns` and
   `post_ns`. For a YUY2 or NV12 camera, the limit counts the frames that the loop takes: the
   `jpeg_encode` bracket starts at the read that ends `camera_wait` and has a read of its own at its end;
   `_process` reads the clock again after `should_record_frame_number`. The encoder of a raw frame holds no
