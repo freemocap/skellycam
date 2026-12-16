@@ -14,6 +14,9 @@ const FOCUS_RULE = 2;
 
 export type PersistedCameraSettingsMap = Record<string, PersistedCameraSettings>;
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** `key`: the localStorage key of the host (`storageKeys.settings`, specs/shared-packages.md 7). */
 export function loadPersistedCameraSettings(key: string): PersistedCameraSettingsMap {
     const raw = localStorage.getItem(key);
@@ -25,7 +28,8 @@ export function loadPersistedCameraSettings(key: string): PersistedCameraSetting
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
             throw new Error(`Expected object in localStorage key "${key}", got ${typeof parsed}`);
         }
-        return parsed as PersistedCameraSettingsMap;
+        // an entry with no desiredConfig object (an older or a hand-made store) is skipped, so the good ones still load
+        return Object.fromEntries(Object.entries(parsed).filter(([, entry]) => isObject(entry) && isObject(entry.desiredConfig)));
     } catch (e) {
         // Corrupted data — nuke it and start fresh
         localStorage.removeItem(key);
