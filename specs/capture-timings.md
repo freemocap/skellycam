@@ -410,7 +410,7 @@ has `where`, `n`, `p50_ms`, `p95_ms` and `max_ms`; its `where` is the place of i
 ### 6.4 The websocket message [U Q587 1] [U Q580]
 
 - A new JSON message kind: `capture_timings` (`WebsocketMessageType.CAPTURE_TIMINGS`).
-- The loop of `_app_state_sender` (`websocket_server.py:264`) sends it once per second, after the
+- The loop of `_app_state_sender` (`_send_states` in `websocket_server.py`) sends it once per second, after the
   app state check. The interval is a module constant `CAPTURE_TIMINGS_INTERVAL_S = 1.0`.
 - The body is the body of `capture_timings()`, plus `"message_type": "capture_timings"`, plus the
   summaries of the preview sender of this connection (`source` `"preview"`) when the switch is on.

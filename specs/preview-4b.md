@@ -210,8 +210,9 @@ In `WebsocketServer`:
    lock in [Q865] ([ADR-BPP8](../decisions/entries/BPP8-answers-of-the-user-q864-to-q873-on-the-step-4b-code.md)). ADR-24FZ item 2
    allows `_send_msgspec_json` as `send_json`.
 2. `run` starts the task `_preview_relay` in place of `_frontend_image_relay`. `_preview_relay`
-   awaits `self._preview.run()`. It has the same `except` clauses and the same `finally:
-   self._signal_shutdown()` as `_logs_relay` [agent 1].
+   awaits `self._preview.run()` through `_until_end`, as `_logs_relay` and `_app_state_sender` do: the same `except`
+   clauses and the same `finally: self._signal_shutdown()` [agent 1]
+   ([ADR-W9YE](../decisions/entries/W9YE-choices-of-the-helpers-review-lane.md)).
 3. `_client_message_handler` gives each text to `self._preview.handle_text(text)` first. When the
    result is `True`, it does nothing more. Else it keeps `ping` (answers `pong`) and `pong`, and it
    logs each other text at INFO, as today [4a 4.1].
