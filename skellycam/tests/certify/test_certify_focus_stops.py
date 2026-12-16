@@ -802,7 +802,8 @@ def test_t_cert_287_a_kill_from_outside_in_step_4(monkeypatch, tmp_path):
     assert_valid_report(report)
     assert seen.first(on(label)) is None and seen.driven.stop == "crashed"
     check = by_name(report)[autofocus]
-    assert (check["result"], check["reason"]) == ("not-run", "crashed") and "exit_code" in check["numbers"]
+    # 3.10 item 7: a row with a reason has its failure facts in `facts`
+    assert (check["result"], check["reason"]) == ("not-run", "crashed") and "exit_code" in check["facts"]
     assert seen.rechecks == [] and factory.logs[factory.camera_ids[0]].opens.value == 1
     assert cleanup_of(report) == [(f"release:{label}", "camera-not-restored")]
     assert notices_of(report) == [("camera-not-restored", "Fake camera 0"), ("camera-focus-off", "Fake camera 0")]
