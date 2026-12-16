@@ -474,13 +474,14 @@ def test_t_cert_17_the_progress_waits_the_gap(monkeypatch, no_progress_gap):
 
 
 @pytest.mark.alone  # Q1625: the real progress gap of 9.6 (each gap >= 0.095 s of time.monotonic) over a whole quick run
-def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap):
+def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, no_progress_gap, caplog):
     """T-CERT-03, T-CERT-07, T-CERT-17, T-CERT-26: three good fakes, two of one model. The report obeys the
     rules of the contract (schema `skellycertify.report/1.13.0-alpha.1`, 3.7); each check of the five groups passes; one summary item for each model, `pass`, in the
     detection order, with `<model>:units`; no row would be in the table of the checks that did not pass, except
     the checks that are not built; the work folder is gone; no cleanup row and no notice; one record row for each
     model; the progress names each check before its result; at most 10 messages each second."""
     monkeypatch.setattr(product(RUN), "PROGRESS_GAP_S", no_progress_gap)  # the real gap of 9.6 (conftest sets 0)
+    caplog.set_level("INFO", logger="skellycam.core.take_recorder")  # a writer that a slow disk holds shows here
     messages = []
     with capture_app(monkeypatch, [good(), good(), good()]) as app:
         devices = same_model(app.factory.device_infos(), 0, 1)
@@ -491,9 +492,11 @@ def test_t_cert_03_07_17_26_a_quick_run_with_good_fakes(monkeypatch, tmp_path, n
     checks = by_name(report)
     a0, a1, b0 = labels(devices)
     assert a0.endswith(".0") and a1.endswith(".1") and b0.endswith(".0")
+    # a camera that left the run has one `not-reached` row in place of its checks: show each row that did not pass
+    not_passed = [c for c in report["checks"] if c["result"] not in ("pass", "record-only")]
     for label in (a0, a1, b0):
         for name in group_checks(label, "quick"):
-            assert checks[name]["result"] == "pass", checks[name]
+            assert name in checks and checks[name]["result"] == "pass", (name, not_passed)
     for name in ("group:take:finished", "group:take:csv-rows", "group:take:no-missing", "group:take:frame-count",
                  "group:take:rate"):
         assert checks[name]["result"] == "pass", checks[name]
