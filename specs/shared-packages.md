@@ -548,6 +548,12 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 - `TRANSLATING.md` and the page `translating.mdx` of `skellycam-docs` (in `en`, `ar`, `es` and `zh-CN`) say that all
   UI texts are in `skellycam-ui/src/i18n/locales/`. Since step 3, the camera texts are in
   `skellycam-ui/packages/cameras/locales/`. A docs change adds that folder.
+- An unplugged camera keeps its tile (items 1 and 2 of
+  [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md), Q1705):
+  the tile stays with the error and its reason until the user closes it (an untick) or the camera streams again, and
+  the state of the camera in the server messages agrees with the tile. Today the rescan after the unplug no longer
+  finds the camera and closes it ([`camera-requests.md`](camera-requests.md) 1.8, Q1079), and no rescan opens a `dead`
+  camera again (Q1078). The build waits for a design review, because it changes when a camera opens and closes.
 
 ### 11.2 Not verified
 
