@@ -2,8 +2,8 @@
 
 **Status:** proposed, 2026-12-16 (agent of the lane `dom/shared-ui-package`, the spec step of step 3 of
 [ADR-8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md); choices under the rule of the user for a choice that
-the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today). Item 13 is a decision of
-the user (2026-12-16, given through the session "Skellycam test coordination").
+the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today). Items 13 and 19 are
+decisions of the user (2026-12-16, given through the session "Skellycam test coordination").
 
 ## Decision
 
@@ -47,10 +47,14 @@ the user (2026-12-16, given through the session "Skellycam test coordination").
     change (`specs/shared-packages.md` 11.1).
 17. The realtime slot is `rowEnd` of `CameraTreeItem`, at the end of the row.
 18. The package holds the filter (default on) and stores it under a key of the host: FreeMoCap keeps its key and form
-    of today. `detectCameras` reads it, so each detect path uses it. A change starts no detect. FreeMoCap shows the
-    switch in its settings dialog; SkellyCam below the camera list.
-19. "Clear saved settings" is the "Reset all" of SkellyCam, as it is: it keeps the ticks and sends one apply.
+    of today. `detectCameras` reads it, so each detect path uses it. FreeMoCap shows the switch in its settings
+    dialog; SkellyCam below the camera list.
+19. Decision of the user: "There should be a reset all cameras button that behaves as you suggest, and an indiviual
+    reset button per camera, in it's camera settings pop-out". Both are the buttons of today.
 20. The zoom hook gives CSS custom properties, not an inline transform. The cell stops the grid drag while zoomed.
+21. A change of the filter shows at once: on removes the virtual rows; off sends one automatic-form detect, with the
+    locks of Detect.
+22. Only the canvas zooms. FreeMoCap turns off the tile label with `showLabel: false` and shows it in its slot.
 
 ## Reason
 
@@ -64,9 +68,8 @@ the user (2026-12-16, given through the session "Skellycam test coordination").
   - The gate imports `UncheckedModel` and `NotNowModel` from `src/certify-app/` (type only).
   - No component imports CSS. `App.css` imports `camera.css`.
   - FreeMoCap shows its stats and charuco line at the bottom left of the image (`CameraView.tsx`).
-  - The supervisor "Skellycam test coordination" checked the spec against both apps. It found the canvas of
-    `live-tiles.ts:38`, the absent fields, the copy action in SkellyCam (`CameraGridSettingsModal.tsx:181`), no zoom
-    and pan in SkellyCam, and that the realtime switch is a decision of the user.
+  - The supervisor "Skellycam test coordination" checked the spec against both apps. Sections 7 and 10 of the spec
+    state what it found.
 - 3, 4: the shortest change from the code of today. 9: the real path is outside `node_modules`, so type stripping
   works (`specs/shared-packages.md` 4).
 - 11: a component import would move the camera rules to another place of the cascade.
@@ -80,4 +83,3 @@ the user (2026-12-16, given through the session "Skellycam test coordination").
   dispatch later than today.
 - 5: three slots. FreeMoCap uses one place today.
 - 1: a copy of `errorDetail` in the package. Two copies of one rule.
-- 19: the FreeMoCap form (delete the key, tick each camera, no apply). It changes SkellyCam.
