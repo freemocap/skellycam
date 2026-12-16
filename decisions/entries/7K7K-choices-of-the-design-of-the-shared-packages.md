@@ -1,7 +1,8 @@
 # 7K7K — Choices of the design of the shared packages
 
 **Status:** proposed, 2026-12-15 (agent of the lane `dom/shared-ui-package`, design for
-[ADR-8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md)).
+[ADR-8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md)). Item 16 is a decision of the user (Q1653, in the
+session "Skellycam test coordination", 2026-12-16).
 
 ## Decision
 
@@ -38,13 +39,10 @@
 14. The wire types come from the OpenAPI generator of the UI store lane of `dom/review-fixes`. There is no second
     generator.
 15. Each move is a `git mv` commit with no content change, so that git carries over the changes of other lanes.
-16. `UpdateBanner.tsx` keeps its exemption from the old component folder, as a named `exclude` line in
-    `[check_ui_style]` of `kit.toml`, for its raw "Restart to update" `<button>`. The baseline does not go up.
-    `ButtonSm` rounds its hover background by 4 px (`br-1`) and the raw button is square, so the change is visible.
-    This is the choice of the supervisor under Q28 (FreeMoCap ADR-9KFC: the option closest to how SkellyCam works
-    today). Open for the user: may the button take `ButtonSm` and its corners? Then the line goes. The supervisor
-    and the coordinator recommend yes. A square-corner prop of `ButtonSm` is rejected: a shared variant for one
-    button. Q1653 now concerns only this line.
+16. **Q1653, decision of the user.** The "Restart to update" button of `UpdateBanner.tsx` is a `ButtonSm`, with its
+    4 px hover corners (`br-1`) in place of the square corners of the raw `<button>`. Its `exclude` line in
+    `[check_ui_style]` of `kit.toml` and the `--update-progress` default in `App.css` that served only that line go.
+    A square-corner prop of `ButtonSm` is rejected: a shared variant for one button.
 17. The framerate legend line is a CSS gradient (`.framerate-legend-line`, dash "4 3") in place of a raw `<svg>`. The
     pixels are the same at device pixel ratio 1 and 2. At 1.25 to 1.75 the antialiasing of the dash ends differs by
     some pixels. A choice under Q28. A shared SVG line component is rejected: a new kind of part for one mark.
