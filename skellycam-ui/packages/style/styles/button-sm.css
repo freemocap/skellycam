@@ -78,8 +78,17 @@ button.quaternary:hover,
   background-color: var(--log-trace);
 }
 
+/* The light fill of .primary needs dark text and icons, as .accent has. */
 .primary>p {
-  color: var(--color-text-primary);
+  color: var(--color-on-primary);
+}
+
+.primary>.icon {
+  background-color: var(--color-on-primary);
+}
+
+.primary>.loader-icon {
+  background-color: transparent;
 }
 
 

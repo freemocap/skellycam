@@ -11,6 +11,7 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 
 | # | Decision | Status |
 |---|----------|--------|
+| [B56B](entries/B56B-dark-label-and-icon-on-the-primary-button.md) | Dark label and icon on the primary button of `@skellycam/style` | absorbed into [`specs/shared-packages.md#51-skellycamstyle`](../specs/shared-packages.md#51-skellycamstyle-p-5) |
 | [KMJ3](entries/KMJ3-player-module-for-freemocap-q1443-to-q1450.md) | Q1443 to Q1450: FreeMoCap takes the player module by path from `../skellycam`; `cameras/` and `preview/` in it; order of the code steps | superseded by 8YD2 |
 | [M8NG](entries/M8NG-take-the-ui-style-system-from-freemocap.md) | Take the UI style system from FreeMoCap, and check it with a ratchet | superseded by 8YD2 |
 | [PEJ0](entries/PEJ0-scope-of-the-private-data-check.md) | Private-data check: skip `.ai` and `package-lock.json`, `/home/user` is a placeholder, the hook checks the commit files | absorbed into [`AGENTS.md#8-private-data`](../AGENTS.md#8-private-data), [`tools/check_private_data.py`](../tools/check_private_data.py) |

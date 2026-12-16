@@ -142,6 +142,8 @@ resolves its imports from the folder of the link in the host, so each of them mu
 - The app-only files of `ui-components/` stay in the app: `UpdateBanner`, `VersionChip`, `WelcomeModal`, `Footer`,
   `LeftSidePanelContent`, `BottomPanelContent`, `RecordingInterruptionModal`, `camerasEmptyState`.
 - `ValueSelector.tsx` imports `IconButton` by relative path, not by `@/`.
+- The class `.primary` of `styles/button-sm.css` draws its label and its icon in `--color-on-primary`, as `.accent`
+  does, because its fill is light ([ADR-B56B](../decisions/entries/B56B-dark-label-and-icon-on-the-primary-button.md)).
 
 ### 5.2 `@skellycam/player` [P 6]
 
