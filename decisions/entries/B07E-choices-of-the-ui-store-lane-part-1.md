@@ -9,13 +9,25 @@
    automatic Detect of the camera settings overlay of the Playback page is not paused, as today
    ([camera-requests.md 1.8](../../specs/camera-requests.md#18-ui)). T-REQ-205
    to T-REQ-207 pin this order at the present code, before part 2 moves the requests out of the panel.
+2. The tile layout math of the three grids (live view, canvas player, video player) is one pure module,
+   `skellycam-ui/src/components/playback/tile-grid.ts`, with the unit test T-PLAY-109. It is not a `<TileGrid>`
+   component: each host keeps its own size measure, its own layout state and its own draw path. The canvas player
+   keeps its `onDrawn` path as it is (no `Tile` subclass).
 
 ## Reason
 
 - The move of part 2 changes when the requests run. Tests that pass at the present code show that the move keeps the
   order (CR6 of the code review: the requests still pause on the Playback page).
+- The three grids had three copies of the same tiling, drop and row height math. Pure functions are easy to test,
+  and each host keeps the parts that differ.
 
 ## Consequences
 
 - Part 2 waits for another session: the request listener, the retry thunk and the removal of `loading`,
   `hasConfigMismatch` and `metrics`.
+
+## Alternatives rejected
+
+- A `<TileGrid>` component: the hosts differ in their measure, their state and their draw path, so a component needs
+  many options.
+- A `Tile` subclass for the canvas player: no gain in size.

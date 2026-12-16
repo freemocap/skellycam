@@ -12,40 +12,10 @@ import { selectCameras } from "@/store/slices/cameras/cameras-selectors";
 import { camerasConnectOrUpdate } from "@/store/slices/cameras/cameras-thunks";
 import CameraEmptyState from "@/components/ui-components/camerasEmptyState";
 import { useRecordingGuard } from "@/components/RecordingGuardProvider";
+import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from "@/components/playback/tile-grid";
+import type { Tiling } from "@/components/playback/tile-grid";
 
-const GRID_COLS = 12;
 const MARGIN: [number, number] = [4, 4];
-
-interface Tiling { cols: number; rows: number; }
-
-function computeOptimalTiling(n: number, containerWidth: number, containerHeight: number): Tiling {
-    if (n <= 1) return { cols: 1, rows: 1 };
-    let bestCols = 1, bestArea = 0;
-    for (let cols = 1; cols <= n; cols++) {
-        const rows = Math.ceil(n / cols);
-        const cellW = (containerWidth - MARGIN[0] * (cols - 1)) / cols;
-        const cellH = (containerHeight - MARGIN[1] * (rows - 1)) / rows;
-        if (cellW < 80 || cellH < 60) continue;
-        const totalArea = n * cellW * cellH;
-        if (totalArea > bestArea) { bestArea = totalArea; bestCols = cols; }
-    }
-    return { cols: bestCols, rows: Math.ceil(n / bestCols) };
-}
-
-function tilingFromColumns(n: number, cols: number): Tiling {
-    if (n === 0) return { cols: 1, rows: 1 };
-    const clamped = Math.max(1, Math.min(cols, n));
-    return { cols: clamped, rows: Math.ceil(n / clamped) };
-}
-
-function buildLayout(cameraIds: string[], tiling: Tiling): LayoutItem[] {
-    if (cameraIds.length === 0) return [];
-    const colSpan = Math.floor(GRID_COLS / tiling.cols);
-    return cameraIds.map((id, i) => ({
-        i: id, x: (i % tiling.cols) * colSpan, y: Math.floor(i / tiling.cols),
-        w: colSpan, h: 1, minW: 1, minH: 1,
-    }));
-}
 
 interface CameraViewsGridProps {
     manualColumns: number | null;
@@ -96,53 +66,31 @@ export const CameraViewsGrid: React.FC<CameraViewsGridProps> = ({ manualColumns,
 
     const prevTilingRef = useRef<Tiling>({ cols: 1, rows: 1 });
     const tiling = useMemo(() => {
-        const candidate = manualColumns !== null
-            ? tilingFromColumns(gridCameraIds.length, manualColumns)
-            : computeOptimalTiling(gridCameraIds.length, containerWidth, containerHeight);
+        const candidate = computeTiling(gridCameraIds.length, containerWidth, containerHeight, MARGIN, manualColumns);
         const prev = prevTilingRef.current;
         if (candidate.cols === prev.cols && candidate.rows === prev.rows) return prev;
         prevTilingRef.current = candidate;
         return candidate;
     }, [gridCameraIds.length, containerWidth, containerHeight, manualColumns]);
 
-    const [layout, setLayout] = useState<LayoutItem[]>(() => buildLayout(gridCameraIds, tiling));
+    const [layout, setLayout] = useState<LayoutItem[]>(() => autoLayout(gridCameraIds, tiling));
 
     useEffect(() => {
-        setLayout(buildLayout(gridCameraIds, tiling));
+        setLayout(autoLayout(gridCameraIds, tiling));
     }, [gridCameraIds, tiling, resetKey, configFingerprint]);
 
     const layoutBeforeDragRef = useRef<LayoutItem[]>(layout);
     const handleDragStart = useCallback(() => { layoutBeforeDragRef.current = layout; }, [layout]);
 
     const handleDragStop = useCallback((_: Layout, _old: LayoutItem | null, newItem: LayoutItem | null) => {
-        if (!newItem) return;
-        const preDrag = layoutBeforeDragRef.current;
-        const draggedBefore = preDrag.find(l => l.i === newItem.i);
-        if (!draggedBefore) return;
-        const swapTarget = preDrag.find(l => l.i !== newItem.i
-            && newItem.x < l.x + l.w && newItem.x + newItem.w > l.x
-            && newItem.y < l.y + l.h && newItem.y + newItem.h > l.y);
-        if (swapTarget) {
-            setLayout(preDrag.map(l => {
-                if (l.i === newItem.i) return { ...l, x: swapTarget.x, y: swapTarget.y };
-                if (l.i === swapTarget.i) return { ...l, x: draggedBefore.x, y: draggedBefore.y };
-                return l;
-            }));
-        } else {
-            setLayout(preDrag.map(l => l.i === newItem.i
-                ? { ...l, x: Math.max(0, Math.min(newItem.x, GRID_COLS - newItem.w)), y: Math.max(0, Math.min(newItem.y, tiling.rows - newItem.h)) }
-                : l
-            ));
-        }
+        const dropped = newItem && dropTile(layoutBeforeDragRef.current, newItem, tiling.rows);
+        if (dropped) setLayout(dropped);
     }, [tiling.rows]);
 
     const handleLayoutChange = useCallback((_: Layout) => {}, []);
     const handleResizeStop = useCallback((newLayout: Layout) => { setLayout([...newLayout]); }, []);
 
-    const rowHeight = useMemo(() => {
-        const totalMargin = (tiling.rows - 1) * MARGIN[1];
-        return Math.max(30, (containerHeight - totalMargin) / tiling.rows);
-    }, [containerHeight, tiling.rows]);
+    const rowHeight = rowHeightFor(containerHeight, tiling.rows, MARGIN);
 
     if (gridCameraIds.length === 0) {
         return (
