@@ -86,6 +86,11 @@ Each package has a `package.json` of this form:
   `--preserve-symlinks` for the Node test runner. In FreeMoCap CI, `skellycam-ui/node_modules` does not exist, so a
   resolve from the real path cannot find React. [NV: Vite 8.3.8 and TypeScript 7.0.2 with these settings. T-PKG-5 of
   step 1 checks it.]
+- Node refuses type stripping for a file below `node_modules`. With `--preserve-symlinks` the path of a linked package
+  stays below `node_modules`, so Node cannot load a `.ts` file of the package. A host runs a Node test that loads
+  `@skellycam/player` without `--preserve-symlinks`: the player has no peer dependency
+  ([ADR-GHX0](../decisions/entries/GHX0-choices-of-step-2-of-the-shared-packages.md) item 1). The form for `cameras`
+  is open (11.1).
 - T-PKG-5 makes a throwaway second host in a test folder, with no `node_modules` in `skellycam-ui/`. It links
   `@skellycam/style` with `file:`, then runs a Vite build, a `tsc` and a render of one component.
 
@@ -266,3 +271,29 @@ The UI store lane of `dom/review-fixes` adds one pure module with the grid math 
 4. The baseline lane [U 16]: after step 1, one lane adds the five missing colour tokens to `style` and removes the 14
    findings of the baseline. It also fixes the 6 findings of the four app files that `exclude` of `[check_ui_style]`
    names as a shortcut since step 1, and removes those four lines [P 16].
+
+## 11. Not built, not verified, weak points
+
+### 11.1 Not built
+
+- The Node test runner and the pure `.ts` files of `cameras`: Node needs the real path for type stripping (4), and
+  React must resolve from the host. Step 3 decides the form before its spec step.
+- No CI job runs `tsc -p packages/player` (no job ran it for `src/player` either). A CI change adds it to
+  `frontend-typecheck.yml`.
+
+### 11.2 Not verified
+
+- [NV] Linux and macOS CI with the linked packages.
+- [NV] The Vite dev server and an electron-builder package with the linked packages. In dev, Vite pre-bundles a
+  linked package, so an edit of a package needs a restart of the dev server.
+
+### 11.3 Weak points
+
+- T-PKG-1 lets one CSS url through: `../images/splashmodal_art.webp` in `style/styles/components.css`. The host serves
+  the file from its `public/images/` folder, so the package does not hold all of its files
+  ([ADR-GHX0](../decisions/entries/GHX0-choices-of-step-2-of-the-shared-packages.md) item 2).
+- `undefined-token` of `tools/check_ui_style.py` takes its definitions from the UI files that are not excluded, plus
+  the files of the run. A token that only an excluded file defines thus passes or fails by the batch of files that
+  pre-commit gives to one run. `App.css` gives `--update-progress` a default for this reason, while `UpdateBanner.tsx`
+  is excluded ([ADR-7K7K](../decisions/entries/7K7K-choices-of-the-design-of-the-shared-packages.md) item 16). The tool
+  is staged as the kit unit "UI style", and FreeMoCap has the same tool, so a fix goes to both.

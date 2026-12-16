@@ -147,8 +147,9 @@ Step 6a is done when:
    entry. A benchmark that misses its target goes to the user. It does not stop 6a by itself
    [agent 36].
 3. A take that recorder step 5a writes opens and plays in the app [L1].
-4. No code outside `skellycam-ui/src/player/` imports a file of the module, except `index.ts` and
-   the two files of `main/`. The boundary test passes (T-PLAY-35).
+4. No code outside `skellycam-ui/packages/player/` imports a file of the module, except through the exports of its
+   package file. The boundary tests pass (T-PKG-1 and T-PKG-4 of [`shared-packages.md`](shared-packages.md)
+   section 6, in place of T-PLAY-35).
 
 ## 3. The player of today
 
@@ -208,10 +209,12 @@ time of each frame from its file [SFF-783, E4]:
 
 ### 4.1 Folder and layout [agent 1]
 
-The module is the folder `skellycam-ui/src/player/`:
+The module is the package `@skellycam/player` in the folder `skellycam-ui/packages/player/`
+([`shared-packages.md`](shared-packages.md) 2 and 5.2):
 
 | Path | Content |
 |---|---|
+| `package.json` | The package file: the name, the version and the exports of [`shared-packages.md`](shared-packages.md) 3 and 5.2. |
 | `index.ts` | The public page entry: `openTake`, `electronTakeFiles`, `isTakeFolder`, `Tile` and the types of 4.4 and 8.3. |
 | `files/` | `take-files.ts` (the `TakeFiles` interface), `electron-take-files.ts` (the page client of the handler). |
 | `reader/` | The take reader: `take.ts`, `manifest.ts`, `sidecar.ts`, `fit.ts`, `matroska.ts`. |
@@ -228,46 +231,41 @@ Planned parts. They are decided, not built (4.5,
 | `cameras/` | The pure camera helpers `camera-labels.ts`, `camera-state.ts` and `camera-updates.ts`. They import nothing. Today they are in `skellycam-ui/src/store/slices/cameras/`. Code step 1 moves them unchanged. |
 | `preview/` | The preview cell of 4.5: `PreviewCell` and `preview.css`. It is React code. It imports only `react`. |
 
-The entry files ([ADR-TTE0](../decisions/entries/TTE0-entry-files-of-the-player-module.md)) [U Q1455]. A host
-imports the module only through these files, never a deeper file. The build of FreeMoCap checks this.
+The entry files ([ADR-TTE0](../decisions/entries/TTE0-entry-files-of-the-player-module.md)) [U Q1455] are the
+exports of the package file ([`shared-packages.md`](shared-packages.md) 5.2). A host imports the module only by the package
+name and an export, never a deeper file. The resolver refuses a path that `exports` does not list. The build of
+FreeMoCap checks this.
 
-| Entry file | For |
-|---|---|
-| `index.ts` | The page (renderer). When `cameras/` and `preview/` exist, it also exports their names. |
-| `main/take-scheme.ts` | The Electron main process. It imports `electron` and `node:` modules, so it cannot go through `index.ts`. |
-| `main/bridge.ts` | The preload script. |
-| `preview/preview.css` | The one stylesheet of the module. Planned, not built. |
+| Export | Entry file | For |
+|---|---|---|
+| `@skellycam/player` | `index.ts` | The page (renderer). When `cameras/` and `preview/` exist, it also exports their names. |
+| `@skellycam/player/main` | `main/take-scheme.ts` | The Electron main process. It imports `electron` and `node:` modules, so it cannot go through `index.ts`. |
+| `@skellycam/player/bridge` | `main/bridge.ts` | The preload script. |
+| `@skellycam/player/tests/*` | `tests/*` | Test code only: the harness and the fixtures. |
+| - | `preview/preview.css` | The one stylesheet of the module. Planned, not built. |
 
-A name leaves an entry file only after a notice to the host. Today the product code of skellycam-ui outside the
-module imports only the first three files, and T-PLAY-35 checks this (4.2).
+A name leaves an entry file only after a notice to the host. The code of skellycam-ui outside the package imports
+it only by its name and an export, and T-PKG-4 checks this ([`shared-packages.md`](shared-packages.md) 6).
 
 The root `.gitignore` of the repository ignores each file with the name `index.ts` or `tsconfig.json`.
-An exception for `skellycam-ui/src/player/` in the `.gitignore`, after those lines, keeps the `index.ts`
-and `tsconfig.json` of the module tracked, with no `git add -f` (1ACK 6 as changed by [ADR-4D94](../decisions/entries/4D94-step-6a-choices-of-the-canvas-player.md)).
+An exception for `skellycam-ui/packages/` in the `.gitignore`, after those lines, keeps the `package.json`,
+`index.ts` and `tsconfig.json` of each package tracked, with no `git add -f` (1ACK 6 as changed by [ADR-4D94](../decisions/entries/4D94-step-6a-choices-of-the-canvas-player.md)).
 
 ### 4.2 The boundary rule [Y6] [agent 2]
 
-A file of the module imports only:
+The boundary rule of [`shared-packages.md`](shared-packages.md) section 6 replaces the rule of this section. T-PKG-1
+checks it for the player, in place of T-PLAY-35. In short, a file of the module imports only another file of the module, the web
+platform (WebCodecs `ImageDecoder`, canvas, `fetch`, `BigInt`), `electron` and `node:` modules from `main/` and
+`tests/`, and `@playwright/test` (1.65.1) from `tests/`. The package file has no dependency and no peer dependency.
 
-- another file of the module;
-- the web platform (WebCodecs `ImageDecoder`, canvas, `fetch`, `BigInt`);
-- `electron` and `node:` modules, and only from `main/` and `tests/`;
-- `@playwright/test` (1.65.1), and only from `tests/`.
-
-A file of the module does not import React, a file of the rest of skellycam-ui, the `@/` alias,
-i18next, Redux, `react-grid-layout`, the UI components of the app or the CSS of the app. T-PLAY-35
-checks the imports.
-
-Not built: the planned parts of 4.1 need imports that this rule and T-PLAY-35 refuse today. `preview/` imports
-`react`, a `.tsx` file and its CSS file, and `index.ts` exports names of a `.tsx` file. The rest of skellycam-ui
-imports `preview/preview.css`, but today its product code can import only `index.ts`, `main/take-scheme.ts` and
-`main/bridge.ts`. The spec step of code steps 1 and 2 changes this rule and T-PLAY-35 before the code (4.5).
+Not built: the planned parts of 4.1 (`cameras/` and `preview/`) import React. Thus they go to the package
+`@skellycam/cameras` ([`shared-packages.md`](shared-packages.md) 5.3), not to this module.
 
 The module uses only TypeScript syntax that a type stripper can remove (no `enum`, no `namespace`, no
 parameter properties). Each import names the `.ts` file. Each import of a type only uses
 `import type`: under Node type stripping, an import of an interface without `import type` crashes at
-load [M review]. The module has its own `src/player/tsconfig.json` with `allowImportingTsExtensions` and
-`verbatimModuleSyntax`, so that `tsc -p src/player/tsconfig.json` reports a missing `import type`. The
+load [M review]. The module has its own `packages/player/tsconfig.json` with `allowImportingTsExtensions` and
+`verbatimModuleSyntax`, so that `tsc -p packages/player` reports a missing `import type`. The
 root `tsconfig.json` gets only `allowImportingTsExtensions`: `verbatimModuleSyntax` in the root file gives
 73 errors in the code of today [C, 2026-11-20]. Then Node runs the unit tests with no build step.
 
@@ -277,9 +275,9 @@ The module is the engine and the tile. The controls bar, the tile grid and the k
 
 A host does these steps:
 
-1. In the main process, before `app` is ready: call `registerTakeScheme()` of `main/take-scheme.ts`.
+1. In the main process, before `app` is ready: call `registerTakeScheme()` of `@skellycam/player/main`.
    After `app` is ready: call `installTakeHandler({ recordingsFolder })` (5.3) [agent 40].
-2. In the preload script: call `exposeTakeBridge(contextBridge, ipcRenderer)` of `main/bridge.ts`.
+2. In the preload script: call `exposeTakeBridge(contextBridge, ipcRenderer)` of `@skellycam/player/bridge`.
 3. In the page: `const files = await electronTakeFiles(folderPath)`. When `isTakeFolder(files)` is
    false, the host closes `files` and uses its other player (section 10). Else
    `const player = await openTake(files)`.
@@ -289,9 +287,10 @@ A host does these steps:
 6. Call `player.close()` when the host leaves the take.
 
 The FreeMoCap UI does the six steps above, with its own grid and controls. The decided way to take the module
-[U Q1444]: FreeMoCap imports the TypeScript source by path from its sibling checkout `../skellycam`. This is the
-checkout that its Python uses. There is no npm package, no build step and no submodule. FreeMoCap pins one recorded
-skellycam commit. Not built: until code step 4 of 4.5, the FreeMoCap UI keeps its copy of the folder
+[U Q1444], with the package of [`shared-packages.md`](shared-packages.md) 4: FreeMoCap links the package folder of its
+sibling checkout `../skellycam` with a `file:` entry, and imports the TypeScript source by the package name. This is the checkout
+that its Python uses. There is no published npm package, no build step and no submodule. FreeMoCap pins one
+recorded skellycam commit. Not built: until FreeMoCap switches, the FreeMoCap UI keeps its copy of the old folder
 `skellycam-ui/src/player/`.
 
 ### 4.4 The public interface [agent 4]
@@ -389,7 +388,7 @@ The code steps merge after that test, in this order:
 2. Take `PreviewCell` and `preview.css` out of `CameraGridCell.tsx` and `CameraView.tsx`. The behaviour of
    skellycam does not change.
 3. FreeMoCap mounts the cell from its copy of the module.
-4. FreeMoCap replaces its copy by the import by path of 4.3.
+4. FreeMoCap replaces its copy by the package import of 4.3.
 
 Steps 3 and 4 are work in FreeMoCap. Each code step brings its spec change and its test list.
 
@@ -1172,6 +1171,7 @@ interface TileOptions {
   timeFormat: 'seconds' | 'timecode';        // F8; default 'timecode'
   texts: TileTexts;                          // English defaults; the host can translate
   draw?: TileDraw;                           // the overlay of a host (see "The draw callback of a host")
+  onDrawn?: (update: TileUpdate) => void;    // the drawn signal of shared-packages.md 5.2
 }
 
 interface TileDrawInfo {
@@ -1594,7 +1594,7 @@ npm scripts: `test:player:unit` and `test:player:browser`. No new npm package is
 
 ### 12.2 Fixtures [Y7] [agent 32]
 
-- The fixture builder is TypeScript in `skellycam-ui/src/player/tests/fixtures/`. It runs in Node. Each
+- The fixture builder is TypeScript in `skellycam-ui/packages/player/tests/fixtures/`. It runs in Node. Each
   test builds its takes at run time in a new temporary folder below the test `recordingsFolder` and
   deletes it after the test. No take, JPEG or MKV goes into the repository.
 - It writes the files from the format spec and M1 to M10: the MKV of section 6 (EBML header, Segment,
@@ -1709,7 +1709,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-32 | unit | 100 seeks within 200 ms to one tile, with a test decoder of random delay 1 to 30 ms. | At most one decode in flight; after the last decode, the tile shows the last target; no draw of an older request after a newer draw. |
 | T-PLAY-33 | unit | Play at rates 1 and 8 with a slow test decoder. | The drawn position never goes down during play; each image that is not drawn is closed. |
 | T-PLAY-34 | unit | `offsets` and `missing`: 456 fixed ticks in a shuffled order (exact times, midpoints, ±1 ns, ±1 ms, inside `missing` runs, at the start, at the end), after `GF08` §1.4. | Each image and each mark equal a brute-force reference written independently in the test. |
-| T-PLAY-35 | unit | Scan the imports of each file of `src/player/` and each import of a module file from the rest of `src/`; load each module file outside `main/` under Node type stripping. The files of `main/` import `electron`, which does not load under Node: the Electron harness loads them, and T-PLAY-55 to T-PLAY-64 use them. | Only the imports of 4.2; each type import is `import type`; each file outside `main/` loads; the rest of the UI imports only `index.ts` and the two files of `main/`. |
+| T-PLAY-35 | - | Replaced by the player part of T-PKG-1 ([`shared-packages.md`](shared-packages.md) section 6). | - |
 | T-PLAY-36 | unit | `counts`: a duplicate label; a take key that differs in camera 2. | `duplicate_label` and both kept; `take_fact_mismatch` and the values of `group_position` 0. |
 | T-PLAY-37 | unit | The overlay text of `tile/format.ts`: `frameDigits` 1, 3 and 5; times 0.0334 s and 3,725.5 s; rates 30 and 29.97; both formats; `timeNs` null. | `F` with 1, 3 and 5 digits; `0.033s` and `3725.500s`; timecode `00:00:00:01` and `01:02:05:15` (14 at 29.97); no time part for null. |
 | T-PLAY-38 | unit | N = 4 and N = 16 with a counting test decoder; play, seek and close. | Open images never exceed min(8, max(2, ⌊64/N⌋)) + 2 for each camera; 0 open images after `close()`. |
@@ -1781,8 +1781,9 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-104 | unit | `missing` with the tile double: a seek to each frame, then play to the end. | Each update with a JPEG has `row` = the camera-file row of that JPEG; each update with no new image has `row` = the row of the image that the tile keeps; a `blank` update has `row` null (7.3). |
 | T-PLAY-105 | component | A tile with `devicePixelRatio` 2, a 320 × 320 CSS canvas, the barcode JPEG with rotation 90 and a `draw` of the page that fills the rectangles of its `drawData`; updates with a small rectangle, a rectangle larger than the image, a flagged frame (the mark box in the middle), two updates with no wait, a resize, and a `draw` that throws, one that throws after its own `save()` and `clip()`, and one that returns with a `save()` open. | The small rectangle lands on the canvas point of the same image point (`canvasPoint` of the fixtures); the letterbox stays black; the mark text box is on top of the overlay; the data of the superseded update is never seen; the flagged frame and the resize draw the data of the kept image; with each bad `draw`, the image and the state text box in the letterbox draw in that frame and in the next frames, and a next frame with no state clears the letterbox; then the callback draws again (8.3). |
 | T-PLAY-106 | benchmark | 8 tiles of 512 × 256 CSS px fed with Chromium JPEGs of 1920 × 1080 at 30 and 60 fps for 60 s, one update in flight for each tile; with no callback, and with the FreeMoCap skeleton callback and its `drawData` for each frame (`tests/bench/freemocap/`). `freemocap-skeleton-draw.ts` names its source file and the freemocap commit a4636199. The 795 kB `synthetic-skeleton.json` is not in git: `synthetic-skeleton.ts` makes the same 300 frames with the same random generator and seed [[ADR-ASB7](../decisions/entries/ASB7-choices-of-the-tile-draw-callback-lane.md) item 9]. | The `TaskDuration` share of the page at most 0.5 with the callback (the limit of B-3, [ADR-0ZKW](../decisions/entries/0ZKW-first-run-of-the-step-4b-preview-benchmarks.md)); the callback time (p50, p95, max, share), `ui_draw`, `ui_jpeg_decode` and the drawn ratio recorded (11.3). |
-| T-PLAY-107 | electron | `src/player/tests/browser/no-network.spec.ts`, the page `harness`. (A) A fetch of the page to `http://localhost:53117/health`; then an `XMLHttpRequest` to port 53117 of `localhost`, `127.0.0.1` and `[::1]`, and to `http://no-server.invalid/health`; then `allowServerPort` with 53117. (B) An `XMLHttpRequest` to port 53117 that the test does not take. No listener on port 53117. | (A) The fetch rejects with "no fake answer for GET http://localhost:53117/health"; each request gets no answer (status 0); the main process keeps the refused fetch and each blocked request; `allowServerPort` refuses 53117. (B) The close of the app fails the test (an expected failure) (12.1). |
+| T-PLAY-107 | electron | `packages/player/tests/browser/no-network.spec.ts`, the page `harness`. (A) A fetch of the page to `http://localhost:53117/health`; then an `XMLHttpRequest` to port 53117 of `localhost`, `127.0.0.1` and `[::1]`, and to `http://no-server.invalid/health`; then `allowServerPort` with 53117. (B) An `XMLHttpRequest` to port 53117 that the test does not take. No listener on port 53117. | (A) The fetch rejects with "no fake answer for GET http://localhost:53117/health"; each request gets no answer (status 0); the main process keeps the refused fetch and each blocked request; `allowServerPort` refuses 53117. (B) The close of the app fails the test (an expected failure) (12.1). |
 | T-PLAY-108 | electron | The page `harness`: a WebSocket to `ws://localhost:53117/skellycam/websocket/connect` and to `ws://127.0.0.1:53117/skellycam/websocket/connect`. No listener on port 53117. | Each WebSocket gets `error`, then `close`, and never `open`; the main process keeps each one as blocked (12.1). |
+| T-PLAY-125 | unit | `Tile` with `onDrawn` and a decode double that the test resolves: update A, then update B before A decodes; a JPEG that does not decode; an update with a mark; a `blank` update; an update with only a rate text; an update with `jpeg` and `image`; then an update after `close()`. | `onDrawn` gets B, the JPEG that does not decode, the mark, the blank and the update with `image`, each one time, after `update()` resolves `'drawn'`; not A (superseded), not the update with only a rate text, not the update after `close()`; the return values of `update()` do not change ([`shared-packages.md`](shared-packages.md) 5.2). |
 
 ### 12.4 Decisions and reader rules to tests
 
@@ -1793,7 +1794,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | Y3, L6 | T-PLAY-40 to T-PLAY-45 |
 | Y4, M8, M9 | T-PLAY-17 to T-PLAY-21, T-PLAY-46, T-PLAY-47 |
 | Y5 | T-PLAY-22 to T-PLAY-24, T-PLAY-48 |
-| Y6 | T-PLAY-35; T-PLAY-40 uses the tile in a page with no host code |
+| Y6 | T-PKG-1 and T-PKG-4 ([`shared-packages.md`](shared-packages.md) 6); T-PLAY-40 uses the tile in a page with no host code |
 | Y7 | T-PLAY-01 (the builder); the parity of 12.5 and the CI of 12.6 |
 | M1, M2, M3 | T-PLAY-01, T-PLAY-17, T-PLAY-20, T-PLAY-26, T-PLAY-46 |
 | M4, M6 | T-PLAY-42 (inserted DHT) |
@@ -1810,7 +1811,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | L7 | T-PLAY-62, T-PLAY-85, T-PLAY-86 |
 | E1 | T-PLAY-25, T-PLAY-40, T-PLAY-49, T-PLAY-66 |
 | E2 | T-PLAY-53 (an old folder opens in today's player) |
-| E3 | No test: the reader is in the module (T-PLAY-35). |
+| E3 | No test: the reader is in the module (T-PKG-1). |
 | E4, SFF-783 | T-PLAY-29, T-PLAY-34, T-PLAY-49 |
 | E5, SFF-751 | T-PLAY-08, T-PLAY-41 |
 | E6 | T-PLAY-37, T-PLAY-44 |
@@ -1871,7 +1872,7 @@ A new workflow `.github/workflows/player.yml`, on the pattern of `.github/workfl
 `.github/workflows/ring-arm64.yml`:
 
 - Trigger: each push to the product branch `dom/native-jpeg` that changes
-  `skellycam-ui/src/player/**`, `skellycam-ui/src/components/playback/**`, `skellycam-ui/electron/**`,
+  `skellycam-ui/packages/**`, `skellycam-ui/src/components/playback/**`, `skellycam-ui/electron/**`,
   `skellycam-ui/package.json`, `skellycam-ui/package-lock.json`, `skellycam-ui/tsconfig.json`,
   `specs/player.md` or the workflow; and by hand
   ([ADR-S1DJ](../decisions/entries/S1DJ-decisions-of-the-user-on-the-ci-lane.md), Q915; the name:
@@ -2054,7 +2055,8 @@ No fault was rejected.
 Each item fills a gap that the decisions, the format spec and the evidence do not fix. The body marks
 each one [agent n].
 
-1. The folder `skellycam-ui/src/player/` and its layout (4.1).
+1. The folder `skellycam-ui/src/player/` and its layout (4.1). Since step 2 of
+   [`shared-packages.md`](shared-packages.md), the folder is `skellycam-ui/packages/player/`.
 2. The boundary rule and its scan; erasable TypeScript, `.ts` imports, `import type`,
    `allowImportingTsExtensions` and `verbatimModuleSyntax` (4.2).
 3. The module holds the engine and the tile; the controls bar, the grid and the keys stay in the host;

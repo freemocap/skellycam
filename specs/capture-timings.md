@@ -48,7 +48,7 @@ each camera once per second. FreeMoCap shows the summaries [U Q565].
 | The fixed list of steps and their measurement (sections 3 and 5) | yes |
 | The end-to-end delays (section 4) | yes |
 | The summary shape, the Python call, the route and the websocket message (section 6) | yes |
-| The decode and draw timing of the shared tile (`skellycam-ui/src/player/tile/`), built with step 4b (section 7) | yes [U Q586] |
+| The decode and draw timing of the shared tile (`skellycam-ui/packages/player/tile/`), built with step 4b (section 7) | yes [U Q586] |
 | The interface note for the FreeMoCap session (section 8) | yes [U Q565, Q576] |
 | The display in FreeMoCap | no. The freemocap session does it after FreeMoCap moves to the new skellycam [U Q577]. |
 
@@ -184,7 +184,7 @@ ids are stable `snake_case` [U Q587 5].
 | `preview_ring_read` | work | frame | `main_process` | The ring read of the preview sender: `reader.read` in `PreviewRelay._newest_unsent` (`skellycam/api/websocket/preview_relay.py:163`, `:167`) [U Q587 11]. (The interim relay read with `reader.read_newest()` in `CameraGroup.read_latest_ring_frames`; Q871 deletes it after 4b.) | 0.08 / 0.25 ms median, 0.16 / 0.44 ms p99 at 720p / 1080p [M ADR-HDC9] | all |
 | `preview_pack` | work | frame | `main_process` | `pack_camera_frame(camera_id, read)` (`preview_relay.py:146`), or the build of the group message in `CameraGroup.get_latest_ring_payload` after its reads (`camera_group.py:573-596`) [U Q587 11]. | `pack_camera_frame`: 0.005 / 0.11 ms median [M ADR-HDC9]. Group message: not measured. | all |
 | `preview_send` | work | frame | `main_process` | The send of the bytes of one camera message, after the send lock of the connection: in `PreviewRelay`, which holds the lock that the server passes in (6.5). The wait for the send lock is outside it. | 0.13 / 0.23 ms median, 0.63 / 1.11 ms p99 with compression off [M ADR-HDC9] | all |
-| `ui_jpeg_decode` | work | frame | `ui_tile` | The call `this.#decode(p.u.jpeg!)` in `Tile.#next` to its result (`skellycam-ui/src/player/tile/tile.ts:170`): `decodeJpeg` with `ImageDecoder`, the EXIF undo and the decoder close (`tile.ts:73-87`, [player 8.1]). Only an update with `jpeg` and no `image`. | Not measured live. The player `ImageDecoder`: 2.7 ms median at 1080p, 1 tile; 3.7 ms at 4 tiles [M `decisions/evidence/1ACK-findings-of-the-6a-player-code.md`]. | all |
+| `ui_jpeg_decode` | work | frame | `ui_tile` | The call `this.#decode(p.u.jpeg!)` in `Tile.#next` to its result (`skellycam-ui/packages/player/tile/tile.ts:170`): `decodeJpeg` with `ImageDecoder`, the EXIF undo and the decoder close (`tile.ts:73-87`, [player 8.1]). Only an update with `jpeg` and no `image`. | Not measured live. The player `ImageDecoder`: 2.7 ms median at 1080p, 1 tile; 3.7 ms at 4 tiles [M `decisions/evidence/1ACK-findings-of-the-6a-player-code.md`]. | all |
 | `ui_draw` | work | frame | `ui_tile` | The call `this.#draw()` in `Tile.#apply` (`tile.ts:179-182`, `#draw` at `:184`, [player 8.2]) after an update that set a new decoded image. With the draw callback of a host ([player 8.3]), the sample holds the callback (section 7). A redraw for a resize or an overlay-only update gives no sample. | Not measured live. The player draw at tile size: 0.4 to 0.5 ms [M same]. | all |
 
 A summary holds only the steps that apply to its camera (section 5.4). A step that applies but did
@@ -520,11 +520,11 @@ The summaries of camera `c3d4` have the same form. They are left out of the exam
 ## 7. The shared tile [U Q586] [U Q587 16]
 
 The player and the live preview of step 4b are built one time in skellycam, and the FreeMoCap UI
-takes a copy of the folder `skellycam-ui/src/player/` [player 4.3], [4b 8] item 6. Thus the decode
+takes a copy of the folder `skellycam-ui/packages/player/` [player 4.3], [4b 8] item 6. Thus the decode
 and draw timing goes into the tile module, and FreeMoCap gets it with the folder [U Q586]. It is
 built together with step 4b. The interim workers get no measurement (1.3).
 
-- **Module.** `skellycam-ui/src/player/tile/timings.ts`, with no import outside `tile/`, so the
+- **Module.** `skellycam-ui/packages/player/tile/timings.ts`, with no import outside `tile/`, so the
   boundary rule of [player 4.2] holds. It exports `TileTimings` and the summary function.
 - **The host makes one `TileTimings`** for the page: `new TileTimings(now?: () => number)`; `now`
   defaults to `performance.now`. The host sets `timings.on` (a plain boolean, default `false`).
@@ -564,7 +564,7 @@ built together with step 4b. The interim workers get no measurement (1.3).
   - C (built now): no step. `ui_draw` holds the callback. A host measures its callback in the callback.
 - **Tests.** `TileTimings` and the summary function are plain TypeScript: unit tests with
   `node --experimental-strip-types --test`, as `npm run test:player:unit`. The brackets in the tile
-  need a canvas: a test in `skellycam-ui/src/player/tests/browser/tile.spec.ts`, run by
+  need a canvas: a test in `skellycam-ui/packages/player/tests/browser/tile.spec.ts`, run by
   `npm run test:player:browser` (playwright). No new dependency.
 - **Details of the build** ([ADR-W3VD](../decisions/entries/W3VD-choices-of-the-tile-timings-lane.md), Q943 of
   [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md)).
@@ -698,7 +698,7 @@ and the steps `preview_*` only for its own websocket. FreeMoCap does not get the
 
 ### 8.7 The UI steps come from the tile in the UI of FreeMoCap [U Q586]
 
-- FreeMoCap takes a copy of the folder `skellycam-ui/src/player/` [player 4.3]. After step 4b, that
+- FreeMoCap takes a copy of the folder `skellycam-ui/packages/player/` [player 4.3]. After step 4b, that
   folder has the live preview tile and `tile/timings.ts`.
 - The FreeMoCap UI makes one `TileTimings`, gives a handle to each tile
   (`new Tile(canvas, options, {timing: timings.handle(cameraId, groupId)})`), sets `timings.on` from
@@ -739,7 +739,7 @@ user and a change of the certify spec. This spec does not change certify [U Q587
 - The websocket test sets `CAPTURE_TIMINGS_INTERVAL_S` to a small value and waits for the next
   message, with no fixed sleep.
 - The Python tests go in `skellycam/tests/capture_timings/`. The tile tests go in
-  `skellycam-ui/src/player/tests/unit/` (node) and `skellycam-ui/src/player/tests/browser/tile.spec.ts`
+  `skellycam-ui/packages/player/tests/unit/` (node) and `skellycam-ui/packages/player/tests/browser/tile.spec.ts`
   (playwright). No new dependency.
 
 ### 10.2 Test list
@@ -797,7 +797,7 @@ step 4b.
    the switch on against off (the loop time of a frame and the capture lateness of ADR-8RES) at 4
    cameras, 1080p30. It also gives the first live numbers of the steps that table 3.1 marks "not
    measured". An evidence entry records it.
-8. Built with step 4b [U Q586]: `skellycam-ui/src/player/tile/timings.ts`, the `timing` handle of the
+8. Built with step 4b [U Q586]: `skellycam-ui/packages/player/tile/timings.ts`, the `timing` handle of the
    tile, `receivedAtMs` of `TileUpdate` and its stamp in `PreviewTiles`; T-TIM-24 (TypeScript part)
    to T-TIM-26.
 
@@ -880,9 +880,9 @@ recommendation "always on" in Q578. For Q580 to Q583 the user answered "Q580-Q58
 - **Q583.** The interface note recommends that FreeMoCap sets the switch from its
   `log_pipeline_times`.
 - **Q586.** The goal stands that the player and the 4b preview are built one time in skellycam, and
-  the FreeMoCap UI takes a copy of the folder `skellycam-ui/src/player/` ([player 4.3], [4b 8]). No
+  the FreeMoCap UI takes a copy of the folder `skellycam-ui/packages/player/` ([player 4.3], [4b 8]). No
   measurement in the two interim worker files, which step 4b replaces. The decode and draw timing goes
-  into the shared tile module (`skellycam-ui/src/player/tile/`), behind the same switch, in the same
+  into the shared tile module (`skellycam-ui/packages/player/tile/`), behind the same switch, in the same
   summary shape, built together with step 4b. FreeMoCap gets it when it takes the folder.
 - **Q587.** "Q587 agree": the user accepts this spec, with the choices of ADR-8Z0Q as a set. The
   build starts after `dom/fix-lane-3` merges into `dom/integration`: the capture side first, the

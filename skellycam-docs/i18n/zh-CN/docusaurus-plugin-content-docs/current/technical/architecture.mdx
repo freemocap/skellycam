@@ -151,7 +151,7 @@ React UI 使用：
 - **Redux Toolkit** — 用于摄像头、录制、帧率数据、日志和主题的全局状态管理。
 - **WebSocket 连接** — 与服务器的持久连接，支持自动重连和心跳。
 - **PreviewTiles** — Reads each camera message (`parseCameraMessage`), keeps the newest pending message of each camera, gives each tile one update at a time on `requestAnimationFrame`, and sends one `camera_ready` for each draw.
-- **Tile** (`skellycam-ui/src/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
+- **Tile** (`skellycam-ui/packages/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
 - **基于领导者的帧锁定回放** — 回放页面选择第一个视频作为"领导者"，其原生 `.play()` 驱动权威时间。`requestAnimationFrame` 循环读取 `leader.currentTime` 并推导帧号。跟随者视频仅在偏差超过 2 帧时进行漂移校正。暂停或逐帧步进时，所有元素的 `video.currentTime` 被直接同时设置。帧覆盖层通过直接 DOM 引用更新，避免回放期间的 React 重渲染。
 - **Material UI** — 用于控制面板、树视图和布局的组件库。
 - **i18next** — 国际化，使用社区维护的翻译文件。

@@ -29,5 +29,5 @@ there changes both apps.
 - Disabled: dim a control by colour to a contrast of at least 4.5:1. Do not dim it with `opacity`.
 - Names: PascalCase for component files, kebab-case for CSS files, other modules and classes.
   Icons: the class `name-icon` and the file `name_icon.svg`. Rename a file only when you change it.
-- `src/player/tile/tile.ts` reads the colour tokens of the host app and keeps literal fallbacks
+- `packages/player/tile/tile.ts` reads the colour tokens of the host app and keeps literal fallbacks
   (`specs/player.md` 8.4), because FreeMoCap and other hosts show the same tile.

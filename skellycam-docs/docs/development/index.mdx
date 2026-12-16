@@ -225,7 +225,7 @@ GitHub Actions runs on every push and pull request (`.github/workflows/test.yml`
 - **React 19** functional components with hooks
 - **Redux Toolkit** for state management with typed hooks
 - **Material UI** for component styling
-- **The shared tile** of `src/player/` for live camera frames: `ImageDecoder` and a canvas on the main thread
+- **The shared tile** of `packages/player/` for live camera frames: `ImageDecoder` and a canvas on the main thread
 - **Frame-locked playback** — recorded videos use a leader-based synchronization strategy: the first video drives canonical time via its native `.play()`, a `requestAnimationFrame` loop reads `leader.currentTime` to derive the frame number, and follower videos are drift-corrected when they diverge beyond 2 frames. Overlays are updated via direct DOM refs to avoid React re-renders during playback.
 
 ## Adding a New API Endpoint
