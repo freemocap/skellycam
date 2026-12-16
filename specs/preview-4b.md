@@ -265,7 +265,7 @@ through `CameraWorker.to_state` (`status=...serialize()`). 4b adds no message fo
 
 | Value | Key | Use in the UI |
 |---|---|---|
-| State | `status.state`: one of the eight states [cap 8.1], or `null` before the first state | `cameraState` of the tile (5.4) [A4] |
+| State | `status.state`: one of the nine states [cap 8.1], or `null` before the first state | `cameraState` of the tile (5.4) [A4] |
 | Replaced count | `status.replaced_count` | "Replaced" in the frame rate viewer (5.8) [A2] |
 | Measured rate of the rate check | `status.measured_fps` | not shown [agent 14] |
 | Failure stage and reason | `status.failure` | the row of the camera list [demo] (5.7); not on the tile |
@@ -430,7 +430,7 @@ The update of rule 3 of 5.3:
 | `rotationCwDeg` | `message.rotationCwDeg`, from the header [E, 4a 3.3] |
 | `label` | `{ frame: message.groupFrame < 0n ? null : Number(message.groupFrame), frameDigits: 6, camera: <camera list label>, timeNs: null, nominalFps: 0 }` [agent 6, Q5] ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)); in an overlay update before the first frame, `frame: null` [Q1] |
 | `rateText` | `<mean_frames_per_second to 1 decimal> fps` from `delivered_framerate` [4a 6.2]: the "Captured" rate (5.8); `null` when it is `null` [agent 7, A3] |
-| `cameraState` | `status.state` of `app_state`, when it is one of the eight states; else `null` [A4]. The tile shows the text of the state (below) |
+| `cameraState` | `status.state` of `app_state`, when it is one of the nine states; else `null` [A4]. The tile shows the text of the state (below) |
 | `mark` | `{ kind: 'flagged' }` when `flags & 0x0F`; else `null` [P4] |
 | `receivedAtMs` | `now()` of `PreviewTiles` at the `receive` of the message; absent in an overlay update (`capture-timings.md` 7) |
 
@@ -447,10 +447,12 @@ The update of rule 3 of 5.3:
   the tile start with a capital letter (player 8.3). `previewStateTexts(paused, words)` of `server-messages.ts` gives
   the texts that `CameraView` gives its tile: the empty text for `ready` (no box), and "Starting", "Waiting" and
   "Checking" (`tileStarting`, `tileWaiting`, `tileChecking`). Starting, Waiting, Checking and Recording keep their
-  label (Q1239). While the UI pause is on (5.3 rule 7), `ready`, `starting`, `waiting` and `checking` show "Paused"
-  (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when the pause changes, so the tile draws the text at
-  once, also while `tick` does nothing. The other texts are the defaults of the tile: "Failed", "Too slow",
-  "Recording" and "Dead". The player defaults and the exported names of `src/player/` do not change.
+  label (Q1239). `adjusting` shows "Setting exposure…" (`settingExposure`), also while the UI pause is on, because the
+  search runs on in the server ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). While the UI pause is on (5.3 rule 7), `ready`,
+  `starting`, `waiting` and `checking` show "Paused" (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when
+  the pause changes, so the tile draws the text at once, also while `tick` does nothing. The other texts are the
+  defaults of the tile: "Failed", "Too slow", "Recording" and "Dead". The player adds `adjusting` to `CameraStateName`
+  and the default text "Setting exposure…"; its other defaults and exported names do not change.
 - **The camera list label** [Q5] [agent 20]. It is `Cam <number> · <name>`, for example
   `Cam 6 · c922 Pro Stream Webcam`, as the row of the camera list shows the camera
   (`CameraTreeItem.tsx`: `Cam {camera.index}`, then `{camera.name}`); `shortCameraLabel({ id, index, name })` of `camera-labels.ts` gives it [U Q1368] [[ADR-WAD0](../decisions/entries/WAD0-decision-of-the-user-on-the-short-camera-label-on-the-tiles-q1368.md)]. `<number>` and `<name>`
@@ -479,7 +481,7 @@ What a tile shows:
 | Before the first frame | Black, with the state (for example `starting`) and the label with no frame part [Q1]. |
 | A frame | The image, turned by its rotation, with the label, the rate text and the state [player 8.4]. |
 | A flagged frame | The last image stays. The mark "flagged frame" shows. The frame part is the group frame of the flagged frame. The next good frame removes the mark [P4, 4a 10 item 4]. |
-| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)). |
+| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)). The state text "Setting exposure…" shows at the top left (5.4) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). |
 | `failed` before any frame | Black, with `failed`, the label with no frame part [Q1] and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). |
 | `dead`, or `failed` after frames | The last image stays, with `dead` or `failed` and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). The rate text goes away when `delivered_framerate` becomes `null`. |
 | A ring recreated (a mode change, "apply again", "Update Cameras" [demo]) | The frames of the new ring show. Their ring frame numbers start again at 0 [4a 4.4]. The frame part continues with the group frame of the new ring ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)). |
@@ -1225,13 +1227,13 @@ order [Q5, Q7].
 - Set-up: the real functions of `server-messages.ts` and `cameraLabel` and `labelText` of `camera-labels.ts`
   [Q825];
   plain objects for `app_state`, `framerate_update` and the camera list.
-- Steps: give `app_state` objects: each of the eight states, `null`, `"unknown"`, no `status`; a
+- Steps: give `app_state` objects: each of the nine states, `null`, `"unknown"`, no `status`; a
   group with `alive` `false` that has camera `c1` `failed`, `c2` `starting` and `c3` `ready`; a
   camera list with `c1` index 9, `c2` index 2 and `c3` index 6, name `c922 Pro Stream Webcam`; a
   fourth camera `c4` that is in `app_state` and not in the camera list, with `camera_index` 4 and
   `camera_name` `USB Camera`. Give `framerate_update` objects with `delivered_framerate` `null` and
   29.97.
-- Pass: `cameraState` is each state, then `null`, `null`, `null`; for the eight states,
+- Pass: `cameraState` is each state, then `null`, `null`, `null`; for the nine states,
   `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready` and
   `recording` [Q10]; `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
   numbers 2, 4, 6, 9); for the group that is not alive, `connectedCameraIds` holds only `c3`; the
@@ -1329,10 +1331,11 @@ order [Q5, Q7].
 
 - File: `skellycam-ui/src/services/server/preview/tests/unit/server-messages.test.ts`.
 - Steps: `previewStateTexts` with the pause off and on; a real `Tile` on the fake canvas with those texts, updated
-  with `ready`, `too_slow` and `recording`, then given the texts of the pause with `setOptions`.
-- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking'}`, and "Paused" for
-  the four with the pause on; a `ready` tile draws no text; with the pause, it draws "Paused" at once; `too_slow`
-  keeps "Too slow" and `recording` keeps "Recording".
+  with `ready`, `too_slow`, `recording` and `adjusting`, then given the texts of the pause with `setOptions`.
+- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: 'Setting
+  exposure…'}`, and "Paused" for the first four with the pause on; a `ready` tile draws no text; with the pause, it
+  draws "Paused" at once; `too_slow` keeps "Too slow", `recording` keeps "Recording" and `adjusting` keeps "Setting
+  exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
 
 **T-PRV-71** (unit). The label shows the group frame (5.4) ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
 
@@ -1480,7 +1483,8 @@ with the page `preview`, fake rings and cameras A and B that stream. `ui_server.
 **T-PRV-59** (component). The search box over the full image.
 
 - Steps: set A to `adjusting`; observe A for 1 s; set A to `checking`.
-- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`; the tile of B has
+- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`, and the state text
+  "Setting exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); the tile of B has
   none; the box is smaller than a quarter of the tile; at three points of the image outside the box,
   `elementFromPoint` gives the canvas (no layer covers or dims the image); the observer reads the camera of A
   during the search; the box goes at `checking`.

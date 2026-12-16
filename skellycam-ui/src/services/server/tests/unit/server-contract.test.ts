@@ -15,7 +15,7 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const same = <T extends true>(): T | undefined => undefined;
 
 // src/player/ imports nothing outside itself, so it keeps copies of these server shapes.
-same<Same<PlayerStateName, Exclude<CameraStateName, 'adjusting'>>>();
+same<Same<PlayerStateName, CameraStateName>>();
 same<Same<Summary, TimingSummary>>();
 same<Same<z.infer<typeof StopRecordingResponseSchema>, StopRecordingResponse>>();
 

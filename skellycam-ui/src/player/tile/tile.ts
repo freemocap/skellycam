@@ -12,7 +12,7 @@ export interface DecodedImage {
 
 export type JpegDecoder = (jpeg: Uint8Array) => Promise<DecodedImage>;
 
-export type CameraStateName = 'starting' | 'waiting' | 'failed' | 'checking' | 'too_slow' | 'ready' | 'recording' | 'dead';
+export type CameraStateName = 'starting' | 'waiting' | 'failed' | 'checking' | 'too_slow' | 'ready' | 'recording' | 'dead' | 'adjusting';
 
 export type TileMark =
     | {kind: 'not_readable'; reason: string}
@@ -82,7 +82,7 @@ const TEXTS: TileTexts = {
     not_readable: 'Camera file not readable: {reason}', read_error: 'Read error', damaged: 'Damaged at frame {frame}',
     camera_lost: 'Camera lost at frame {frame}', no_frame: 'No frame', flagged: 'Flagged frame', unfinished: 'Unfinished',
     starting: 'Starting', waiting: 'Waiting', failed: 'Failed', checking: 'Checking', too_slow: 'Too slow', ready: 'Ready',
-    recording: 'Recording', dead: 'Dead', time_title: 'timestamp from recording',
+    recording: 'Recording', dead: 'Dead', adjusting: 'Setting exposure…', time_title: 'timestamp from recording',
 };
 
 const FONT_PX = 12;

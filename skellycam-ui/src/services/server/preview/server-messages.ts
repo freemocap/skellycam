@@ -41,10 +41,10 @@ export interface FramerateUpdate {
     }>;
 }
 
-const STATES: ReadonlySet<string> = new Set(['starting', 'waiting', 'failed', 'checking', 'too_slow', 'ready', 'recording', 'dead']);
+const STATES: ReadonlySet<string> = new Set(['starting', 'waiting', 'failed', 'checking', 'too_slow', 'ready', 'recording', 'dead', 'adjusting']);
 const STREAMING: ReadonlySet<string> = new Set(['checking', 'too_slow', 'ready', 'recording']);   // [Q7, Q10]
 
-/** The camera state of a status: one of the eight states, else null [A4]. */
+/** The camera state of a status: one of the nine states, else null [A4]. */
 export function cameraStateOf(status: {state?: unknown} | null | undefined): CameraStateName | null {
     const state = status?.state;
     return typeof state === 'string' && STATES.has(state) ? (state as CameraStateName) : null;
@@ -75,11 +75,13 @@ export function appStateValues(message: AppStateLike, cameraList: ListedCamera[]
 }
 
 /** The state texts that the preview gives each tile (5.4): no label for `ready`; while the display is paused, "Paused"
- * in place of `ready`, `starting`, `waiting` and `checking`. A problem state and `recording` keep their text
- * ([ADR-G46F](../../../../../decisions/entries/G46F-choices-of-the-tile-style-lane.md)). */
-export function previewStateTexts(paused: boolean, words: {paused: string; starting: string; waiting: string; checking: string}): Partial<TileTexts> {
+ * in place of `ready`, `starting`, `waiting` and `checking`. A problem state, `recording` and `adjusting` keep their
+ * text: the server goes on with them while the display pauses
+ * ([ADR-G46F](../../../../../decisions/entries/G46F-choices-of-the-tile-style-lane.md),
+ * [ADR-48PY](../../../../../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). */
+export function previewStateTexts(paused: boolean, words: {paused: string; starting: string; waiting: string; checking: string; adjusting: string}): Partial<TileTexts> {
     const p = paused ? words.paused : null;
-    return {ready: p ?? '', starting: p ?? words.starting, waiting: p ?? words.waiting, checking: p ?? words.checking};
+    return {ready: p ?? '', starting: p ?? words.starting, waiting: p ?? words.waiting, checking: p ?? words.checking, adjusting: words.adjusting};
 }
 
 /** The guard of the `capture_timings` message (capture-timings.md 6.4): its switch sets `on` of the tile timings (7). */
