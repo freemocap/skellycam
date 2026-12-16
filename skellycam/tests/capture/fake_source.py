@@ -615,12 +615,10 @@ class FakeSource:
         if not self.clock.virtual:
             # Q1657: a delivery thread that wakes late (a slow OS timer, the macOS runner) must not look like a slow
             # camera, so the reader also delivers the frames that are due, at their scheduled arrival times.
-            if self._stop.is_set():
-                return self._take(timeout_s)  # closed: no new frame
-            self._deliver_until(self.clock.now_ns())
+            self._deliver_due_if_open()
             frame = self._take(timeout_s)
-            if frame is None and not self._stop.is_set():
-                self._deliver_until(self.clock.now_ns())
+            if frame is None:
+                self._deliver_due_if_open()
                 frame = self._take(0.0)
             return frame
         self._deliver_until(self.clock.now_ns())
@@ -768,7 +766,8 @@ class FakeSource:
             self._restore.restore(self.set_controls, keep)
         if self.script.close_delay_s:
             self._wait(self.script.close_delay_s)
-        self._stop.set()
+        with self._lock:  # a reader that delivers now ends first; after this, it delivers no frame (KK62)
+            self._stop.set()
         self._released.set()
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=2.0)
@@ -944,6 +943,11 @@ class FakeSource:
                 return None
             due = self._due(self._next_sfn)
             return None if self._stop_ns is not None and due > self._stop_ns else due
+
+    def _deliver_due_if_open(self):
+        with self._lock:  # `close` sets the stop under this lock
+            if not self._stop.is_set():
+                self._deliver_until(self.clock.now_ns())
 
     def _deliver_until(self, t_ns):
         types = self.types
