@@ -709,7 +709,7 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
     still set: the wedged id of a clean end; after a crash each camera of the selected model, or of each model for
     no selection or for [] of "Run quick checks" [U Q1642]. The device list of rule (a) is a stand-in."""
     import skellycam.core.camera_group.camera_group_manager as cgm_module
-    from skellycam.core.certify import catalog
+    from skellycam.core.camera import identity
     from skellycam.tests.certify.test_certify_gate import BACKEND, cam
     values, shared = values_env(monkeypatch, tmp_path)
     monkeypatch.setattr(cgm_module, "detect_available_cameras", lambda **options: [])
@@ -718,7 +718,7 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
                                  worker_registry=WorkerRegistry(global_kill_flag=flag, worker_mode=WorkerMode.THREAD))
     m1, m2, n1 = cam("m1", product_id=1), cam("m2", product_id=1), cam("n1", product_id=2)
     cameras.detected_cameras = {camera.camera_id: camera for camera in (m1, m2, n1)}
-    label_of_m = catalog.label(BACKEND, m1.vendor_id, m1.product_id, 0)
+    label_of_m = identity.label(BACKEND, m1.vendor_id, m1.product_id, 0)
     hook = values._cameras_checked
     run_during_hook = []
 
