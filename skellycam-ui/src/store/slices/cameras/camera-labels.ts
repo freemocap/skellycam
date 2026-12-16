@@ -1,4 +1,5 @@
-// No imports: the node unit test loads this file directly.
+// Type imports only: the node unit test loads this file directly.
+import type { CameraFailure } from '../../../services/server/server-contract.ts';
 
 interface LabelledCamera { id: string; index: number; name: string }
 
@@ -38,7 +39,7 @@ export function labelText(text: string, cameras: LabelledCamera[]): string {
  * full stop.
  */
 export function failureParts(
-    failure: { stage: string; reason: string; code?: string; declared_fps?: number; measured_fps?: number },
+    failure: Omit<CameraFailure, 'camera_id'>,
     cameras: LabelledCamera[],
 ): { stage: string; reason?: string; rates?: { declared: string; measured: string; hintFps: string } } {
     const { stage, code, declared_fps: declared, measured_fps: measured } = failure;

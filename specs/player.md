@@ -106,7 +106,7 @@ recorder step 5a opens, so the two can land together [Y1].
 |---|---|---|
 | The take folder, the files, the reader rules | `../skellyspecs/recording-files/SPEC.md` draft v2 | Section 6 applies the reader rules for the scope `player` [SFF-892]. |
 | Missing frames: placeholders, the flag `missing`, `camera_dead`, the short file of a killed process | M1 to M10; the recorder spec and its F-list | Sections 6.7, 7.3, 8.3. |
-| The camera states | [`windows-capture.md`](windows-capture.md) section 8.1 | The tile shows each of the eight states (8.3) [L6]. |
+| The camera states | [`windows-capture.md`](windows-capture.md) section 8.1 | The tile shows each of the nine states (8.3) [L6] ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). |
 | What phase 4 needs from the tile | `specs/preview.md` on branch `dom/preview`, section 11 | Section 8 agrees with it (8.6). |
 | The rotation value of a ring frame | [`frame-ring.md`](frame-ring.md) section 3 (`rotation_cw_deg`) | The same meaning as `display_rotation` [SFF-751]. |
 | Error flags of a ring frame | [`frame-ring.md`](frame-ring.md) section 4 | A flagged ring frame reaches the tile only as a draw with no new image (8.3). |
@@ -1188,7 +1188,7 @@ interface TileUpdate {
   rotationCwDeg: 0 | 90 | 180 | 270;         // display_rotation, or rotation_cw_deg of a ring frame
   label: TileLabel | null;                   // null: no label
   rateText: string | null;                   // the frame rate text of the camera, shown as given
-  cameraState: CameraStateName | null;       // the eight states of windows-capture.md 8.1
+  cameraState: CameraStateName | null;       // the nine states of windows-capture.md 8.1
   mark: TileMark | null;
   image?: DecodedImage;                      // the decoded image of `jpeg`, made ahead (9.1)
   blank?: boolean;                           // true: drop the image and draw black
@@ -1210,7 +1210,7 @@ interface TileLabel {
 }
 
 type CameraStateName = 'starting' | 'waiting' | 'failed' | 'checking' | 'too_slow'
-                     | 'ready' | 'recording' | 'dead';
+                     | 'ready' | 'recording' | 'dead' | 'adjusting';
 
 type TileMark =
   | { kind: 'not_readable'; reason: string }     // L3
@@ -1326,7 +1326,7 @@ shows no box:
 | `flagged` | "Flagged frame" |
 | `unfinished` | "Unfinished" |
 | `decoder_failed` | "Decoder failed" |
-| each camera state | the state name as a word, for example "Starting" and "Too slow" for `too_slow` |
+| each camera state | the state name as a word, for example "Starting" and "Too slow" for `too_slow`; "Setting exposure…" for `adjusting` (the exposure search, camera-requests.md 1.4) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)) |
 
 ### 8.4 The label and the overlay [E6] [agent 24]
 
@@ -1429,7 +1429,7 @@ item:
 |---|---|
 | A live source, without the take reader | `Tile.update` takes JPEG bytes; the tile imports nothing of `reader/` (8.3) |
 | A frame rate text for each camera | `rateText` (8.3, 8.4) |
-| The camera state, each of the eight states | `cameraState` (8.3, 8.4) |
+| The camera state, each of the nine states | `cameraState` (8.3, 8.4) |
 | A flagged-frame mark that keeps the last image | `jpeg` = null with the mark `flagged` (8.3) |
 | A rotation for each frame | `rotationCwDeg` of each update (8.2) |
 | The main thread, `ImageDecoder`; a worker only if 4b misses its target | 8.1 |
@@ -1719,7 +1719,7 @@ The recorder spec uses this description as the model of its placeholder, so it i
 | T-PLAY-42 | component | `jpeg_forms`: no DHT (Annex K data), inserted DHT, no APP0, bytes after the EOI. | Each decodes; pixels as T-PLAY-40. |
 | T-PLAY-43 | component | `jpeg_forms`: EXIF orientation 6 with rotation 0. | Drawn as stored, not rotated. |
 | T-PLAY-44 | component | Label on and off; seconds and timecode; the canvas title. | The kept overlay text changes as T-PLAY-37; with the label off, no frame, camera or time text; the title is "timestamp from recording" while the time shows. |
-| T-PLAY-45 | component | `Tile` alone: an image, then updates with `jpeg` null and each of the eight camera states, a rate text, the mark `flagged` and no mark; then two quick updates. | The image pixels stay; only the overlay changes; each state text shows; the first of the two quick updates resolves `'superseded'`, the second `'drawn'` [L6]. |
+| T-PLAY-45 | component | `Tile` alone: an image, then updates with `jpeg` null and each of the nine camera states, a rate text, the mark `flagged` and no mark; then two quick updates. | The image pixels stay; only the overlay changes; each state text shows; the first of the two quick updates resolves `'superseded'`, the second `'drawn'` [L6]. |
 | T-PLAY-46 | component | Player on `missing`: seek to rows 9, 10, 40 to 59 and 0. | The barcode shows row 9 or 39 with "no frame"; the placeholder is never drawn; at row 0 black with "no frame" [M9]. |
 | T-PLAY-47 | component | Player on `dead` and `dead_no_manifest`: seek to rows 69, 70 and 119. | Row 69 normal; rows 70 and 119 show the image of row 69 with "camera lost at frame 70", in both takes. |
 | T-PLAY-48 | component | `unfinished` and `recording_finished`: open and play to the end. | "unfinished" on the tiles of the unfinished files; on every tile of `recording_finished`; play ends at K − 1. |

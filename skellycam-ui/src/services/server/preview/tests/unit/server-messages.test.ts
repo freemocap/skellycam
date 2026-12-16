@@ -6,8 +6,8 @@ import test from 'node:test';
 import {cameraLabel, labelText, shortCameraLabel} from '../../../../../store/slices/cameras/camera-labels.ts';
 import {serverMessages} from './helpers.ts';
 
-const STATES = ['starting', 'waiting', 'failed', 'checking', 'too_slow', 'ready', 'recording', 'dead'] as const;
-const STREAMING = new Set(['checking', 'too_slow', 'ready', 'recording']);
+const STATES = ['starting', 'waiting', 'failed', 'checking', 'too_slow', 'ready', 'recording', 'dead', 'adjusting'] as const;
+const STREAMING = new Set(['checking', 'too_slow', 'ready', 'recording', 'adjusting']);   // CR14: a search streams
 
 type Status = {state?: unknown; replaced_count?: number} | undefined;
 
@@ -107,16 +107,16 @@ test('T-TIM-25 (Node part) the guard of the capture_timings message sets the swi
     assert.equal(isCaptureTimings(null), false);
 });
 
-test('T-PRV-66 the state texts of the preview: no label for ready; "Paused" while paused, except for a problem state and recording (G46F)', async () => {
+test('T-PRV-66 the state texts of the preview: no label for ready; "Paused" while paused, except for a problem state, recording and adjusting (G46F, 48PY)', async () => {
     const {previewStateTexts} = await serverMessages();
-    const words = {paused: 'Paused', starting: 'Starting', waiting: 'Waiting', checking: 'Checking'};
-    assert.deepEqual(previewStateTexts(false, words), {ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking'});
-    assert.deepEqual(previewStateTexts(true, words), {ready: 'Paused', starting: 'Paused', waiting: 'Paused', checking: 'Paused'},
-        'failed, too_slow, dead and recording keep the texts of the tile');
+    const words = {paused: 'Paused', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: 'Setting exposure…'};
+    assert.deepEqual(previewStateTexts(false, words), {ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: 'Setting exposure…'});
+    assert.deepEqual(previewStateTexts(true, words), {ready: 'Paused', starting: 'Paused', waiting: 'Paused', checking: 'Paused', adjusting: 'Setting exposure…'},
+        'failed, too_slow, dead and recording keep the texts of the tile; the search runs on in the server');
     const {Tile} = await import('../../../../../player/index.ts');
     const {fakeCanvas} = await import('../../../../../player/tests/unit/helpers.ts');
     const texts = (paused: boolean) => previewStateTexts(paused, words) as never;
-    const drawn = async (state: 'ready' | 'too_slow' | 'recording', paused: boolean) => {
+    const drawn = async (state: 'ready' | 'too_slow' | 'recording' | 'adjusting', paused: boolean) => {
         const {canvas, calls} = fakeCanvas(640, 320);
         const tile = new Tile(canvas, {texts: texts(false)});
         await tile.update({jpeg: null, rotationCwDeg: 0, label: null, rateText: null, cameraState: state, mark: null});
@@ -130,4 +130,5 @@ test('T-PRV-66 the state texts of the preview: no label for ready; "Paused" whil
     assert.deepEqual(await drawn('ready', true), ['Paused', 'Paused'], 'paused: "Paused" at the state place, drawn at once');
     assert.deepEqual(await drawn('too_slow', true), ['Too slow', 'Too slow'], 'a problem state wins over the pause');
     assert.deepEqual(await drawn('recording', true), ['Recording', 'Recording'], 'recording goes on while the display pauses');
+    assert.deepEqual(await drawn('adjusting', true), ['Setting exposure…', 'Setting exposure…'], 'the search goes on while the display pauses');
 });

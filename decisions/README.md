@@ -79,6 +79,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | [JV30](entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md) | `test.yml` in four shards; `capture.yml`, `recorder.yml` macOS by hand only; no pace step on a push; before a push the selected tests, not the full run | `ci` | proposed |
 | [CM2T](entries/CM2T-camera-identity-and-the-record-writer-leave-certify.md) | Camera identity moves to `core/camera/identity.py`, the record writer to `camera_checks.py`; no product module outside certify imports it | `certify` | proposed |
 | [D33H](entries/D33H-choices-of-the-recorder-review-lane.md) | Recorder review lane: two sidecar reads in `finish`, one record per camera, one stop marker, `ERROR_FLAGS`, two JPEG walkers stay | `skellycam.core.take_recorder` | proposed |
+| [48PY](entries/48PY-choices-of-the-server-contract-lane.md) | Server contract: export-only types, a generated `server-contract.ts`, a byte fixture of each message; `adjusting` text and count | `skellycam_ui` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

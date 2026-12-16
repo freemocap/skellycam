@@ -93,13 +93,13 @@ test('T-PLAY-44 the label on and off, seconds and timecode, the canvas title', a
     await expect.poll(overlay, {message: 'frame null: no frame text, the camera text stays'}).toMatchObject({overlay: {frame: null, camera: 'a1b2c3', time: null}});
 });
 
-test('T-PLAY-45 Tile alone: no new image, the eight states, a rate text, flagged, newest wins', async ({harness: h}) => {
+test('T-PLAY-45 Tile alone: no new image, the nine states, a rate text, flagged, newest wins', async ({harness: h}) => {
     await h.page.evaluate(() => window.harness.makeTile('p'));
     await h.page.evaluate(u => window.harness.updateTile('p', u), wire({jpeg: barcodeJpeg(3, 40)}));
     await assertImage(h, 'p', 3, 40);
     // the shown texts start with a capital letter (the request of the owner of 2026-12-08)
     const states = {starting: 'Starting', waiting: 'Waiting', failed: 'Failed', checking: 'Checking', too_slow: 'Too slow',
-        ready: 'Ready', recording: 'Recording', dead: 'Dead'} as const;
+        ready: 'Ready', recording: 'Recording', dead: 'Dead', adjusting: 'Setting exposure…'} as const;
     for (const [cameraState, text] of Object.entries(states) as [keyof typeof states, string][]) {
         const r = await h.page.evaluate(u => window.harness.updateTile('p', u), wire({jpeg: null, cameraState, rateText: '29.97 fps'}));
         expect(r).toBe('drawn');

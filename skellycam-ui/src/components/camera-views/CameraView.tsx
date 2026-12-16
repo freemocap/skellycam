@@ -27,6 +27,7 @@ export const CameraView: React.FC<CameraViewProps> = memo(({ cameraId, scale, ma
     // the Tile merges these texts with its defaults (specs/player.md 8.3), so the partial object is enough
     const texts = useMemo(() => previewStateTexts(isPaused, {
         paused: t('tilePaused'), starting: t('tileStarting'), waiting: t('tileWaiting'), checking: t('tileChecking'),
+        adjusting: t('settingExposure'),
     }) as TileTexts, [isPaused, t]);
     const textsRef = useRef(texts);
     textsRef.current = texts;

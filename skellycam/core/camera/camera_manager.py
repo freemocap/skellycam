@@ -12,7 +12,7 @@ from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S
 from skellycam.core.camera.config.camera_config import CameraConfig, CameraConfigs
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
-from skellycam.core.camera_group.camera_status import CameraStatus
+from skellycam.core.camera_group.camera_status import FAILED_STATES, CameraStatus
 from skellycam.core.ipc.process_management.managed_worker import ManagedProcess
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
@@ -172,7 +172,7 @@ class CameraManager:
     def remove_camera(self, camera_id: CameraIdString) -> None:
         """Unselect (8.3, agent 24): close the camera and remove it from the gate and the record check."""
         status = self.orchestrator.camera_statuses[camera_id]
-        state = status.state if status.state in ("failed", "dead") else None
+        state = status.state if status.state in FAILED_STATES else None
         status.should_close.value = True
         worker = self.camera_workers.pop(camera_id, None)  # none for a camera carried as failed (11.3)
         if worker is not None:
@@ -356,7 +356,7 @@ class CameraManager:
 
         for camera_id, status in list(self.orchestrator.camera_statuses.items()):
             with contextlib.suppress(Exception):  # one bad read does not stop the others
-                if status.state in ("failed", "dead"):
+                if status.state in FAILED_STATES:
                     remember(camera_id, status.state, memory_failure(status.info_dict()))
         for camera_id, status in list(self.removed_statuses.items()):  # its status says `failed` since the unselect
             with contextlib.suppress(Exception):

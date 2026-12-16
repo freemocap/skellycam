@@ -1,17 +1,12 @@
-// No imports: the node unit test loads this file directly.
+// Type imports only: the node unit test loads this file directly.
+import type { CameraFailure, CameraStateName } from '../../../services/server/server-contract.ts';
+
+// The failure object of the server (windows-capture.md 12); only `rate-low` has the two rates.
+export type { CameraFailure };
 
 /** The states in which a camera streams: it keeps its tile and counts in "N Streaming" (ruling 2 of ADR-F2KY, Q10 of ADR-VYS7). */
-const CONNECTED_STATES = ['checking', 'adjusting', 'too_slow', 'ready', 'recording'];
-const FAILED_STATES = ['failed', 'dead'];
-
-/** The failure object of the server (windows-capture.md 12); only `rate-low` has the two rates. */
-export interface CameraFailure {
-    stage: string;
-    reason: string;
-    code?: string;
-    declared_fps?: number;
-    measured_fps?: number;
-}
+const CONNECTED_STATES: readonly string[] = ['checking', 'adjusting', 'too_slow', 'ready', 'recording'] satisfies CameraStateName[];
+const FAILED_STATES: readonly string[] = ['failed', 'dead'] satisfies CameraStateName[];
 
 export interface LiveCameraStatus {
     inGroup: boolean;

@@ -265,7 +265,7 @@ through `CameraWorker.to_state` (`status=...serialize()`). 4b adds no message fo
 
 | Value | Key | Use in the UI |
 |---|---|---|
-| State | `status.state`: one of the eight states [cap 8.1], or `null` before the first state | `cameraState` of the tile (5.4) [A4] |
+| State | `status.state`: one of the nine states [cap 8.1], or `null` before the first state | `cameraState` of the tile (5.4) [A4] |
 | Replaced count | `status.replaced_count` | "Replaced" in the frame rate viewer (5.8) [A2] |
 | Measured rate of the rate check | `status.measured_fps` | not shown [agent 14] |
 | Failure stage and reason | `status.failure` | the row of the camera list [demo] (5.7); not on the tile |
@@ -430,7 +430,7 @@ The update of rule 3 of 5.3:
 | `rotationCwDeg` | `message.rotationCwDeg`, from the header [E, 4a 3.3] |
 | `label` | `{ frame: message.groupFrame < 0n ? null : Number(message.groupFrame), frameDigits: 6, camera: <camera list label>, timeNs: null, nominalFps: 0 }` [agent 6, Q5] ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)); in an overlay update before the first frame, `frame: null` [Q1] |
 | `rateText` | `<mean_frames_per_second to 1 decimal> fps` from `delivered_framerate` [4a 6.2]: the "Captured" rate (5.8); `null` when it is `null` [agent 7, A3] |
-| `cameraState` | `status.state` of `app_state`, when it is one of the eight states; else `null` [A4]. The tile shows the text of the state (below) |
+| `cameraState` | `status.state` of `app_state`, when it is one of the nine states; else `null` [A4]. The tile shows the text of the state (below) |
 | `mark` | `{ kind: 'flagged' }` when `flags & 0x0F`; else `null` [P4] |
 | `receivedAtMs` | `now()` of `PreviewTiles` at the `receive` of the message; absent in an overlay update (`capture-timings.md` 7) |
 
@@ -447,10 +447,12 @@ The update of rule 3 of 5.3:
   the tile start with a capital letter (player 8.3). `previewStateTexts(paused, words)` of `server-messages.ts` gives
   the texts that `CameraView` gives its tile: the empty text for `ready` (no box), and "Starting", "Waiting" and
   "Checking" (`tileStarting`, `tileWaiting`, `tileChecking`). Starting, Waiting, Checking and Recording keep their
-  label (Q1239). While the UI pause is on (5.3 rule 7), `ready`, `starting`, `waiting` and `checking` show "Paused"
-  (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when the pause changes, so the tile draws the text at
-  once, also while `tick` does nothing. The other texts are the defaults of the tile: "Failed", "Too slow",
-  "Recording" and "Dead". The player defaults and the exported names of `src/player/` do not change.
+  label (Q1239). `adjusting` shows "Setting exposure…" (`settingExposure`), also while the UI pause is on, because the
+  search runs on in the server ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). While the UI pause is on (5.3 rule 7), `ready`,
+  `starting`, `waiting` and `checking` show "Paused" (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when
+  the pause changes, so the tile draws the text at once, also while `tick` does nothing. The other texts are the
+  defaults of the tile: "Failed", "Too slow", "Recording" and "Dead". The player adds `adjusting` to `CameraStateName`
+  and the default text "Setting exposure…"; its other defaults and exported names do not change.
 - **The camera list label** [Q5] [agent 20]. It is `Cam <number> · <name>`, for example
   `Cam 6 · c922 Pro Stream Webcam`, as the row of the camera list shows the camera
   (`CameraTreeItem.tsx`: `Cam {camera.index}`, then `{camera.name}`); `shortCameraLabel({ id, index, name })` of `camera-labels.ts` gives it [U Q1368] [[ADR-WAD0](../decisions/entries/WAD0-decision-of-the-user-on-the-short-camera-label-on-the-tiles-q1368.md)]. `<number>` and `<name>`
@@ -479,7 +481,7 @@ What a tile shows:
 | Before the first frame | Black, with the state (for example `starting`) and the label with no frame part [Q1]. |
 | A frame | The image, turned by its rotation, with the label, the rate text and the state [player 8.4]. |
 | A flagged frame | The last image stays. The mark "flagged frame" shows. The frame part is the group frame of the flagged frame. The next good frame removes the mark [P4, 4a 10 item 4]. |
-| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)). |
+| `adjusting` (the exposure search of the camera) | The image at full brightness. Nothing dims it. The search box "Auto setting exposure..." of 5.6 shows in the middle until the state changes (the request of the owner of 2026-12-08, [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md)). The state text "Setting exposure…" shows at the top left (5.4) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)). |
 | `failed` before any frame | Black, with `failed`, the label with no frame part [Q1] and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). |
 | `dead`, or `failed` after frames | The last image stays, with `dead` or `failed` and the red error box of 5.6 in the middle [ADR-D2P6](../decisions/entries/D2P6-choices-of-the-tile-controls-lane.md). The rate text goes away when `delivered_framerate` becomes `null`. |
 | A ring recreated (a mode change, "apply again", "Update Cameras" [demo]) | The frames of the new ring show. Their ring frame numbers start again at 0 [4a 4.4]. The frame part continues with the group frame of the new ring ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)). |
@@ -502,8 +504,9 @@ The product never reads a tile canvas back (`getImageData`, `toDataURL`, `toBlob
     list: ascending camera list number (5.4), then the camera id [Q5] [agent 21]. The grid shows
     one tile for each [Q7].
   - `connectedCameraIds`: the ids of `gridCameraIds` whose state is `checking`, `too_slow`,
-    `ready` or `recording`: the states that have a preview [cap 8.1] [Q7]. A `too_slow` camera
-    keeps its tile and counts as streaming [Q10].
+    `ready`, `recording` or `adjusting`: the states that have a preview [cap 8.1] [Q7]. A `too_slow` camera
+    keeps its tile and counts as streaming [Q10]. A camera in `adjusting` streams during its exposure search and
+    counts as connected for each user of 5.6 (CR14 of the user, 2026-12-15) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
 - `framerate_update`: for each camera of `cameras`, `setOverlay(id, { rateText })`, and the
   frame rate store (5.8). The guard checks `message_type` and that `cameras` is an object.
 - `log_record`, `pong`: as today.
@@ -652,7 +655,7 @@ The user settled the differences on 2026-11-20:
   as streaming. Its row says "Too slow at this exposure: lower the exposure", not "Failed". Update
   Cameras does not reopen it; the remedy is a changed setting." Thus:
   - 4b: the "N Streaming" count uses `connectedCameraIds` (5.6), so it counts `checking`,
-    `too_slow`, `ready` and `recording` [Q7].
+    `too_slow`, `ready` and `recording` [Q7], and since CR14 (2026-12-15) also `adjusting` ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
   - Not 4b: the row text and the rule of "Update Cameras" change the demo commits, which re-add a
     `too_slow` camera and show `Failed: <stage>: <reason>`. That change goes with the demo commits
     onto `dom/integration` [S]. The row of a `too_slow` camera shows the sentence above, not the
@@ -757,6 +760,38 @@ below. The collapsed text of a camera is `<label>: Captured <x> fps, Displayed <
   message for a group: a later docs lane fixes them (Q951 of
   [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md))
   [ADR-CM9S](../decisions/entries/CM9S-choices-of-the-clean-ups-lane.md).
+
+### 5.10 The server contract
+
+The UI reads the JSON of the server with the types of one generated file
+([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)):
+
+- `skellycam/api/server_contract.py` holds a `TypedDict` for each JSON shape that the UI reads: the HTTP bodies of the
+  camera router, `app_state` with the camera status of [cap 8.4] and `capture_timings`. Each
+  `TypedDict` forbids a key that it does not list. These types are for the export and the tests only. The run-time
+  models and dicts of the server do not use them, so the JSON of each message and `/openapi.json` do not change.
+- The camera states are the `Literal` `CameraStateName` of `camera_status.py`. `STATES` is its list, in the order of
+  the shared-memory index. A set of states that the code writes in two or more places has a name there.
+- `uv run python -m skellycam.api.server_contract` writes
+  `skellycam-ui/src/services/server/server-contract.schema.json`. Then
+  `node src/services/server/server-contract-gen.ts`, run in `skellycam-ui/`, writes `server-contract.ts` (types
+  only) from it with `json-schema-to-typescript`. The options of the generator are in that one file. Both files have LF
+  line ends.
+- A UI file uses the generated types for a server shape. A function that reads a few fields keeps a narrow
+  parameter type, and each field type comes from `server-contract.ts`. A guard of untrusted input keeps its run-time
+  check. A list of states in the UI is checked with `satisfies CameraStateName[]`.
+  `store/slices/connection/connection-types.ts` gives the store the generated types of `app_state`; `certification`
+  keeps the type of the certify copy, which owns its shape.
+- The `state` of the websocket message `app_state` is `WebsocketAppState`: the body of `GET /camera/group/state`
+  (`AppState`) and `certification`. A field of a run-time model is required in the export, because each body holds
+  each field.
+- `src/player/` imports nothing outside `src/player/`, so it keeps its own `CameraStateName` and its timing `Summary`.
+  The zod schema of the stop response stays. T-PRV-76 checks that each of them equals its generated type.
+- `skellycam/tests/preview/write_server_messages_fixture.py` records the exact text of each message in
+  `skellycam/tests/preview/server-messages.json`: the HTTP bodies through the real router (with error bodies, non-ASCII
+  text, a NaN, an int in a float field, an extra key and keys out of order), `app_state` from real `CameraStatus`
+  objects through the encoder of the websocket, a `capture_timings` summary, and `/openapi.json`. A change of a message
+  on purpose runs the tool again, then the export and the generator.
 
 ## 6. The measurement: 8 cameras on the main-thread tile, at 30 and 60 fps [T, Q9]
 
@@ -1076,6 +1111,25 @@ and `npm run test:player:browser` (Linux under `xvfb-run`). `doc-checks.yml` run
 - Runs: no marker. the shard `capture` of `test.yml`, `capture-macos`.
 - Must not: check the prose.
 
+**T-PRV-74** (tool). The server messages keep each byte (5.10).
+
+- File: `skellycam/tests/preview/test_server_contract.py`; the tool
+  `skellycam/tests/preview/write_server_messages_fixture.py`.
+- Steps: run the tool with `--check` in a subprocess.
+- Pass: exit code 0; the tracked fixture equals the new output, byte for byte; no serializer warning.
+- Runs: no marker, as T-PRV-25.
+- Must not: write the tracked file in `--check` mode.
+
+**T-PRV-75** (unit). The contract types describe the real messages (5.10).
+
+- File: `skellycam/tests/preview/test_server_contract.py`.
+- Steps: read the fixture of T-PRV-74; export the schema; read the source of `skellycam/core/` and `skellycam/api/`.
+- Pass: `STATES` is `starting`, `waiting`, `failed`, `checking`, `too_slow`, `ready`, `recording`, `dead`,
+  `adjusting`, in this order; `CameraStatus.set_state` and `state` give back each state and `None`; each named set
+  of states holds only items of `STATES`; each case of the fixture
+  without `odd` in its name validates with its `TypeAdapter`; the export equals the tracked schema; each warning kind
+  that the source writes is in `WarningKind`.
+
 #### UI unit tests
 
 Each unit test runs with `npm run test:player:unit` in `player-windows`, `player-linux` and
@@ -1178,15 +1232,15 @@ order [Q5, Q7].
 - Set-up: the real functions of `server-messages.ts` and `cameraLabel` and `labelText` of `camera-labels.ts`
   [Q825];
   plain objects for `app_state`, `framerate_update` and the camera list.
-- Steps: give `app_state` objects: each of the eight states, `null`, `"unknown"`, no `status`; a
+- Steps: give `app_state` objects: each of the nine states, `null`, `"unknown"`, no `status`; a
   group with `alive` `false` that has camera `c1` `failed`, `c2` `starting` and `c3` `ready`; a
   camera list with `c1` index 9, `c2` index 2 and `c3` index 6, name `c922 Pro Stream Webcam`; a
   fourth camera `c4` that is in `app_state` and not in the camera list, with `camera_index` 4 and
   `camera_name` `USB Camera`. Give `framerate_update` objects with `delivered_framerate` `null` and
   29.97.
-- Pass: `cameraState` is each state, then `null`, `null`, `null`; for the eight states,
-  `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready` and
-  `recording` [Q10]; `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
+- Pass: `cameraState` is each state, then `null`, `null`, `null`; for the nine states,
+  `connectedCameraIds` holds the camera exactly for `checking`, `too_slow`, `ready`,
+  `recording` and `adjusting` (CR14) ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); `gridCameraIds` holds all four ids, in the order `c2`, `c4`, `c3`, `c1` (list
   numbers 2, 4, 6, 9); for the group that is not alive, `connectedCameraIds` holds only `c3`; the
   label of `c3` is
   `Cam 6 · c922 Pro Stream Webcam` [U Q1368]; the label of `c4` is `Cam 4 · USB Camera`; no label holds
@@ -1282,10 +1336,11 @@ order [Q5, Q7].
 
 - File: `skellycam-ui/src/services/server/preview/tests/unit/server-messages.test.ts`.
 - Steps: `previewStateTexts` with the pause off and on; a real `Tile` on the fake canvas with those texts, updated
-  with `ready`, `too_slow` and `recording`, then given the texts of the pause with `setOptions`.
-- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking'}`, and "Paused" for
-  the four with the pause on; a `ready` tile draws no text; with the pause, it draws "Paused" at once; `too_slow`
-  keeps "Too slow" and `recording` keeps "Recording".
+  with `ready`, `too_slow`, `recording` and `adjusting`, then given the texts of the pause with `setOptions`.
+- Pass: the texts `{ready: '', starting: 'Starting', waiting: 'Waiting', checking: 'Checking', adjusting: 'Setting
+  exposure…'}`, and "Paused" for the first four with the pause on; a `ready` tile draws no text; with the pause, it
+  draws "Paused" at once; `too_slow` keeps "Too slow", `recording` keeps "Recording" and `adjusting` keeps "Setting
+  exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)).
 
 **T-PRV-71** (unit). The label shows the group frame (5.4) ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
 
@@ -1305,6 +1360,16 @@ order [Q5, Q7].
   `group_frame` 512 (`first_group_frame` 510). Then A gets 13 with 513 and B 3 with 513.
 - Pass: the labels of A and B have the same `frame` at each step: 512, then 513. Catches: a label from the ring
   frame number (12 and 2).
+
+**T-PRV-76** (unit). The generated types are current, and the copies equal them (5.10).
+
+- File: `skellycam-ui/src/services/server/tests/unit/server-contract.test.ts`. It runs with
+  `npm run test:player:unit`, through the glob `src/services/server/tests/unit/**/*.test.ts` of that script.
+- Steps: generate the TypeScript from the tracked schema with the options of `server-contract-gen.ts`.
+  `npx tsc -p tsconfig.tests.json --noEmit` compiles the type checks of the same file.
+- Pass: the text equals the tracked `server-contract.ts` (LF); `CameraStateName` of `src/player/` equals the generated
+  `CameraStateName`; `Summary` of `player/tile/timings.ts` equals the generated `TimingSummary`; the type of the zod
+  `StopRecordingResponseSchema` equals the generated `StopRecordingResponse`.
 
 #### UI component tests
 
@@ -1423,7 +1488,8 @@ with the page `preview`, fake rings and cameras A and B that stream. `ui_server.
 **T-PRV-59** (component). The search box over the full image.
 
 - Steps: set A to `adjusting`; observe A for 1 s; set A to `checking`.
-- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`; the tile of B has
+- Pass: the tile of A shows a box with the text "Auto setting exposure..." and `role="status"`, and the state text
+  "Setting exposure…" ([ADR-48PY](../decisions/entries/48PY-choices-of-the-server-contract-lane.md)); the tile of B has
   none; the box is smaller than a quarter of the tile; at three points of the image outside the box,
   `elementFromPoint` gives the canvas (no layer covers or dims the image); the observer reads the camera of A
   during the search; the box goes at `checking`.
@@ -1533,8 +1599,8 @@ the rotation of the tile, and T-PRV-36 tests that the rotation reaches the tile.
 
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
-| T-PRV-25 to T-PRV-31 | runs | runs | runs |
-| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72 | runs | runs | runs |
+| T-PRV-25 to T-PRV-31, T-PRV-74, T-PRV-75 | runs | runs | runs |
+| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76 | runs | runs | runs |
 | T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73 | runs | runs, under `xvfb-run` | runs |
 | T-PRV-49 | runs | not run: no one has verified that a hidden window under `xvfb-run` stops `requestAnimationFrame` [NV] [Q885] | not run: the same for the macOS runner [NV] |
 | T-PRV-51, T-PRV-52 | runs (test machine, by hand) | owed | owed |
@@ -1588,11 +1654,11 @@ The test writer checks each name and path on `dom/integration` first [S].
 ### 7.8 Counts and CI [agent 12]
 
 - Python: T-PRV-25 (tool), T-PRV-26 to T-PRV-28 (ws), T-PRV-29 (capture-fake), T-PRV-30 (search),
-  T-PRV-31 (doc): 7.
-- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71 and T-PRV-72
-  (unit): 20. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67 and
+  T-PRV-31 (doc), T-PRV-74 (tool), T-PRV-75 (unit): 9.
+- UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72 and
+  T-PRV-76 (unit): 21. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67 and
   T-PRV-73 (component): 14.
-- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 43. T-PRV-45 and T-PRV-46 are cut.
+- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 46. T-PRV-45 and T-PRV-46 are cut.
 - Changed tests of the player: T-PLAY-35, T-PLAY-37, T-PLAY-44 (7.6). Changed test of the demo
   commits: `camera-labels.test.ts` (7.6).
 - The npm script `test:player:unit` adds the globs

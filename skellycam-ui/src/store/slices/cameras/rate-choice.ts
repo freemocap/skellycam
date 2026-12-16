@@ -1,4 +1,5 @@
-// No imports: the node unit test loads this file directly.
+// Type imports only: the node unit test loads this file directly.
+import type { CameraStateName } from '../../../services/server/server-contract.ts';
 
 /**
  * A saved config with the "auto" rate (-1 or 0) loads as 30: the UI never sends -1 or 0, and the server refuses a
@@ -22,7 +23,7 @@ export const offeredRate = (rate: number): number => (OFFER_60 ? rate : 30);
 const near60 = (fps: number) => Math.abs(fps - 60) <= 0.5;
 
 /** The states of a camera that opens, searches or checks (camera-requests.md 2.4). */
-export const BUSY_STATES = ['starting', 'waiting', 'adjusting', 'checking'];
+export const BUSY_STATES: readonly string[] = ['starting', 'waiting', 'adjusting', 'checking'] satisfies CameraStateName[];
 
 interface RateCamera {
     id: string;

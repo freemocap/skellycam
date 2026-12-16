@@ -30,7 +30,7 @@ interface ServerContextValue {
     getTileTimings: () => TileTimings;
     /** Give the tile of a camera to the preview, or remove it with null (specs/preview-4b.md 5.4). */
     setTile: (cameraId: string, tile: TileLike | null) => void;
-    /** The cameras that stream: `checking`, `too_slow`, `ready` or `recording` (5.5) [Q7, Q10]. */
+    /** The cameras that stream: `checking`, `too_slow`, `ready`, `recording` or `adjusting` (5.5) [Q7, Q10, CR14]. */
     connectedCameraIds: string[];
     /** One tile for each camera of `app_state`, in the order of the camera list (5.5) [Q5, Q7]. */
     gridCameraIds: string[];
@@ -178,8 +178,8 @@ export const ServerContextProvider: React.FC<{ children: ReactNode }> = ({ child
                     framerateStoreRef.current.recordFramerateUpdate(jsonData as never);
                 } else if (isAppState(jsonData)) {
                     store.dispatch(serverStateReceived(jsonData));
-                    lastAppStateRef.current = jsonData as AppStateLike;
-                    framerateStoreRef.current.recordAppState(jsonData as AppStateLike);
+                    lastAppStateRef.current = jsonData;
+                    framerateStoreRef.current.recordAppState(jsonData);
                     applyAppState();
                 } else if (isCaptureTimings(jsonData)) {
                     tileTimingsRef.current.on = jsonData.log_capture_times;   // capture-timings.md 7: the switch

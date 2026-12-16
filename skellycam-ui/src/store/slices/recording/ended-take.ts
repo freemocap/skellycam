@@ -4,7 +4,7 @@ import { cameraLabel, labelText } from '../cameras/camera-labels.ts';
 /** The fields of a camera group in the live state for a take that ended by itself with an error (recorder.md 8.4). */
 export interface GroupTakeState {
     take_state?: string;  // 'none' | 'recording' | 'ended_with_error'; absent from a server that predates recorder.md 8.4
-    ended_take_summary?: { take_error: string; camera_id: string | null; summary: unknown } | null;
+    ended_take_summary?: { take_error: string | null; camera_id: string | null; summary: unknown } | null;
     shown?: string;  // the slice only: the take of the last notice; a new take ("recording") clears it
 }
 
@@ -28,7 +28,7 @@ export function endedTakeNotice(previous: Record<string, GroupTakeState> | null,
     for (const [groupId, group] of Object.entries(state)) {
         const ended = group.ended_take_summary;
         if (group.take_state === 'ended_with_error' && ended && takeOf(ended) !== lastShown(previous?.[groupId])) {
-            return { groupId, takeError: ended.take_error, cameraId: ended.camera_id, summary: ended.summary };
+            return { groupId, takeError: ended.take_error ?? '', cameraId: ended.camera_id, summary: ended.summary };
         }
     }
     return null;

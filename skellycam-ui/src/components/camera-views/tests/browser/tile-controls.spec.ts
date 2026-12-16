@@ -38,6 +38,8 @@ test('T-PRV-59 the search box: "Auto setting exposure..." over the full image, o
     await server.command({cmd: 'set_state', camera: A.id, state: 'adjusting'});
     const box = cell(page, A.id).locator('.camera-tile-search');
     await expect(box).toHaveText('Auto setting exposure...');
+    await expect.poll(() => page.evaluate(i => window.preview.overlay(i)?.state ?? null, A.id), {message: 'the state text (48PY)'})
+        .toBe('Setting exposure…');
     await page.screenshot({path: process.env.UIPREV_SHOTS ? `${process.env.UIPREV_SHOTS}/item1_search_box.png` : test.info().outputPath('search.png')});
     await expect(box).toHaveAttribute('role', 'status');
     await expect(cell(page, B.id).locator('.camera-tile-search'), 'only the searching camera').toHaveCount(0);
