@@ -24,6 +24,7 @@ from skellycam.tests.certify.report_rules import assert_valid, reason_table
 
 RUN = "skellycam.core.certify.run"
 CATALOG = "skellycam.core.certify.catalog"
+IDENTITY = "skellycam.core.camera.identity"
 OS_KEY, ABI = "11 26H2", "lp64"
 MODE = ((640, 480, 30, 1, "MJPG"),)
 # The diagnostics keys that a native source fills and the fake leaves null (unix-capture.md 4.6.2).
@@ -75,7 +76,7 @@ def by_name(report):
 
 
 def labels(devices):
-    return [label for label, _, _ in product(CATALOG).camera_units(devices, product(CATALOG).system_backend(), ())]
+    return [label for label, _, _ in product(IDENTITY).camera_units(devices, product(IDENTITY).system_backend(), ())]
 
 
 # 3.6.1 (Q593, Q902): the six camera checks of full only; a quick run leaves them out
@@ -132,7 +133,7 @@ def test_t_cert_02_a_wrong_level_raises():
 def test_t_cert_31_the_longest_names():
     """T-CERT-31, 3.1: the longest names match the pattern of C 3.4; the longest has 75 characters."""
     catalog = product(CATALOG)
-    label = catalog.label("media-foundation", None, None, 9)
+    label = product(IDENTITY).label("media-foundation", None, None, 9)
     assert label == "cam.media-foundation.nousb-nousb.9"
     name = f"{label}:auto-exposure:holds-rate:{catalog.mode_name(1920, 1080, 29.97)}"
     assert len(name) == 75 and catalog.NAME.match(name)
@@ -250,11 +251,11 @@ def test_t_cert_41_the_record_rule_and_a_damaged_file(tmp_path):
         dict(device="feed:0004", item="skipped", opens=["not-run"]),
         dict(device="feed:0005", item="partial", opens=["not-run"]),
     ]
-    rows = [catalog.record_row(m["device"], "media-foundation", OS_KEY, ABI, "quick", m["item"], "2.0.0", "2026-11-21",
+    rows = [checks.record_row(m["device"], "media-foundation", OS_KEY, ABI, "quick", m["item"], "2.0.0", "2026-11-21",
                                None, {}) for m in models if catalog.writes_row(m["item"], m["opens"])]
     assert [r["device"] for r in rows] == ["feed:0001", "feed:0002", "feed:0003"]
-    catalog.write_record(path, rows)
-    catalog.write_record(path, [catalog.record_row("feed:0001", "media-foundation", OS_KEY, ABI, "quick", "fail",
+    checks.write_record(path, rows)
+    checks.write_record(path, [checks.record_row("feed:0001", "media-foundation", OS_KEY, ABI, "quick", "fail",
                                                    "2.0.0", "2026-11-22", None, {})])
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["format"] == 1 and len(data["rows"]) == 3
@@ -271,12 +272,11 @@ def test_t_cert_41_a_model_is_unchecked_again_only_on_a_new_platform():
     not on another main version, another processor type or a system with no platform key; a Windows or macOS row with
     no `platform` counts by the text of its `os_key` before the first space, and a Linux one on each kernel; the local
     pass keeps the exact OS key (J83M 6)."""
-    catalog = product(CATALOG)
     checks = product("skellycam.core.camera.capture.camera_checks")
-    new = catalog.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "full", "pass", "2.0.0", "2026-12-14",
+    new = checks.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "full", "pass", "2.0.0", "2026-12-14",
                              {"opens": "pass"}, {}, platform_key="windows-11-x86_64")
     assert new["platform"] == "windows-11-x86_64" and new["os_key"] == "11 25H2"
-    assert "platform" not in catalog.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "quick", "pass",
+    assert "platform" not in checks.record_row("feed:0001", "media-foundation", "11 25H2", ABI, "quick", "pass",
                                                 "2.0.0", "2026-12-14", None, {})
     old = [dict(device=device, backend=backend, os_key=os_key, abi=ABI, level="quick", item="pass", skellycam="2.0.0",
                 date="2026-11-21") for device, backend, os_key in (("feed:0002", "v4l2", "7.0"),
@@ -373,8 +373,8 @@ def test_t_cert_41_the_plan_after_an_update_and_on_a_new_platform(monkeypatch, t
     options = {k: v for k, v in paths(tmp_path).items() if k != "recording_folder"}
     monkeypatch.setattr(checks, "current_platform", lambda: "windows-11-x86_64")
     devices = FakeSourceFactory([good(), good()]).device_infos()
-    catalog.write_record(options["checks_path"], [
-        catalog.record_row(device, catalog.system_backend(), OS_KEY, ABI, "quick", "pass", "2.0.0", "2026-12-14",
+    checks.write_record(options["checks_path"], [
+        checks.record_row(device, catalog.system_backend(), OS_KEY, ABI, "quick", "pass", "2.0.0", "2026-12-14",
                            None, {}, platform_key="windows-11-x86_64") for device in ("feed:0000", "feed:0001")])
     assert product(RUN).plan("quick", devices=devices, **{**options, "os_key": "11 27H2"})["details"]["unchecked"] == []
     monkeypatch.setattr(checks, "current_platform", lambda: "windows-12-x86_64")

@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from skellycam.core.camera import identity
 from skellycam.core.camera.capture import camera_checks
 from skellycam.core.camera_group.camera_group import RequestRefused
 from skellycam.core.camera_group.camera_group_manager import CameraGroupManager
@@ -19,6 +20,11 @@ from skellycam.tests.capture.test_device_notifications import (  # noqa: F401 â€
     Detection, _camera, _config, hung_setup, real_router)
 
 BACKEND = catalog.system_backend()
+
+
+def test_catalog_keeps_the_two_identity_names_that_freemocap_calls():
+    """ADR-CM2T: FreeMoCap's `test_unchecked_cameras.py` calls `catalog.system_backend` and `catalog.device_key`."""
+    assert catalog.system_backend is identity.system_backend and catalog.device_key is identity.device_key
 
 
 def cam(name, vendor_id=0xFEED, product_id=1, product=None, **fields):
@@ -224,15 +230,15 @@ async def test_t_cert_366_unchecked_models_uses_the_stored_marks_and_the_plan_la
     devices = [a, b1, virtual, plain, b2]
     gate.detected(*devices)
     record.rows.append(row(a))
-    monkeypatch.setattr(catalog, "model_product", lambda device, terms=(): device.product)
+    monkeypatch.setattr(identity, "model_product", lambda device, terms=(): device.product)
     planned = run.plan("quick", devices=devices, private_terms=())["details"]["unchecked"]
     gate.manager.refresh_checked()
 
     def no_read(*args, **kwargs):
         raise AssertionError("a firmware read")
 
-    monkeypatch.setattr(catalog, "model_product", no_read)
-    monkeypatch.setattr(catalog, "firmware_text", no_read)
+    monkeypatch.setattr(identity, "model_product", no_read)
+    monkeypatch.setattr(identity, "firmware_text", no_read)
     items = gate.manager.unchecked_models()
     assert [item["label"] for item in items] == [u["label"] for u in planned if u["device"] == "feed:0002"]
     assert items == [{"device": "feed:0002", "product": "Cam B", "name": "Cam B", "label": items[0]["label"],
@@ -255,7 +261,7 @@ async def test_t_cert_367_camera_ids_for_labels_takes_each_camera_of_the_model(g
     gate.use(Detection(gate.manager, lambda k, kwargs: list(fresh)))
 
     def label(camera, product=None, n=0):
-        return f"{catalog.model_name(BACKEND, camera.vendor_id, camera.product_id, product)}.{n}"
+        return f"{identity.model_name(BACKEND, camera.vendor_id, camera.product_id, product)}.{n}"
 
     ids = gate.manager.camera_ids_for_labels
     assert ids([label(m1, "Cam M")]) == {m1.camera_id, m2.camera_id}
@@ -335,7 +341,7 @@ def held_run(monkeypatch, tmp_path, drive):
     the rows and gives the `_Driven`. Returns (the report or the error, the held IDs, the role of each ID, the texts of
     the report, the record and the progress)."""
     devices = [_camera(role, vendor_id=0xFEED, product_id=n + 1) for n, role in enumerate(ROLES)]
-    names = dict(zip(ROLES, (label for label, _, _ in catalog.camera_units(devices, BACKEND, ()))))
+    names = dict(zip(ROLES, (label for label, _, _ in identity.camera_units(devices, BACKEND, ()))))
     monkeypatch.setattr(run, "_ThreadSession", StandInSession)
     monkeypatch.setattr(run, "_drive", lambda session, rows, *args, **kwargs: drive(rows, names))
     held, messages = set(), []
@@ -539,7 +545,7 @@ def hang_run(monkeypatch, tmp_path, held, level="quick", named=True, hang_s=0.0,
 
     monkeypatch.setattr(detect, "detect_media_foundation_cameras", hang)
     monkeypatch.setattr(run, "kill_tree", kill_tree)
-    monkeypatch.setattr(run.catalog, "system_backend", lambda: "media-foundation")
+    monkeypatch.setattr(identity, "system_backend", lambda: "media-foundation")
     monkeypatch.setattr(run, "_group_open", lambda: busy)
     if events is not None:
         options["progress"] = lambda message: events.append(message["state"])

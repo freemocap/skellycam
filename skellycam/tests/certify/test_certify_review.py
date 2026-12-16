@@ -20,7 +20,7 @@ from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, problems
 from skellycam.tests.certify.test_certify import (
-    CATALOG, RUN, SOURCE_FACTS, by_name, good, group_checks, labels, paths, product, run_with, unit)
+    CATALOG, IDENTITY, RUN, SOURCE_FACTS, by_name, good, group_checks, labels, paths, product, run_with, unit)
 
 
 def descendants():
@@ -188,8 +188,8 @@ def _caller_that_dies(factory, folder, pids_path):
     """A caller process that dies (os._exit) in the middle of a run."""
     import os
     from skellycam.core.certify import run
-    (label,) = [lab for lab, _, _ in product(CATALOG).camera_units(factory.device_infos(),
-                                                                    product(CATALOG).system_backend(), ())]
+    (label,) = [lab for lab, _, _ in product(IDENTITY).camera_units(factory.device_infos(),
+                                                                     product(IDENTITY).system_backend(), ())]
 
     def progress(message):
         if (message.get("step") or {}).get("name") == f"{label}:native-jpeg:format":

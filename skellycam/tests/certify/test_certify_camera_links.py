@@ -8,7 +8,7 @@ import pytest
 
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo
 from skellycam.tests.certify.report_rules import assert_valid
-from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, paths, product
+from skellycam.tests.certify.test_certify import IDENTITY, RUN, by_name, paths, product
 
 NOTIFY = "skellycam.core.device_detection.device_notifications"
 NAME = "system:camera-links"
@@ -17,10 +17,10 @@ LINK = r"\\?\usb#vid_046d&pid_085e&mi_00#7&1&0&0000#{e5323777-f976-4f5b-9b55-b94
 
 @pytest.fixture
 def backend(monkeypatch):
-    catalog = product(CATALOG)
+    identity = product(IDENTITY)
 
     def set_backend(name):
-        monkeypatch.setattr(catalog, "system_backend", lambda: name)
+        monkeypatch.setattr(identity, "system_backend", lambda: name)
     set_backend("media-foundation")
     return set_backend
 

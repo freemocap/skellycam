@@ -24,7 +24,7 @@ from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import FakeSourceFactory
 from skellycam.tests.certify.report_rules import assert_valid, known_codes, problems, reason_table
 from skellycam.tests.certify.test_certify import (
-    CATALOG, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
+    CATALOG, IDENTITY, RUN, by_name, good, group_checks, labels, paths, product, run_with, virtual_sleep)
 from skellycam.tests.certify.test_certify_review import assert_no_new_process, descendants, record
 
 SESSION_CHILD = "skellycam certify session"  # the process name of run._ChildSession
@@ -68,11 +68,11 @@ def test_t_cert_31_the_backend_of_each_os_and_each_check_name(monkeypatch, syste
     """T-CERT-31, 3.1, C 3.4: the backend name of each OS; each check name that the code can give (the planned
     checks, the not-built names with their mode, the cleanup rows, `not-reached`, `session:exit`) with the longest
     backend, `nousb-nousb`, index 9 and rate 29.97 matches the pattern; the longest has 75 characters."""
-    catalog = product(CATALOG)
-    monkeypatch.setattr(catalog.platform, "system", lambda: system)
-    assert catalog.system_backend() == backend
-    longest, base = catalog.label(backend, None, None, 9), (1920, 1080, 29.97)
-    units = [(longest, base, "Camera (no USB id)"), (catalog.label(backend, 0xFFFF, 0xFFFF, 9), (640, 480, 30.0), "C")]
+    catalog, identity = product(CATALOG), product(IDENTITY)
+    monkeypatch.setattr(identity.platform, "system", lambda: system)
+    assert identity.system_backend() == backend
+    longest, base = identity.label(backend, None, None, 9), (1920, 1080, 29.97)
+    units = [(longest, base, "Camera (no USB id)"), (identity.label(backend, 0xFFFF, 0xFFFF, 9), (640, 480, 30.0), "C")]
     names = [f"release:{longest}", "delete-work-folder", "write-record", "session:exit", f"{longest}:not-reached"]
     for level in ("quick", "full"):
         names += [name for name, _ in catalog.planned_checks(level, units, backend)]
@@ -260,7 +260,8 @@ def _std_caller(out_path: str) -> None:
         sys.stdin = Stdin()
         sys.frozen = True
         from skellycam.core.camera.capture import encoder
-        from skellycam.core.certify import catalog, run
+        from skellycam.core.camera import identity
+        from skellycam.core.certify import run
         from skellycam.core.device_detection import device_notifications
         from skellycam.tests.capture.fake_source import FakeSourceFactory
         from skellycam.tests.certify.conftest import WORKS, rate_answer
@@ -269,8 +270,8 @@ def _std_caller(out_path: str) -> None:
         encoder.check_quick_sync = lambda **kwargs: SimpleNamespace(**WORKS)
         encoder.check_quick_sync_rate = lambda *args, **kwargs: rate_answer()
         device_notifications.interface_links = lambda: []
-        catalog.firmware_text = lambda device: device.name
-        catalog.model_product = lambda device, private_terms=(): None
+        identity.firmware_text = lambda device: device.name
+        identity.model_product = lambda device, private_terms=(): None
         run._private_terms = lambda: ()
         run.PROGRESS_GAP_S = 0.0
 

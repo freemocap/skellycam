@@ -1,6 +1,6 @@
 """The reader of the record of checked models and of the shipped evidence file (specs/unix-capture.md 4.2
-item 8, 4.9; specs/certify.md 2.5, 11.2, 11.3). Pure file I/O. It never writes a file: certify owns the
-writer of the record.
+item 8, 4.9; specs/certify.md 2.5, 11.2, 11.3), and the writer of the record (`write_record`, ADR-CM2T): only
+certify calls it, never the gate or the detection. Pure file I/O.
 
 - The record: `camera_checks.json` in the skellycam base folder, `{"format": 1, "rows": [...]}`.
 - The evidence file: `skellycam/core/camera/camera_evidence.json`, shipped in the package.
@@ -11,6 +11,7 @@ logs that one time for each file, and never raises for the file.
 
 import json
 import logging
+import os
 import platform
 import re
 import struct
@@ -44,6 +45,45 @@ def read_rows(path: Path | None = None) -> list[dict]:
         from skellycam.system.default_paths import get_default_skellycam_base_folder_path
         path = Path(get_default_skellycam_base_folder_path()) / CHECKS_FILE
     return _read(path, "rows", lambda data: data.get("format") == 1)
+
+
+ROW_FIELDS = ("device", "backend", "os_key", "abi", "level", "item", "skellycam", "date")
+RECORD_KEY = ("device", "product", "backend", "os_key", "abi", "level")  # 2.5: `product` absent is `null`
+
+
+def record_row(device, backend, os_key, abi, level, item, version, date, gate, controls, product=None,
+               platform_key=None) -> dict:
+    row = dict(device=device, backend=backend, os_key=os_key, abi=abi, level=level, item=item, skellycam=version,
+               date=date)
+    if product is not None:  # 2.5 [skellyspecs ADR-ABF7]: a row with no `product` has the product `null`
+        row["product"] = product
+    if platform_key is not None:  # 2.5 [ADR-99EA]: a system with no platform key writes none
+        row["platform"] = platform_key
+    if level == "full":
+        row["gate"] = gate
+    if controls:
+        row["controls"] = controls
+    return row
+
+
+def write_record(path: Path, rows: list) -> None:
+    """Replace the rows of the same key (device, product, backend, OS key, ABI, level); keep the other good rows. A
+    damaged file or a row with a missing field counts as no row; a row with no `product` has the product `null`
+    (2.5)."""
+    path = Path(path)
+    keys = {tuple(row.get(f) for f in RECORD_KEY) for row in rows}
+    kept = [row for row in read_rows(path)
+            if all(isinstance(row.get(f), str) for f in ROW_FIELDS)
+            and isinstance(row.get("product"), (str, type(None)))
+            and tuple(row.get(f) for f in RECORD_KEY) not in keys]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps({"format": 1, "rows": kept + list(rows)}, indent=1), encoding="utf-8")
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def read_evidence(path: Path = EVIDENCE_PATH) -> list[dict]:

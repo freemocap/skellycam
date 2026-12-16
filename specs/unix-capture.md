@@ -735,7 +735,7 @@ imports [NV]. T-UNX-88 finds a gap; then `skellycam.spec` adds hidden imports on
 | `skellycam/core/camera/capture/bounded.py` | The bounded call of [W 6.6], moved out of `media_foundation/bounded.py` with no COM, with a limit argument (5 s default, 11 s for A-13). `media_foundation/bounded.py` keeps a wrapper that joins the MTA in each worker [A]. |
 | `skellycam/core/camera/capture/failure_codes.py` | The failure codes of 4.6.3. Pure. |
 | `skellycam/core/camera/capture/exposure_units.py` | The map of A-18, and the macOS route scales of 4.4.6. Pure. |
-| `skellycam/core/camera/capture/camera_checks.py` | The reader of the record of checked models of [cert 2.5] and of the shipped evidence file, and the pure function `system_state` (4.9), for the main process only. It never writes a file. Pure file I/O. |
+| `skellycam/core/camera/capture/camera_checks.py` | The reader of the record of checked models of [cert 2.5] and of the shipped evidence file, and the pure function `system_state` (4.9), for the main process only. It also holds the writer `write_record` of the record; only certify calls it. Pure file I/O. |
 | `skellycam/core/camera/capture/v4l2/` | Linux only at run time. `abi.py` (ctypes structs and ioctl numbers computed for the host (A-23), and constants; ported from linuxlib, whose LP64 reference values become test values); `device.py` (the seam: `V4L2System`, with the real calls `os.open`, `fcntl.ioctl`, `mmap`, `select.poll`, `os.close`, and sysfs reads under a root path); `detect.py`; `controls.py`; `errors.py` (errno to code, pure); `source.py` (`V4L2Source`). |
 | `skellycam/core/camera/capture/avfoundation/` | macOS only at run time. `layer.py` (the seam: `AVLayer`, and `PyObjCLayer`, the real calls); `detect.py`; `controls.py` (CoreMediaIO); `errors.py` (AVError name to code, pure); `source.py` (`AVFoundationSource`). |
 | `skellycam/tests/capture/fake_v4l2.py`, `fake_avfoundation.py` | The fake layers of 6.2. |
@@ -1619,9 +1619,10 @@ about Linux and macOS in this section is [NV] until a certify report gives it.
   certify its camera fails at the open with `no-manual-exposure` (4.5 item 3). A gain or focus control whose
   routes all have the result `no` is absent in the UI. A control with an `unproven` route is offered [cert 2.5]
   [ADR-FC1C](../decisions/entries/FC1C-choices-of-the-spec-integration.md).
-- **The record of checked models.** Certify writes `camera_checks.json`; the main process only reads it
-  (`camera_checks.py`). The certify spec owns its file, rows, key and levels [cert 2.5] [U]. A missing file, a file
-  that cannot be read and a file that does not parse count as no rows; `camera_checks.py` logs that one time.
+- **The record of checked models.** Certify writes `camera_checks.json`; the main process only reads it. The
+  reader and the writer are in `camera_checks.py`. The certify spec owns its file, rows, key and levels [cert 2.5]
+  [U]. A missing file, a file that cannot be read and a file that does not parse count as no rows;
+  `camera_checks.py` logs that one time.
 - Inside certify the source tries each control again [cert 2.5].
 - The detection is native only when the source of the machine is native, and inside certify (4.2 item 7).
 

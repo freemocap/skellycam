@@ -29,7 +29,7 @@ import pytest
 from skellycam.tests.capture.capture_session import capture_app
 from skellycam.tests.capture.fake_source import LIVE_CHANGE_FIELDS, FakeSourceFactory, PullFakeSource, VirtualClock
 from skellycam.tests.certify.report_rules import problems
-from skellycam.tests.certify.test_certify import CATALOG, RUN, by_name, good, labels, paths, product, run_with
+from skellycam.tests.certify.test_certify import CATALOG, IDENTITY, RUN, by_name, good, labels, paths, product, run_with
 from skellycam.tests.certify.test_certify_review import JumpingClock, _same, assert_no_new_process, descendants
 
 pytestmark = pytest.mark.certify_slow  # each test runs a full run with real clocks (10 s to 60 s)
@@ -164,7 +164,7 @@ def _drive_out():
 def media_foundation(monkeypatch):
     """The step is planned only on the native source of Windows (5.4.1). The session child gets `unix` from the
     caller, so the patch in the caller is enough."""
-    monkeypatch.setattr(product(CATALOG), "system_backend", lambda: "media-foundation")
+    monkeypatch.setattr(product(IDENTITY), "system_backend", lambda: "media-foundation")
 
 
 class Seen:
@@ -466,10 +466,10 @@ def _as_the_test_fixtures():
     encoder.check_quick_sync = lambda **kwargs: SimpleNamespace(**WORKS)
     encoder.check_quick_sync_rate = lambda *args, **kwargs: rate_answer()
     importlib.import_module("skellycam.core.device_detection.device_notifications").interface_links = lambda: []
-    catalog, run = product(CATALOG), product(RUN)
-    catalog.firmware_text = lambda device: device.name
-    catalog.model_product = lambda device, private_terms=(): None
-    catalog.system_backend = lambda: "media-foundation"
+    identity, run = product(IDENTITY), product(RUN)
+    identity.firmware_text = lambda device: device.name
+    identity.model_product = lambda device, private_terms=(): None
+    identity.system_backend = lambda: "media-foundation"
     run._private_terms = lambda: ()
     run.PROGRESS_GAP_S = 0.0
 

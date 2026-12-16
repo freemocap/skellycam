@@ -28,6 +28,7 @@ from skellycam.tests.certify.test_certify import by_name, good, labels, paths, r
 RUN = importlib.import_module("skellycam.core.certify.run")
 SESSION = importlib.import_module("skellycam.core.certify.session")
 CATALOG = importlib.import_module("skellycam.core.certify.catalog")
+IDENTITY = importlib.import_module("skellycam.core.camera.identity")
 FOCUS_ON = (("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, True, 30))
 FOCUS_OFF = (("exposure", True, False, -6), ("gain", True, False, 0), ("focus", True, False, 30))
 AF, AUTOFOCUS = "auto-off:af", "control:autofocus"
@@ -38,7 +39,7 @@ RISK = ("The full run turns off the auto focus of each camera for a few seconds 
 
 @pytest.fixture(autouse=True)
 def media_foundation(monkeypatch):
-    monkeypatch.setattr(CATALOG, "system_backend", lambda: "media-foundation")
+    monkeypatch.setattr(IDENTITY, "system_backend", lambda: "media-foundation")
 
 
 def focus(**changes):
@@ -153,12 +154,12 @@ def test_t_cert_265_the_plan(monkeypatch, tmp_path, backend, level):
     """T-CERT-265: full on `media-foundation`: both focus checks for the first unit of each model only, after the take
     and clock rows and before `live-at-close`, the Kiyo Pro pair last; `total` counts them; `details.limits` and the
     risk sentence. Full on the OpenCV source of Linux and macOS, and quick: none of it."""
-    monkeypatch.setattr(CATALOG, "system_backend", lambda: backend)
+    monkeypatch.setattr(IDENTITY, "system_backend", lambda: backend)
     devices = plan_devices()
     options = {k: v for k, v in paths(tmp_path).items() if k != "recording_folder"}
     plan = RUN.plan(level, devices=devices, private_terms=(), **options)
     checks = plan["details"]["checks"]
-    kiyo, c922, second, c930e = [lab for lab, _, _ in CATALOG.camera_units(devices, backend, ())]
+    kiyo, c922, second, c930e = [lab for lab, _, _ in IDENTITY.camera_units(devices, backend, ())]
     focus_rows = [n for n in checks if n.endswith(f":{AF}") or n.endswith(f":{AUTOFOCUS}")]
     if level == "quick" or backend != "media-foundation":
         assert focus_rows == [] and RISK not in plan["risks"] and "limits" not in plan["details"]

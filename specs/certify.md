@@ -2893,11 +2893,11 @@ A writer of alpha.2 writes them in `facts` and not in `numbers` (its section 5.8
 `numbers` (3.5.3). Thus skellycam writes 1.13.0-alpha.1. It moves to 1.13.0-alpha.2 when it also writes the failure
 facts in `facts` [U Q1553].
 
-1. **The product text of a model.** `catalog.model_product(device, private_terms)`: the firmware product text of
+1. **The product text of a model.** `identity.model_product(device, private_terms)`: the firmware product text of
    9.4 rule 3 after the filter of 9.4, or `null`. It is `null` for a camera with no USB id, for a text with a
    personal-device word (9.4 rule 2), for a text that cannot be read and for a text that the filter refuses. The
    display name of the OS is never used. The private terms are the terms of the run (9.4 step 10); the detection
-   of the server uses the user name and the host name of the machine (`catalog.machine_terms()`), as a run does by
+   of the server uses the user name and the host name of the machine (`identity.machine_terms()`), as a run does by
    default.
 2. **The model.** The USB id and the product text together. The label has the mark `-<h>` of 3.1. Each part of
    certify that takes the model from the label takes the mark with it: the units of a model (3.4), the gate
@@ -2908,7 +2908,7 @@ facts in `facts` [U Q1553].
    `product`. A row with no `product` has the product `null`. One exception: a `known-bad` row and the limit
    `wedge-risk` of a `cameras` row with no `product` apply to each camera of the USB id (11.2) [U Q1552]. The local
    record has no such exception. `camera_checks.mark_devices` takes the function `product(device)` from its caller;
-   the module still reads only files.
+   the module still does only file I/O.
 5. **The report.** `SCHEMA` of `run.py` is `skellycertify.report/1.13.0-alpha.1` (the pre-release form of
    [skellyspecs ADR-YA05](https://github.com/domisjustanumber/skellyspecs/blob/e91e1214546b89960811382ffa7cd4492c5beada/decisions/entries/YA05-skellyspecs-owns-each-file-format-version.md)). A `camera` item of the summary has `product`: the text, or `null` [C 3.7]. There is one
    item for each USB id and product text. The plan gives `product` in each item of `details.cameras` and
@@ -4446,10 +4446,11 @@ by source 5 of rule 16 ([skellycertify ADR-W2TK](https://github.com/domisjustanu
 **The code.** The user decided to build the rule (Q1197,
 [ADR-XM55](../decisions/entries/XM55-decision-of-the-user-build-the-camera-name-filter-next.md)). The rest of this
 paragraph is [A, [ADR-51AH](../decisions/entries/51AH-choices-of-the-camera-name-filter-lane.md)].
-`catalog.camera_name` gives each name of a run and a plan, at one place: the native path and the OpenCV block
-call it. `catalog.firmware_text` reads the firmware text through `usb_connection.usb_product_text` (Windows, Linux,
-macOS) with no open of the camera; on Linux and macOS the native detection is not built, so only the OpenCV
-block reads it there [NV]. The list of known cameras loads one time in a process. A missing or damaged list gives no
+`identity.camera_name` (`skellycam/core/camera/identity.py`) gives each name of a run and a plan, at one place: the
+native path and the OpenCV block call it. `identity.firmware_text` reads the firmware text through
+`usb_connection.usb_product_text` (Windows, Linux, macOS) with no open of the camera; on Linux and macOS the native
+detection is not built, so only the OpenCV block reads it there [NV]. The list of known cameras loads one time in a
+process. A missing or damaged list gives no
 list names and one log line with no path. The record key of 2.5 is the raw display name, one row for each such name. Not built: `name_usb` and
 `details.cameras` (3.6.3, 3.6.7 step 8, T-CERT-95).
 
@@ -5610,7 +5611,7 @@ Media Foundation only: the OpenCV source gives `null` for each diagnostics key e
 | The state `adjusting`, `exposure_search` in the status, and a new search when the frame rate changes | Built: `camera_loop.py` `_start_search`; a reopen for a rate change searches again. The OpenCV source searches on Windows only (`searches`). | Step 7s and the Media Foundation change of [ux 4.5]; the rule is a decision of the user [U] (5.3) |
 | A count of frames that skellycam encoded and decoded (`encoded_by_skellycam`, `decoded_by_skellycam`) | Built: the loop counts `encoded_by_skellycam` (`_process`), and the decode stage counts `decoded_by_skellycam` (`decode.py`). | Step 7s, the shared loop [ux 4.2 item 3]; 3b for the encoder |
 | The diagnostics dict of [ux 4.6.2], sent to the main process (`CameraGroupManager.diagnostics()`) | Built: `CameraGroupManager.diagnostics()`; a closed group keeps its last dicts (`closed_diagnostics`). The dict of a hung camera can still be lost (last row, P3). | Step 7s [ux 4.2 item 2] |
-| The local record `camera_checks.json` in the skellycam base folder, with the gate and the routes of each model (2.5, 11.3) | Built: the reader `camera_checks.py`, the writer `catalog.write_record`. | The certify step |
+| The local record `camera_checks.json` in the skellycam base folder, with the gate and the routes of each model (2.5, 11.3) | Built: the reader and the writer `write_record`, both in `camera_checks.py`. | The certify step |
 | A public enumeration with no activation, bounded, for the plan | Built on Windows: `detect_media_foundation_cameras(modes=False)` in the detection child. Linux and macOS: no list for the plan (`run.py` `_enumerate`). | The certify step (done for Windows); Linux and macOS: the native detection of phase 7 |
 | The full mode list with formats (`capture_modes`) | MJPG only | 3c |
 | Uncompressed modes | Partly: the ring and the decode take YUY2 and NV12. No source captures them, and the mode list is MJPG only. | 3b |

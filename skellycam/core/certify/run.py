@@ -30,6 +30,7 @@ from pathlib import Path
 import psutil
 
 from skellycam.core.camera.capture import camera_checks
+from skellycam.core.camera import identity
 from skellycam.core.camera.capture.source import CaptureRequest, ControlSetting
 from skellycam.core.certify import catalog, children, opencv_rate, source_tree
 from skellycam.core.certify.session import Stopped, Unit, run_session
@@ -101,7 +102,7 @@ def _version() -> str:
 
 
 def _private_terms() -> tuple:
-    return catalog.machine_terms()
+    return identity.machine_terms()
 
 
 def _enumerate(backend: str) -> list:
@@ -126,11 +127,11 @@ class _Context:
         terms = _private_terms() if private_terms is None else private_terms
         rows, evidence = camera_checks.read_rows(checks_path), camera_checks.read_evidence(evidence_path)
         self.cameras, self.models = [], {}
-        for unit_label, device, product in catalog.camera_units(devices, backend, terms):
-            key = catalog.device_key(device)
-            name = catalog.camera_name(device, terms)
+        for unit_label, device, product in identity.camera_units(devices, backend, terms):
+            key = identity.device_key(device)
+            name = identity.camera_name(device, terms)
             record_key = key or f"nousb:{device.name}"  # 2.5: the raw display name; the record never leaves the system
-            model = catalog.model_of(unit_label)  # the USB id and the product text [skellyspecs ADR-ABF7]
+            model = identity.model_of(unit_label)  # the USB id and the product text [skellyspecs ADR-ABF7]
             info = dict(label=unit_label, name=name, device=key, product=product, record_key=record_key, model=model,
                         raw=device,
                         evidence=camera_checks.evidence_state(evidence, key, backend, self.os_key, self.abi,
@@ -169,7 +170,7 @@ def plan(level, *, cameras=None, devices=None, checks_path=None, evidence_path=c
          os_key=None, abi=None, private_terms=None, opencv=None, opencv_checks=False) -> dict:
     """`opencv`: the seam of the block of 10.8 for a test (`devices`); see `run`."""
     _check_level(level)
-    backend = catalog.system_backend()
+    backend = identity.system_backend()
     block = opencv_on(level, opencv_checks, devices, opencv)
     if devices is None:
         devices = _enumerate(backend)
@@ -933,7 +934,7 @@ def opencv_skip(native_units, release, stalled=(), windows=()):
     `camera_id` is no camera of the session) is skipped too when it has the model of that camera or no USB ids."""
     wedged = [u for u in native_units if release.get(u.label) == "camera-wedged" or u.label in stalled
               or u.label in windows]
-    ids, models = {u.camera_id for u in wedged}, {catalog.device_key(u.device) for u in wedged}
+    ids, models = {u.camera_id for u in wedged}, {identity.device_key(u.device) for u in wedged}
     known = {u.camera_id for u in native_units}
 
     def skip(device):
@@ -941,7 +942,7 @@ def opencv_skip(native_units, release, stalled=(), windows=()):
             return True
         if not wedged or device.camera_id in known:
             return False
-        key = catalog.device_key(device)
+        key = identity.device_key(device)
         return key is None or key in models
     return skip
 
@@ -1372,7 +1373,7 @@ def run(level, progress=None, cancel=None, *, cameras=None, recording_folder=Non
     _check_level(level)
     start = time.monotonic()
     created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    backend = catalog.system_backend()
+    backend = identity.system_backend()
     if checks_path is None:
         from skellycam.system.default_paths import get_default_skellycam_base_folder_path
         checks_path = Path(get_default_skellycam_base_folder_path()) / camera_checks.CHECKS_FILE
@@ -1479,7 +1480,7 @@ def _run(out, level, reporter, stops, cameras, devices, manager, source_factory,
         opencv_row, found = _opencv_devices(backend, devices, opencv, stops)
         opencv_units = catalog.opencv_units(found, _private_terms() if private_terms is None else private_terms,
                                             _opencv_keep(cameras, context))
-        out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=catalog.device_key(u["device"]),
+        out["opencv"] = dict(cameras=[dict(label=u["label"], name=u["name"], device=identity.device_key(u["device"]),
                                            product=u["product"]) for u in opencv_units],
                              exposure_unit=opencv_rate.UNITS.get(backend), limits=dict(opencv_rate.LIMITS))
     if block:
@@ -1783,11 +1784,11 @@ def _write_record(rows, context, level, summary, checks_path):
                                         {"result": settings[2].get("result"), "reason": settings[2].get("reason")})
         controls = {"exposure": {path: result}} if path not in (None, "none") and result else {}
         for record_key in dict.fromkeys(c["record_key"] for c in units):  # 2.5: one row for each raw name with no USB id
-            out.append(catalog.record_row(record_key, context.backend, context.os_key, context.abi, level,
+            out.append(camera_checks.record_row(record_key, context.backend, context.os_key, context.abi, level,
                                           item["result"], _version(), date, gate, controls, product=m["product"],
                                           platform_key=context.platform_key))
     if out:
-        catalog.write_record(checks_path, out)
+        camera_checks.write_record(checks_path, out)
 
 
 def read_build_info(path) -> tuple:
