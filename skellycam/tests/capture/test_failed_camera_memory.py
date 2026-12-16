@@ -641,6 +641,7 @@ def test_t_cap_334_an_apply_to_a_group_whose_close_failed_gets_a_true_409(monkey
             response = app.apply([app.config(camera_id)])
             assert response.status_code == 500 and "start failed" in response.text, response.text
             group = app.group
+            assert group.request_runs  # ADR-GN2W item 8: the request kept the flag of a group whose start failed
             response = app.apply([app.config(camera_id, exposure=-6)])
             assert response.status_code == 409 and response.json()["detail"] == CLOSING, response.text
         assert app.client.delete(CLOSE).status_code == 200 and app.group_or_none() is None
