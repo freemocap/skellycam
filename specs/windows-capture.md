@@ -573,6 +573,12 @@ The camera is never opened by its index [D12].
 - Other cameras are not touched [D10].
 - A bounded call keeps its own COM reference. Thus a hung call never uses an object that the caller
   released [proto mf.py `ref`].
+- The log of a bounded call (`capture/bounded.py`): a hang writes an ERROR line, a call that raises writes a WARNING line
+  with its time, and a call that returns writes a DEBUG line with its time. One exception: a control call of the
+  stage `set controls` (the read of each second of 11.4, a live change, a set of the start-up) that returns in less
+  than 100 ms writes no line. A control call of 100 ms or more keeps its line, and so does each other step, for
+  example the open, the mode set and the close with its control call. The read of each second gave 2951 of 6172 log
+  lines in 19 minutes of a live test [U Q1707] ([ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md)).
 
 ### 6.7 Errors: in use, device removed, stall
 
@@ -2769,6 +2775,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-340 | 3a | fake | Windows only: the detection of 7.1 in its child with the `FakeDetectionBackend` of T-CAP-206 and a `progress` dict. (1) The caller kills `progress["child"]` while the mode read of B hangs. (2) `progress["kill"]` is set before the call. | (1) The call ends within 3 s with `process-ended` and `hung_camera_id` B, not at the bounded limit. (2) The child ends within 3 s of its start and reads no camera; the call names no camera (7.6 item 16, certify.md 2.4 [U Q1621]). |
 | T-CAP-341 | 3a | fake | Fake sources, PROCESS and THREAD workers. (a) An apply that makes a group is cancelled in the start loop of its group (its worker start is slowed), and no close follows. (b) The same, cancelled in `_await_settled`, after the rings are open. (c) THREAD workers: an apply is cancelled in the start loop, then a close of all groups runs at once, with no wait for the request (the order of the server end); the teardown close and that close overlap, in both orders of their ends. | (a), (b): the caller gets `CancelledError`; no group, framerate subscription, live worker or ring that a reader can attach is left (in (b) the group had rings); `creating` and `opening_camera_ids` are clear; the next apply gets 200 and its cameras are `ready`. (c): the close of all groups raises nothing, the teardown logs no close error, and no group or worker is left (camera-requests.md 2.4a item 7) [ADR-5XBK]. |
 | T-CAP-342 | 3a | fake | `_create_and_start` with a stand-in group whose `start` waits on an event, on one event loop. (a) The task is cancelled; the close raises `CamerasNotClosed`. (b) The task is cancelled, and cancelled again while the close waits on an event; then the close ends. (c) As (b), and the close raises. (d) One cancel; the close waits on an event. (e) As (b), and the teardown task is cancelled. (f) `start` raises `RuntimeError`; the close raises. | (a) The caller gets `CancelledError`; the group stays listed with `request_runs`, and `held_camera_ids()` holds its camera. (b) The caller gets `CancelledError` while the group is still listed; after the close the group and its subscription are gone. (c) The group stays listed; one close error is logged. (d) The caller is not done until the close ends. (e) The group stays listed; one close error is logged, and no other error. (f) The caller gets the `RuntimeError`, not the close error. The manager holds each teardown task until it ends (2.4a item 7) [ADR-5XBK]. |
+| T-CAP-343 | 3a | fake | `bounded.call` with a log capture: a control call of stage `set controls` that returns at once; one that takes 120 ms; an `ActivateObject` of stage `open` and a control call of stage `close` that return at once; a control call of stage `set controls` that raises. | No line for the first; one DEBUG line with its time for the second; one line each for the open and the close call; one WARNING line for the call that raises (6.6) [U Q1707] [ADR-4XKF]. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2785,6 +2792,8 @@ is 3a. T-CAP-336 to T-CAP-340 come with the Detect hold of Q1614, `hold_hung` an
 2026-12-15 ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)); their step is 3a.
 T-CAP-341 and T-CAP-342 come with the teardown of a cancelled start on 2026-12-16
 ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md)); their step is 3a.
+T-CAP-343 comes with the quiet control calls of 6.6 on 2026-12-16
+([ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md)); its step is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
@@ -2928,10 +2937,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 197 (197 / 169 / 169) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 212 (212 / 170 / 170) |
+| 3a | 198 (198 / 170 / 170) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 213 (213 / 171 / 171) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 257 (256 / 228 / 228) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 292 (291 / 241 / 241) |
+| All | 258 (257 / 229 / 229) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 293 (292 / 242 / 242) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3292,8 +3301,9 @@ Reasons:
 | T-CAP-340 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-341 | runs | runs | runs |
 | T-CAP-342 | runs | runs | runs |
+| T-CAP-343 | runs | runs | runs |
 
-Short form: Windows runs 291 tests, Linux 241 and macOS 241 (16.6). 7 Windows hardware tests have a counterpart
+Short form: Windows runs 292 tests, Linux 242 and macOS 242 (16.6). 7 Windows hardware tests have a counterpart
 on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 11 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 

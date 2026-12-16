@@ -97,6 +97,31 @@ def test_a_bounded_call_gives_the_value_or_the_error_of_the_function():
     assert late.wait(2.0)
 
 
+def test_t_cap_343_a_quick_control_call_writes_no_log_line(caplog):
+    """T-CAP-343 (6.6 [U Q1707]): a control call of stage `set controls` that returns in less than 100 ms writes no
+    line; one of 100 ms or more writes its time; a one-off step (an open, a control call of the close) and a failed
+    control call keep their lines."""
+    bounded, source = product(BOUNDED_MODULE), product("skellycam.core.camera.capture.source")
+    caplog.set_level("DEBUG", logger=BOUNDED_MODULE)
+
+    def lines():
+        found = [record.getMessage() for record in caplog.records if record.name == BOUNDED_MODULE]
+        caplog.clear()
+        return found
+
+    bounded.call("set controls", "a control call", lambda: 1)
+    assert lines() == []
+    bounded.call("set controls", "a control call", lambda: time.sleep(0.12))
+    assert [line.split(" ok in ")[0] for line in lines()] == ["set controls: a control call:"]
+    bounded.call("open", "ActivateObject", lambda: 1)
+    bounded.call("close", "a control call", lambda: 1)
+    assert [line.split(" ok in ")[0] for line in lines()] == ["open: ActivateObject:", "close: a control call:"]
+    with pytest.raises(source.CaptureFailure):
+        bounded.call("set controls", "a control call", lambda: (_ for _ in ()).throw(
+            source.CaptureFailure("set controls", "no gain control", code="control-failed")))
+    assert [line.split(" after ")[0] for line in lines()] == ["set controls: a control call: no gain control"]
+
+
 MTA_CHILD = """
 import ctypes
 from skellycam.core.camera.capture.media_foundation import bounded

@@ -21,6 +21,10 @@ from skellycam.core.camera.capture.source import BOUNDED_CALL_LIMIT_S, CaptureFa
 logger = logging.getLogger(__name__)
 DEFAULT_LIMIT_S = BOUNDED_CALL_LIMIT_S
 SLOW_CALL_LIMIT_S = 11.0  # unix-capture.md A-13: a slow camera call, for example S_FMT
+# windows-capture.md 6.6 [U Q1707]: the control read of each second gave half of the log lines, so a quick control call
+# writes none
+QUIET_CALL = ("set controls", "a control call")
+QUIET_BELOW_MS = 100.0
 _abandoned = 0
 _lock = threading.Lock()
 
@@ -73,7 +77,8 @@ def call(stage: str, what: str, function, on_late=None, *, limit_s: float = DEFA
         # section 12: the diagnostics of each step (its native code in the reason, and its time) go to the log
         logger.warning(f"{stage}: {what}: {getattr(value, 'reason', None) or repr(value)} after {ms:.1f} ms")
         raise value
-    logger.debug(f"{stage}: {what}: ok in {ms:.1f} ms")
+    if (stage, what) != QUIET_CALL or ms >= QUIET_BELOW_MS:
+        logger.debug(f"{stage}: {what}: ok in {ms:.1f} ms")
     return value
 
 
