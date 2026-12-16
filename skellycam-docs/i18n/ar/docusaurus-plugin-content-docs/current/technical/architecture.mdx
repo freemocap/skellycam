@@ -151,7 +151,7 @@ graph LR
 - **Redux Toolkit** — إدارة الحالة العامة للكاميرات، التسجيل، بيانات معدل الإطارات، السجلات، والسمة.
 - **اتصال WebSocket** — اتصال مستمر بالخادم مع إعادة اتصال تلقائية ونبض قلب.
 - **PreviewTiles** — Reads each camera message (`parseCameraMessage`), keeps the newest pending message of each camera, gives each tile one update at a time on `requestAnimationFrame`, and sends one `camera_ready` for each draw.
-- **Tile** (`skellycam-ui/src/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
+- **Tile** (`skellycam-ui/packages/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
 - **تشغيل مقفل بالإطارات قائم على القائد** — تنتخب صفحة التشغيل الفيديو الأول كـ"قائد" تقود `.play()` الأصلية الوقت المعتمد. تقرأ حلقة `requestAnimationFrame` قيمة `leader.currentTime` وتشتق رقم الإطار. يتم تصحيح انحراف مقاطع الفيديو التابعة فقط عندما تنحرف بأكثر من إطارين. عند الإيقاف المؤقت أو التقدم إطارًا بإطار، يتم تعيين `video.currentTime` مباشرة على جميع العناصر في نفس الوقت. يتم تحديث تراكبات الإطارات عبر مراجع DOM مباشرة لتجنب إعادة عرض React أثناء التشغيل.
 - **Material UI** — مكتبة مكونات لألواح التحكم، وعروض الشجرة، والتخطيط.
 - **i18next** — تدويل مع ملفات ترجمة يحافظ عليها المجتمع.

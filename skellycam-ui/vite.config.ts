@@ -18,6 +18,8 @@ export default defineConfig(({command}) => {
             alias: {
                 '@': path.join(__dirname, 'src')
             },
+            // A package of packages/ takes React from this host, not from a second copy (specs/shared-packages.md 4).
+            preserveSymlinks: true,
         },
         plugins: [
             react(),

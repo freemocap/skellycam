@@ -1,6 +1,6 @@
 // The route of L1 (specs/player.md section 10): a take folder of the new format opens in the canvas
 // player, each other folder in the player of today. It runs before any backend video call.
-import {electronTakeFiles, isTakeFolder} from '../../player/index.ts';
+import {electronTakeFiles, isTakeFolder} from '@skellycam/player';
 
 /** 'not_allowed': the take handler refuses the folder (L7); the user can pick it in the folder dialog. */
 export async function routeTake(folderPath: string): Promise<'canvas' | 'video' | 'not_allowed'> {

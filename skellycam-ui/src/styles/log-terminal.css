@@ -36,12 +36,15 @@
   position: relative;
 }
 
+/* the heights and the place of the virtual list are measured at run time (LogTerminal.tsx) */
 .log-virtual-track {
   position: relative;
+  height: var(--log-track-height);
 }
 
 .log-virtual-window {
   position: absolute;
+  top: var(--log-window-top);
   left: 0;
   right: 0;
 }
@@ -68,6 +71,7 @@
 
   overflow: hidden;
   position: relative;
+  height: var(--log-row-height);
   background-color: var(--log-row-bg);
 }
 .log-level-filter {

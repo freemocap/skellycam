@@ -14,23 +14,24 @@ tells how to make a UI change in the system.
 
 ## Where the system is
 
-- The tokens are in `skellycam-ui/src/styles/color.css`. Only the token files define a colour, a ramp value or a
-  z-index value.
-- The shared components are in `skellycam-ui/src/components/ui-components`.
-- The source of the shared style is the FreeMoCap repository. Its `tools/style_copy.py` copies the shared files here and lists them in `skellycam-ui/style-copy.toml`. Do not change a copied style file here.
-  Change the source, then copy it again.
+- The tokens are in `skellycam-ui/packages/style/styles/color.css`. Only the token files define a colour, a ramp
+  value or a z-index value.
+- The shared components are in `skellycam-ui/packages/style/components`. App code imports them from
+  `@skellycam/style`.
+- This repository holds the source of the shared style. FreeMoCap imports the package, so a change there changes
+  both apps.
 - The design notes are in the UI rules of `skellycam-ui/AGENTS.md`.
 
 ## Steps
 
 1. Find the parts that you need before you write code.
-   - Search `skellycam-ui/src/components/ui-components` for a component that does the job. Search the CSS files for a
+   - Search `skellycam-ui/packages/style/components` for a component that does the job. Search the CSS files for a
      class that does the job.
    - Find a screen that has the same kind of part, and use the same component and the same classes.
 2. Use a shared part when one is there.
    - A button, a checkbox, a switch, a select, a dialog, a tooltip or an icon: use the shared
      component or class. Do not write a raw `<button>`, `<select>`, checkbox `<input>`, `<dialog>`,
-     `role="dialog"`, `role="switch"` or inline `<svg>` outside `skellycam-ui/src/components/ui-components`.
+     `role="dialog"`, `role="switch"` or inline `<svg>` outside `skellycam-ui/packages/style/components`.
    - A colour: use a semantic token, for example a text, surface, border or status token. Do not use
      a ramp token such as `--gray-800` outside the token files. Do not write a hex, `rgb()` or
      `hsl()` value.

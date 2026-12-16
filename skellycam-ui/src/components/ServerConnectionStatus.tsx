@@ -4,14 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useElectronIPC } from '@/services';
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
 import { DEFAULT_HOST, DEFAULT_PORT } from '@/services/server/server-helpers/server-urls';
-import DropdownButton from './ui-components/DropdownButton';
-import ToggleButtonComponent from './ui-components/ToggleButtonComponent';
-import ToggleComponent from './ui-components/ToggleComponent';
-import SubactionHeader from './ui-components/SubactionHeader';
-import { STATES } from './ui-components/states';
-import IconButton from './ui-components/IconButton';
-import ButtonSm from './ui-components/ButtonSm';
-import NameDropdownSelector from '@/components/ui-components/NameDropdownSelector';
+import {DropdownButton, ToggleButtonComponent, ToggleComponent, SubactionHeader, STATES, IconButton, ButtonSm, NameDropdownSelector} from '@skellycam/style';
 import { useAppSelector } from '@/store';
 import { selectServerPid } from '@/store/slices/connection/connection-selectors';
 

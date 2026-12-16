@@ -1,6 +1,6 @@
 // The flow control of the preview for each camera (specs/preview-4b.md 5.3, 5.4): the newest pending camera message,
 // one tile update in flight, one ready message for each draw. Only type imports: the Node unit tests load this file.
-import type {CameraStateName, Tile, TileMark, TileUpdate} from '../../../player/index.ts';
+import type {CameraStateName, Tile, TileMark, TileUpdate} from '@skellycam/player';
 import {parseCameraMessage} from './camera-message.ts';
 import type {CameraMessage} from './camera-message.ts';
 

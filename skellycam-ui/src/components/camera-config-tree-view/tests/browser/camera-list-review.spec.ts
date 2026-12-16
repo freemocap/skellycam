@@ -8,7 +8,7 @@ import type {ElectronApplication, Locator, Page} from '@playwright/test';
 import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {HARNESS_MAIN, launch, runLogged} from '../../../../player/tests/browser/harness.ts';
+import {HARNESS_MAIN, launch, runLogged} from '@skellycam/player/tests/browser/harness.ts';
 import {walkTooltips} from '../../../ui-components/tests/harness/tooltip-walk.ts';
 
 const AUTO_NAME = 'Auto-set exposure (all cameras)';

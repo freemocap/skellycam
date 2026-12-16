@@ -5,8 +5,8 @@
 import {defineConfig} from '@playwright/test';
 
 export default defineConfig({
-    testDir: './src',
-    testMatch: ['player/tests/bench/**/*.bench.ts', 'components/camera-views/tests/bench/**/*.bench.ts'],
+    testDir: '.',
+    testMatch: ['packages/player/tests/bench/**/*.bench.ts', 'src/components/camera-views/tests/bench/**/*.bench.ts'],
     timeout: 30 * 60_000,
     workers: 1,
     retries: 0,

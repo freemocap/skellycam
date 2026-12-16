@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import Tooltip from '@/components/ui-components/Tooltip';
+import {ButtonSm, Tooltip} from '@skellycam/style';
 
 
 interface StartStopButtonProps {
@@ -45,7 +45,8 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
     const isDisabled = disabled || isPending || countdown !== null;
 
     const buttonEl = (
-        <button
+        <ButtonSm
+            fitContent={false}
             className={clsx(
                 "accent text-nowrap flex flex-row flex-1 gap-1 br-1 button sm min-w-fit-content flex-inline text-left items-center full-width primary justify-center",
                 isRecording ? "record-button-active" : isPending ? "record-button-pending" : "accent",
@@ -77,7 +78,7 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
                     <p className="text bg text-white">{t('startRecordingButton')}</p>
                 </div>
             )}
-        </button>
+        </ButtonSm>
     );
 
     if (isDisabled && tooltipText) {

@@ -1,7 +1,7 @@
 # KMJ3 — Decisions of the user on the player module for FreeMoCap, Q1443 to Q1450
 
-**Status:** accepted, 2026-12-09 (user, Q1443 to Q1450). Item 3 (Q1446) has no absorb document in this repository:
-it is a rule of the FreeMoCap UI.
+**Status:** superseded by [8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md), 2026-12-16 (commit to dom/shared-ui-package; was accepted, 2026-12-09 (user,
+Q1443 to Q1450)).
 
 ## Decision
 

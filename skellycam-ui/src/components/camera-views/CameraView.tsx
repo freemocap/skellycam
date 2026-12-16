@@ -3,8 +3,8 @@ import { useServer } from '@/services/server/ServerContextProvider';
 import { useAppSelector } from '@/store/hooks';
 import { selectIsPaused } from '@/store/slices/cameras/cameras-selectors';
 import { useTranslation } from 'react-i18next';
-import { Tile } from '@/player/index.ts';
-import type { TileTexts } from '@/player/index.ts';
+import { Tile } from '@skellycam/player';
+import type { TileTexts } from '@skellycam/player';
 import { previewStateTexts } from '@/services/server/preview/server-messages';
 
 interface CameraViewProps {

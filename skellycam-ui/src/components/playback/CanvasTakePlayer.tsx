@@ -9,8 +9,8 @@ import 'react-resizable/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { PlaybackControls } from './PlaybackControls';
 import type { PlaybackSettings } from './SyncedVideoPlayer';
-import { electronTakeFiles, openTake, Tile } from '@/player/index.ts';
-import type { PlayerState, TakePlayer, TileUpdate } from '@/player/index.ts';
+import { electronTakeFiles, openTake, Tile } from '@skellycam/player';
+import type { PlayerState, TakePlayer } from '@skellycam/player';
 
 interface CanvasTakePlayerProps {
     folderPath: string;
@@ -89,14 +89,8 @@ export const CanvasTakePlayer: React.FC<CanvasTakePlayerProps> = ({ folderPath, 
     useEffect(() => {
         if (!player) return;
         const tiles = [...canvases.current].map(([i, canvas]) => {
-            const tile = new Tile(canvas);
-            const update = tile.update.bind(tile);
-            tile.update = async (u: TileUpdate) => {
-                const r = await update(u);
-                // ready: a first image, or a mark or black where the camera has no image to show
-                if (r === 'drawn' && (u.jpeg || u.mark || u.blank)) setDrawn(d => (d.has(i) ? d : new Set(d).add(i)));
-                return r;
-            };
+            // ready: a first image, or a mark or black where the camera has no image to show
+            const tile = new Tile(canvas, { onDrawn: () => setDrawn(d => (d.has(i) ? d : new Set(d).add(i))) });
             return { tile, detach: player.attachTile(i, tile) };
         });
         return () => tiles.forEach(({ tile, detach }) => {

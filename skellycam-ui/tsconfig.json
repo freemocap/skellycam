@@ -20,6 +20,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    "preserveSymlinks": true,
     "paths": {
       "@/*": [
         "./src/*"
@@ -28,15 +29,17 @@
   },
   "include": [
     "src",
-    "src/lib/**/*"
+    "src/lib/**/*",
+    "packages"
   ],
   "exclude": [
-    "src/player/tests",
+    "packages/player/tests",
     "src/components/playback/tests",
     "src/components/camera-views/tests",
     "src/components/camera-config-tree-view/tests",
     "src/components/ui-components/tests",
-    "src/services/server/preview/tests"
+    "src/services/server/preview/tests",
+    "packages/tests"
   ],
   "references": [
     {

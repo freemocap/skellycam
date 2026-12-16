@@ -3,7 +3,7 @@ import ReactDOM from "react-dom";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { CameraGridSettingsModal } from "@/components/camera-views/CameraGridSettingsModal";
-import DesignerCheckbox from "@/components/ui-components/Checkbox";
+import {Checkbox as DesignerCheckbox, Tooltip, IconButton} from '@skellycam/style';
 import { ROTATION_DEGREE_LABELS, RotationValue, useAppDispatch, useAppSelector } from "@/store";
 import { cameraSelectionToggled } from "@/store/slices/cameras/cameras-slice";
 import { openCameraSettings, closeCameraSettings } from "@/store/slices/ui/ui-slice";
@@ -14,8 +14,6 @@ import { useServer } from "@/services/server";
 import { exposureRowText, serverModeRate, serverStatusOf } from "@/store/slices/cameras/exposure-row";
 import { deviceRowNote, selectionRowKey } from "@/store/slices/cameras/camera-updates";
 import { controlChips } from "@/store/slices/cameras/control-row";
-import Tooltip from '@/components/ui-components/Tooltip';
-import IconButton from '@/components/ui-components/IconButton';
 
 
 interface CameraTreeItemProps {

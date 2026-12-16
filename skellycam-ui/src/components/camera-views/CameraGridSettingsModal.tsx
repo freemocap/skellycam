@@ -7,15 +7,10 @@ import { searchBlocked, serverStatusOf } from '@/store/slices/cameras/exposure-r
 import { useServer } from '@/services/server';
 import { useTranslation } from 'react-i18next';
 import { selectCameras } from '@/store/slices/cameras';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import IconButton from '@/components/ui-components/IconButton';
+import {ButtonSm, IconButton, NameDropdownSelector, SegmentedControl, ValueSelector, SubactionHeader} from '@skellycam/style';
 import { areConfigsEqual, Camera, CameraConfig, ExposureMode, RotationValue, ROTATION_OPTIONS, ROTATION_DEGREE_LABELS } from '@/store/slices/cameras/cameras-types';
-import NameDropdownSelector from '@/components/ui-components/NameDropdownSelector';
 import { TrackingNote } from '@/components/camera-config-panel/TrackingNote';
 import { trackingLimited } from '@/store/slices/cameras/resolution-floor';
-import SegmentedControl from '@/components/ui-components/SegmentedControl';
-import ValueSelector from '@/components/ui-components/ValueSelector';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
 import { CameraConfigControl } from '@/components/camera-config-panel/CameraConfigControl';
 import { controlRow, ControlName } from '@/store/slices/cameras/control-row';
 
@@ -157,7 +152,7 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
     <div
           className="camera-settings-container fit-content reveal slide-down camera-settings-modal modal draggable border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 reveal fadeIn gap-1 pos-fixed cursor-grab"
           ref={modalRef}
-          style={{ top: pos.top, left: pos.left }}  // the place where it opened, then where the user drags it
+          style={{"--settings-box-top": `${pos.top}px`, "--settings-box-left": `${pos.left}px`} as React.CSSProperties}  // the place where it opened, then where the user drags it
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

@@ -142,13 +142,13 @@ The sections that the new base changes:
 
 Import path of the tile:
 
-- React code: `import { Tile } from '@/player/index.ts'` and
-  `import type { CameraStateName, TileUpdate } from '@/player/index.ts'`, as
-  `CanvasTakePlayer.tsx` of `dom/player` does.
-- A file that the Node unit tests load: a relative `import type` of `../../../player/index.ts`.
-  Node type stripping does not know the `@/` alias [player 4.2].
-- No product file outside `src/player/` imports another file of the module. T-PLAY-35 checks it
-  [player 4.2]. 4b does not copy the tile [P6]. A test file may import `src/player/tests/` (7.6).
+- Since step 2 of [`shared-packages.md`](shared-packages.md), each file imports the package by its name:
+  `import { Tile } from '@skellycam/player'` and
+  `import type { CameraStateName, TileUpdate } from '@skellycam/player'`. This also applies to a file that
+  the Node unit tests load.
+- No file outside `packages/player/` imports another file of the module. T-PKG-4 checks it
+  ([`shared-packages.md`](shared-packages.md) 6). 4b does not copy the tile [P6]. A test file may import
+  `@skellycam/player/tests/*` (7.6).
 
 ## 3. What 4b deletes, and what replaces it [P5]
 
@@ -450,7 +450,7 @@ The update of rule 3 of 5.3:
   label (Q1239). While the UI pause is on (5.3 rule 7), `ready`, `starting`, `waiting` and `checking` show "Paused"
   (`tilePaused`). `CameraView` calls `tile.setOptions({texts})` when the pause changes, so the tile draws the text at
   once, also while `tick` does nothing. The other texts are the defaults of the tile: "Failed", "Too slow",
-  "Recording" and "Dead". The player defaults and the exported names of `src/player/` do not change.
+  "Recording" and "Dead". The player defaults and the exported names of `packages/player/` do not change.
 - **The camera list label** [Q5] [agent 20]. It is `Cam <number> · <name>`, for example
   `Cam 6 · c922 Pro Stream Webcam`, as the row of the camera list shows the camera
   (`CameraTreeItem.tsx`: `Cam {camera.index}`, then `{camera.name}`); `shortCameraLabel({ id, index, name })` of `camera-labels.ts` gives it [U Q1368] [[ADR-WAD0](../decisions/entries/WAD0-decision-of-the-user-on-the-short-camera-label-on-the-tiles-q1368.md)]. `<number>` and `<name>`
@@ -809,7 +809,7 @@ checked" means each capture, not each camera frame. The B-1a criterion of 6.3 al
   `dom/player`].
 - **No test tool attached.** The bench runs the harness app with no Playwright attached: the devtools link of
   Playwright copies each websocket frame of the page and overflows at 256 MB with 8 cameras at 1080p (first run,
-  2026-11-26). The harness main process runs the run (`src/player/tests/harness/preview-bench-run.ts`): it starts
+  2026-11-26). The harness main process runs the run (`packages/player/tests/harness/preview-bench-run.ts`): it starts
   the page, takes the observer rows, the CDP metrics of its own debugger and the process metrics, reads
   `drawnCount` at the end, and writes them to a file. It prints a line at the start and the end of the
   measurement, so that the bench reads the counts of `ui_server.py` at the same times [Q869].
@@ -889,7 +889,7 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
   `first_group_frame` input; the flagged case has -1, so its `group_frame` is -1
   ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)). The JPEG bytes are synthetic, not a camera frame.
 - **Barcode JPEGs.** `skellycam/tests/preview/barcode_jpegs.py` makes the JPEGs of the fake rings
-  with `cv2.imencode`: noise, and the barcode of `skellycam-ui/src/player/tests/fixtures/jpeg.ts`
+  with `cv2.imencode`: noise, and the barcode of `skellycam-ui/packages/player/tests/fixtures/jpeg.ts`
   (`barcodeBits`, `BARCODE_Y`, `CELL`: the camera number in 4 bits, then the frame number modulo
   60 in 12 bits). The camera numbers are 1 to 8, never 0, so a black tile does not read as a
   frame. Size: 640 x 360 for the component tests, 1920 x 1080 for the benchmarks.
@@ -917,7 +917,7 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
   each camera, with list numbers that differ from the order of the ids. It sets the server host to
   `127.0.0.1` and the port of `ui_server.py` before it connects. It puts the `PreviewTiles` of the
   provider on `window.__previewTiles` for the tests. Only the harness page does this. The harness
-  main process of the player (`src/player/tests/harness/main.ts`) adds the page `preview`, and an
+  main process of the player (`packages/player/tests/harness/main.ts`) adds the page `preview`, and an
   option to open a window with the default `backgroundThrottling` (T-PRV-49).
   The harness window fits the work area of the screen, at most 1400 x 1000, and the grid and the viewer of the
   page `preview` fit the window. The grid height is the inner height of the window on each machine, also where
@@ -929,11 +929,11 @@ frames each second on each of 8 tiles during a scrub [M ADR-1ACK evidence].
   ([ADR-FP47](../decisions/entries/FP47-choices-of-the-triage-of-the-first-ci-run-of-the-4b-component-tests.md),
   Q944 of [ADR-318R](../decisions/entries/318R-decisions-of-the-user-on-q942-to-q955.md)).
 - **The outside observer.** `observe` and `observed` of the player bench
-  (`src/player/tests/bench/player.bench.ts`) move to `src/player/tests/harness/observer.ts`, with
+  (`packages/player/tests/bench/player.bench.ts`) move to `packages/player/tests/harness/observer.ts`, with
   no change of their method: the Electron main process takes each composited image of the window
   (`beginFrameSubscription`) and reads the barcode row of each tile at the place that the page
   gives. The page gives the place of each tile from `getBoundingClientRect()` of its canvas and the
-  image fit (`canvasPoint` of `src/player/tests/fixtures/barcode.ts`). This is layout, not a pixel
+  image fit (`canvasPoint` of `packages/player/tests/fixtures/barcode.ts`). This is layout, not a pixel
   read. A reading of a tile is its camera number and its frame number, or "none" when the barcode
   row has no light cell (a black tile). A window whose image does not change gives no capture, so a test
   that must see a still window (T-PRV-47, while `RECONNECTING`) forces one capture: `captureOnce` reads an
@@ -1246,7 +1246,7 @@ order [Q5, Q7].
 
 **T-PRV-58** (unit). The places of the overlay parts of the tile (5.4, [player 8.4]).
 
-- File: `skellycam-ui/src/player/tests/unit/tile-places.test.ts`.
+- File: `skellycam-ui/packages/player/tests/unit/tile-places.test.ts`.
 - Set-up: a real `Tile` on the fake canvas of `helpers.ts`, which records the draw calls. No canvas read back.
 - Steps: an update with a label with no time part, a rate text and the state `checking`; then a tile with a time
   part and a rate text.
@@ -1258,7 +1258,7 @@ order [Q5, Q7].
 
 **T-PRV-63** (unit). The face of the overlay text of the tile ([player 8.4]) [ADR-G46F](../decisions/entries/G46F-choices-of-the-tile-style-lane.md).
 
-- File: `skellycam-ui/src/player/tests/unit/tile-font.test.ts`.
+- File: `skellycam-ui/packages/player/tests/unit/tile-font.test.ts`.
 - Set-up: a real `Tile` on the fake canvas of `helpers.ts`; a fake `document.fonts` whose `load` waits until the
   test lets it end.
 - Steps: an update with the state `ready` (the default text "Ready"); end the load; then a second tile that closes
@@ -1553,7 +1553,8 @@ The player owns these tests. They change on the branch that holds the player (`d
   and has the camera text.
 - **T-PLAY-35** (unit): a file in a `tests/` folder outside the module may import a file of
   `src/player/tests/` (the observer and the barcode helpers of 7.2). A product file outside the
-  module still imports only `index.ts` and the two files of `main/`.
+  module still imports only `index.ts` and the two files of `main/`. Since step 2 of
+  [`shared-packages.md`](shared-packages.md), T-PKG-4 checks this rule for the export `@skellycam/player/tests/*`.
 
 The change of `tile.ts`, `format.ts` and section 8.3 of `specs/player.md` for `frame: null` goes
 with them [Q1].
@@ -1642,7 +1643,7 @@ these headings, each with the facts of 4b:
    series: Captured from `delivered_framerate`, Displayed computed by the client (5.8).
 5. **Camera status**: where `state` and `replaced_count` are in `app_state`, and that `alive` is not
    a filter for the tiles (4.5).
-6. **Tile**: the module `skellycam-ui/src/player/` and its import `@/player/index.ts`; a copy of the
+6. **Tile**: the module `skellycam-ui/packages/player/` and its import `@skellycam/player`; a copy of the
    folder is the way for the FreeMoCap UI [player 4.3]; the `TileUpdate` values of 5.4, with the
    camera list label.
 7. **Compression**: websocket compression is off [A9]. A client must not need it.

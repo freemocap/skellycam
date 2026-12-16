@@ -1,6 +1,7 @@
 # M8NG — Take the UI style system from FreeMoCap, and check it with a ratchet
 
-**Status:** accepted, 2026-12-11 (owner; the grilling of the review of Pooya's style system, Q1 to Q30).
+**Status:** superseded by [8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md), 2026-12-15 (commit to dom/shared-ui-package; was accepted, 2026-12-11 (owner; the
+grilling of the review of Pooya's style system, Q1 to Q30)).
 
 ## Decision
 

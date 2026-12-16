@@ -1,6 +1,6 @@
 # TTE0 — The entry files of the player module
 
-**Status:** absorbed into [`specs/player.md#41-folder-and-layout-agent-1`](../../specs/player.md#41-folder-and-layout-agent-1), 2026-12-09 (commit to dom/user-answers-1209; was accepted, 2026-12-09 (user, Q1455, [ADR-4E3A](4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md)); was proposed, 2026-12-09 (agent of the lane `dom/player-module-spec`; a request of the FreeMoCap session, through the supervisor)).
+**Status:** superseded by [8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md), 2026-12-16 (commit to dom/shared-ui-package; was absorbed into [`specs/player.md#41-folder-and-layout-agent-1`](../../specs/player.md#41-folder-and-layout-agent-1), 2026-12-09 (commit to dom/user-answers-1209; was accepted, 2026-12-09 (user, Q1455, [ADR-4E3A](4E3A-decisions-of-the-user-of-2026-12-09-q1404-to-q1461.md)); was proposed, 2026-12-09 (agent of the lane `dom/player-module-spec`; a request of the FreeMoCap session, through the supervisor))).
 
 ## Decision
 

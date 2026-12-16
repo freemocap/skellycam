@@ -6223,7 +6223,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-331 | 3 OS, tool [P, 22.1 item 5]. `check` on the copy that `pull` wrote; then with one copied file written with CRLF; then with a `__pycache__` folder and a `.pyc` file in the server folder that `.gitignore` ignores. | Exit 0 in each case. |
 | T-CERT-332 | 3 OS, tool [P, 22.1 item 5]. `check` after one of these changes: an edited copied file; a new file in a folder that git does not ignore; a removed copied file; no `certify-copy.toml`. | Exit 1. The message names the file. With no record, the message gives the `pull` command. |
 | T-CERT-333 | 3 OS, tool [P, 22.1 item 6]. Python files of the server folder with `import skellytracker`, `from freemocap.x import y`, `import requests`; and with a relative import, `import json`, `import fastapi`, `from skellycam.core.types.type_overloads import SharedValue`. | Each of the first three fails `check` and is named; the others pass. |
-| T-CERT-334 | 3 OS, tool [P, 22.1 item 6]. TS files of the UI folder that import `@/store`, `@freemocap/client` and a `@/components/ui-components/X` that `style-copy.toml` does not list; and `react`, `./texts`, a listed shared component. | Each of the first three fails `check` and is named; the others pass. |
+| T-CERT-334 | 3 OS, tool [P, 22.1 item 6]. TS files of the UI folder that import `@/store`, `@freemocap/client` and a `@/components/ui-components/X` that is not one of the five re-export files; and `react`, `./texts`, one of the five re-export files. | Each of the first three fails `check` and is named; the others pass. |
 | T-CERT-335 | 3 OS, tool [P, 22.1 item 2]. A second `pull` of a source commit that removed a file. | The file is not in the SkellyCam folder and not in `certify-copy.toml`; the commit is the new one. |
 | T-CERT-336 | 3 OS, tool [P, 22.1 item 5]. No command; an unknown command; `pull` with a source that is not a git checkout. | Exit 2 for each. |
 | T-CERT-337 | 3 OS, tool [P, 22.1 item 7]. `check` on this repository. | Exit 0. |
@@ -6878,8 +6878,11 @@ certify button and the certify dialog of freemocap. Both apps use one copy of th
    the FreeMoCap checkout: the pin is the contract. Exit 0 is a pass and exit 2 is a usage error.
 6. The boundary is the rule of the two boundary tests of FreeMoCap:
    - Python: a relative import, the standard library, `fastapi`, `pydantic`, `httpx`, `psutil` or `skellycam`.
-   - TS and TSX: a file of the folder, `react`, `react-dom`, `clsx`, or a `@/` path that `skellycam-ui/style-copy.toml`
-     lists in `files`.
+   - TS and TSX: a file of the folder, `react`, `react-dom`, `clsx`, or a `@/` path of one of the five re-export
+     files of the shared components that the copy imports (`ButtonSm`, `Callout`, `Checkbox`, `Modal`,
+     `SubactionHeader` in `skellycam-ui/src/components/ui-components/`). They re-export `@skellycam/style` until
+     step 4 of [`shared-packages.md`](shared-packages.md) ends the copy
+     ([ADR-8YD2](../decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md)).
 7. `uv run pytest tools/tests` runs `check` on the copy of this repository (T-CERT-337). The tools use only the
    standard library and git (AGENTS.md section 5).
 8. The UI style check does not read `skellycam-ui/src/certify-app` (`exclude` of `[check_ui_style]` in `kit.toml`).

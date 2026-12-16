@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import TextSelector from '@/components/ui-components/TextSelector';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
+import {TextSelector, SubactionHeader} from '@skellycam/style';
 
 interface RecordingNamePreviewProps {
     name: string;

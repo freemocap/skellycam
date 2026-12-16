@@ -1,6 +1,5 @@
 import React from 'react';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import Modal from '@/components/ui-components/Modal';
+import {ButtonSm, Modal} from '@skellycam/style';
 
 interface RecordingInterruptionModalProps {
     open: boolean;

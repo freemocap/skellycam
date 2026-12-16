@@ -10,8 +10,7 @@ import {getTimestampString} from "@/components/recording-info-panel/getTimestamp
 import {ServerConnectionStatus} from "@/components/ServerConnectionStatus";
 import {CameraConfigSidebarPanel} from "@/components/camera-config-tree-view/CameraConfigSidebarPanel";
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
-import ButtonSm from "@/components/ui-components/ButtonSm";
-import IconButton from "@/components/ui-components/IconButton";
+import {ButtonSm, IconButton} from '@skellycam/style';
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;
@@ -103,8 +102,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
 
             {/* Always mounted — display:none preserves component state when collapsed */}
             <div
-                className="inner flex gap-1 flex-col bg-darkgray br-2 w-full h-full"
-                style={{ display: isCollapsed ? 'none' : 'flex' }}
+                className={`inner flex gap-1 flex-col bg-darkgray br-2 w-full h-full${isCollapsed ? ' hidden' : ''}`}
             >
                 {/* Header row */}
                 <div
@@ -126,7 +124,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
                     )}
                     <div
                     data-warning="service-unavailable"
-                    className="flex-1 overflow-hidden" style={{minWidth: 0}}>
+                    className="flex-1 overflow-hidden min-w-0">
                         <ServerConnectionStatus />
                     </div>
                     <IconButton

@@ -204,10 +204,11 @@ SkellyCam must stay usable alone. No file in `skellycam/`, also a test, imports 
 
 ### UI style
 
-The UI uses one style system: the tokens in `skellycam-ui/src/styles/color.css`, the shared
-components in `skellycam-ui/src/components/ui-components`, and one type scale and corner scale.
-FreeMoCap holds the source of the shared files. Its `tools/style_copy.py` copies them here and lists
-them in `skellycam-ui/style-copy.toml`. Do not edit a listed file here: change it in FreeMoCap first.
+The UI uses one style system: the tokens in `skellycam-ui/packages/style/styles/color.css`, the shared
+components in `skellycam-ui/packages/style/components`, and one type scale and corner scale.
+SkellyCam holds the source of the shared style in the package `@skellycam/style`
+(`skellycam-ui/packages/style`). FreeMoCap imports it
+([ADR-8YD2](decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md)).
 Load the skill [`ui-style-system`](.agents/skills/ui-style-system/SKILL.md) before you change the UI.
 Use a shared component or class when one does the job. When it does not, extend it. Do not make a
 new variant in a screen.

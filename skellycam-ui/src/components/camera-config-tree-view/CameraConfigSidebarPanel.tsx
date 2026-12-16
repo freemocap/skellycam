@@ -8,8 +8,7 @@ import { CameraTreeItem } from './CameraTreeItem';
 import { NoCamerasPlaceholder } from './NoCamerasPlaceholder';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useTranslation } from 'react-i18next';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import IconButton from "@/components/ui-components/IconButton";
+import {ButtonSm, IconButton, SegmentedControl} from '@skellycam/style';
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
 import { autoRescanDue, pendingCameraChanges, selectionRequest, updateRequestConfigs } from '@/store/slices/cameras/camera-updates';
 import { cameraLabel, labelText } from '@/store/slices/cameras/camera-labels';
@@ -17,7 +16,6 @@ import { searchBlocked } from '@/store/slices/cameras/exposure-row';
 import { chosenRate, groupRate, OFFER_60, offeredRate, rateChoice, rateRequestConfigs } from '@/store/slices/cameras/rate-choice';
 import { useStore } from 'react-redux';
 import type { RootState } from '@/store/types';
-import SegmentedControl from '@/components/ui-components/SegmentedControl';
 
 
 // An empty live region stays mounted but out of the layout (1.8)

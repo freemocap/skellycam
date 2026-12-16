@@ -38,7 +38,11 @@ SOURCES = (
     ("freemocap-ui/src/certify-app", "skellycam-ui/src/certify-app"),
 )
 RECORD = "certify-copy.toml"
-STYLE_RECORD = "skellycam-ui/style-copy.toml"
+# shortcut: the certify copy imports these paths until step 4 of specs/shared-packages.md; then this set goes.
+STYLE_SHORTCUTS = frozenset(
+    f"skellycam-ui/src/components/ui-components/{name}.ts"
+    for name in ("ButtonSm", "Callout", "Checkbox", "Modal", "SubactionHeader")
+)
 PULL = "uv run python tools/certify_copy.py pull --source <FreeMoCap checkout>"
 PYTHON_ALLOWED = frozenset({"fastapi", "pydantic", "httpx", "psutil", "skellycam"})
 TS_PACKAGES = frozenset({"react", "react-dom", "clsx"})
@@ -102,11 +106,6 @@ def read_record(root: Path) -> dict:
     return tomllib.loads((root / RECORD).read_text(encoding="utf-8"))
 
 
-def style_files(root: Path) -> set[str]:
-    path = root / STYLE_RECORD
-    return set(tomllib.loads(path.read_text(encoding="utf-8")).get("files", [])) if path.is_file() else set()
-
-
 def python_boundary(path: str, data: bytes) -> list[str]:
     errors = []
     for node in ast.walk(ast.parse(data, path)):
@@ -145,7 +144,7 @@ def ts_boundary(path: str, data: bytes, copied: set[str], listed: set[str]) -> l
 
 
 def boundary(files: dict[str, bytes], listed: set[str]) -> list[str]:
-    """The imports of the copied files that leave the boundary. ``listed``: the files of the style copy."""
+    """The imports of the copied files that leave the boundary. ``listed``: the app files that the copy may import."""
 
     def stems(paths: set[str]) -> set[str]:
         return paths | {PurePosixPath(p).with_suffix("").as_posix() for p in paths}
@@ -178,7 +177,7 @@ def pull(root: Path, source_repo: Path, ref: str = "HEAD") -> list[str]:
         encoding="utf-8",
         newline="\n",
     )
-    return [f"certify copy: copied {len(files)} files of FreeMoCap {sha[:12]}"] + boundary(files, style_files(root))
+    return [f"certify copy: copied {len(files)} files of FreeMoCap {sha[:12]}"] + boundary(files, STYLE_SHORTCUTS)
 
 
 def check(root: Path) -> list[str]:
@@ -196,7 +195,7 @@ def check(root: Path) -> list[str]:
         elif file_hash(files[path]) != record[path]:
             errors.append(f"certify copy: {path} is not the pinned file. Do not edit the copy: change FreeMoCap first,"
                           f" then run: {PULL}")
-    return errors + boundary(files, style_files(root))
+    return errors + boundary(files, STYLE_SHORTCUTS)
 
 
 def main(argv: list[str], root: Path | None = None) -> int:

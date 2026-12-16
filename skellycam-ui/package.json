@@ -12,10 +12,13 @@
     }
   },
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test:recording-shutdown": "node --experimental-strip-types --test electron/main/services/tests/unit/graceful-python-shutdown.test.mjs",
-    "test:player:unit": "node --experimental-strip-types --test \"src/player/tests/unit/**/*.test.ts\" \"src/components/playback/tests/**/*.test.ts\" \"src/services/server/preview/tests/unit/**/*.test.ts\" \"src/store/slices/cameras/**/*.test.ts\" \"electron/main/**/*.test.ts\"",
-    "test:cameras": "node --experimental-strip-types --test \"src/store/slices/**/*.test.ts\" \"src/components/ui-components/tests/unit/**/*.test.ts\"",
+    "test:player:unit": "node --experimental-strip-types --test \"packages/player/tests/unit/**/*.test.ts\" \"src/components/playback/tests/**/*.test.ts\" \"src/services/server/preview/tests/unit/**/*.test.ts\" \"src/store/slices/cameras/**/*.test.ts\" \"electron/main/**/*.test.ts\"",
+    "test:cameras": "node --experimental-strip-types --preserve-symlinks --test \"src/store/slices/**/*.test.ts\" \"src/components/ui-components/tests/unit/**/*.test.ts\" \"packages/tests/unit/**/*.test.ts\"",
     "test:player:browser": "vite build -c vite.player-harness.config.ts && playwright test -c playwright.player.config.ts",
     "dev": "cross-env NODE_ENV=development vite",
     "build": "tsc && vite build && electron-builder",
@@ -48,6 +51,8 @@
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@playwright/test": "1.65.1",
+    "@skellycam/player": "file:packages/player",
+    "@skellycam/style": "file:packages/style",
     "@types/d3": "7.4.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

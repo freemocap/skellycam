@@ -3,7 +3,7 @@
 // PreviewTiles and Tile. The images are checked only with the outside observer; the overlay is the kept
 // `Tile.overlay` (product state). The thresholds are loose, so that a slow runner passes.
 import {expect} from '@playwright/test';
-import {captureOnce, observe, readings} from '../../../../player/tests/harness/observer.ts';
+import {captureOnce, observe, readings} from '@skellycam/player/tests/harness/observer.ts';
 import {
     connectionNumbers, counts, describe, geometry, otherErrors, overlayFrame, requirePreviewTiles, sameReading, SIZE_640,
     sleep, test, toCaptures, waitDrawn, waitLayoutSettled, watch, written,

@@ -23,7 +23,7 @@ export const UpdateBanner: React.FC = () => {
             <div className="update-banner update-banner-info">
                 <span className="text sm">{t('downloading')} {version && `v${version}`}</span>
                 <div className="update-progress-track">
-                    <div className="update-progress-fill" style={{ width: `${progress}%` }} />
+                    <div className="update-progress-fill" style={{"--update-progress": `${progress}%`} as React.CSSProperties} />
                 </div>
             </div>
         );

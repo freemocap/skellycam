@@ -1318,7 +1318,7 @@ folder"]: the directory becomes `/skellycam-ui`. The repair lands with the later
 
 ### 11.1 Module layout [agent 31]
 
-New files in `skellycam-ui/src/player/`:
+New files in `skellycam-ui/packages/player/`:
 
 | Path | Content |
 |---|---|

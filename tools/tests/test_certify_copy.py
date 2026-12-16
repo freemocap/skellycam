@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t")
 SERVER = "skellycam/certify_app"
 UI = "skellycam-ui/src/certify-app"
-LISTED = "skellycam-ui/src/components/ui-components/Modal.tsx"
+LISTED = "skellycam-ui/src/components/ui-components/Modal.ts"
 
 SOURCE_FILES = {
     "freemocap/certify_app/__init__.py": b"",
@@ -63,7 +63,6 @@ def make_root(tmp_path: Path) -> Path:
     git(root, "init", "-q")
     (root / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
     (root / "skellycam-ui").mkdir()
-    (root / "skellycam-ui/style-copy.toml").write_text(f'commit = "0"\nfiles = [\n  "{LISTED}",\n]\n', encoding="utf-8")
     return root
 
 
@@ -170,3 +169,4 @@ def test_t_cert_336_exit_codes_of_check(pulled: tuple[Path, Path]) -> None:
 
 def test_t_cert_337_the_copy_of_this_repository_passes_check() -> None:
     assert cc.check(REPO_ROOT) == []
+    assert [p for p in cc.STYLE_SHORTCUTS if not (REPO_ROOT / p).is_file()] == []

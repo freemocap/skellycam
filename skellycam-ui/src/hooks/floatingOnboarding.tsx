@@ -4,7 +4,7 @@
 
   IMPORT BOTH
   import {FloatingOnboarding} from "@/hooks/floatingOnboarding";
-  import PromptTooltip from "@/components/ui-components/PromptTooltip";
+  import {PromptTooltip} from '@skellycam/style';
   ADD [data-onboarding="XXXXXX"] TO THE REFERENCE DOM DELEMENT TO ANCHOR TO
 
 
@@ -369,7 +369,7 @@ const childShouldRender =
       <div
         className={`prompt-tooltip-reference-container floating-onboarding${className ? ` ${className}` : ''}`}
         ref={tooltipRef}
-        style={{ top: position.top, left: position.left }}  // the place of the target, measured at run time
+        style={{"--onboarding-top": `${position.top}px`, "--onboarding-left": `${position.left}px`} as React.CSSProperties}  // the place of the target, measured at run time
       >
         {content}
       </div>,

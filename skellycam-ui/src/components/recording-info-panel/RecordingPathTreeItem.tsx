@@ -1,9 +1,6 @@
 import React from 'react';
 import { RecordingControlsSection } from "@/components/recording-info-panel/RecordingControlsTreeSection";
-import SubactionHeader from "@/components/ui-components/SubactionHeader";
-import TextSelector from "@/components/ui-components/TextSelector";
-import IconButton from "@/components/ui-components/IconButton";
-import ButtonSm from "@/components/ui-components/ButtonSm";
+import {SubactionHeader, TextSelector, IconButton, ButtonSm} from '@skellycam/style';
 import { useAppDispatch } from '@/store';
 import { recordingDirectoryChanged } from '@/store/slices/recording/recording-slice';
 import { useElectronIPC } from '@/services';
