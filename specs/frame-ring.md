@@ -1117,6 +1117,16 @@ Conflicts between the sources, and how this spec resolves them:
 | N:228-230 "the same object goes to the queue and into the slot" against Q78 DHT insertion (N:29-32) | DHT insertion is the one permitted extra copy [A19, A25]. |
 | P:355-356 (§13, waiting item 7) asks whether 3 s is enough | Superseded by 1 s [D N:59]. |
 
+### 13.1 Weak points and work not built in phase 2
+
+The items of phase 2 ([ADR-50G8](../decisions/entries/50G8-phase-2-frame-ring-spec.md)):
+
+- The BGR read at 1080p misses its target (p99 3.13 to 4.05 ms, target 3 ms). The user decided on 2026-11-19
+  that the reader does not change in phase 2. A read into a reader buffer waits for the first BGR consumer.
+- Fact, 2026-11-18: the four-camera timing of step 2a
+  ([evidence](../decisions/evidence/four-camera-timing-of-step-2a-20261118.md)).
+- M4 and M8 of 11.3 come before a performance number is fixed. Open questions: section 13.
+
 ## 14. Accepted decisions
 
 The user accepted items 1 to 51 on 2026-11-18. The user accepted items 3, 4, 17, 18, 23, 26, 27,

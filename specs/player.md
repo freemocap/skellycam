@@ -1585,7 +1585,10 @@ cold disk; a low-end laptop; a file that a writer still writes; real clock align
   `UiServer` of `preview-kit.ts` (the port that `ui_server.py` bound); the preview bench registers the port of its
   config. The fetch of each harness page refuses each server URL that the page did not allow. The close of the app
   fails the test with each blocked or refused request; the check runs before the close, so a close that fails does
-  not hide it. The preview bench run fails with the same list at its end.
+  not hide it. The preview bench run fails with the same list at its end. A request that starts during the close is
+  not checked. The page `camera-list` sets the server URL of the app to `no-server.invalid:9` at load, with the public
+  setters of `serverUrls` (RFC 2606 reserves `.invalid`, so the name never resolves [@rfc2606]). The page `preview` sets its own
+  host and port. The pages `harness` and `host` use no server URL. No product code changes for these guards.
 - **benchmark**: timed runs on the Windows test machine, started by hand. They record results and
   compare them with the targets of 11.3. They do not run in CI.
 
@@ -1999,6 +2002,13 @@ Section 14.2 lists the cases that the format still leaves open.
   logging on the route, no folder listing per request, `Cache-Control: no-store`, and the expose
   header [Y2, M `RT` §5, §6]. The measured gap: the bare FastAPI route was 4 % short and 25 % short
   behind the logging middleware, at 16 × 60 fps × 150 kB.
+
+### 14.5 Not built
+
+- **The tile draw callback** ([ADR-ASB7](../decisions/entries/ASB7-choices-of-the-tile-draw-callback-lane.md)):
+  T-PLAY-106 ran one time on 2026-12-08 (callback p95 0.2 ms, 8 tiles at 1080p; not a quiet machine); its numbers
+  are in no tracked file. Open: item 6 of ADR-ASB7 ([`capture-timings.md`](capture-timings.md) 7) and
+  `rotationCwDeg` (8.3).
 
 ## 15. Contradictions and review faults
 
