@@ -4,6 +4,8 @@ only; no test opens a camera. A session-child test is used where a kill matters.
 import contextlib
 import multiprocessing
 import os
+import queue
+import subprocess
 import sys
 import threading
 import time
@@ -412,3 +414,83 @@ def test_t_cert_219_the_snapshot_of_the_pinned_psutil():
     """T-CERT-219: `psutil._ppid_map()` (private, pinned psutil==7.2.2) gives a dict of pid to parent pid."""
     parents = psutil._ppid_map()
     assert isinstance(parents, dict) and parents[os.getpid()] == os.getppid()
+
+
+# ---------------------------------------------------------------------------
+# T-CERT-392, T-CERT-393: the grace stop of a time-out, and the kill of a whole tree (9.3, C 2.4)
+# ---------------------------------------------------------------------------
+
+class _StopSession:
+    """A session for `_drive` that records the mode of each stop and ends at the stop."""
+
+    def __init__(self):
+        self.events, self.modes = queue.Queue(), []
+
+    def stop(self, mode="kill"):
+        self.modes.append(mode)
+        self.events.put(("end", None))
+
+    def remember(self):
+        pass
+
+    def alive(self):
+        return True
+
+    def ack(self, ok):
+        pass
+
+
+@pytest.mark.parametrize(("over", "mode"), [("timed-out", "grace"), ("over-budget", "kill")])
+def test_t_cert_392_a_time_out_stops_the_session_with_grace(over, mode):
+    """T-CERT-392, 9.3: the end of the time of a full run (`timed-out`) stops the session with `grace`; the end of the
+    budget of a quick run kills the tree at once."""
+    run, session = product(RUN), _StopSession()
+    out = session_host._drive(session, {"cam.x.0:opens": None}, run._Progress(None, "full"), run._Stops(None, None),
+                              time.monotonic() - 1.0, over)
+    assert (out.stop, session.modes) == (over, [mode])
+
+
+def test_t_cert_392_the_grace_stop_kills_the_main_process_first(monkeypatch):
+    """T-CERT-392, 9.3, over the fake table of T-CERT-219: `stop("grace")` first kills only the main process D. Each
+    camera process then sees the dead server, which is its stop request. The stop waits up to GRACE_S for the camera
+    processes and kills only the one that did not end in that wait. No real wait."""
+    session, _, events, _ = _lookup_session(monkeypatch, alive=True)
+    ended = set()
+
+    class Main(_D):
+        def kill(self):
+            events.append(self.pid)
+
+    def wait_procs(waited, timeout=None):
+        events.append(("wait", [p.pid for p in waited], timeout))
+        ended.add(1002)  # this camera process ends inside the grace time
+        return [], list(waited)
+    session.process = Main()
+    monkeypatch.setattr(_FakeProcess, "is_running", lambda self: self.pid not in ended)
+    monkeypatch.setattr(psutil, "wait_procs", wait_procs)
+    session.stop("grace")
+    assert events == [1000, ("wait", [1002, 1005], session_host.GRACE_S), 1005, ("wait", [1005], 5)]
+
+
+GRANDCHILD = ("import subprocess, sys, time\n"
+              "grandchild = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+              "print(grandchild.pid, flush=True)\n"
+              "time.sleep(60)\n")
+
+
+def test_t_cert_393_kill_tree_kills_a_child_and_its_child():
+    """T-CERT-393, C 2.4, 9.3: `kill_tree` of a child of the test that has a child of its own ends both processes. The
+    test holds a handle of each process before the kill and checks the parent of the grandchild, so it kills no
+    process that it did not start."""
+    with subprocess.Popen([sys.executable, "-c", GRANDCHILD], stdout=subprocess.PIPE, text=True) as child:
+        tree = [psutil.Process(child.pid)]
+        try:
+            tree.append(psutil.Process(int(child.stdout.readline())))
+            assert tree[1].ppid() == child.pid, "the pid is not a child of the child of the test"
+            processes.kill_tree(child.pid)
+            _, alive = psutil.wait_procs(tree, timeout=10)
+            assert not alive, f"left after kill_tree: {[p.pid for p in alive]}"
+        finally:
+            for process in tree:  # psutil checks the create time, so it does not kill a reused pid
+                with contextlib.suppress(psutil.NoSuchProcess):
+                    process.kill()
