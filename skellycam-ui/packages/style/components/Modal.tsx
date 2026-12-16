@@ -1,9 +1,9 @@
 import {type ReactNode, type Ref, useEffect, useRef} from 'react';
 import {createPortal} from 'react-dom';
 import clsx from 'clsx';
-import IconButton from './IconButton';
-import SubactionHeader from './SubactionHeader';
-import ModalWindowControls from './ModalWindowControls';
+import IconButton from './IconButton.tsx';
+import SubactionHeader from './SubactionHeader.tsx';
+import ModalWindowControls from './ModalWindowControls.tsx';
 
 export interface ModalProps {
     open: boolean;

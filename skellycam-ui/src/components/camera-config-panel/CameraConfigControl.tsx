@@ -1,8 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ControlRowView } from '@/store/slices/cameras/control-row';
-import Tooltip from '@/components/ui-components/Tooltip';
-import ButtonSm from '@/components/ui-components/ButtonSm';
+import {Tooltip, ButtonSm} from '@skellycam/style';
 
 
 interface CameraConfigControlProps {

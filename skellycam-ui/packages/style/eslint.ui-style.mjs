@@ -1,11 +1,9 @@
-// The UI style rules for TSX (decisions Q4, Q6, Q10, Q24, Q28). FreeMoCap holds this file.
-// tools/style_copy.py copies it into skellycam-ui. Do not edit the copy in SkellyCam.
+// The UI style rules for TSX (decisions Q4, Q6, Q10, Q24, Q28). SkellyCam holds this file in @skellycam/style (ADR-8YD2).
 // Each app spreads it into its own eslint.config.js:
-//   import uiStyle from './eslint.ui-style.mjs';
+//   import uiStyle from '@skellycam/style/eslint.ui-style.mjs';
 //   export default [...appConfig, ...uiStyle];
 // Core ESLint rules only (no-restricted-syntax), with the typescript-eslint parser of the app.
-
-const SHARED = 'src/components/ui-components/**';
+// An app that needs an ignore (for example drawn flag icons) adds it in its own config.
 
 const rawElements = [
   {
@@ -57,7 +55,6 @@ const inlineStyle = {
 export default [
   {
     files: ['src/**/*.tsx', 'src/**/*.ts'],
-    ignores: [SHARED, 'src/player/**', 'src/components/languages/custom-flag-icons/**'],
     rules: {
       'no-restricted-syntax': ['warn', ...rawElements, ...literals, inlineStyle],
       'no-restricted-imports': ['error', {patterns: [{group: ['@mui/*'], message: 'MUI was removed. Use ui-components.'}]}],

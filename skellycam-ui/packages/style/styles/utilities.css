@@ -1,4 +1,4 @@
-/* Pooya's utility classes, shared by FreeMoCap and SkellyCam (tools/style_copy.py copies this file).
+/* Pooya's utility classes, shared by FreeMoCap and SkellyCam (SkellyCam holds the source in @skellycam/style, ADR-8YD2).
    The app's own stylesheet list is in App.css. */
 
 /* base / reset */

@@ -7,7 +7,7 @@ import { chooseTakePlayer } from '@/components/playback/take-route';
 import { CamerasViewSettingsOverlay } from '@/components/camera-view-settings-overlay/CamerasViewSettingsOverlay';
 import { useElectronIPC } from '@/services';
 import { useTranslation } from 'react-i18next';
-import IconButton from '@/components/ui-components/IconButton';
+import {IconButton} from '@skellycam/style';
 import { usePlaybackContext } from '@/contexts/PlaybackContext';
 
 const PlaybackPage: React.FC = () => {

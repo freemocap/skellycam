@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src", "playwright*.config.ts", "playwright.global-setup.ts", "vite.player-harness.config.ts"],
+  "include": ["src", "packages", "playwright*.config.ts", "playwright.global-setup.ts", "vite.player-harness.config.ts"],
   "exclude": []
 }

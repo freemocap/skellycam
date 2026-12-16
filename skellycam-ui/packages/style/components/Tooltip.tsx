@@ -1,7 +1,7 @@
 import type {CSSProperties, ReactNode} from 'react';
 import clsx from 'clsx';
-import TooltipSurface from './TooltipSurface';
-import type {TooltipPosition} from './ui-component-types';
+import TooltipSurface from './TooltipSurface.tsx';
+import type {TooltipPosition} from './ui-component-types.ts';
 
 interface TooltipProps {
     /** One line of text. Give `children` instead for rich content. */

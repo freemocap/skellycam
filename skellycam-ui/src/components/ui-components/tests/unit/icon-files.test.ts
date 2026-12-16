@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const stylesDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../styles')
+const stylesDir = dirname(fileURLToPath(import.meta.resolve('@skellycam/style/styles/icons.css')))
 
 // Q1507: a wrong file name in icons.css hid the "Open folder" icon (import-icon).
 test('each url() of icons.css names a file that exists', () => {

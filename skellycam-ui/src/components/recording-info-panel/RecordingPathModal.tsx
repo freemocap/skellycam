@@ -1,6 +1,6 @@
 import React from 'react';
 import useDraggableTooltips from '@/hooks/useDraggableTooltips';
-import Modal from '@/components/ui-components/Modal';
+import {Modal} from '@skellycam/style';
 import { RecordingPathTreeItem } from './RecordingPathTreeItem';
 
 interface RecordingPathModalProps {

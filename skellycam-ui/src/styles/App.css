@@ -1,21 +1,21 @@
-@import './reset.css';
+@import '@skellycam/style/styles/reset.css';
 @import './font.css';
-@import './icons.css';
-@import './color.css';
-@import './animation.css';
+@import '@skellycam/style/styles/icons.css';
+@import '@skellycam/style/styles/color.css';
+@import '@skellycam/style/styles/animation.css';
 @import './log-terminal.css';
 @import './framerate.css';
 @import './camera.css';
-@import './checkbox.css';
-@import './components.css';
+@import '@skellycam/style/styles/checkbox.css';
+@import '@skellycam/style/styles/components.css';
 @import './playback.css';
-@import './tooltips.css';
-@import './toggle.css';
-@import './button-sm.css';
-@import './utilities.css';
+@import '@skellycam/style/styles/tooltips.css';
+@import '@skellycam/style/styles/toggle.css';
+@import '@skellycam/style/styles/button-sm.css';
+@import '@skellycam/style/styles/utilities.css';
 
 /* ============================================================
-   SkellyCam screen classes that the shared utilities.css does not have (FreeMoCap owns utilities.css)
+   SkellyCam screen classes that the shared utilities.css does not have (@skellycam/style holds utilities.css)
    ============================================================ */
 
 /* BasePanelLayout.tsx: the window, its panels and the handles between them */

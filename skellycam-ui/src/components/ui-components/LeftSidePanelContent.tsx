@@ -10,8 +10,7 @@ import {getTimestampString} from "@/components/recording-info-panel/getTimestamp
 import {ServerConnectionStatus} from "@/components/ServerConnectionStatus";
 import {CameraConfigSidebarPanel} from "@/components/camera-config-tree-view/CameraConfigSidebarPanel";
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
-import ButtonSm from "@/components/ui-components/ButtonSm";
-import IconButton from "@/components/ui-components/IconButton";
+import {ButtonSm, IconButton} from '@skellycam/style';
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;

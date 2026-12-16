@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import ToggleComponent from '@/components/ui-components/ToggleComponent';
-import ValueSelector from '@/components/ui-components/ValueSelector';
+import {ToggleComponent, ValueSelector} from '@skellycam/style';
 
 interface DelayStartControlProps {
     useDelay: boolean;

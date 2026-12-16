@@ -1,7 +1,7 @@
 import {useLayoutEffect, useRef, useState} from 'react';
-import {PanelResizeHandles} from './PanelResizeHandles';
-import IconButton from './IconButton';
-import ButtonSm from './ButtonSm';
+import {PanelResizeHandles} from './PanelResizeHandles.tsx';
+import IconButton from './IconButton.tsx';
+import ButtonSm from './ButtonSm.tsx';
 import './modal-window.css';
 
 /** Opt-in movement, resizing and maximizing for working dialogs. */

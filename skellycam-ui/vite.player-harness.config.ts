@@ -40,7 +40,7 @@ function missingProduct(): Plugin {
 export default defineConfig({
     root: SRC,
     base: './',
-    resolve: {alias: {'@': SRC}},
+    resolve: {alias: {'@': SRC}, preserveSymlinks: true},
     plugins: [
         missingProduct(),
         react(),

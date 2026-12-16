@@ -18,7 +18,7 @@ import {serverUrls} from '@/services/server/server-helpers/server-urls';
 import {RecordingGuardProvider} from '@/components/RecordingGuardProvider';
 import {CameraConfigSidebarPanel} from '@/components/camera-config-tree-view/CameraConfigSidebarPanel';
 import {SidebarPanel} from '@/layout/SidebarPanel';
-import PromptTooltip from '@/components/ui-components/PromptTooltip';
+import {PromptTooltip} from '@skellycam/style';
 import {WelcomeModal} from '@/components/ui-components/WelcomeModal';
 import {RecordingCompleteDialog} from '@/components/recording-info-panel/RecordingCompleteDialog';
 import {RecordingPathTreeItem} from '@/components/recording-info-panel/RecordingPathTreeItem';

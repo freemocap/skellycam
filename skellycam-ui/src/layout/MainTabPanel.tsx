@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import SegmentedControl from '@/components/ui-components/SegmentedControl';
+import {SegmentedControl} from '@skellycam/style';
 import { BaseContentRouter } from '@/layout/BaseContentRouter';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useAppSelector } from '@/store';

@@ -1,6 +1,6 @@
 import React from "react";
 import clsx from "clsx";
-import { STATES } from "./states";
+import { STATES } from "./states.ts";
 
 interface ToggleButtonComponentProps {
   state: string;

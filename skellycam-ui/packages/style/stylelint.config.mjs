@@ -1,5 +1,5 @@
-// The UI style rules for CSS (decisions Q8, Q16, Q24, Q28). FreeMoCap holds this file.
-// tools/style_copy.py copies it into skellycam-ui. Do not edit the copy in SkellyCam.
+// The UI style rules for CSS (decisions Q8, Q16, Q24, Q28). SkellyCam holds this file in @skellycam/style (ADR-8YD2).
+// Each app config imports it as '@skellycam/style/stylelint.config.mjs'.
 // Core Stylelint rules only, so that no plugin is needed.
 // tools/check_ui_style.py holds the ratchet for the whole tree. Until the cleanup pass ends,
 // Stylelint reports warnings only. Then change defaultSeverity to 'error' (decision Q13).
@@ -9,7 +9,7 @@ const CORNER_SCALE = '(1|2|4|6|8|12|999)px';  // 1 and 2: the marks of Pooya's c
 
 export default {
   defaultSeverity: 'warning',
-  ignoreFiles: ['src/player/**', 'dist/**', 'node_modules/**'],
+  ignoreFiles: ['dist/**', 'node_modules/**'],
   rules: {
     // Colours come from the tokens of color.css.
     'color-no-hex': true,
@@ -30,8 +30,9 @@ export default {
   },
   overrides: [
     {
-      // Only color.css defines colour values and z-index values.
-      files: ['src/styles/color.css'],
+      // Only color.css defines colour values and z-index values. The glob finds the file of this package from
+      // each app (packages/style/ in SkellyCam, node_modules/@skellycam/style/ in a host).
+      files: ['**/style/styles/color.css'],
       rules: {
         'color-no-hex': null,
         'function-disallowed-list': null,
@@ -40,7 +41,7 @@ export default {
     },
     {
       // The utility classes of Pooya's kit use !important on purpose (.z-110i and others).
-      files: ['src/styles/components.css'],
+      files: ['**/style/styles/components.css'],
       rules: {'declaration-no-important': null},
     },
   ],

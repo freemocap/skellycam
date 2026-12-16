@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, ReactNode } from "react";
+import React, { useState, useEffect, useRef, type ReactNode } from "react";
 import clsx from "clsx";
-import ButtonSm from "./ButtonSm";
+import ButtonSm from "./ButtonSm.tsx";
 
 interface DropdownButtonProps {
   buttonProps: {

@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import clsx from 'clsx';
-import IconButton from './IconButton';
+import IconButton from './IconButton.tsx';
 
 export type CalloutTone = 'error' | 'warning' | 'info';
 

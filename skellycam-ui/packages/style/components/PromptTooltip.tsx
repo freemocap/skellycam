@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import clsx from "clsx";
-import IconButton from "./IconButton";
-import ButtonSm from "./ButtonSm";
-import TooltipSurface from './TooltipSurface';
+import IconButton from "./IconButton.tsx";
+import ButtonSm from "./ButtonSm.tsx";
+import TooltipSurface from './TooltipSurface.tsx';
 
 type TooltipPosition = "pos-top" | "pos-top-left" | "pos-top-right" | "pos-bottom" | "pos-bottom-left" | "pos-bottom-right" | "pos-left" | "pos-right";
 type TooltipVariant = "default" | "warning" | "boarding";

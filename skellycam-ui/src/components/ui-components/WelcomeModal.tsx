@@ -8,10 +8,7 @@ import { VersionChip } from '@/components/ui-components/VersionChip';
 import { useAppDispatch } from '@/store';
 import { camerasConnectOrUpdate } from '@/store/slices/cameras/cameras-thunks';
 import { EXTERNAL_URLS } from '@/constants/external-urls';
-import DesignerCheckbox from '@/components/ui-components/Checkbox';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import ButtonCard from '@/components/ui-components/ButtonCard';
-import Modal from '@/components/ui-components/Modal';
+import {Checkbox as DesignerCheckbox, ButtonSm, ButtonCard, Modal} from '@skellycam/style';
 
 interface WelcomeModalProps {
     open: boolean;

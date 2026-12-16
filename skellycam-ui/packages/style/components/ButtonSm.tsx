@@ -1,7 +1,7 @@
 import React from "react";
 import clsx from "clsx";
-import Tooltip from './Tooltip';
-import { TooltipPosition } from "./ui-component-types";
+import Tooltip from './Tooltip.tsx';
+import type { TooltipPosition } from "./ui-component-types.ts";
 
 interface ButtonSmProps {
   iconClass?: string;

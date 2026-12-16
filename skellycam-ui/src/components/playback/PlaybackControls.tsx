@@ -1,14 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import SegmentedControl from "@/components/ui-components/SegmentedControl";
-import DesignerCheckbox from "@/components/ui-components/Checkbox";
+import {SegmentedControl, Checkbox as DesignerCheckbox, ButtonSm, IconButton, PromptTooltip, SubactionHeader, ToggleComponent} from '@skellycam/style';
 import type { PlaybackSettings } from "./SyncedVideoPlayer";
 import { useTranslation } from "react-i18next";
-import ButtonSm from "@/components/ui-components/ButtonSm";
-import IconButton from "@/components/ui-components/IconButton";
-import PromptTooltip from "@/components/ui-components/PromptTooltip";
-import SubactionHeader from "@/components/ui-components/SubactionHeader";
-import ToggleComponent from "@/components/ui-components/ToggleComponent";
 import { useDismissibleTooltip } from "@/hooks/useDismissibleTooltip";
 import { fpsText } from "@/components/playback/fps-text";
 

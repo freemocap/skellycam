@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from "react";
-import IconButton from "@/components/ui-components/IconButton";
+import IconButton from "./IconButton.tsx";
 
 /**
  * Rounds to the precision of `step` and clamps to [min, max],

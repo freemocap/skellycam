@@ -4,7 +4,7 @@
 
   IMPORT BOTH
   import {FloatingOnboarding} from "@/hooks/floatingOnboarding";
-  import PromptTooltip from "@/components/ui-components/PromptTooltip";
+  import {PromptTooltip} from '@skellycam/style';
   ADD [data-onboarding="XXXXXX"] TO THE REFERENCE DOM DELEMENT TO ANCHOR TO
 
 

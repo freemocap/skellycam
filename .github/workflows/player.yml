@@ -20,7 +20,7 @@ on:
       - "skellycam-ui/src/components/ui-components/**"
       - "skellycam-ui/src/components/recording-info-panel/**"
       - "skellycam-ui/src/components/framerate-viewer/**"
-      - "skellycam-ui/src/assets/icons/**"
+      - "skellycam-ui/packages/**"
       - "skellycam-ui/src/styles/**"
       - "specs/camera-requests.md"
       - "skellycam/tests/preview/**"

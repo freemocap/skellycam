@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { useServer } from "@/services/server/ServerContextProvider";
 import { LogRecord, LogSnapshot } from "@/services/server/server-helpers/log-store";
 import { useTranslation } from "react-i18next";
-import ButtonSm from "@/components/ui-components/ButtonSm";
+import {ButtonSm} from '@skellycam/style';
 
 const LOG_POLL_INTERVAL_MS = 500;
 const LINE_HEIGHT = 20;

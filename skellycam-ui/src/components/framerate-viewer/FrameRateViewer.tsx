@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next"
 import { useServer } from "@/services/server/ServerContextProvider"
 import { DISPLAYED_DASH, SERIES, SERIES_KEY, useViewerCameras } from "./viewer-cameras"
 import type { ViewerCamera } from "./viewer-cameras"
-import ButtonSm from "@/components/ui-components/ButtonSm"
+import {ButtonSm} from '@skellycam/style';
 
 const COLLAPSED_POLL_MS = 500;
 const fpsText = (fps: number | null | undefined) => (fps != null ? fps.toFixed(1) : "--")

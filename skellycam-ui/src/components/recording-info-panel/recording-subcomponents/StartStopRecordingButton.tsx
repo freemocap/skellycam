@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import Tooltip from '@/components/ui-components/Tooltip';
+import {Tooltip} from '@skellycam/style';
 
 
 interface StartStopButtonProps {

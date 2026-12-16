@@ -1,7 +1,7 @@
 import React from "react";
-import Tooltip from './Tooltip';
+import Tooltip from './Tooltip.tsx';
 import clsx from "clsx";
-import { TooltipPosition } from "./ui-component-types";
+import type { TooltipPosition } from "./ui-component-types.ts";
 
 interface IconButtonProps {
   icon: string;
