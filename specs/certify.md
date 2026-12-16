@@ -3267,6 +3267,9 @@ run in the step and the gate (Q1468 to Q1471,
 The time-out in a window, the limit of 23 s and the result of an open that failed or timed out are also decided (Q1477
 to Q1479). The user accepted each other rule of this section on 2026-12-10 (Q1503, ADR-M778): the mark [C8GP n] is
 item n of [ADR-C8GP](../decisions/entries/C8GP-choices-of-the-certify-auto-focus-check-spec.md). The tests are T-CERT-265 to T-CERT-294 and T-CERT-397 to T-CERT-402 (section 17).
+The code of the step is in `skellycam/core/certify/focus.py`: `focus_step` and the functions that it calls, and
+`focus_close` (the notice rule that `close_step` of `session.py` calls). Each takes the `Session` as its first
+argument ([ADR-B2R0](../decisions/entries/B2R0-choices-of-the-move-of-the-certify-auto-focus-step-and-no-one-stop-mechanism.md)).
 
 **The question [U Q1419].** Does the image of a camera model blur when auto focus goes off at the focus value that
 the camera reports? When it blurs, the value that the camera reads with auto focus on is not the lens position. A
