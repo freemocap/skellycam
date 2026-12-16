@@ -146,7 +146,9 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
                 row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
                 name: {...box(name), text: (name.textContent ?? '').trim(), shown: shownWidth(name)},
+                group: box(row.querySelector('.camera-row-name-group')!),
                 chips: [...row.querySelectorAll('.camera-config-chip, .info-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
+                                                                                  link: c.classList.contains('info-chip'),
                                                                                   cut: c.scrollWidth > c.clientWidth + 0.5})),
             };
         }),
@@ -177,6 +179,8 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
                     if (overlap(c, r.gear)) faults.push(`${at}: the chip "${c.text}" covers the settings button`);
                     if (!inside(c, r.row) || !inside(c, g.panel) || c.cut) faults.push(`${at}: the chip "${c.text}" (${fmt(c)}) overflows or is cut`);
                     if (overlap(c, r.name)) faults.push(`${at}: the chip "${c.text}" covers the name`);
+                    // the link chip on the line of the name: its whole box, the bottom border too, is in that one-line box
+                    if (c.link && c.top < r.group.bottom && !inside(c, r.group)) faults.push(`${at}: the link chip "${c.text}" (${fmt(c)}) is cut by the line of the name (${fmt(r.group)})`);
                 }
                 // the name stays readable at these widths: at least 40 px of it shows to the user (about four characters;
                 // the number "Cam <n>" keeps its room, Q1157), and the button covers none of it

@@ -416,9 +416,11 @@
   text-overflow: ellipsis;
 }
 
-.camera-row-chip {
-  align-self: center;
+/* `.text.sm.` beats the line height of `.text.sm` of the host font file (0,2,0); calc(1lh - 2px) is the line of the
+   group less the two 1 px borders, so the chip fills the one line and no border is cut */
+.text.sm.camera-row-chip {
   margin-left: 4px;
+  line-height: calc(1lh - 2px);
 }
 
 /* at the right end; the first line, and so the row, keeps its old height [ADR-60YZ] */

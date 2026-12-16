@@ -340,6 +340,10 @@ test('T-REQ-214 the USB link chip is next to the camera name, in the shared chip
         expect(Math.abs(c.y + c.height / 2 - (name.y + name.height / 2)), 'on the line of the name').toBeLessThan(3);
         expect(c.x, 'right of the name').toBeGreaterThanOrEqual(name.x + name.width - 1);
         expect(c.x + c.width, 'left of the settings button').toBeLessThanOrEqual(gear.x + 1);
+        // the whole chip, its bottom border too, is inside the one-line box of the name, which clips it
+        const group = (await row.locator('.camera-row-name-group').boundingBox())!;
+        expect([c.y >= group.y - 0.5, c.y + c.height <= group.y + group.height + 0.5, c.x >= group.x - 0.5, c.x + c.width <= group.x + group.width + 0.5],
+            `the chip ${JSON.stringify(c)} is inside its group ${JSON.stringify(group)} (top, bottom, left, right)`).toEqual([true, true, true, true]);
         const style = await chip.evaluate(el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderTopStyle, s.borderTopLeftRadius, s.whiteSpace]; });
         expect(style, 'the chip of the old FreeMoCap camera row').toEqual(['1px', 'solid', '4px', 'nowrap']);
         const values = row.locator('.camera-config-chip');
