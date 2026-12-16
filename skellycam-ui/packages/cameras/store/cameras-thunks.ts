@@ -45,7 +45,7 @@ export const detectCameras = createAsyncThunk<
         const response = await host.server.detect(detectQuery(request), request);  // and 7.6 item 17 (user_act)
 
         if (!response.ok) {
-            throw new Error(`Failed to detect cameras: ${response.statusText}`);
+            throw new Error(`Failed to detect cameras: ${errorDetail(await response.json().catch(() => null), response.statusText)}`);
         }
 
         const data: DetectCamerasResponse = await response.json();
