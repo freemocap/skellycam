@@ -1,6 +1,6 @@
 # 5MYA — Python API of the BGR ring and the decode stage, as the 2b tests assume it
 
-**Status:** accepted, 2026-11-19 (user; commit to dom/native-jpeg; was proposed, 2026-11-19 (agent)).
+**Status:** superseded by [PR43](PR43-the-decode-stage-and-the-libjpeg-limit-leave-the-ring-package.md), 2026-12-16 (commit to dom/review-entries; CR28 of the user; was accepted, 2026-11-19 (user; commit to dom/native-jpeg; was proposed, 2026-11-19 (agent))).
 
 ## Decision
 

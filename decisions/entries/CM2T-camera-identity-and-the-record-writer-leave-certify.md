@@ -1,7 +1,6 @@
 # CM2T — Camera identity and the record writer leave certify
 
-**Status:** proposed, 2026-12-15 (agent of the lane `dom/review-identity`; finding 2 "Layering" of the code review
-of `dom/native-jpeg`; the supervisor accepted the design review).
+**Status:** absorbed into [`specs/certify.md#94-privacy-and-camera-names-u-a`](../../specs/certify.md#94-privacy-and-camera-names-u-a), [`specs/certify.md#13-what-the-product-is-missing`](../../specs/certify.md#13-what-the-product-is-missing), [`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code), [`specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list`](../../specs/host-api.md#71-names-that-stay-for-freemocap-until-the-full-list), [`tools/tests/test_product_imports_no_certify.py`](../../tools/tests/test_product_imports_no_certify.py), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (agent of the lane `dom/review-identity`; finding 2 "Layering" of the code review of `dom/native-jpeg`; the supervisor accepted the design review)).
 
 ## Decision
 

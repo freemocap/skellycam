@@ -1,6 +1,6 @@
 # B07E — Choices of the ui-store lane, part 1: pause tests, one grid module, fewer stored copies, one reset helper
 
-**Status:** proposed, 2026-12-15 (lane `ui-store`, finding 8 of the native-jpeg code review, part 1).
+**Status:** absorbed into [`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui), [`specs/camera-requests.md#111-tests`](../../specs/camera-requests.md#111-tests), [`specs/player.md#10-host-integration-in-skellycam-ui-l1-l4-l5-agent-31`](../../specs/player.md#10-host-integration-in-skellycam-ui-l1-l4-l5-agent-31), [`specs/player.md#123-test-list`](../../specs/player.md#123-test-list), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (lane `ui-store`, finding 8 of the native-jpeg code review, part 1)).
 
 ## Decision
 

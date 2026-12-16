@@ -1,7 +1,6 @@
 # B2R0 — Choices of the move of the certify auto focus step, and no one stop mechanism
 
-**Status:** proposed, 2026-12-16 (agent of the lane `dom/review-certify-focus`; finding 2 of the code review of
-`dom/native-jpeg`; the supervisor accepted the design review with its changes M1 to M6).
+**Status:** absorbed into [`specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p`](../../specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p), [`specs/certify.md#17-test-list-of-the-certify-code`](../../specs/certify.md#17-test-list-of-the-certify-code), [`specs/certify.md#231-not-built`](../../specs/certify.md#231-not-built), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-16 (agent of the lane `dom/review-certify-focus`; finding 2 of the code review of `dom/native-jpeg`; the supervisor accepted the design review with its changes M1 to M6)).
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 48PY — Choices of the server contract lane: export types, a recorded fixture, the adjusting text and count
 
-**Status:** proposed, 2026-12-15 (lane `contract`, finding 3 of the native-jpeg code review).
+**Status:** absorbed into [`specs/preview-4b.md#54-the-tile-for-each-camera`](../../specs/preview-4b.md#54-the-tile-for-each-camera), [`specs/preview-4b.md#55-text-messages-in-the-provider`](../../specs/preview-4b.md#55-text-messages-in-the-provider), [`specs/preview-4b.md#510-the-server-contract`](../../specs/preview-4b.md#510-the-server-contract), 2026-12-16 (commit to dom/review-entries; was accepted, 2026-12-16 (user, CR27); was proposed, 2026-12-15 (lane `contract`, finding 3 of the native-jpeg code review)).
 
 ## Decision
 
