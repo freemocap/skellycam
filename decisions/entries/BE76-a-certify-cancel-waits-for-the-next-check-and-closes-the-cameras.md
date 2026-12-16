@@ -1,6 +1,6 @@
 # BE76 — A certify cancel waits for the next check and closes the cameras
 
-**Status:** proposed, 2026-12-16 (lane `cancel-grace`; CR23, and the answers CR29 b, CR32, CR33 and CR34 of the user).
+**Status:** absorbed into [`specs/certify.md#25-checked-camera-models-and-the-local-record-u-a`](../../specs/certify.md#25-checked-camera-models-and-the-local-record-u-a), [`specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p`](../../specs/certify.md#541-the-auto-focus-step-u-q1419-q1421-to-q1423-q1468-to-q1471-p), [`specs/certify.md#93-cancel-and-time-limits-a`](../../specs/certify.md#93-cancel-and-time-limits-a), [`specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4`](../../specs/certify.md#931-ctrl-c-and-the-child-processes-of-a-run-brh4), [`specs/certify.md#108-the-rate-of-each-camera-alone-on-the-opencv-source-u-q1065-to-q1076`](../../specs/certify.md#108-the-rate-of-each-camera-alone-on-the-opencv-source-u-q1065-to-q1076), 2026-12-16 (commit to dom/review-fixes; was accepted, 2026-12-16 (user, CR37); was proposed, 2026-12-16 (lane `cancel-grace`; CR23, and the answers CR29 b, CR32, CR33 and CR34 of the user)).
 
 ## Decision
 

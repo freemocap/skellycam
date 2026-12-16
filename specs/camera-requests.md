@@ -2002,7 +2002,7 @@ accepted on 2026-11-21 [ADR-1T0S](../decisions/entries/1T0S-choices-of-step-4-on
    down in the same way, and the cancel goes on to its caller (T-CAP-341, T-CAP-342). The close of a teardown runs in
    its own task, so a second cancel does not cut it. The group stays listed, and its cameras stay held, until that
    close ends. A close that raised keeps the group listed with its flag set
-   ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md), proposed). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
+   ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md)). With no camera group, the flag `creating` of `CameraGroupManager` does the same job: an apply
    request that would make a group sets it with no wait after it found no group, and clears it at its
    end. A second apply request that finds no group while the flag is set gets the same HTTP 409 with the
    same reason. A close of all groups adds one to the count `closes` of the manager; a request that makes

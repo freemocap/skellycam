@@ -1,6 +1,6 @@
 # 5XBK — Choices of the cancel-start lane: the teardown of a cancelled start, and a second close of one group
 
-**Status:** proposed, 2026-12-16 (lane `cancel-start`, CR22 of the user).
+**Status:** absorbed into [`specs/camera-requests.md#24a-the-fall-back-in-the-code`](../../specs/camera-requests.md#24a-the-fall-back-in-the-code), [`specs/recorder.md#91-the-end-of-the-server-process`](../../specs/recorder.md#91-the-end-of-the-server-process), 2026-12-16 (commit to dom/review-fixes; was accepted, 2026-12-16 (user, CR37); was proposed, 2026-12-16 (lane `cancel-start`, CR22 of the user)).
 
 ## Decision
 
