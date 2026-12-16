@@ -38,29 +38,21 @@
 14. The wire types come from the OpenAPI generator of the UI store lane of `dom/review-fixes`. There is no second
     generator.
 15. Each move is a `git mv` commit with no content change, so that git carries over the changes of other lanes.
-16. `UpdateBanner.tsx` in `src/components/ui-components/` keeps the exemption that it had as a file of the old
-    component folder, as a named line of `exclude` in `[check_ui_style]` of `kit.toml`, for its one raw `<button>`
-    ("Restart to update"). The baseline does not go up. `ButtonSm` always rounds its hover and press background by
-    4 px (`br-1`), and the raw button has square corners, so the change is visible. The baseline lane fixed the other
-    5 findings of the old exemption and removed the lines of `BottomPanelContent`, `Footer` and
-    `LeftSidePanelContent`. This is the choice of the supervisor under the rule of the user for a choice that the
-    answers do not cover (FreeMoCap ADR-9KFC, Q28: the option closest to how SkellyCam works today). The open question
-    for the user: may the button use `ButtonSm` and take its 4 px corners? Then the last line goes. The supervisor and
-    the coordinator recommend yes. A `ButtonSm` prop for square corners is rejected: it adds a variant to a shared
-    component for one button. Q1653 (named lines or a higher baseline) now concerns only this line.
-17. The framerate legend draws its line with a CSS gradient (`.framerate-legend-line` in `framerate.css`, dash
-    "4 3"), in place of a raw `<svg>`. The pixels are the same at device pixel ratio 1 and 2. At a fractional ratio
-    (1.25 to 1.75) the antialiasing of the dash ends differs by some pixels of the 18 px mark. This is a choice of the
-    supervisor and the coordinator under Q28. A shared SVG line component in `@skellycam/style` is rejected: a new
-    kind of part for one mark.
-18. `ButtonSm` gets two optional props. `children` replaces the icon and the text. `fitContent` (default `true`)
-    controls the class `fit-content`. Each caller that sets neither prop renders as before, also in FreeMoCap. The
-    callers with `fitContent={false}`, where the layout sets the width: the language rows of `LanguageSwitcher` and
-    `StartStopRecordingButton`. `text` is optional.
-19. The five literal colours on a camera image get four base tokens (`--color-white`, `--color-black`,
-    `--color-black-alpha-75`, `--color-black-alpha-88`) and four semantic tokens (`--color-video-letterbox`,
-    `--color-video-text`, `--color-video-text-box`, `--color-video-frame-box`) in
-    `packages/style/styles/color.css`, with the same values. The two `#000` literals have one role, the letterbox.
+16. `UpdateBanner.tsx` keeps its exemption from the old component folder, as a named `exclude` line in
+    `[check_ui_style]` of `kit.toml`, for its raw "Restart to update" `<button>`. The baseline does not go up.
+    `ButtonSm` rounds its hover background by 4 px (`br-1`) and the raw button is square, so the change is visible.
+    This is the choice of the supervisor under Q28 (FreeMoCap ADR-9KFC: the option closest to how SkellyCam works
+    today). Open for the user: may the button take `ButtonSm` and its corners? Then the line goes. The supervisor
+    and the coordinator recommend yes. A square-corner prop of `ButtonSm` is rejected: a shared variant for one
+    button. Q1653 now concerns only this line.
+17. The framerate legend line is a CSS gradient (`.framerate-legend-line`, dash "4 3") in place of a raw `<svg>`. The
+    pixels are the same at device pixel ratio 1 and 2. At 1.25 to 1.75 the antialiasing of the dash ends differs by
+    some pixels. A choice under Q28. A shared SVG line component is rejected: a new kind of part for one mark.
+18. `ButtonSm` gets the optional props `children` (in place of the icon and the text) and `fitContent` (default
+    `true`), and `text` becomes optional. A caller that sets neither prop renders as before, also in FreeMoCap.
+    `fitContent={false}`: the language rows of `LanguageSwitcher` and `StartStopRecordingButton`.
+19. The five literal colours on a camera image get four semantic tokens `--color-video-*` on four base tokens in
+    `packages/style/styles/color.css`, with the same values.
 
 ## Reason
 
