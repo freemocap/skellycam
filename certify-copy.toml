@@ -1,5 +1,5 @@
 # Written by tools/certify_copy.py pull. Do not edit it.
-commit = "4b566483cec06be2d44ae0feaf3eec6c3bf0231a"
+commit = "fdf95892bda03de0109ef8dd552c5ef2c6c4bd04"
 
 [files]
 "skellycam-ui/src/certify-app/CertificationDialog.tsx" = "08a4cde758413f08ae9f0884ab23c22e874f2ecad8c9039a597b417cec3f6340"
@@ -23,8 +23,8 @@ commit = "4b566483cec06be2d44ae0feaf3eec6c3bf0231a"
 "skellycam/certify_app/app.py" = "68f6ed5df8a3e70dfe2582d489d8044b5684cb7bcb1f0c373182f4445672d145"
 "skellycam/certify_app/certify_router.py" = "93365aec917895c1c6d975a54ee9f128308490c3da6e715f9123a1fcbd8d8209"
 "skellycam/certify_app/crash_record.py" = "3b70fe5d339d6eb5fd9c9f683f2a1ad471e3c778e8427041ac09b814e9af8afb"
-"skellycam/certify_app/quick_check.py" = "6a48ab07da680848d8dfffe8f274f372dba8b0e99ab2a5041d59e509c127ba1c"
-"skellycam/certify_app/quick_check_router.py" = "6458294f661a79bfaf4e9490af080baec0325782ab82c1a89a8efb8577dbcac0"
+"skellycam/certify_app/quick_check.py" = "6d040dd1b6920709cc206ae92a420ed966155f695bcec0cd8d8b335372dc1480"
+"skellycam/certify_app/quick_check_router.py" = "ea4b01f7dc6c7e153be90ee57f630981c1563d66b764498d2e5f6051b87bce06"
 "skellycam/certify_app/relay.py" = "9f565745069f5ced440131e0ec3412023e155f409905b89302025dda2f41b1c4"
 "skellycam/certify_app/report_file.py" = "4c8a32c49535f5aa1fb39f0ebd4da881a13b82253e0c0c09a5a0ac477d4cc08a"
 "skellycam/certify_app/report_store.py" = "1f80d47f67566a2e1ecf4d694fa95f487fe1c48f931b70c4483e50cd604560e8"
