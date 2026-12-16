@@ -36,6 +36,7 @@
 ## Consequences
 
 - A cancelled start ends with no group, no worker and no ring left, also when no close follows.
+- A cancel during the teardown of a normal failed start (an error, not a cancel) no longer cuts its close.
 - A second close of one group that runs after the first ended now succeeds. The test of two overlapping closes of
   all groups (`test_requests_at_shutdown.py`) checks this now.
 - At the end of the event loop, `asyncio.run` cancels the teardown task. The joins still end in their thread, and

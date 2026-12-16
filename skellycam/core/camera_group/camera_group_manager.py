@@ -190,7 +190,7 @@ class CameraGroupManager:
         a later close tries again."""
         if close.cancelled() or close.exception() is not None:
             logger.error(f"Error closing failed camera group {camera_group.id}: "
-                         f"{'cancelled' if close.cancelled() else repr(close.exception())}")
+                         f"{'cancelled' if close.cancelled() else close.exception()}")
             return
         self.camera_groups.pop(camera_group.id, None)  # a close of all groups can have removed it first
         self.camera_group_framerate_subscriptions.pop(camera_group.id, None)

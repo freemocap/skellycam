@@ -747,7 +747,7 @@ def test_t_cap_341c_the_teardown_close_and_the_lifespan_close_overlap(monkeypatc
     import skellycam.core.camera_group.camera_group_manager as manager_module
     from skellycam.tests.take_recorder.test_requests_at_shutdown import _cancel_then_close, _nothing_left
 
-    starting, calls, first_may_go = threading.Event(), [], threading.Event()
+    starting, calls, first_may_go, teardown_ended = threading.Event(), [], threading.Event(), threading.Event()
     start, close_cameras = CameraWorker.start, CameraGroup._close_cameras
 
     def slow_start(worker):
@@ -757,14 +757,16 @@ def test_t_cap_341c_the_teardown_close_and_the_lifespan_close_overlap(monkeypatc
 
     def ordered_close_cameras(group):
         calls.append(1)
-        if len(calls) == 1 and second == "teardown":  # the teardown close comes first: hold it until the other ended
+        call = len(calls)  # 1: the teardown close; 2: the close of all groups
+        if call == 1 and second == "teardown":  # the teardown close comes first: hold it until the other ended
             assert first_may_go.wait(30), "the close of all groups did not end"
             return close_cameras(group)
         try:
             return close_cameras(group)
         finally:
-            if len(calls) == 2 and second == "lifespan":
-                time.sleep(0.3)  # the teardown close ends, with its queue close, before this one goes on
+            if call == 2 and second == "lifespan":
+                # the teardown close ends, with its queue close, before this one goes on
+                assert teardown_ended.wait(30), "the teardown close did not end"
 
     errors = []
     error = manager_module.logger.error
@@ -773,6 +775,8 @@ def test_t_cap_341c_the_teardown_close_and_the_lifespan_close_overlap(monkeypatc
         configs = {cid: app.config(cid) for cid in app.factory.camera_ids}
 
         async def lifespan_close():
+            for teardown in list(app.manager._teardowns):
+                teardown.add_done_callback(lambda _: teardown_ended.set())
             try:
                 await app.manager.close_all_camera_groups()
             finally:
