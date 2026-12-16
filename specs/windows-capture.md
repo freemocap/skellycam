@@ -2329,8 +2329,9 @@ and each set forces auto exposure.
 - The quick tier [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md): each pull request into `dom/native-jpeg` runs `test.yml` on `ubuntu-24.04` and
   `windows-2025` only. Its pytest step runs the quick set of `AGENTS.md` section 3 in place of the main pytest step,
   and its pace step does not run. A pull request into `main` or `development` runs the full selection as above. The
-  last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails when that job failed or was
-  cancelled. A branch rule requires this one check, not the names of the matrix jobs.
+  last job of `test.yml`, `Tests gate`, runs always. It needs the test job and fails unless that job has the result
+  `success`. It also fails when the conclusion of a leg of the run attempt from the API is not `success` or
+  `skipped`, and it logs each result [ADR-CCQ2](../decisions/entries/CCQ2-the-ci-gates-list-the-good-results.md). A branch rule requires this one check, not the names of the matrix jobs.
 - The workflow `.github/workflows/frontend-typecheck.yml` runs the typecheck of the UI and of its test code. It
   runs on each pull request to `main`, `development` or `dom/native-jpeg` [ADR-FM2D](../decisions/entries/FM2D-ci-tiers-quick-on-a-pull-request-into-the-product-branch.md), on each push to `dom/native-jpeg` that
   changes `skellycam-ui/` or its own file, and by hand ([ADR-SE6K](../decisions/entries/SE6K-when-to-run-table-in-agents-md.md)).
@@ -2350,7 +2351,11 @@ and each set forces auto exposure.
   source scripts: the native mode list; arrival times (also the generic-camera pattern on a 16 ms
   grid); control values (also a value that resets when the stream starts, as on the C930e); and faults
   (in use at open, a hang at a given call, device removed at frame k, a stall at frame k, a dropped
-  frame with discontinuity, a missing control).
+  frame with discontinuity, a missing control). On the real clock, `read_frame` of the fake first puts
+  each frame that is due, with its scheduled arrival time, and does this again when its take gives no
+  frame. Thus a delivery thread that wakes late (a slow timer of the OS) does not look like a slow
+  camera. A test that needs a slow camera sets it in its script (Q1657)
+  [ADR-KK62](../decisions/entries/KK62-choices-of-the-macos-fake-delivery-lane.md).
 - **hardware**: needs the cameras. It has the marker `camera_hardware` and runs only when the user says
   so, with `SKELLYCAM_HARDWARE=1` [D3] [agent 2]. One camera process opens each camera. On a Kiyo Pro
   fault, the test records the diagnostics, marks the camera dead and does not use it again in that run

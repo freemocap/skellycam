@@ -80,8 +80,11 @@ These entries wait for a decision of the user. Section is the section or area of
 | [7K7K](entries/7K7K-choices-of-the-design-of-the-shared-packages.md) | Design of the shared packages: `skellycam-ui/packages/<name>`, `file:` links, exact peer pins, `preserveSymlinks`, the cameras host object and texts | `skellycam_ui` | proposed |
 | [GHX0](entries/GHX0-choices-of-step-2-of-the-shared-packages.md) | Step 2 of the shared packages: Node tests load the player without `--preserve-symlinks`; T-PKG-1 and T-PKG-4 take the checks of T-PLAY-35 | `skellycam_ui` | proposed |
 | [H3MQ](entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) | Spec of step 4 of the shared packages: the exports of `@skellycam/certify`, its tests from FreeMoCap, and `SKELLYCAM_CERTIFY_VALUES` for the values of the host | `skellycam_ui` | proposed |
+| [AZ3J](entries/AZ3J-choices-of-the-spec-step-of-step-3-cameras.md) | Spec of step 3 of the shared packages: the cameras host object with action matchers and hooks, one cell slot, exact peer pins | `skellycam_ui` | proposed |
 | [QT64](entries/QT64-choices-of-the-stop-answer-lane.md) | Null statistics of a stop: contract-only nullable types, a blank in the dialog (CR21); no state text for `adjusting` (CR20) | `skellycam_ui` | proposed |
 | [5XBK](entries/5XBK-choices-of-the-cancel-start-lane.md) | A cancelled start closes its group in a shielded teardown task (CR22); a second close of one group reads no closed queue | `skellycam.core.camera_group` | proposed |
+| [CCQ2](entries/CCQ2-the-ci-gates-list-the-good-results.md) | Q1659: `Tests gate` and `Player gate` read each leg from the API and list the good results; a leg that no runner took passed the old gate | `ci` | proposed |
+| [KK62](entries/KK62-choices-of-the-macos-fake-delivery-lane.md) | The real-clock fake reader delivers due frames (Q1657); one browser worker on macOS CI (Q1658); a timer step (Q1660); T-CERT-256 at 10 fps blocked | `ci` | proposed |
 
 The entries that are `rejected`, `superseded by XXXX`, `absorbed into <path>#<anchor>`,
 `evidence; used by XXXX`, `evidence; replaced by XXXX` or `done` are in [historical.md](historical.md).

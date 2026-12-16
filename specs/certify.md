@@ -7107,6 +7107,11 @@ Each item is word for word. An item that names another source came from that sou
 
 ### 23.2 Not verified
 
+- T-CERT-256 [sigint] on macOS. On the macOS runner the pull fake of the `opencv` case gave `opencv-rate:auto`
+  `rate-low` at 12.83 fps: a timed wait there wakes late, and the change of the fake reader (Q1657) does not help a
+  read that waits for the late thread. The fake cannot run at 10 fps (Q1657): a 10 fps mode is below the floor of
+  30 fps (U11). It waits for an answer of the user and a macOS CI run
+  ([ADR-KK62](../decisions/entries/KK62-choices-of-the-macos-fake-delivery-lane.md)).
 - T-CERT-218 on macOS is not verified (the macOS jobs run only on a PR (`test.yml`) or by hand).
 - The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
   the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
