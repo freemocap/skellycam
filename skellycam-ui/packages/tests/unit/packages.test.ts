@@ -44,9 +44,6 @@ function specifiers(file: string): string[] {
 // shortcut: this url() names public/images/ of the host app at run time, not a file of the package; remove the entry
 // when the rule or the image moves (a question of step 2 to the user).
 const HOST_FILES = new Set(['@skellycam/style/styles/components.css: ../images/splashmodal_art.webp']);
-// shortcut: the CSS of react-resizable, a dependency of the peer react-grid-layout that the app does not list, so it
-// cannot be an exact peer (T-PKG-2); remove the entry when the import moves to the host or the app lists the package.
-const PEER_OF_PEER = new Set(['@skellycam/cameras/camera-views/CameraViewsGrid.tsx: react-resizable/css/styles.css']);
 
 const packageName = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
@@ -80,7 +77,7 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
                     else if (!target || !exported(target.manifest, spec)) problems.push(`${where}: ${spec} is not an export of ${name}`);
                     continue;
                 }
-                if (manifest.peerDependencies?.[name] || PEER_OF_PEER.has(`${where}: ${spec}`)) continue;
+                if (manifest.peerDependencies?.[name]) continue;
                 const node = spec.startsWith('node:');
                 if (area === 'main' && (node || spec === 'electron')) continue;
                 if (area === 'tests' && (node || spec === 'electron' || spec === '@playwright/test')) continue;

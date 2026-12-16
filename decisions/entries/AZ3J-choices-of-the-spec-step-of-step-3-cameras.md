@@ -2,8 +2,8 @@
 
 **Status:** proposed, 2026-12-16 (agent of the lane `dom/shared-ui-package`, the spec step of step 3 of
 [ADR-8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md); choices under the rule of the user for a choice that
-the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today). Items 13 and 19 are
-decisions of the user (2026-12-16, given through the session "Skellycam test coordination").
+the answers do not cover, FreeMoCap ADR-9KFC, Q28: the option closest to SkellyCam today). Items 13 and 19 and the
+last sentence of item 8 are decisions of the user (2026-12-16, given through the session "Skellycam test coordination").
 
 ## Decision
 
@@ -24,6 +24,7 @@ decisions of the user (2026-12-16, given through the session "Skellycam test coo
 7. The unchecked gate declares its own model types, so that `cameras` imports nothing of `certify`.
 8. Each third-party package that the module imports is a peer dependency with an exact pin: `@reduxjs/toolkit`,
    `clsx`, `i18next`, `react`, `react-dom`, `react-grid-layout`, `react-i18next`, `react-redux`, `zod`.
+   `react-resizable`, whose CSS the grid imports, is a peer and an exact dependency of the app too.
 9. SkellyCam runs the package unit tests by their real path, without `--preserve-symlinks`. They load no `.tsx` and no
    React.
 10. A text key that app code also uses moves to the namespace `cameras`, and the app reads it there.
@@ -58,7 +59,7 @@ decisions of the user (2026-12-16, given through the session "Skellycam test coo
 
 ## Reason
 
-- Facts read by two read-only agents of the supervisor, at SkellyCam `391655f96` with `dom/review-fixes` `ffefeb5f5`,
+- Facts read at SkellyCam `391655f96` with `dom/review-fixes` `ffefeb5f5`,
   and at FreeMoCap `27e14cb8`:
   - The slice reacts to `serverStateReceived`, `serverDisconnected` and `stopRecording.fulfilled` of other slices
     (`cameras-slice.ts:16-17`). The thunks read `statusText` and `serverPid`. The components read
@@ -66,10 +67,9 @@ decisions of the user (2026-12-16, given through the session "Skellycam test coo
   - The module never calls `setStreamPaused`; `MainTabPanel.tsx:23` does.
   - No module unit test imports React or a `.tsx` file. `cameras-types.ts` imports `zod` at run time.
   - The gate imports `UncheckedModel` and `NotNowModel` from `src/certify-app/` (type only).
-  - No component imports CSS. `App.css` imports `camera.css`.
+  - No component imports a CSS file of the module. `App.css` imports `camera.css`.
   - FreeMoCap shows its stats and charuco line at the bottom left of the image (`CameraView.tsx`).
-  - The supervisor "Skellycam test coordination" checked the spec against both apps. Sections 7 and 10 of the spec
-    state what it found.
+  - The coordinator checked the spec against both apps (spec 7 and 10).
 - 3, 4: the shortest change from the code of today. 9: the real path is outside `node_modules`, so type stripping
   works (`specs/shared-packages.md` 4).
 - 11: a component import would move the camera rules to another place of the cascade.
@@ -79,7 +79,6 @@ decisions of the user (2026-12-16, given through the session "Skellycam test coo
 ## Alternatives rejected
 
 - 12: a fifth package for the wire types. The user decided four packages (8YD2 item 1).
-- 4: actions of the package that the host dispatches from a listener. The reducer would see the app_state one
-  dispatch later than today.
+- 4: host actions sent from a listener: the reducer would see the app_state one dispatch late.
 - 5: three slots. FreeMoCap uses one place today.
 - 1: a copy of `errorDetail` in the package. Two copies of one rule.

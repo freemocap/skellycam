@@ -54,12 +54,15 @@ Each package has a `package.json` of this form:
   "dependencies": { "@skellycam/style": "file:../style", "@skellycam/player": "file:../player" },
   "peerDependencies": {
     "@reduxjs/toolkit": "2.14.0", "clsx": "2.1.1", "i18next": "27.1.5", "react": "19.3.1", "react-dom": "19.3.1",
-    "react-grid-layout": "2.3.0", "react-i18next": "18.0.2", "react-redux": "9.3.1", "zod": "4.6.7"
+    "react-grid-layout": "2.3.0", "react-i18next": "18.0.2", "react-redux": "9.3.1", "react-resizable": "3.2.0",
+    "zod": "4.6.7"
   }
 }
 ```
 
-The peer dependencies of `cameras` are each third-party package that its files import today [S3 8]. A package file
+The peer dependencies of `cameras` are each third-party package that its files import today [S3 8].
+`CameraViewsGrid.tsx` imports the CSS of `react-resizable`, a dependency of `react-grid-layout`. The user decided on
+2026-12-16 that `react-resizable` is a peer of `cameras` and an exact dependency of each host [S3 8]. A package file
 resolves its imports from the folder of the link in the host, so each of them must be in the host anyway. FreeMoCap
 `27e14cb8` has the same versions of each of them.
 
@@ -423,7 +426,8 @@ CameraTreeItem slot: rowEnd?(cameraId)                                      // a
 - `certify`: each component imports its own CSS file, as the certify screens do today. The host imports no CSS file
   of this package.
 - `cameras`: of its own CSS, no component imports a file. `CameraViewsGrid.tsx` imports the CSS of two third-party
-  packages, `react-grid-layout/css/styles.css` and `react-resizable/css/styles.css`, as it does today (11.3).
+  packages, `react-grid-layout/css/styles.css` and `react-resizable/css/styles.css`, as it does today. Both are peers
+  of `cameras` (3).
   `camera.css` loads through `App.css` (`@import './camera.css';`), in the cascade of the app. The package exports it as `./camera.css`, and the host imports it at the same place of its
   cascade, so that no rule changes its order [S3 11]. Step 3 moves the classes of `camera.css` that no module file
   uses to an app CSS file [NV: whether there are such classes].
@@ -536,11 +540,6 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 
 ### 11.3 Weak points
 
-- `CameraViewsGrid.tsx` imports `react-resizable/css/styles.css`. `react-resizable` is a dependency of
-  `react-grid-layout`, not of the app and not a peer of `cameras`, so the file resolves only because npm hoists it.
-  T-PKG-1 lets it through with a shortcut list. A fix makes it an exact peer of `cameras` and an exact dependency of
-  each host, or moves the two grid CSS imports into the host. Both change a dependency or the cascade, so the user
-  decides.
 
 - The tile draws its texts (label, rate text, state text, mark) on the canvas, so a zoom scales them with the image and
   can move them out of the view. FreeMoCap has its texts as DOM over the image today (FreeMoCap `freemocap-ui`
