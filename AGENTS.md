@@ -93,10 +93,12 @@ The tests of each row must pass.
 The development machine runs the tests of a change. CI runs the full set: it has many machines, and each shard of
 `test.yml` has its own ([ADR-JV30](decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
 
-- **Before a push**, run the commands that `uv run python tools/select_tests.py --base origin/dom/native-jpeg`
-  prints, one time on the merged head. Do not make the full run. This is "the full test set" of the skill
-  `lanes-and-worktrees` in this repository.
-- **After a push**, go on with the work while CI runs. When a CI run of the push fails, fix it before the next push.
+- **Before a push**, each lane has run the tests of its change. The supervisor makes no extra test run on the merged
+  head. Thus the line "Before a push, run the full test set once on the final merged head" of the skill
+  `lanes-and-worktrees` does not apply in this repository
+  ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).
+- **After a push**, go on with the work, and watch the CI run of the push to the end. A red CI run stops each later
+  push until a fix is green ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).
   A new push cancels a test run of CI that has not ended. This is allowed: the new run tests the newer head.
 - **Before a pull request into upstream or a release**, the CI runs of the head must pass. Also run the local set,
   and start `test.yml` by hand: that run adds macOS and the `pace` tests.

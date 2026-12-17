@@ -57,9 +57,11 @@ and worktrees. This skill adds the rules of this repository.
 
 ## Merge and push
 
-- The supervisor merges each lane that a review calls "safe to merge", with its findings fixed. Each stage of the
-  work ends with the tests "Before a push" of [`AGENTS.md`](../../../AGENTS.md#when-to-run) on the merged product
-  branch, not with a full run ([ADR-JV30](../../../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)). Then
+- The supervisor merges each lane that a review calls "safe to merge", with its findings fixed. Each lane has run the
+  tests of its change ("Before a push" of [`AGENTS.md`](../../../AGENTS.md#when-to-run)). A stage of the work ends
+  with no test run on the merged product branch (Q1666,
+  [ADR-P26C](../../../decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md); it replaces the
+  full run of J83M rule 2). Then
   the supervisor pushes that branch to the fork, on the word of the user each time (Q1263,
   [ADR-J83M](../../../decisions/entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md)
   rule 2). There is no PR. There is never a force-push. There is no full run after each merge.
@@ -75,11 +77,13 @@ and worktrees. This skill adds the rules of this repository.
   [ADR-88HQ](../../../decisions/entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) (Q1232,
   [ADR-4E1M](../../../decisions/entries/4E1M-decisions-of-the-user-on-the-push-rule-and-on-kit-changes-q1232-q1233.md) rule 1). It also replaced
   item 1 (Q929) of ADR-6PJ2.
-- The supervisor does not wait for CI after a push. The next stage starts at once. When a CI run of the push fails,
-  its fix comes before the next push ([ADR-JV30](../../../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
+- After a push, the next stage starts at once. The supervisor watches the CI run of the push to the end. A red CI run
+  stops each later push until a fix is green (Q1666, ADR-P26C).
 - The local set of `AGENTS.md` runs before a pull request into upstream or a release, not before each push. It has
-  the tests with the marker `pace`, `capture_local` or `sample_data`. On the development machine of the user, the
-  `pace` tests are strict (ADR-JV30; it replaces rules 1 and 2 of
+  the tests with the marker `pace`, `capture_local` or `sample_data`, which no CI job runs on a push. A merge does not
+  run them by itself. On the development machine of the user, the `pace` tests are strict
+  ([ADR-JV30](../../../decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md), ADR-P26C; P26C
+  supersedes
   [ADR-5Q8B](../../../decisions/entries/5Q8B-decision-of-the-user-the-full-run-before-a-push-covers-q841-q1217.md)).
 - The user opens the skellylogs PR himself. The supervisor pushes nothing to skellylogs (Q936, ADR-S1RR).
 
