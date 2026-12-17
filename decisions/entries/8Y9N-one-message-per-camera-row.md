@@ -1,6 +1,6 @@
 # 8Y9N — One message per camera row
 
-**Status:** accepted, 2026-12-17 (the user, in the supervising session, with item 8 added; commit to dom/accept-p1ms-8y9n; was proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent)).
+**Status:** absorbed into [`specs/camera-requests.md#13c-the-search-on-a-source-that-does-not-count-delivered-frames`](../../specs/camera-requests.md#13c-the-search-on-a-source-that-does-not-count-delivered-frames), [`specs/camera-requests.md#15a-the-texts-of-a-slow-camera`](../../specs/camera-requests.md#15a-the-texts-of-a-slow-camera), [`specs/camera-requests.md#18-ui`](../../specs/camera-requests.md#18-ui), [`specs/camera-requests.md#28-ui`](../../specs/camera-requests.md#28-ui), [`specs/camera-requests.md#35-what-the-label-shows`](../../specs/camera-requests.md#35-what-the-label-shows), [`specs/camera-requests.md#36-api-and-ui-changes`](../../specs/camera-requests.md#36-api-and-ui-changes), [`specs/shared-packages.md#53-skellycamcameras-u-4-u-9-p-7`](../../specs/shared-packages.md#53-skellycamcameras-u-4-u-9-p-7), 2026-12-17 (commit to dom/accept-p1ms-8y9n; was accepted, 2026-12-17 (the user, in the supervising session, with item 8 added; commit to dom/accept-p1ms-8y9n); was proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent)).
 
 ## Decision
 

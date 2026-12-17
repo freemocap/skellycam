@@ -42,8 +42,6 @@ These entries are `accepted`.
 | [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
 | [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
 | [8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) | SkellyCam owns four UI packages (style, player, cameras, certify) that FreeMoCap imports by path, and the certify server code; Q1648 to Q1651 | accepted |
-| [P1MS](entries/P1MS-no-relay-address-means-certify-off.md) | No relay address means certify is off: no lock, no start-check route, no button; dialog size, button order and an icon option for `NameDropdownSelector` | accepted |
-| [8Y9N](entries/8Y9N-one-message-per-camera-row.md) | One message per camera row, in a slot that always takes its line; a failed search on a slow camera shows the no-working-exposure text; a line between rows | accepted |
 
 ### Proposed
 
