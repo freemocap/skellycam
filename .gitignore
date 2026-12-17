@@ -1,6 +1,8 @@
 # Local build and capture validation outputs
 # The build file of the certify report: each build writes it (specs/certify.md 3.5.2)
 /skellycam/build_info.json
+# The certify relay address: a developer or the installer build writes it (specs/certify.md 22.7).
+/skellycam/certify_relay_url.txt
 /.test-artifacts/
 !/skellycam-ui/src/**/index.ts
 

@@ -5,18 +5,19 @@ pydantic, httpx, psutil and skellycam (`tools/tests/test_certify_app_boundary.py
 name, its packages and their order, its data folder, its build identity, its host block, the stores of other packages,
 its relay address) comes in through one `CertifyApp`.
 
-The app gives its values in the module `<root package>.certify_values` (`freemocap.certify_values`,
-`skellycam.certify_values`), as the function `certify_app() -> CertifyApp`. `current()` imports it on first use, so the
-values are there in each process of the app, also in a spawn child of a check. `configure()` replaces them (the tests of
-a second app).
+The app gives its values in a module, as the function `certify_app() -> CertifyApp`: the module that
+`SKELLYCAM_CERTIFY_VALUES` names (FreeMoCap: `freemocap.certify_values`), else `<root package>.certify_values`
+(`skellycam.certify_values`). `current()` imports it on first use, so the values are there in each process of the app,
+also in a spawn child of a check, which gets the environment of its parent. `configure()` replaces them (the tests).
 """
 import importlib
+import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-INTERFACE_VERSION = 3  # a change of `CertifyApp` or of a public function of the folder changes it
+INTERFACE_VERSION = 4  # a change of `CertifyApp` or of a public function of the folder changes it
 
 
 class ReportStore(Protocol):
@@ -110,6 +111,7 @@ class CertifyApp:
 
 
 _app: CertifyApp | None = None
+VALUES_ENV_VAR = "SKELLYCAM_CERTIFY_VALUES"
 
 
 def configure(app: CertifyApp | None) -> None:
@@ -121,8 +123,10 @@ def configure(app: CertifyApp | None) -> None:
 def current() -> CertifyApp:
     global _app
     if _app is None:
-        root = __name__.split(".")[0]
-        _app = importlib.import_module(f"{root}.certify_values").certify_app()
+        # A host that imports this folder names its module: the root package here is `skellycam` in each host. A
+        # module that does not import raises, with no fall back to the values of SkellyCam.
+        module = os.environ.get(VALUES_ENV_VAR) or f"{__name__.split('.')[0]}.certify_values"
+        _app = importlib.import_module(module).certify_app()
     return _app
 
 

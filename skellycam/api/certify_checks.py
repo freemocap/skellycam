@@ -1,6 +1,6 @@
 """The certify check manager of the SkellyCam server: its holds, its state field and its end (`specs/certify.md` 22.3).
 
-The `CheckManager` is the shared one of the copy (`skellycam/certify_app`); this module is SkellyCam's own.
+The `CheckManager` is the shared one of `skellycam/certify_app`; this module is SkellyCam's own.
 """
 import asyncio
 import contextlib
@@ -61,7 +61,7 @@ def start(app: FastAPI) -> SkellyCamCheckManager:
 
 def holds() -> tuple[PipelineHold, ...]:
     """Each open group (`cameras`, or `recording` during a take), `detect` while a Detect runs, then each claim of a
-    kind not listed yet. It must not take the admission lock: the copy reads it under that lock."""
+    kind not listed yet. It must not take the admission lock: the shared code reads it under that lock."""
     manager = check_manager()
     cameras = manager.camera_group_manager
     held = [PipelineHold("recording" if group.get("recording_in_progress") else "cameras", str(group_id))

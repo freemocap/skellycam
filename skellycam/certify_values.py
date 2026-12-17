@@ -11,6 +11,18 @@ import skellycam
 from skellycam.certify_app.app import CertifyApp
 
 
+# Git-ignored: a developer or the installer build writes it; with no file, reporting is off (specs/certify.md 22.7).
+RELAY_URL_FILE = Path(__file__).parent / "certify_relay_url.txt"
+
+
+def _relay_url_from_file() -> str:
+    """The relay address in `RELAY_URL_FILE`, or "" (reporting off) when the file is missing or empty."""
+    try:
+        return RELAY_URL_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+
+
 def _data_folder() -> str:
     from skellycam.system.default_paths import get_default_skellycam_base_folder_path
     return get_default_skellycam_base_folder_path()
@@ -66,7 +78,7 @@ def _cameras():
 
 def _camera_detected() -> bool:
     """The lock condition (22.5 item 2): false only after a Detect of this server found no camera."""
-    # Before the first Detect, and while one runs, it locks: the copy reads it only each 5 s, so a condition that
+    # Before the first Detect, and while one runs, it locks: the shared code reads it only each 5 s, so a condition that
     # waited for a found camera would admit a Connect in the seconds after the first Detect.
     manager = _cameras()
     return manager.detected_changes is None or manager.detect_lock.locked() or bool(manager.detected_cameras)
@@ -91,8 +103,8 @@ def _unchecked_cameras() -> list:
 def _cameras_checked(end: dict) -> None:
     """After a run with a camera part (22.6 item 6): hold each camera that the run left wedged (the ids of certify,
     else rule (a) for the wedged labels; after a stop that is not clean also each camera of the selected models, None:
-    each camera), then mark the detected cameras again. The copy calls it in the thread of the refresh while `run`
-    still refuses each apply and Detect: `camera_ids_for_labels` runs a child on Windows."""
+    each camera), then mark the detected cameras again. The shared code calls it in the thread of the refresh while
+    `run` still refuses each apply and Detect: `camera_ids_for_labels` runs a child on Windows."""
     manager = _cameras()
     held = set(end["wedged_ids"]) if end["wedged_ids"] is not None else (
         manager.camera_ids_for_labels(end["wedged_labels"]) if end["wedged_labels"] else set())
@@ -156,9 +168,9 @@ def certify_app() -> CertifyApp:
         interrupted_media=lambda checks: [],  # a run of SkellyCam writes nothing in `test_media_dir`
         own_reason_texts=code_texts(Path(skellycam.__package_root__) / "REASON_CODES.md"),
         exception_text="The check stopped with an error.", stores=dict,
-        relay_url="https://skellycertify-relay.dom-dd0.workers.dev", relay_url_env_var="SKELLYCAM_CERTIFY_RELAY_URL",
+        relay_url=_relay_url_from_file(), relay_url_env_var="SKELLYCAM_CERTIFY_RELAY_URL",
         relay_repository="domisjustanumber/skellycertify",
-        # A plan enumerates the cameras in a child, and the copy reads this every 5 s (22.2).
+        # A plan enumerates the cameras in a child, and the shared code reads this every 5 s (22.2).
         has_checks=lambda: True,
         jobs={"quick": start_check_job, "full": full_check_job}, plans=_plans,
         manager=_check_manager, holds=_holds, hung_cameras=_hung_cameras,
