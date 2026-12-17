@@ -86,17 +86,18 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     // The chips "Add light" and "Exposure search failed" show the text of their warning as the tooltip (1.8)
     const warningOf: Record<string, string> = { addLight: 'add_light', exposureSearchFailed: 'exposure_search_failed' };
     const exposureKey: string | undefined = exposureRow.keys[0];
+    const message = exposureKey ? t(exposureKey, { fps: +modeRate.toFixed(2) }) : selectionKey ? t(selectionKey) : '';
     const tooltipOf = (key: string): string | undefined => {
         const item = warnings.find(warning => warning.kind === warningOf[key]);
         return item?.text ? labelText(item.text, cameras) : undefined;
     };
 
     return (
-        <div className="camera-item-row br-1 flex flex-col gap-1 m-1">
+        <div className="camera-item-row flex flex-col gap-1 p-1">
             {/* Row 1 — selection, name, settings */}
-            <div className="camera-row-group flex flex-row gap-0 items-center">
+            <div className="camera-row-group flex flex-row gap-0">
                 {/* Left group — checkbox (a disabled checkbox greys itself); no tick during a recording (1.8, Q1054) */}
-                <div className={clsx("flex flex-row checkbox-group", isRecording && "tooltip-wrapper pos-rel")}>
+                <div className={clsx("camera-row-check flex flex-row checkbox-group", isRecording && "tooltip-wrapper pos-rel")}>
                     <DesignerCheckbox
                         label=""
                         checked={camera.selected}
@@ -166,26 +167,24 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                     {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
                     {configSummary.length > 0 && (
-                        <div className="camera-settings-row flex flex-wrap gap-1">
+                        <div className="camera-settings-row flex flex-wrap">
                             {configSummary.map(item => (
                                 <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
                         </div>
                     )}
 
-                    {/* The exposure texts of 1.8; a slow camera is not a failure: it keeps streaming (Q10 of ADR-VYS7, G3) */}
-
                     {/* The chips of the warnings of focus and gain, with the text as the tooltip (1.8, step 3c) */}
                     {controlChips(warnings).map(({ key, text }, i) => (
                         <span key={`${key}-${i}`} className="camera-config-chip text-warning text-nowrap" title={labelText(text, cameras)}>{t(key)}</span>
                     ))}
 
-                    {/* a live region that stays mounted: only its text changes (1.8) */}
-                    {/* One message slot per camera that always takes its line, so the list does not jump (ADR-8Y9N): the
-                        exposure message of 1.8, else the selection text. Plain gray text, never in a box. */}
-                    <p role="status" className="camera-message text sm text-gray text-wrap"
+                    {/* One message per camera, in a live region that stays mounted and keeps its line, so the list does not
+                        jump (ADR-8Y9N): the exposure message of 1.8 (a slow camera is not a failure: it keeps streaming,
+                        G3), else the selection text. A failure or a note below takes the line of an empty message. */}
+                    <p role="status" className={clsx("camera-message text sm text-gray text-wrap", !message && (failed || note) && "live-region-empty")}
                        title={exposureKey ? tooltipOf(exposureKey) : undefined}>
-                        {exposureKey ? t(exposureKey, { fps: +modeRate.toFixed(2) }) : selectionKey ? t(selectionKey) : ''}
+                        {message}
                     </p>
 
                     {failed && (

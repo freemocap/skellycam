@@ -234,7 +234,7 @@ export const CameraConfigSidebarPanel: React.FC = () => {
 
             </div>
             {/* The list-level messages share one slot that always takes its line, so the list does not jump (ADR-8Y9N). */}
-            <div className="camera-message">
+            <div className="camera-list-message text sm">
                 {(rateChecking || rateNote) && (
                     <p className="text sm text-gray p-1 text-wrap">
                         {rateChecking ? t('checkingSixtyFps') : rateNote}

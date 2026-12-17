@@ -149,25 +149,49 @@
    ============================================================ */
 
 .camera-item-row {
-  border: 1px solid var(--color-border-secondary);  /* a thin line marks what belongs to one camera */
   background-color: var(--color-bg-secondary);
   transition: background-color var(--speed-1);
+}
+
+/* a thin line between two cameras marks what belongs to each (ADR-8Y9N) */
+.camera-item-row + .camera-item-row {
+  border-top: 1px solid var(--color-border-secondary);
 }
 
 .camera-item-row.expanded {
   background-color: var(--color-bg-tertiary);
 }
 
-/* The row of a camera's settings: its own shade, so settings differ from the facts beside the name. */
+/* the checkbox stays at the top of the row, so a message that wraps or a failure line does not move it; -4px takes
+   back the padding of the row, so the 36 px label is centred on the line of the name and stays inside the row */
+.camera-row-check {
+  align-self: flex-start;
+  margin-top: -4px;
+}
+
+/* The settings of a camera: one shaded strip of plain values, as wide as its values. The facts beside the name keep
+   their outlined chip, so a setting and a fact differ (ADR-8Y9N). */
 .camera-settings-row {
-  padding: 2px;
+  align-self: flex-start;
+  gap: 0 12px;
+  padding: 0 6px;
   border-radius: 4px;
   background-color: var(--color-bg-primary);
 }
 
-/* The message slot of a camera always takes one line; a longer message wraps and keeps its advice. */
+.camera-settings-row .camera-config-chip {
+  padding: 0;
+  border: 0;
+}
+
+/* The message of a camera always takes one line; a longer message wraps and keeps its advice. */
 .camera-message {
   min-height: 1lh;
+}
+
+/* The message of the list: one line and the padding (`.p-1`) of its texts, also when it is empty. */
+.camera-list-message {
+  min-height: calc(1lh + 8px);
 }
 
 /* ============================================================

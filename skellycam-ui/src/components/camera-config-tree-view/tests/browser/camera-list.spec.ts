@@ -146,6 +146,7 @@ const rowStyles = (page: Page) => page.evaluate(() => {
             number, name,
             chips: [...row.querySelectorAll('.camera-config-chip')].map(style),
             background: getComputedStyle(row).backgroundColor,
+            strip: getComputedStyle(row.querySelector('.camera-settings-row')!).backgroundColor,
         };
     });
     return {rows, warning};
@@ -180,7 +181,7 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
                 if (!(luminance(row.name.color) > luminance(t.color))) faults.push(`${at}: the name (${row.name.color}) is not brighter than "${t.text}" (${t.color})`);
             }
             for (const t of quiet) {
-                for (const [bg, where] of [[row.background, 'the row'], [hover, 'the hover background']]) {
+                for (const [bg, where] of [[row.background, 'the row'], [hover, 'the hover background'], [row.strip, 'the settings strip']]) {
                     const ratio = contrast(t.color, bg);
                     if (ratio < 4.5) faults.push(`${at}: "${t.text}" has a contrast of ${ratio.toFixed(2)}:1 against ${where}`);
                 }
@@ -194,17 +195,43 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
     });
 });
 
-test('ADR-8Y9N: a camera message appears and goes with no change in the height of any row, and each row has a thin border', async () => {
+test('ADR-8Y9N: a message of a camera or of the list comes and goes and no row moves; a thin line is between two rows; the settings are a shaded strip of plain values and the link chip keeps its box', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await page.setViewportSize({width: 1280, height: 800});
         await start(page, {cameras: 2, can60: false});
-        const heights = () => page.locator('.camera-item-row').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
-        const before = await heights();
+        const rows = page.locator('.camera-item-row');
+        // the top and the bottom of each row, and the top of each checkbox
+        const places = () => rows.evaluateAll(all => all.flatMap(row => {
+            const b = row.getBoundingClientRect();
+            return [b.top, b.bottom, row.querySelector('input[type="checkbox"]')!.getBoundingClientRect().top];
+        }));
+        await page.evaluate(() => window['camera-list'].liveStatus({}));
+        const before = await places();
         await page.evaluate(() => window['camera-list'].addLight('cam1'));
         await expect(page.locator('.camera-message', {hasText: 'Add light'})).toHaveCount(1);
-        expect(await heights(), 'the rows keep their height').toEqual(before);
-        expect(await page.locator('.camera-item-row').first().evaluate(row => getComputedStyle(row).borderTopWidth)).toBe('1px');
+        expect(await places(), 'a message of a camera moves no row').toEqual(before);
+        // a search: the list shows "Setting exposure…" at its top and in the row, both in the same gray
+        await page.evaluate(() => window['camera-list'].liveStatus({cam0: {state: 'adjusting'}}));
+        const texts = page.locator('.camera-list-message p, p.camera-message', {hasText: 'Setting exposure…'});
+        await expect(texts).toHaveCount(2);
+        expect(await places(), 'a message of the list moves no row').toEqual(before);
+        const colors = await texts.evaluateAll(all => all.map(p => getComputedStyle(p).color));
+        expect(colors[0], 'the two texts have one colour').toBe(colors[1]);
+        expect(colors[0], 'no text is orange').not.toBe((await rowStyles(page)).warning);
+
+        const style = (e: Element) => { const c = getComputedStyle(e); return {border: c.borderTopWidth, background: c.backgroundColor}; };
+        expect((await rows.nth(0).evaluate(style)).border, 'no line above the first row').toBe('0px');
+        expect((await rows.nth(1).evaluate(style)).border, 'a thin line between two rows').toBe('1px');
+        const row = await rows.nth(0).evaluate(style), strip = await rows.nth(0).locator('.camera-settings-row').evaluate(style);
+        expect(strip.background, 'the settings strip has its own shade').not.toBe(row.background);
+        expect((await rows.nth(0).locator('.camera-config-chip').first().evaluate(style)).border, 'a setting has no box').toBe('0px');
+        expect((await rows.nth(0).locator('.info-chip').evaluate(style)).border, 'the link chip keeps its box').toBe('1px');
+
+        // a failed camera: the failure line takes the line of the empty message, so no empty line is above it
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1'], {failed: ['cam0']}));
+        const gap = await rows.nth(0).evaluate(r => r.querySelector('[role="alert"]')!.getBoundingClientRect().top - r.querySelector('.camera-settings-row')!.getBoundingClientRect().bottom);
+        expect(gap, 'the failure line is directly below the settings').toBeLessThan(8);
     });
 });
 
