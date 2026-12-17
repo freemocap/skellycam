@@ -46,16 +46,21 @@ export function reportFooterAction(list: HandInList | null, file: ReportFile, me
 /** Whether the backend runs on this machine; a remote one is named on the button (decision 25). */
 export const isLocalHost = (host: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase());
 
+/** The reporting switch of the server state (ADR-H30H): on only when the server says `true`. When it is off, the
+ * screens offer no hand-in and no full benchmark, and send no request to their routes, which answer 409 `reporting-off`. */
+export const reportingOn = (certification: CertifyState | null): boolean => certification?.reporting_enabled === true;
+
 /**
  * The button's suffix from the current server state only (decisions 25, F10): the running check's progress, else
- * the reports to file (failures named first), and `@ <host>` for a remote backend. Empty while nothing is known.
+ * the reports to file (failures named first; none while reporting is off), and `@ <host>` for a remote backend.
+ * Empty while nothing is known.
  */
 export function certificationButtonSuffix(certification: CertifyState | null, remote: boolean): string {
     if (!certification) return '';
     const {run, pending_reports: pending, host} = certification;
     const failures = pending.filter(report => report.has_failure).length;
     const parts = [run ? `· ${run.level === 'full' ? 'full benchmark' : 'quick check'}${run.total === undefined ? '' : ` ${run.done} of ${run.total}`}`
-        : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : '',
+        : !reportingOn(certification) ? '' : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : '',
         // The mark of an unchecked camera model; it stays after "Not now" (ADR-E9BT).
         certification.unchecked_cameras?.length ? CAMERA_NOT_CHECKED : ''];
     if (remote) parts.push(`@ ${host.name}`);

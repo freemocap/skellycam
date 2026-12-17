@@ -48,7 +48,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     requests.push({method, path: url.pathname + url.search, ...(init?.body ? {body: JSON.parse(String(init.body))} : {})});
     const route = url.pathname.replace(/^.*\/certify\//, '');
-    if (route === 'start_check/plan' || route === 'full_benchmark/plan') return json([PLAN]);
+    if (route === 'start_check/plan' || route === 'full_benchmark/plan') return json({packages: [PLAN]});
     if (route === 'start_check' && method === 'POST') return json({}, 202);
     if (route === 'hand_in') return json({relay_enabled: true, reports: [], outbox: []});
     return json({detail: `no fake answer for ${method} ${url.pathname}`}, 404);

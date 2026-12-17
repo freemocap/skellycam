@@ -5,7 +5,7 @@ import {certifyTexts} from './texts.ts';
 import {useHandIn} from './useHandIn.ts';
 import {useCheckWatch} from './useCheckWatch.ts';
 import {
-    certificationButtonSuffix, cleanNote, leftOutLines, reportFooterAction, reportsReady, submitText, handedIn, ISSUE_FORM_URL, issueFormProminent, issueLabel,
+    certificationButtonSuffix, cleanNote, leftOutLines, reportFooterAction, reportingOn, reportsReady, submitText, handedIn, ISSUE_FORM_URL, issueFormProminent, issueLabel,
     outboxLine, pendingRows,
 } from './certification-hand-in.ts';
 import {CERTIFICATION_TEXT} from './text-tables.ts';
@@ -31,7 +31,8 @@ const link = (url: string, text: string) => <a href={url} target="_blank" rel="n
  * The Certification dialog (decision 26, the SettingsModal pattern; the owner's notes of 2026-11-20): the title, the
  * start check's table with its run and cancel, and the reports to hand in: the list of pending reports, "View reports"
  * (the exact file) under it, the note, "Save file and open issue form", the hand-ins already made and the kept files, and
- * the full benchmark, offered once the start check is not required. Once the app is not locked, the footer has "Do not
+ * the full benchmark, offered once the start check is not required. With reporting off (ADR-H30H) the dialog has no
+ * reports section, no full benchmark and no report pop-up, and its footer is only "Continue". Once the app is not locked, the footer has "Do not
  * send + Continue" and "Send reports + Continue" while reports wait to be sent, else only "Continue"; Continue closes the
  * dialog, which opens the app after a start check (the owner's mockup and notes of 2026-12-10, ADR-D2XS). Everything shown comes
  * from the current server state and the answers to this window's requests; no label changes with history and no working
@@ -58,7 +59,8 @@ export function CertificationDialog({open, onClose, required = false}: {open: bo
     const [closedView, setClosedView] = useState<typeof handIn.shownView>(null);
     const viewButton = useRef<HTMLSpanElement>(null);
     const shown = handIn.shownView;
-    const showReport = Boolean(shown && shown !== closedView && (reportAsked || message?.offerIssueForm));
+    const reporting = reportingOn(certification);
+    const showReport = Boolean(reporting && shown && shown !== closedView && (reportAsked || message?.offerIssueForm));
     const closeReport = useCallback(() => {
         setReportAsked(false);
         setClosedView(shown);
@@ -91,9 +93,9 @@ export function CertificationDialog({open, onClose, required = false}: {open: bo
     const pending = certification?.pending_reports ?? [];
     const prominent = issueFormProminent(list, message, view);
     const ready = reportsReady(certification);
-    const sharing = ready && pending.length > 0;
+    const sharing = reporting && ready && pending.length > 0;
     // The send's "Sent!" stays in sight until the dialog closes, also once the server lists nothing pending.
-    const offer = sharing || phase !== 'idle';
+    const offer = sharing || (reporting && phase !== 'idle');
     const footer = shown ? reportFooterAction(list, shown.file, message, pending.length) : null;
 
     return <>
@@ -122,7 +124,7 @@ export function CertificationDialog({open, onClose, required = false}: {open: bo
             <StartCheckSection frozen={alarm !== null}/>
             {extraSections}
 
-            <div className="modal-section">
+            {reporting && <div className="modal-section">
                 <SubactionHeader text={<strong>{texts.certification.reports}</strong>} className="text-white"/>
                 {!ready && <p className="text sm text-gray">{CERTIFICATION_TEXT.resultsLater}</p>}
                 {ready && !pending.length && <p className="text sm text-gray">{CERTIFICATION_TEXT.nothingPending}</p>}
@@ -163,10 +165,10 @@ export function CertificationDialog({open, onClose, required = false}: {open: bo
                         : <>{CERTIFICATION_TEXT.issueFormOpened} ({link(ISSUE_FORM_URL, CERTIFICATION_TEXT.openIssueFormAgain)})</>}
                         {' '}· {group.reportIds.length} report{group.reportIds.length === 1 ? '' : 's'}</span>
                 </div>)}
-            </div>
+            </div>}
 
             {/* Offered once the start check is not required; the server refuses a start until it passed. */}
-            {certification && !certification.start_required && <FullBenchmarkSection frozen={alarm !== null}/>}
+            {reporting && certification && !certification.start_required && <FullBenchmarkSection frozen={alarm !== null}/>}
         </Modal>
 
         {/* Only the report body scrolls, between the header and the footer. */}
