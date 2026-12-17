@@ -482,7 +482,9 @@ detection of Windows marks a camera.
    The manager of the certify session child keeps `False`. A host sets `True` only when its screen shows the
    pop-up. The SkellyCam app sets `True` when it makes its check manager (`certify_checks.start`) and `False` when it
    drops it (`certify_checks.stop`), so the gate is on only while the app can show and answer the pop-up [U Q1628;
-   P, [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)]. FreeMoCap sets its own switch.
+   P, [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md)]. While
+   certify is off (no relay address, 22.7 item 9), the app keeps `False`: it sets the value of `reporting_enabled()`
+   when it makes its check manager [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md). FreeMoCap sets its own switch.
 2. **The place.** An apply request (`create_or_update_camera_group`) runs the gate after its detection, after the
    check of `closes`, after it removes the hung cameras (windows-capture.md 7.6 item 19) and after the whole-request
    check (windows-capture.md 8.3). The gate runs before the request opens a camera or changes the settings of a
@@ -6390,7 +6392,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-348 | 3 OS, no camera [P, 22.2 `own_identity`]. `own_identity` and `run._report(...)["package"]` with the same stand-in build values. | The package blocks are equal. The report of a fresh `run._RunState()` has no `details.limits`. |
 | T-CERT-349 | 3 OS, no camera [P, 22.3 item 5]. The refresh loop with a `refresh()` that raises one time. | The loop logs the error and runs the next pass. The kill flag stays false. |
 | T-CERT-350 | 3 OS, no camera [P, 22.2 `log_queue`]. No websocket log queue. | `log_queue()` is `None`. |
-| T-CERT-352 | 3 OS, no camera [U Q1597, P, 22.5 item 2]. An apply with the real `start_check_needed` and no record: before a Detect; with a detected camera; after a Detect that found no camera; after a start check that ended with a pass; with a record of this platform. | The first two get 409 `start-check-required` ("must finish its system checks before cameras can start"), a Detect is admitted, and `start_required` is true. The other three are admitted, and `start_required` is false. |
+| T-CERT-352 | 3 OS, no camera [U Q1597, P, 22.5 item 2]. A relay address (22.7 item 9). An apply with the real `start_check_needed` and no record: before a Detect; with a detected camera; after a Detect that found no camera; after a start check that ended with a pass; with a record of this platform. | The first two get 409 `start-check-required` ("must finish its system checks before cameras can start"), a Detect is admitted, and `start_required` is true. The other three are admitted, and `start_required` is false. |
 | T-CERT-353 | 3 OS, no camera [P, 22.3 item 7]. `end_check()` and `/shutdown` while `shutdown()` of the check manager raises. | `end_check()` does not raise. `/shutdown` closes the cameras and sets the kill flag. |
 | T-CERT-354 | 3 OS, no camera [P, 22.3 item 6]. `certification_state()` while `shared_state()` raises. | It gives `null`. |
 | T-CERT-351 | UI unit, Node [P, 22.4 item 2]. `certificationAfter` of `skellycam-ui/src/store/slices/connection/certification.ts`, which the connection slice uses: a snapshot with `certification`, a second snapshot, a snapshot with no field, a disconnect. | The state holds the field, then the new value, then `null`, then `null`. |
@@ -6405,7 +6407,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-368 | 3 OS, no camera [U Q1604, Q1616; 2.4]. `run()` with a stand-in session: a `camera-wedged` unit, a `stalled` unit, a unit whose close did not end, a unit whose restore failed, a healthy unit; a cancel with one unit in its open and one with a step running; a stop `timed-out`; a raise during the session; an OpenCV probe that a cancel stops: killed, and ended by itself after its halt (10.8). | `wedged_out` holds exactly the cameras that 2.4 names: not the healthy unit and not the unit whose restore failed; after the time-out and after the raise, each camera of each selected model; the killed probe: its camera, with `camera-not-restored`; the probe that ended by itself: no camera and no cleanup row; the raise goes on to the caller; no `camera_id` in the report, the record or a progress message. |
 | T-CERT-369 | 3 OS, fakes [2.5.1 item 2]. `create_and_start_camera_group` with a marked unchecked fake and the switch on. | It raises the 409 of item 4 and makes no group. |
 | T-CERT-370 | 3 OS, no camera [U Q1621; 2.4, 9.3]. `run()` with a stand-in detection child that reads the modes of one camera, or reads none, at a cancel, an abandon or the end of the budget; a child that the kill ends and one that it does not end; the same with `wedged_out` None; a refused run whose device list still runs; a `KeyboardInterrupt` in the kill step after a hang that names a camera; a child still in its start at the cancel; an `alive` link that comes only after the kill; an answer with devices at the kill. | The child is killed once, after `cleaning-up`; `wedged_out` holds only the camera of the read (none with no read), also when the kill does not end the child; the run returns within 5 s; no ID in the report. With `wedged_out` None and in the refused run, no kill and no ID. After the interrupt, `wedged_out` holds the named camera. The child in its start dies there and reads no camera; the late `alive` link is held; the answer at the kill holds nothing. |
-| T-CERT-371 | 3 OS, no camera [U Q1628; 2.5.1 item 1, 22.6]. The lifespan of the app with a worker registry; then with no registry. | In the lifespan with a registry, `ask_unchecked` of the manager of the server is `True`; after its end it is `False`. With no registry it stays `False`. |
+| T-CERT-371 | 3 OS, no camera [U Q1628; 2.5.1 item 1, 22.6]. A relay address (22.7 item 9). The lifespan of the app with a worker registry; then with no registry. | In the lifespan with a registry, `ask_unchecked` of the manager of the server is `True`; after its end it is `False`. With no registry it stays `False`. |
 | T-CERT-372 | 3 OS, fakes [U Q1628; 2.5.1 items 3 to 5, 22.6]. The SkellyCam app with the real camera group manager, its check manager made by `certify_checks.start`, a marked fake of an unchecked model, and a stand-in for the open. An apply; then the apply with `unchecked` `"not-now"` and the model. | The first apply gets 409 `camera-unchecked` with the camera, and nothing opens. The second passes the gate, and the set holds the model. After `stop`, the switch is `False`. |
 | T-CERT-373 | 3 OS, no camera [U Q1628; 2.4, 22.2 `jobs`]. The quick job and the full job with a stand-in certify that adds a camera to `wedged_out`, and returns or raises. | `camera_end["wedged_ids"]` holds the camera in each case; after the raise, `stopped_badly` is true. Certify and the `PackageRun` get the same set; two jobs get two sets. |
 | T-CERT-374 | 3 OS, no camera [P; 22.6 item 6]. `cameras_checked` with a stand-in manager: IDs of certify; wedged labels; a stop that is not clean with labels, with `None`, and with `[]` with no run, in a start check and in "Check now"; nothing wedged; a `refresh_checked` that raises. | The IDs alone; rule (a) for the labels; the selected models added after a bad stop, each camera for `None` and for `[]` [U Q1642], none for `[]` of "Check now"; no hold for nothing. The hold comes before `refresh_checked`, also when it raises. |
@@ -7260,6 +7262,7 @@ parts only inside its functions, because each process imports it, also the spawn
 3. `AppContent.tsx` mounts the provider and the `CertificationDialog` of the shared code. While the app is locked, the rest
    of the app is `inert`.
 4. `MainTabPanel.tsx` shows the `CertificationButton` of the shared code after the "Cameras / Video playback" control.
+   While certify is off, the button renders nothing (22.7 item 9) [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md).
 5. **"Run quick checks" checks only the unchecked models** [U Q1629]. `StartCheckSection.tsx` of the shared code sends
    `cameras`: the labels of `plan.unchecked` (one camera of each model), read one time for each connection; none while
    the plan is not read, which checks each camera. With no unchecked model it sends `[]`; the quick job and the plan
@@ -7286,7 +7289,8 @@ parts only inside its functions, because each process imports it, also the spawn
    protects the cameras: certify sees only a camera group of its own process, and the check runs in a spawn child.
    The refusal stays: the person stops the live view and then runs the check (Q1602).
 2. **The lock** [U Q1597]. The user decided: "no, lock on an unseen platform as well". `lock_on_new_platform` is
-   `True`. On a platform with no record and no reviewed row, the dialog is required and the rest of the app is
+   `True`. The lock applies only while certify is on (22.7 item 9) [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md). On a platform with no record and no
+   reviewed row, the dialog is required and the rest of the app is
    `inert`. A Connect gets 409 `start-check-required`. A Detect is admitted. A start check that ends other than by a
    cancel opens the app; its record keeps it open at the next start. The lock condition [P]: the app does not lock
    when a Detect of this server found no camera. The shared code reads the condition only at a status read (each 5 s), so
@@ -7329,7 +7333,7 @@ the pop-up (22.4 item 6). The choices of the lane are in [ADR-F0RK](../decisions
 
 The user decided one switch for the reports of both apps. It is off by default
 ([ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md), FreeMoCap ADR-3H7Y).
-Items 1 to 5, 7 and 8 are built. Item 6 is the work of the UI half of step 4 of
+Items 1 to 5 and 7 to 9 are built. Item 6 is the work of the UI half of step 4 of
 [`shared-packages.md`](shared-packages.md).
 
 1. **The rule.** Reporting is on when `relay.relay_url()` is not empty (`relay.reporting_enabled()`). `relay_url()`
@@ -7341,11 +7345,12 @@ Items 1 to 5, 7 and 8 are built. Item 6 is the work of the UI half of step 4 of
    when that variable is set; with no variable, the build has no file and reporting is off. The address is not a
    secret: each installer holds it.
 3. **The server.** While reporting is off, each route under `/certify/hand_in` (the list, the file, send, opened and
-   not sent) and both routes of the full benchmark (`GET /certify/full_benchmark/plan`, `POST /certify/full_benchmark`)
-   answer 409 with the detail `{"code": "reporting-off", "message": ..., "detail": ...}`
+   not sent), both routes of the full benchmark (`GET /certify/full_benchmark/plan`, `POST /certify/full_benchmark`)
+   and the start of the start check (`POST /certify/start_check`, item 9) answer 409 with the detail `{"code": "reporting-off", "message": ..., "detail": ...}`
    (`certify_router.reporting_required`). The outbox retry at the start sends nothing, because it has no address.
-4. **What stays.** The start check (its plan and its start), "Check now" of a new camera model, the cancel and the
-   quick check of a GPU option of FreeMoCap do not change.
+4. **What stays.** The plan of the start check (`GET /certify/start_check/plan`), the cancel and the quick check of a
+   GPU option of FreeMoCap do not change. The start of the start check and "Check now" of a new camera model change
+   (item 9).
 5. **The state.** `CertifyState.reporting_enabled` in the `certification` object of `app_state` (22.3 item 6) is
    `reporting_enabled()` at each snapshot. Its default is `false`.
 6. **The UI** shows no full benchmark, no Submit, no "save and issue form" and no offer of the pending reports while
@@ -7356,7 +7361,19 @@ Items 1 to 5, 7 and 8 are built. Item 6 is the work of the UI half of step 4 of
    report has no field for it.
 8. **The tests.** `skellycam/tests/conftest.py` sets `SKELLYCAM_CERTIFY_RELAY_URL` to empty for each test, so that no
    test reaches the relay. A test that needs reporting on sets the variable to `http://127.0.0.1:9`, where no server
-   answers.
+   answers. A test that needs the lock or the gate of 2.5.1 also sets a relay address (item 9).
+9. **No relay address means certify is off** [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md). With no relay address (item 1), certify is off. This is
+   one switch: `reporting_enabled()`.
+   - `start_check_needed()` without `full` returns `False` while certify is off. Thus `start_required` is false, and
+     the start check never locks the cameras, the real-time processing or the post-hoc processing. With an address,
+     the rules of 22.5 item 2 do not change. `start_check_needed(full=True)`, the gate of the full benchmark, does not
+     read the switch.
+   - The SkellyCam app keeps `ask_unchecked` `False` while certify is off (2.5.1 item 1). FreeMoCap sets its own.
+   - `POST /certify/start_check` answers 409 `reporting-off` while certify is off, as the routes of the full benchmark
+     do (`certify_router.reporting_required`). "Check now" (`only_cameras`) uses the same route, so it is refused too.
+     The command line (21) and the Python `certify()` do not change (item 7).
+   - `CertificationButton` of `@skellycam/certify` renders nothing while `reportingOn(certification)` is false, also
+     before the first state arrives ([`shared-packages.md`](shared-packages.md) 5.4).
 
 ### 22.8 Build plan
 

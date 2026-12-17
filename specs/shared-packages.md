@@ -144,6 +144,15 @@ resolves its imports from the folder of the link in the host, so each of them mu
 - `ValueSelector.tsx` imports `IconButton` by relative path, not by `@/`.
 - The class `.primary` of `styles/button-sm.css` draws its label and its icon in `--color-on-primary`, as `.accent`
   does, because its fill is light ([ADR-B56B](../decisions/entries/B56B-dark-label-and-icon-on-the-primary-button.md)).
+- `NameDropdownSelector` takes each option as a `string` or as `{value, label, iconClass?, iconLabel?}` [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md). A
+  string is its own value and label. `initialValue` and `onChange` use the `value`; the button and the list show the
+  `label`. `iconClass` shows an icon at the right of the label in the list, with `iconLabel` as its accessible name;
+  with no `iconLabel` the icon is hidden from assistive technology.
+- `NameDropdownSelector` has the keyboard use of a native select: ArrowDown and ArrowUp open the list and move the
+  active option, Home and End go to the first and the last option, Enter and Space open the list or pick the active
+  option, and Tab closes the list. Its list is a portal on `document.body` with fixed coordinates, so a scrolling
+  dialog body cannot cut it off. A scroll outside the list, or a resize of the window, closes it. Escape closes only the list, not the
+  dialog around it [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md).
 
 ### 5.2 `@skellycam/player` [P 6]
 
@@ -240,14 +249,21 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
   - The package sends no request to `/certify/hand_in`, to a route below it, to `/certify/full_benchmark` or to a
     route below it: not when the dialog opens, not when it closes, and not at the start of the app. The server
     answers these routes with 409 `reporting-off` then.
-  - The Certification button shows no count of reports to file (`· 2 to file`, `· 1 failure to file`). The progress
-    of a running check, the mark of an unchecked camera model and `@ <host>` of a remote server stay, because they
-    belong to the start check, to "Check now" and to the server address, which do not change [S4 7].
-  - The start check ("Run quick checks", its cancel and its rows), "Check now" of an unchecked camera model and the
-    quick check of one pair do not change.
+  - `CertificationButton` renders nothing, so the app shows no Certification button. This is also true before the
+    first state arrives, so the button does not show for a moment. With no relay address, certify is off
+    ([`certify.md`](certify.md) 22.7 item 9) [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md).
+  - The server refuses the start of the start check, also of "Check now" of an unchecked camera model, with 409
+    `reporting-off`, and the start check locks nothing ([`certify.md`](certify.md) 22.7 item 9) [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md). The plan
+    of the start check, its cancel and the quick check of one pair do not change.
 
   When reporting is on, each part shows as before. The value comes from the current state, so a new snapshot changes
   the dialog at once, with no new page.
+- **The size of the dialog.** `CertifyAppValues.dialogSize` sets the size of the `Modal` of `CertificationDialog`:
+  `'md'` (the default) or `'lg'`. A host gives `'lg'` while it shows a wide section, for example downloads
+  [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md).
+- **A row of dialog buttons.** The action or next button is at the right, and the less important buttons are at its
+  left ([`skellycam-ui/AGENTS.md`](../skellycam-ui/AGENTS.md#ui-rules)). `FullBenchmarkConsent` shows Cancel, then
+  the start button [ADR-P1MS](../decisions/entries/P1MS-no-relay-address-means-certify-off.md).
 
 ### 5.5 The certify server code [U 8] [U 11] [S4 3] [S4 4] [S4 6]
 

@@ -1,6 +1,6 @@
 # P1MS — No relay address means certify is off
 
-**Status:** proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent).
+**Status:** absorbed into [`specs/certify.md#251-the-gate-of-an-unchecked-model-u-q1603-q1604-q1615-p`](../../specs/certify.md#251-the-gate-of-an-unchecked-model-u-q1603-q1604-q1615-p), [`specs/certify.md#224-the-ui-p`](../../specs/certify.md#224-the-ui-p), [`specs/certify.md#225-build-1-the-live-view-the-lock-and-the-records-p`](../../specs/certify.md#225-build-1-the-live-view-the-lock-and-the-records-p), [`specs/certify.md#227-the-reporting-switch-u-h30h`](../../specs/certify.md#227-the-reporting-switch-u-h30h), [`specs/shared-packages.md#51-skellycamstyle-p-5`](../../specs/shared-packages.md#51-skellycamstyle-p-5), [`specs/shared-packages.md#54-skellycamcertify-u-8-p-8-s4-1-s4-2-s4-7-s4-8`](../../specs/shared-packages.md#54-skellycamcertify-u-8-p-8-s4-1-s4-2-s4-7-s4-8), [`skellycam-ui/AGENTS.md#ui-rules`](../../skellycam-ui/AGENTS.md#ui-rules), 2026-12-17 (commit to dom/accept-p1ms-8y9n; was accepted, 2026-12-17 (the user, in the supervising session; commit to dom/accept-p1ms-8y9n); was proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent)).
 
 ## Decision
 
