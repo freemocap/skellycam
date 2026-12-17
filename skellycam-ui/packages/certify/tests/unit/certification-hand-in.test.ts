@@ -1,14 +1,13 @@
-// Bundle with esbuild --bundle --platform=node --format=cjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Certification} from '@freemocap/client';
+import type {Certification} from './freemocap-values.ts';
 import {
     certificationButtonSuffix, cleanNote, reportFooterAction, reportsReady, submitText, handedIn, type HandInList, isLocalHost, issueFormProminent, leftOutLines, outboxLine, pendingRows,
     requestHandIn, requestNotSent, requestOpened, requestReportFile, requestSend, safeIssueUrl, sendAnswerMessage, viewIsCurrent,
     type ViewedReport,
-} from '@/certify-app/certification-hand-in';
-import {certifyTexts} from '@/certify-app/texts';
-import CLEAN_NOTE_CASES from '@/services/server/clean-note-cases.json';
+} from '../../certification-hand-in.ts';
+import {certifyTexts} from '../../texts.ts';
+import {readFileSync} from 'node:fs';
 
 const {footerActionText, pendingSummary, sendAndOpenLabel} = certifyTexts('FreeMoCap');
 
@@ -169,6 +168,9 @@ test('the report pop-up says what its right-hand button does, with the same plur
     assert.equal(footerActionText('submit', 3), 'Send reports and open FreeMoCap sends this report to the FreeMoCap team as a public issue on GitHub.');
     assert.equal(footerActionText('issue-form', 3), 'Save file and open issue form saves this report and opens the GitHub form to attach it to.');
 });
+
+// The cases that the Python test of clean_note() reads too (FreeMoCap freemocap/tests/test_certify_report_file.py).
+const CLEAN_NOTE_CASES: [string, string][] = JSON.parse(readFileSync(new URL('./clean-note-cases.json', import.meta.url), 'utf8'));
 
 test('the note is cleaned as the server cleans it (the cases the Python suite shares)', () => {
     for (const [note, clean] of CLEAN_NOTE_CASES) assert.equal(cleanNote(note), clean, JSON.stringify(note));

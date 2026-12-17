@@ -1,11 +1,9 @@
-// Bundle with esbuild --bundle --platform=node --format=cjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CERTIFICATION_TEXT} from '@/certify-app/certification-hand-in';
-import {quickCheckProgressText} from '@/services/server/execution-providers';
-import {planLines, requestStartCheck, requestStartCheckPlan, startCheckRowStatus, startResultLines, cameraReasonText} from '@/certify-app/start-check';
-import {CAMERA_INFO_CODES} from '@/certify-app/report-markdown';
-import {certifyTexts} from '@/certify-app/texts';
+import {CERTIFICATION_TEXT} from '../../certification-hand-in.ts';
+import {planLines, requestStartCheck, requestStartCheckPlan, startCheckRowStatus, startResultLines, cameraReasonText} from '../../start-check.ts';
+import {CAMERA_INFO_CODES} from '../../report-markdown.ts';
+import {certifyTexts, quickCheckProgressText} from '../../texts.ts';
 const START_CHECK_PACKAGES = ['skellycam', 'freemocap', 'skellytracker'];
 
 const TEXTS = certifyTexts('FreeMoCap');

@@ -1,17 +1,16 @@
-// Bundled by tools/test-sdk-integration.mjs, then node --test.
 // The pop-up of an unchecked camera model (ADR-E9BT): its texts, "Not now", "Check now" and each end
 // of the check, the close at a new server identity, the button mark and the cameras of "Run quick checks".
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {certificationButtonSuffix} from '@/certify-app/certification-hand-in';
-import {requestStartCheck} from '@/certify-app/start-check';
-import {StartCheckSection} from '@/certify-app/StartCheckSection';
-import {certifyTexts} from '@/certify-app/texts';
-import {UncheckedCameraDialog} from '@/certify-app/UncheckedCameraDialog';
-import {CheckNowFlow, checkNowEnd, stillUnchecked, type NotNowModel} from '@/certify-app/unchecked-camera';
-import type {UncheckedModel} from '@/certify-app/types';
-import {certification, freemocapApp, inApp, skellycamApp} from './test-apps';
+import {certificationButtonSuffix} from '../../certification-hand-in.ts';
+import {requestStartCheck} from '../../start-check.ts';
+import {StartCheckSection} from '../../StartCheckSection.tsx';
+import {certifyTexts} from '../../texts.ts';
+import {UncheckedCameraDialog} from '../../UncheckedCameraDialog.tsx';
+import {CheckNowFlow, checkNowEnd, stillUnchecked, type NotNowModel} from '../../unchecked-camera.ts';
+import type {UncheckedModel} from '../../types.ts';
+import {certification, freemocapApp, inApp, skellycamApp} from './test-apps.tsx';
 
 const LABEL = 'cam.media-foundation.046d-085c.0';
 const C922: UncheckedModel = {device: '046d:085c', product: 'C922 Pro Stream Webcam', name: 'Logitech C922', camera_ids: ['a']};

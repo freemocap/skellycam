@@ -1,7 +1,7 @@
-import {certifyRequest, describeError} from './http';
-import type {CertifyState, HandInList, PendingReport, RelayError, ReportFile, SendOutcome} from './types';
+import {certifyRequest, describeError} from './http.ts';
+import type {CertifyState, HandInList, PendingReport, RelayError, ReportFile, SendOutcome} from './types.ts';
 
-export type {HandInList, HandInReport, PendingReport, ReportFile} from './types';
+export type {HandInList, HandInReport, PendingReport, ReportFile} from './types.ts';
 
 /** skellycertify's issue form (its README, "Send a report in 3 steps"); the permanent fallback for a hand-in. */
 export const ISSUE_FORM_URL = 'https://github.com/domisjustanumber/skellycertify/issues/new?template=certify-report.yml';

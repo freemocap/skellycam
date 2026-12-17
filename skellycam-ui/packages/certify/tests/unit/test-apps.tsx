@@ -1,10 +1,10 @@
 // The two apps that the tests of the certify screens run with: freemocap's values, and a second app with other values
 // (SkellyCam's: its own package list, no extra start fields, no pair names), so no text or rule of one app hides in the folder.
 import React from 'react';
-import {CertifyAppProvider, type CertifyAppValues} from '@/certify-app/context';
-import type {CertifyState} from '@/certify-app/types';
-import type {Certification} from '@freemocap/client';
-import {pairLabel} from '@/services/server/execution-providers';
+import {CertifyAppProvider, type CertifyAppValues} from '../../context.tsx';
+import type {CertifyState} from '../../types.ts';
+import type {Certification} from './freemocap-values.ts';
+import {pairLabel} from './freemocap-values.ts';
 
 export const certification = (fields: object = {}): CertifyState =>
     ({host: {name: 'h', os: 'o'}, items: [], gpu_held_by: [], pending_reports: [], ...fields}) as CertifyState;

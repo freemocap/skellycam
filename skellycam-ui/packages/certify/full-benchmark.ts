@@ -1,9 +1,9 @@
-import {certifyRequest, describeError} from './http';
-import {type CertifyTexts, keyPairLabel, type PairLabel, reasonText, withReason} from './texts';
-import {cameraStatus, STATUS_TEXT} from './start-check';
-import type {CertificationRun, CertifyState, FullRunRow, PackagePlan, StartCheckResult} from './types';
+import {certifyRequest, describeError} from './http.ts';
+import {type CertifyTexts, keyPairLabel, type PairLabel, reasonText, withReason} from './texts.ts';
+import {cameraStatus, STATUS_TEXT} from './start-check.ts';
+import type {CertificationRun, CertifyState, FullRunRow, PackagePlan, StartCheckResult} from './types.ts';
 
-export type {FullRunRow} from './types';
+export type {FullRunRow} from './types.ts';
 
 /** Every text of the full benchmark (fifth grilling, "Full benchmark"), in one place; "system" for the computer. */
 export const FULL_BENCHMARK_TEXT = {

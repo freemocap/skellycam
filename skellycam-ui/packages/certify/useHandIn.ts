@@ -2,9 +2,9 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {
     type HandInList, type HandInMessage, type SendPhase, CERTIFICATION_TEXT, ISSUE_FORM_URL, requestHandIn, requestNotSent, requestOpened,
     requestReportFile, requestSend, type ViewedReport, viewIsCurrent,
-} from "./certification-hand-in";
-import {describeError} from "./http";
-import type {CertifyState} from "./types";
+} from "./certification-hand-in.ts";
+import {describeError} from "./http.ts";
+import type {CertifyState} from "./types.ts";
 
 /** `phase`: this window's send in flight or just accepted; held per server identity, so a reconnect clears it. */
 interface Local {list: HandInList | null; note: string; view: ViewedReport | null; message: HandInMessage | null; phase: SendPhase}

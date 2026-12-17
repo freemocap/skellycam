@@ -1,0 +1,16 @@
+{
+  "name": "@skellycam/certify",
+  "version": "2.0.0-alpha.6",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@skellycam/style": "file:../style"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

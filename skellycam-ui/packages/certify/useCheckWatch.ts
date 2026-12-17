@@ -1,5 +1,5 @@
 import {type CSSProperties, useEffect, useMemo, useReducer} from "react";
-import type {CertificationRun} from "./types";
+import type {CertificationRun} from "./types.ts";
 
 /** No change of the running check in the server state for this long, its heartbeat included: the check is hung. */
 export const HUNG_AFTER_MS = 180_000;

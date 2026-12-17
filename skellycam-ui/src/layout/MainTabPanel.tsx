@@ -6,7 +6,7 @@ import { BaseContentRouter } from '@/layout/BaseContentRouter';
 import { useServer } from '@/services/server/ServerContextProvider';
 import { useAppSelector } from '@/store';
 import { selectIsPaused } from '@skellycam/cameras';
-import { CertificationButton } from '@/certify-app/CertificationDialog';
+import { CertificationButton } from '@skellycam/certify';
 
 export const MainTabPanel: React.FC = () => {
     const navigate = useNavigate();

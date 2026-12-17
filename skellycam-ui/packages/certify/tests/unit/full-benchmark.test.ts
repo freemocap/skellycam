@@ -1,14 +1,13 @@
-// Bundle with esbuild --bundle --platform=node --format=cjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import type {Certification} from '@freemocap/client';
+import type {Certification} from './freemocap-values.ts';
 import {
     appLocked, checkText, consentPlan, downloadRows, durationText, estimateLine, finishedText, FULL_BENCHMARK_TEXT, fullBenchmarkLocks, fullResultLines, fullRowName,
     fullRowStatus, invitationText, planReadKey, requestFullBenchmark, requestFullBenchmarkPlan,
-} from '@/certify-app/full-benchmark';
-import type {PackagePlan} from '@/certify-app/start-check';
-import {certifyTexts, type PairLabel} from '@/certify-app/texts';
-import {pairLabel, type CertificationItem} from '@/services/server/execution-providers';
+} from '../../full-benchmark.ts';
+import type {PackagePlan} from '../../start-check.ts';
+import {certifyTexts, type PairLabel} from '../../texts.ts';
+import {pairLabel, type CertificationItem} from './freemocap-values.ts';
 
 const TEXTS = certifyTexts('FreeMoCap');
 // freemocap's pair names: the EP and GPU names of its server state.

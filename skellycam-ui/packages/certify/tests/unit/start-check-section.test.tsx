@@ -1,4 +1,3 @@
-// Bundled by tools/test-sdk-integration.mjs, then node --test.
 // The start button reads "Run quick checks", teal. While the server reports a quick-level run it reads "Running..." and
 // is disabled and grey (the secondary style). With no run it reads "Run quick checks" and is enabled: teal while the
 // server sends no start result (or a cancelled one), else grey (ADR-2CC2). Its cancel reads "Cancel checks" (ADR-D2XS).
@@ -7,8 +6,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {StartCheckSection} from '@/certify-app/StartCheckSection';
-import {certification, freemocapApp, inApp, skellycamApp} from './test-apps';
+import {StartCheckSection} from '../../StartCheckSection.tsx';
+import {certification, freemocapApp, inApp, skellycamApp} from './test-apps.tsx';
 
 const render = (run?: object, start_results: object[] = [], app = freemocapApp) =>
     renderToStaticMarkup(inApp(app(certification({start_results, run})), <StartCheckSection/>));

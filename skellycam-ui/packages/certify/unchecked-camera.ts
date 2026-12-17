@@ -6,8 +6,8 @@
  * server state and the answer to this pop-up's own request: a new server identity ends the pop-up, and a late end of the
  * old run turns on nothing.
  */
-import type {CertifyTexts} from './texts';
-import type {CertifyState, StartCheckResult, UncheckedModel} from './types';
+import type {CertifyTexts} from './texts.ts';
+import type {CertifyState, StartCheckResult, UncheckedModel} from './types.ts';
 
 /** The `not_now_models` item of a model: its USB id and its product text. */
 export type NotNowModel = {device: string; product: string | null};

@@ -1,4 +1,3 @@
-// Bundled by tools/test-sdk-integration.mjs, then node --test.
 // The footer of the Certification dialog (the owner's mockup and notes of 2026-12-10, ADR-D2XS): none while the app is
 // locked; "Do not send + Continue" in grey and "Send reports + Continue" in teal while reports wait to be sent; else
 // only "Continue" in teal. The sharing part has no invitation paragraph and no send or "Not sent" button; a grey
@@ -7,8 +6,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {CertificationDialog} from '@/certify-app/CertificationDialog';
-import {certification as state, freemocapApp, inApp, skellycamApp} from './test-apps';
+import {CertificationDialog} from '../../CertificationDialog.tsx';
+import {certification as state, freemocapApp, inApp, skellycamApp} from './test-apps.tsx';
 
 const render = (certification: object, required = false, app = freemocapApp) => renderToStaticMarkup(inApp(
     app(state({start_results: [], ...certification})), <CertificationDialog open onClose={() => undefined} required={required}/>));

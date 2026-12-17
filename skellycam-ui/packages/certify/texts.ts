@@ -2,10 +2,10 @@
  * The texts of the certify screens, English only. `certifyTexts(appName)` is the one object of every text, with the
  * app's name where a text names the app. The tables that name no app stay beside their code and are part of it too.
  */
-import {CAMERA_NOT_CHECKED, CERTIFICATION_TEXT} from './certification-hand-in';
-import {CAMERA_REASON_TEXT, START_CHECK_TEXT, STATUS_TEXT} from './start-check';
-import {FULL_BENCHMARK_TEXT} from './full-benchmark';
-import type {CertificationPair, CertificationRun, PendingReport} from './types';
+import {CAMERA_NOT_CHECKED, CERTIFICATION_TEXT} from './certification-hand-in.ts';
+import {CAMERA_REASON_TEXT, START_CHECK_TEXT, STATUS_TEXT} from './start-check.ts';
+import {FULL_BENCHMARK_TEXT} from './full-benchmark.ts';
+import type {CertificationPair, CertificationRun, PendingReport} from './types.ts';
 
 /** The six lines saying how a quick check ended (user-confirmed wording, 2026-11-19), in one place. */
 export const QUICK_CHECK_TEXT = {

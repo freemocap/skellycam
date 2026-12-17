@@ -3,8 +3,7 @@ import {useAppDispatch} from '@/store';
 import {
     CAMERA_UNCHECKED_EVENT, type CameraUncheckedDetail, camerasConnectOrUpdate, promptAfterEvent, promptClosed, type PromptState, turnOnRequest,
 } from '@skellycam/cameras';
-import {UncheckedCameraDialog} from '@/certify-app/UncheckedCameraDialog';
-import type {NotNowModel} from '@/certify-app/unchecked-camera';
+import {type NotNowModel, UncheckedCameraDialog} from '@skellycam/certify';
 
 /**
  * SkellyCam's glue of the shared pop-up of an unchecked camera model (specs/certify.md 22.4 item 6): the event of a

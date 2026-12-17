@@ -1,7 +1,6 @@
-// Bundle with esbuild --bundle --platform=node --format=cjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {certifyTexts} from '@/certify-app/texts';
+import {certifyTexts} from '../../texts.ts';
 
 // Each text that names the app takes the app's name (C14): no text of one app shows in another.
 test('every text of the certify screens names the app that gives its name, and no other', () => {

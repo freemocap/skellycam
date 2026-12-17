@@ -1,10 +1,9 @@
-// Bundled by tools/test-sdk-integration.mjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {FullBenchmarkConsent, FullBenchmarkSection} from '@/certify-app/FullBenchmarkSection';
-import {FULL_BENCHMARK_TEXT} from '@/certify-app/full-benchmark';
-import {certification as state, freemocapApp, inApp} from './test-apps';
+import {FullBenchmarkConsent, FullBenchmarkSection} from '../../FullBenchmarkSection.tsx';
+import {FULL_BENCHMARK_TEXT} from '../../full-benchmark.ts';
+import {certification as state, freemocapApp, inApp} from './test-apps.tsx';
 
 const PLAN = {package: 'skellytracker', seconds_estimate: 333, total: 38, risks: [], system_changes: [], checks: [],
     downloads: [{name: 'test-video.mp4', bytes: 12_340_000, source: 'https://media.example.org/v.mp4'}]};

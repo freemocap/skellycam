@@ -1,20 +1,17 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import Modal from '@/components/ui-components/Modal';
-import {DangerCallout} from '@/components/ui-components/Callout';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
-import {useCertifyApp} from './context';
-import {certifyTexts} from './texts';
-import {useHandIn} from './useHandIn';
-import {useCheckWatch} from './useCheckWatch';
+import {ButtonSm, DangerCallout, Modal, SubactionHeader} from '@skellycam/style';
+import {useCertifyApp} from './context.tsx';
+import {certifyTexts} from './texts.ts';
+import {useHandIn} from './useHandIn.ts';
+import {useCheckWatch} from './useCheckWatch.ts';
 import {
     certificationButtonSuffix, cleanNote, leftOutLines, reportFooterAction, reportsReady, submitText, CERTIFICATION_TEXT, handedIn, ISSUE_FORM_URL, issueFormProminent, issueLabel,
     outboxLine, pendingRows,
-} from './certification-hand-in';
-import {ReportMarkdown} from './ReportMarkdown';
-import {StartCheckSection} from './StartCheckSection';
+} from './certification-hand-in.ts';
+import {ReportMarkdown} from './ReportMarkdown.tsx';
+import {StartCheckSection} from './StartCheckSection.tsx';
 import './certification-sections.css';
-import {FullBenchmarkSection} from './FullBenchmarkSection';
+import {FullBenchmarkSection} from './FullBenchmarkSection.tsx';
 
 /** The button after the Streaming and Playback tabs, clear of the pages' toolbars at the right: a fixed label with a suffix from the server state (25). */
 export function CertificationButton() {

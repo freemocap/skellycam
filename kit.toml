@@ -134,8 +134,6 @@ exclude = [
     "skellycam-ui/src/components/playback/tests",
     "skellycam-ui/src/components/ui-components/tests",
     "skellycam-ui/packages/tests",
-    # A copy of FreeMoCap (tools/certify_copy.py): FreeMoCap checks the original with the same rules.
-    "skellycam-ui/src/certify-app",
 ]
 # Tests and benches hold colours, raw elements and inline styles as data.
 exclude_patterns = ["*.test.ts", "*.test.tsx", "*.spec.ts"]

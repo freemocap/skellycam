@@ -3,7 +3,7 @@
  * `<server>/freemocap`), so the same paths work in each app.
  */
 
-/** The server's words of a refusal: a copy of freemocap's `describeError`, as the folder takes no file of the app. */
+/** The server's words of a refusal: a copy of freemocap's `describeError`, as the package takes no file of an app. */
 export function describeError(details: unknown): string {
     if (typeof details === 'string') return details;
     if (Array.isArray(details)) return details.map(describeError).filter(Boolean).join('\n');

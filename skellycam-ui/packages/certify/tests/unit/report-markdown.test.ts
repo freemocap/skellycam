@@ -1,7 +1,6 @@
-// Bundle with esbuild --bundle --platform=node --format=cjs, then node --test.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {parseInline, parseReportMarkdown, resultTone, warnedCameras} from '@/certify-app/report-markdown';
+import {parseInline, parseReportMarkdown, resultTone, warnedCameras} from '../../report-markdown.ts';
 
 const FILE = [
     '# Certify report', '',

@@ -1,8 +1,8 @@
-import {certifyRequest, describeError} from './http';
-import {type CertifyTexts, QUICK_CHECK_TEXT, quickCheckResultText, reasonText, withReason} from './texts';
-import type {CertificationRun, PackagePlan, StartCheckResult} from './types';
+import {certifyRequest, describeError} from './http.ts';
+import {type CertifyTexts, QUICK_CHECK_TEXT, quickCheckResultText, reasonText, withReason} from './texts.ts';
+import type {CertificationRun, PackagePlan, StartCheckResult} from './types.ts';
 
-export type {PackagePlan, StartCheckResult} from './types';
+export type {PackagePlan, StartCheckResult} from './types.ts';
 
 /** The texts of the start check (decisions 13 to 17) that name no app; "system" for the computer in this dialog.
  * `certifyTexts(appName)` adds the others. */
