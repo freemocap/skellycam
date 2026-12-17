@@ -536,6 +536,38 @@ def test_t_cap_208_the_rescan_path_reads_only_new_cameras_and_keeps_held_modes(t
     assert _reads(log) == [links[3]], "only the camera that is not in the stored result"
 
 
+@pytest.mark.capture_timing  # spawned detection children must answer within the 5 s limit; slow under load
+@WINDOWS_ONLY
+def test_t_cap_344_a_held_camera_that_is_unplugged_and_comes_back_keeps_its_modes(tmp_path, real_path):
+    """T-CAP-344, 7.6 item 13 [ADR-9SG6] (the retest of 2026-12-16): a Detect reads each camera; camera 0 is `dead`
+    and held; a rescan with camera 0 unplugged does not list it; a rescan after the replug on the same link reads no
+    camera, and camera 0 has its stored modes and no `needs_detect`. A camera that is not held is not kept."""
+    client, manager, _, use = real_path
+    links, backend, log = _four_cameras(tmp_path)
+    use(backend)
+    first = client.post("/skellycam/camera/detect")
+    assert first.status_code == 200, first.text
+    ids = [c["camera_id"] for c in first.json()["cameras"]]
+    modes = first.json()["cameras"][0]["supported_modes"]
+    _reads(log)
+    manager.closed_failures = {ids[0]: ("dead", {"stage": "streaming", "code": "device-removed"})}
+    use(FakeDetectionBackend(tuple(device for device in backend.devices_and_modes if device[1] not in (links[0], links[1])),
+                             read_log=str(log)))
+    manager.device_changed()
+    unplugged = client.post("/skellycam/camera/detect?new_only=true")
+    assert unplugged.status_code == 200, unplugged.text
+    assert ids[0] not in {c["camera_id"] for c in unplugged.json()["cameras"]}
+    assert set(manager.absent_held) == {ids[0]}, "the held camera is kept, camera 1 (not held) is not"
+    use(backend)
+    manager.device_changed()
+    back = client.post("/skellycam/camera/detect?new_only=true")
+    assert back.status_code == 200, back.text
+    assert _reads(log) == [links[1]], "only camera 1, which is not held and has no stored row, is read"
+    row = {c["camera_id"]: c for c in back.json()["cameras"]}[ids[0]]
+    assert row["modes_read"] and not row["needs_detect"] and row["supported_modes"] == modes
+    assert manager.absent_held == {}
+
+
 @pytest.mark.capture_timing  # the hang lasts the bounded limit of 5 s (6.6)
 @WINDOWS_ONLY
 def test_t_cap_208_the_rescan_path_holds_a_hung_camera(tmp_path, real_path):
@@ -577,7 +609,7 @@ def test_t_cap_196_new_only_passes_the_last_result_and_the_held_cameras(real_rou
     monkeypatch.setattr(router_module(), "detect_available_cameras", detect)
     manager.device_changed()
     assert client.post("/skellycam/camera/detect?new_only=true").status_code == 200
-    assert detect.call_args.kwargs.get("known") is last
+    assert detect.call_args.kwargs.get("known") == last
     assert detect.call_args.kwargs.get("hold") == {"dead", hung.camera_id}
     assert client.post("/skellycam/camera/detect?user_act=true").status_code == 200
     assert detect.call_args.kwargs.get("known") is None and detect.call_args.kwargs.get("hold") == {hung.camera_id}
@@ -994,7 +1026,7 @@ def hung_setup(monkeypatch):
 
     ns.fail_open = set()
     monkeypatch.setattr(manager, "_create_and_start", create_and_start)
-    monkeypatch.setattr(manager, "_check_request", lambda configs, group: ([], True))  # the content checks of 8.3
+    monkeypatch.setattr(manager, "_check_request", lambda *_: ([], True))  # the content checks of 8.3
 
     def use(detection):
         monkeypatch.setattr(router, "detect_available_cameras", detection)

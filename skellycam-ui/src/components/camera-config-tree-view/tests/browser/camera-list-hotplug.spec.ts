@@ -1,7 +1,7 @@
 // ui-browser tests of the automatic rescan (specs/camera-requests.md 1.8 "Automatic rescan", windows-capture.md 7.6,
 // Q1061, Q1062 of ADR-H6MG, choices of ADR-13D4): T-REQ-142 (one rescan for each new count, new cameras unticked while
-// cameras are open, a gone camera closed), T-REQ-143 (no rescan during a recording, one after it), T-REQ-144 (the
-// rescan waits for a Detect and an apply that run), T-REQ-145 (a dead camera that comes back stays failed at a tick)
+// cameras are open, a gone ticked camera of the group kept), T-REQ-143 (no rescan during a recording, one after it), T-REQ-144 (the
+// rescan waits for a Detect and an apply that run), T-REQ-145 (a dead camera that leaves and comes back opens again by one retry; after an untick a tick opens it when its device came back, Q1711, else it stays failed), T-REQ-232 (the renumber at an unplug and a replug goes before the reopen, with no 422), T-REQ-221 (the reopen waits for a recording, J3FH)
 // T-REQ-146 (a change made while no UI was connected), T-REQ-148 (a rescan refused with 409 at the start of a
 // recording runs after the stop), T-REQ-150, T-REQ-151 and T-REQ-153 (a hung camera, ADR-BFP7). The harness page `camera-list`: the live state carries
 // `device_changes` and `detected_changes`; the detect and apply routes answer only when the test releases them.
@@ -34,7 +34,7 @@ const opens = (body: {camera_configs: Record<string, {use_this_camera: boolean}>
     Object.fromEntries(Object.entries(body.camera_configs).map(([id, config]) => [id, config.use_this_camera]));
 const OPEN = ['cam0', 'cam1', 'cam2'];
 
-test('T-REQ-142 one rescan for each new count: a new camera unticked while cameras are open, a gone camera closed', async () => {
+test('T-REQ-142 one rescan for each new count: a new camera unticked while cameras are open, a gone ticked camera of the group kept', async () => {
     test.setTimeout(90_000);
     await withPage(async page => {
         await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
@@ -57,18 +57,19 @@ test('T-REQ-142 one rescan for each new count: a new camera unticked while camer
         await page.evaluate(open => window['camera-list'].group(open, {deviceChanges: 2, detectedChanges: 0}), OPEN);
         await expect.poll(async () => (await detects(page)).length).toBe(2);
         await page.evaluate(() => window['camera-list'].releaseDetect(1, {drop: ['cam1']}));
-        await expect.poll(async () => (await sent(page)).length).toBe(1);
-        expect(opens((await sent(page))[0]), 'Q1079: the gone camera closes, nothing opens').toEqual({cam1: false});
-        await page.evaluate(() => window['camera-list'].releaseApply(0));
         await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await page.waitForTimeout(400);
+        expect(await sent(page), 'Q1708: the gone camera of the group is not closed').toEqual([]);
+        await expect(page.locator('.camera-item-row')).toHaveCount(5);
+        await expect(page.locator('.camera-item-row').filter({hasText: 'Cam 1'}).locator('input[type="checkbox"]'), 'Q1708: it stays ticked').toBeChecked();
 
         await page.evaluate(() => window['camera-list'].noGroup(3, 0));
         await expect.poll(async () => (await detects(page)).length).toBe(3);
         await page.evaluate(() => window['camera-list'].releaseDetect(2, {add: [{id: 'cam5', index: 5, name: 'Other Camera'}]}));
-        await expect(page.locator('.camera-item-row')).toHaveCount(5);
-        await expect(box(page, 4), 'Q1061: ticked with no camera open').toBeChecked();
+        await expect(page.locator('.camera-item-row')).toHaveCount(6);
+        await expect(page.locator('.camera-item-row').filter({hasText: 'Other Camera'}).locator('input[type="checkbox"]'), 'Q1061: ticked with no camera open').toBeChecked();
         await page.waitForTimeout(400);
-        expect((await sent(page)).length, 'with no group nothing opens until Connect').toBe(1);
+        expect((await sent(page)).length, 'with no group nothing opens until Connect').toBe(0);
     });
 });
 
@@ -124,17 +125,50 @@ test('T-REQ-144 the rescan waits for a Detect and for an apply that run, then ru
     });
 });
 
-test('T-REQ-145 a dead camera that leaves and comes back is a new row; a tick keeps it failed; Update Cameras retries it', async () => {
+/** The live state and the first rescan of T-REQ-145 and T-REQ-221: cameras 0 to 2 in a group, camera 2 `dead` (device
+ * removed); the rescan no longer finds it. */
+async function unplugged(page: Page): Promise<void> {
+    await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+    await page.evaluate(() => window['camera-list'].holdApplies());
+    await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 0, detectedChanges: 0}), OPEN);
+    await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 1, detectedChanges: 0}), OPEN);
+    await expect.poll(async () => (await detects(page)).length).toBe(1);
+    await page.evaluate(() => window['camera-list'].releaseDetect(0, {drop: ['cam2']}));
+    await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+}
+
+const cam2 = (page: Page): Locator => page.locator('.camera-item-row').filter({hasText: 'Cam 2'});
+
+test('T-REQ-145 a dead camera that leaves keeps its row and its tick; when it comes back it opens again by one retry', async () => {
     test.setTimeout(90_000);
     await withPage(async page => {
-        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
-        await page.evaluate(() => window['camera-list'].holdApplies());
-        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 0, detectedChanges: 0}), OPEN);
-        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 1, detectedChanges: 0}), OPEN);
-        await expect.poll(async () => (await detects(page)).length).toBe(1);
-        await page.evaluate(() => window['camera-list'].releaseDetect(0, {drop: ['cam2']}));
+        await unplugged(page);
+        await page.waitForTimeout(400);
+        expect(await sent(page), 'Q1708: the rescan does not close the dead camera').toEqual([]);
+        await expect(cam2(page).locator('input[type="checkbox"]'), 'it stays ticked').toBeChecked();
+        await expect(cam2(page).getByRole('alert'), 'with its failure').toBeVisible();
+
+        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 2, detectedChanges: 1}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseDetect(1, {add: [{id: 'cam2', index: 2, name: 'Camera 2'}]}));
+        await page.waitForTimeout(500);
+        expect(await sent(page), 'the reopen waits about 1 s').toEqual([]);
+        await expect.poll(async () => (await sent(page)).length, {timeout: 3000}).toBe(1);
+        const [reopen] = await sent(page);
+        expect(reopen.retry_camera_ids, 'Update Cameras of camera 2').toEqual(['cam2']);
+        expect(opens(reopen), 'only camera 2, opened: no close').toEqual({cam2: true});
+        await page.waitForTimeout(1500);
+        expect((await sent(page)).length, 'one time').toBe(1);
+    });
+});
+
+test('T-REQ-145 a dead camera that the user closed does not come back by itself; after its replug a tick opens it', async () => {
+    test.setTimeout(90_000);
+    await withPage(async page => {
+        await unplugged(page);
+        await cam2(page).locator('input[type="checkbox"]').click();
         await expect.poll(async () => (await sent(page)).length).toBe(1);
-        expect(opens((await sent(page))[0]), 'Q1079: the gone dead camera closes').toEqual({cam2: false});
+        expect(opens((await sent(page))[0]), 'the untick closes it').toEqual({cam2: false});
         await page.evaluate(() => window['camera-list'].releaseApply(0));
         await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
 
@@ -143,18 +177,106 @@ test('T-REQ-145 a dead camera that leaves and comes back is a new row; a tick ke
         await page.evaluate(() => window['camera-list'].releaseDetect(1, {add: [{id: 'cam2', index: 2, name: 'HD Pro Webcam C920'}]}));
         const back = page.locator('.camera-item-row').filter({hasText: 'HD Pro Webcam C920'});
         await expect(back).toHaveCount(1);
-        await expect(back.locator('input[type="checkbox"]'), 'a new row, unticked while cameras are open').not.toBeChecked();
+        await expect(back.locator('input[type="checkbox"]'), 'Q1705: unticked, it does not come back by itself').not.toBeChecked();
+        await page.waitForTimeout(2000);
+        expect((await sent(page)).length, 'no reopen after a close').toBe(1);
 
         await back.locator('input[type="checkbox"]').click();
         await expect.poll(async () => (await sent(page)).length).toBe(2);
         expect(opens((await sent(page))[1])).toEqual({cam2: true});
+        expect((await sent(page))[1].retry_camera_ids, 'the UI sends a tick: the server decides').toEqual([]);
+        await page.evaluate(() => window['camera-list'].releaseApply(1));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+        await expect(back.getByRole('alert'), 'Q1711: its device came back, so the tick opened it').toHaveCount(0);
+        await expect(page.getByText('Update Cameras', {exact: true}), 'nothing to retry').toHaveCount(0);
+    });
+});
+
+test('T-REQ-145 a dead camera that the user closed and that no detection saw come back: a tick keeps it failed; Update Cameras retries it', async () => {
+    test.setTimeout(90_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 4, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 0, detectedChanges: 0}), OPEN);
+        await cam2(page).locator('input[type="checkbox"]').click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0));
+        await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+
+        await cam2(page).locator('input[type="checkbox"]').click();
+        await expect.poll(async () => (await sent(page)).length).toBe(2);
         expect((await sent(page))[1].retry_camera_ids, 'a tick never retries').toEqual([]);
         await page.evaluate(() => window['camera-list'].releaseApply(1));
-        await expect(back.getByRole('alert'), 'the server keeps it failed (removed_failed)').toBeVisible();
+        await expect(cam2(page).getByRole('alert'), 'the server keeps it failed: no replug (Q1078, Q1711)').toBeVisible();
+        await expect(cam2(page), 'the row tells the way out').toContainText('Click Update Cameras to retry.');
 
         await page.getByText('Update Cameras', {exact: true}).click();
         await expect.poll(async () => (await sent(page)).length).toBe(3);
         expect((await sent(page))[2].retry_camera_ids, 'only Update Cameras retries it').toEqual(['cam2']);
+    });
+});
+
+for (const [place, back] of [['the same place', {c1: 1, c2: 2}], ['another place', {c1: 2, c2: 1}]] as const) {
+    test(`T-REQ-232 an unplug moves the number of the next camera, and the replug at ${place} reopens the camera with no 422`, async () => {
+        test.setTimeout(90_000);
+        await withPage(async page => {
+            await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
+            await page.evaluate(() => window['camera-list'].holdApplies());
+            await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam1'], deviceChanges: 0, detectedChanges: 0}), OPEN);
+            // the unplug: the device list moves cam2 to the number 1 of the dead cam1
+            await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam1'], deviceChanges: 1, detectedChanges: 0}), OPEN);
+            await expect.poll(async () => (await detects(page)).length).toBe(1);
+            await page.evaluate(() => window['camera-list'].releaseDetect(0, {drop: ['cam1'], add: [{id: 'cam2', index: 1, name: 'HD Pro Webcam C920'}]}));
+            await expect.poll(async () => (await sent(page)).length).toBe(1);
+            const renumber = (await sent(page))[0];
+            expect(renumber.retry_camera_ids).toEqual([]);
+            expect((renumber.camera_configs as unknown as Record<string, {camera_index: number}>).cam2.camera_index, 'cam2 takes 1').toBe(1);
+            await page.evaluate(() => window['camera-list'].releaseApply(0));
+            await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+            await expect(page.getByRole('alert').filter({hasText: 'same camera number'}), '8.1: accepted').toHaveCount(0);
+
+            // the replug
+            await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam1'], deviceChanges: 2, detectedChanges: 1}), OPEN);
+            await expect.poll(async () => (await detects(page)).length).toBe(2);
+            await page.evaluate(b => window['camera-list'].releaseDetect(1, {add: [
+                {id: 'cam1', index: b.c1, name: 'Razer Kiyo Pro'}, {id: 'cam2', index: b.c2, name: 'HD Pro Webcam C920'}]}), back);
+            let renumbers = 0;
+            for (let i = 1; ; i++) {  // each request in its order: the renumber of cam2 (when it moves), then the reopen
+                await expect.poll(async () => (await sent(page)).length, {timeout: 4000}).toBeGreaterThan(i);
+                const body = (await sent(page))[i];
+                await page.evaluate(n => window['camera-list'].releaseApply(n), i);
+                await expect.poll(() => page.evaluate(() => window['camera-list'].loading())).toBe(0);
+                if (body.retry_camera_ids.includes('cam1')) {
+                    expect((body.camera_configs as unknown as Record<string, {camera_index: number}>).cam1.camera_index).toBe(back.c1);
+                    break;
+                }
+                expect(Object.keys(body.camera_configs), 'only the renumber goes before the reopen').toEqual(['cam2']);
+                expect((body.camera_configs as unknown as Record<string, {camera_index: number}>).cam2.camera_index).toBe(back.c2);
+                renumbers++;
+            }
+            expect(renumbers, 'cam2 moves back first only when the replug puts cam1 at its old place').toBe(back.c2 === 2 ? 1 : 0);
+            await page.waitForTimeout(500);
+            await expect(page.getByText(/same camera number/), 'no 422 reaches the user').toHaveCount(0);
+            await expect(page.locator('.camera-item-row').filter({hasText: 'HD Pro Webcam C920'}).getByRole('alert'), 'cam2 streams').toHaveCount(0);
+        });
+    });
+}
+
+test('T-REQ-221 a reopen that falls in a recording waits for its end, then goes one time', async () => {
+    test.setTimeout(90_000);
+    await withPage(async page => {
+        await unplugged(page);
+        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 2, detectedChanges: 1}), OPEN);
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await page.evaluate(() => window['camera-list'].releaseDetect(1, {add: [{id: 'cam2', index: 2, name: 'Camera 2'}]}));
+        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 2, detectedChanges: 2, recording: true}), OPEN);
+        await page.waitForTimeout(2000);
+        expect(await sent(page), 'no reopen during the recording').toEqual([]);
+        await page.evaluate(open => window['camera-list'].group(open, {dead: ['cam2'], deviceChanges: 2, detectedChanges: 2}), OPEN);
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        expect((await sent(page))[0].retry_camera_ids).toEqual(['cam2']);
+        await page.waitForTimeout(1500);
+        expect((await sent(page)).length, 'one time').toBe(1);
     });
 });
 

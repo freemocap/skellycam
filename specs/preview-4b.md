@@ -556,6 +556,13 @@ DOM, over the tile canvas. The tile draws the fourth (5.4, [player 8.4]). The wa
 - **The search box.** While the camera is `adjusting`, a text box with the text "Auto setting exposure..."
   (`autoSettingExposure`) shows in the middle of its tile, with `role="status"`. The image keeps its full
   brightness: no layer covers the tile. The box goes when the state changes.
+- **The start box.** The owner asked on 2026-12-16, after a live test of FreeMoCap: "Show an overlay saying 'Camera
+  starting...' in the preview while we wait for a camera to start." While a ticked camera starts, a text box with the
+  text "Camera starting..." (`cameraStarting`) shows in the middle of its tile, with `role="status"`, in the place and
+  the style of the search box. A camera starts when its state is `starting` or `waiting`, or when it is in the group
+  with no state yet (the answer of an apply before the first live state). Thus the box also shows when a camera opens
+  again after a reconnect (Retry or "Update Cameras"). The box goes when the camera streams, fails or is unticked.
+  `tileControls` of `camera-state.ts` gives it as `starting` [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md).
 - **The error box.** A `failed` or `dead` camera (`connectionStatus` `error`) shows a red box
   (`--color-danger`) in the middle of its tile, with `role="alert"`. It holds the reason text of its row
   and two buttons, as wide as its text up to 90 % of the tile and 4 CSS px from each side, with a line height of
@@ -605,7 +612,7 @@ DOM, over the tile canvas. The tile draws the fourth (5.4, [player 8.4]). The wa
   `--color-danger`). Retry and Close are `button sm br-1 secondary` with a `text md` label
   [ADR-G46F](../decisions/entries/G46F-choices-of-the-tile-style-lane.md).
 - The new keys are only in `en-english.json`. The other locale files fall back to English [Q8].
-- T-PRV-56 to T-PRV-67 test the tile controls.
+- T-PRV-56 to T-PRV-67 test the tile controls. T-PRV-79 and T-PRV-80 test the start box.
 
 One rule forces one change. Today, `connectedCameraIds` holds the cameras of the last group message.
 A camera in `starting` or `failed` sends no frame, so it would get no tile, and the tile could not
@@ -1355,6 +1362,14 @@ order [Q5, Q7].
   text; with the pause, it draws "Paused" at once; `too_slow` keeps "Too slow" and `recording` keeps "Recording"; an
   `adjusting` tile draws no text, also with the pause ([ADR-QT64](../decisions/entries/QT64-choices-of-the-stop-answer-lane.md)).
 
+**T-PRV-79** (unit). The start box (5.6) [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md).
+
+- Files: `skellycam-ui/packages/cameras/tests/unit/tile-controls.test.ts` and `ui-texts.test.ts`.
+- Steps: `tileControls` of a ticked camera in the group in each state, and with no state; of a camera that is not in
+  the group, of an unticked camera, and of no camera. The English text of `cameraStarting`.
+- Pass: `starting` is true only for a ticked camera in the group that is `starting`, `waiting` or has no state; the
+  text is "Camera starting..." to the character.
+
 **T-PRV-71** (unit). The label shows the group frame (5.4) ([ADR-AV1N](../decisions/entries/AV1N-choices-of-the-preview-group-frame-lane.md)).
 
 - File: `skellycam-ui/src/services/server/preview/tests/unit/preview-tiles-group-frame.test.ts`.
@@ -1597,6 +1612,16 @@ The next two component tests are in the same file. Each one tests a later reques
   be 45 or more below A).
 - Must not: compare the frames of two different reads.
 
+**T-PRV-80** (component). The start box on the screen (5.6) [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md).
+
+- File: `skellycam-ui/packages/cameras/tests/browser/fake-host.spec.ts`, with the page `fake-host` of
+  [`shared-packages.md`](shared-packages.md) 9.
+- Steps: detect two cameras; press Connect Cameras; then a live state with one camera `starting` and one `waiting`;
+  then one with the first `ready` and the second `dead`.
+- Pass: no box before Connect; after Connect and in `starting` and `waiting`, each tile shows "Camera starting..."
+  with `role="status"`, centred on the tile within 2 CSS px, on `--color-video-text-box`; with `ready` and `dead`, no
+  box, and the `dead` camera shows its error box.
+
 #### Benchmarks
 
 Each benchmark runs by hand on the Windows test machine with
@@ -1634,8 +1659,8 @@ the rotation of the tile, and T-PRV-36 tests that the rotation reaches the tile.
 | ID | Windows | Linux | macOS |
 |---|---|---|---|
 | T-PRV-25 to T-PRV-31, T-PRV-74, T-PRV-75 | runs | runs | runs |
-| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76, T-PRV-77 | runs | runs | runs |
-| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73, T-PRV-78 | runs | runs, under `xvfb-run` | runs |
+| T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72, T-PRV-76, T-PRV-77, T-PRV-79 | runs | runs | runs |
+| T-PRV-43, T-PRV-44, T-PRV-47, T-PRV-48, T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64, T-PRV-67, T-PRV-73, T-PRV-78, T-PRV-80 | runs | runs, under `xvfb-run` | runs |
 | T-PRV-49 | runs | not run: no one has verified that a hidden window under `xvfb-run` stops `requestAnimationFrame` [NV] [Q885] | not run: the same for the macOS runner [NV] |
 | T-PRV-51, T-PRV-52 | runs (test machine, by hand) | owed | owed |
 
@@ -1691,9 +1716,9 @@ The test writer checks each name and path on `dom/integration` first [S].
 - Python: T-PRV-25 (tool), T-PRV-26 to T-PRV-28 (ws), T-PRV-29 (capture-fake), T-PRV-30 (search),
   T-PRV-31 (doc), T-PRV-74 (tool), T-PRV-75 (unit): 9.
 - UI: T-PRV-32 to T-PRV-42, T-PRV-53, T-PRV-56 to T-PRV-58, T-PRV-63, T-PRV-65, T-PRV-66, T-PRV-71, T-PRV-72,
-  T-PRV-76 and T-PRV-77 (unit): 22. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62, T-PRV-64,
-  T-PRV-67, T-PRV-73 and T-PRV-78 (component): 15.
-- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 48. T-PRV-45 and T-PRV-46 are cut.
+  T-PRV-76, T-PRV-77 and T-PRV-79 (unit): 23. T-PRV-43, T-PRV-44, T-PRV-47 to T-PRV-50, T-PRV-55, T-PRV-59 to T-PRV-62,
+  T-PRV-64, T-PRV-67, T-PRV-73, T-PRV-78 and T-PRV-80 (component): 16.
+- Benchmarks: T-PRV-51 and T-PRV-52: 2. Total: 50. T-PRV-45 and T-PRV-46 are cut.
 - Changed tests of the player: T-PLAY-35, T-PLAY-37, T-PLAY-44 (7.6). Changed test of the demo
   commits: `camera-labels.test.ts` (7.6).
 - The npm script `test:player:unit` adds the globs

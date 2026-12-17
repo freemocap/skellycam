@@ -132,6 +132,7 @@ def mock_camera_group_manager():
     # Sync methods
     mgr.closing = False  # the preview sender of each connection reads it (preview-4b.md 3.2)
     mgr.detect_lock = asyncio.Lock()  # windows-capture.md 7.6 item 12: the detect endpoint holds it
+    mgr.absent_held = {}  # 7.6 item 13 [ADR-9SG6]: no held camera left the device list
     # windows-capture.md 7.6 items 16 to 18: one pass of the detection that the router gives, with no hold
     mgr.detect_cameras = AsyncMock(side_effect=lambda detect, known=None, hold_all=True, retry_after_s=None, **options:
                                    detect(known=known, hold=set(), **options))

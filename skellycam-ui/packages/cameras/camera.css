@@ -397,17 +397,43 @@
   margin-right: 4px;
 }
 
-.camera-row-name {
+/* the name and its link chip take the room left; the chip wraps to the hidden second line first, so the name is cut only
+   when it alone has no room (3.5, T-REQ-129) */
+.camera-row-name-group {
+  display: flex;
+  flex-wrap: wrap;
   flex: 1 1 0;
   min-width: 40px;
   max-width: max-content;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.camera-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* `.text.sm.` beats the line height of `.text.sm` of the host font file (0,2,0); calc(1lh - 2px) is the line of the
+   group less the two 1 px borders, so the chip fills the one line and no border is cut */
+.text.sm.camera-row-chip {
+  margin-left: 4px;
+  line-height: calc(1lh - 2px);
 }
 
 /* at the right end; the first line, and so the row, keeps its old height [ADR-60YZ] */
 .camera-row-gear {
   margin: -2px 0 -2px auto;
+}
+
+/* the row slot of the host: the gear's height (the line plus the gear's -2px margins), centred on the first line */
+.camera-row-end {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: -2px 0;
 }
 
 /* the buttons of the header wrap inside the side bar (camera-requests.md 1.8) */

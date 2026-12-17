@@ -141,12 +141,14 @@ const rowGeometry = (page: Page) => page.evaluate(() => {
             const gear = row.querySelector('button.icon-button')!;
             const g = gear.getBoundingClientRect();
             const hit = document.elementFromPoint((g.left + g.right) / 2, (g.top + g.bottom) / 2);
-            const name = row.querySelector('.camera-settings-button > div:first-child p:nth-child(2)')!;
+            const name = row.querySelector('.camera-settings-button > div:first-child p.camera-row-name')!;
             return {
                 row: box(row), checkbox: box(row.querySelector('input[type="checkbox"]')!), gear: box(gear), gearHit: !!hit && hit.closest('button') === gear,
                 gearHitWhat: hit ? `${hit.tagName}.${hit.className}`.slice(0, 60) : 'nothing',
                 name: {...box(name), text: (name.textContent ?? '').trim(), shown: shownWidth(name)},
-                chips: [...row.querySelectorAll('.camera-config-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
+                group: box(row.querySelector('.camera-row-name-group')!),
+                chips: [...row.querySelectorAll('.camera-config-chip, .info-chip')].map(c => ({...box(c), text: (c.textContent ?? '').trim(),
+                                                                                  link: c.classList.contains('info-chip'),
                                                                                   cut: c.scrollWidth > c.clientWidth + 0.5})),
             };
         }),
@@ -177,6 +179,8 @@ test('T-REQ-129 the settings button of each row stays visible at the right of th
                     if (overlap(c, r.gear)) faults.push(`${at}: the chip "${c.text}" covers the settings button`);
                     if (!inside(c, r.row) || !inside(c, g.panel) || c.cut) faults.push(`${at}: the chip "${c.text}" (${fmt(c)}) overflows or is cut`);
                     if (overlap(c, r.name)) faults.push(`${at}: the chip "${c.text}" covers the name`);
+                    // the link chip on the line of the name: its whole box, the bottom border too, is in that one-line box
+                    if (c.link && c.top < r.group.bottom && !inside(c, r.group)) faults.push(`${at}: the link chip "${c.text}" (${fmt(c)}) is cut by the line of the name (${fmt(r.group)})`);
                 }
                 // the name stays readable at these widths: at least 40 px of it shows to the user (about four characters;
                 // the number "Cam <n>" keeps its room, Q1157), and the button covers none of it
@@ -341,18 +345,18 @@ const shownTexts = (page: Page) => page.evaluate(() => [...document.querySelecto
             name: shown(row.querySelector('.camera-settings-button > div:first-child p.text-white')!)};
 }));
 
-test('T-REQ-129 at the default sidebar (24 %) the names line up at 1280 px and are not cut; the title has the full label', async () => {
+test('T-REQ-129 at the default sidebar (28 %) the names line up at 1280 px and are not cut; the title has the full label', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await seed(page);
         const faults: string[] = [];
         for (const [width, height] of [[1280, 900], [800, 600]]) {
             await page.setViewportSize({width, height});
-            await page.evaluate(() => window['camera-list'].sidebar(24));
+            await page.evaluate(() => window['camera-list'].sidebar(28));
             await page.waitForTimeout(150);
             const rows = await shownTexts(page);
             rows.forEach((r, i) => {
-                const at = `${width}x${height}, sidebar 24 %, row ${i} "${r.name.text}"`;
+                const at = `${width}x${height}, sidebar 28 %, row ${i} "${r.name.text}"`;
                 // the full label: a hover shows the whole name also when the row cuts or drops it
                 if (r.name.title !== `Camera ${i} · ${r.name.text.replace(/^·\s*/, '')}`) faults.push(`${at}: the name has the title ${JSON.stringify(r.name.title)}, not "Camera ${i} · " and the full name`);
                 if (width === 1280 && r.name.cut) faults.push(`${at}: the name is cut`);
@@ -360,7 +364,7 @@ test('T-REQ-129 at the default sidebar (24 %) the names line up at 1280 px and a
             });
             if (width === 1280) {
                 const lefts = rows.map(r => r.name.left);
-                if (Math.max(...lefts) - Math.min(...lefts) > 0.5) faults.push(`1280 px, sidebar 24 %: the names do not start at one x: ${lefts.join(', ')}`);
+                if (Math.max(...lefts) - Math.min(...lefts) > 0.5) faults.push(`1280 px, sidebar 28 %: the names do not start at one x: ${lefts.join(', ')}`);
             }
         }
         expect(faults, faults.join('\n')).toEqual([]);
@@ -401,8 +405,8 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
         // rows 0 and 8 are both "Logitech BRIO", rows 1, 5 and 9 "Razer Kiyo Pro"; row 4 has the long name
         await seed(page, {4: LONG});
         const faults: string[] = [];
-        // the sidebar at 24 % (its default), then at 20 % at 800 px: about 60 px for the label, too narrow for the name
-        for (const [width, height, size] of [[1280, 900, 24], [1024, 900, 24], [800, 600, 24], [800, 600, 20]]) {
+        // the sidebar at 28 % (its default), then at 20 % at 800 px: about 60 px for the label, too narrow for the name
+        for (const [width, height, size] of [[1280, 900, 28], [1024, 900, 28], [800, 600, 28], [800, 600, 20]]) {
             await page.setViewportSize({width, height});
             await page.evaluate(s => window['camera-list'].sidebar(s), size);
             await page.waitForTimeout(150);
@@ -413,7 +417,7 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
                 const name = r.name.text.replace(/^·\s*/, '');
                 const at = `${width}x${height}, sidebar ${size} %, row ${i} "${name}"`;
                 // at the default sidebar each name shows; at 20 % no name shows, and "Cam <n>" stays
-                if (size === 24 && r.name.visible === 0) faults.push(`${at}: the name does not show`);
+                if (size === 28 && r.name.visible === 0) faults.push(`${at}: the name does not show`);
                 if (size === 20 && r.name.visible > 0) faults.push(`${at}: ${r.name.visible.toFixed(1)} px of the name show; the row has no room for ${NAME_MIN} px`);
                 // the number always shows, whole: "Cam <n>" at each width (Q1157)
                 if (r.number.text !== `Cam ${i}` || r.number.cut || Math.abs(r.number.visible - r.number.width) > 0.5) faults.push(`${at}: the number "${r.number.text}" shows ${r.number.visible.toFixed(1)} of ${r.number.width.toFixed(1)} px${r.number.cut ? ', cut' : ''}, not "Cam ${i}" in full`);
@@ -432,5 +436,22 @@ test('T-REQ-129 the number "Cam <n>" of each row always shows in full; the name 
             }));
         }
         expect(faults, faults.join('\n')).toEqual([]);
+    });
+});
+
+test('T-REQ-215 at the default sidebar of a 1280 px window the link chip shows for the three test cameras, and their names are whole (Q1709)', async () => {
+    await withPage(async page => {
+        await page.setViewportSize({width: 1280, height: 900});
+        const names = {0: 'Logitech Webcam C930e', 1: 'c922 Pro Stream Webcam', 2: 'Razer Kiyo Pro'};
+        // no resize: the sidebar keeps the default size of SidebarPanel
+        await page.evaluate(n => window['camera-list'].start({cameras: 3, can60: true, names: n}), names);
+        await page.waitForTimeout(150);
+        const rows = await page.evaluate(() => [...document.querySelectorAll('.camera-item-row')].map(row => {
+            const name = row.querySelector('.camera-row-name')!, chip = row.querySelector('.camera-row-chip')!;
+            const g = row.querySelector('.camera-row-name-group')!.getBoundingClientRect(), c = chip.getBoundingClientRect();
+            return {name: (name.textContent ?? '').trim(), cut: name.scrollWidth > name.clientWidth,
+                    chip: c.left >= g.left - 0.5 && c.right <= g.right + 0.5 && c.top >= g.top - 0.5 && c.bottom <= g.bottom + 0.5};
+        }));
+        expect(rows).toEqual(Object.values(names).map(n => ({name: `· ${n}`, cut: false, chip: true})));
     });
 });

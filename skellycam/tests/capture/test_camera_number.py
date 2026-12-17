@@ -79,3 +79,42 @@ def test_a_failed_live_exposure_change_keeps_the_number_and_name_of_the_request(
         assert response.json()["camera_configs"][a]["exposure"] == -7
         assert numbers(response)[a] == (4, "New A")
         assert (app.group.configs[a].camera_index, app.group.configs[a].camera_name) == (4, "New A")
+
+
+def test_a_dead_camera_that_the_request_does_not_retry_keeps_its_number_out_of_the_check(monkeypatch):
+    """T-REQ-223 [ADR-9SG6]. The retest of 2026-12-16: B is unplugged and `dead` with the number 1, and the rescan gives A the
+    number 1. A renumber of A to 1 is accepted (HTTP 200). A retry of B with the number 1 is refused (HTTP 422), because
+    B can stream after it; a retry of B with the number 0 passes the check."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(removed_after_frame=120)]) as app:
+        a, b = app.factory.camera_ids
+        app.detect()
+        response = app.apply([app.config(a, camera_index=0), app.config(b, camera_index=1)])
+        assert response.status_code == 200, response.text
+        app.wait_state(a, "ready")
+        app.wait_state(b, "dead")
+        response = app.apply([app.config(a, camera_index=1)])
+        assert response.status_code == 200, response.text
+        assert app.group.configs[a].camera_index == 1
+        response = app.apply([app.config(b, camera_index=1)], retry=[b])
+        assert response.status_code == 422, response.text
+        assert "camera number 1" in response.json()["detail"]
+        response = app.apply([app.config(b, camera_index=0)], retry=[b])
+        assert response.status_code != 422, response.text
+
+
+def test_a_dead_camera_that_the_user_closed_keeps_its_number_out_of_the_check(monkeypatch):
+    """T-REQ-224 [ADR-9SG6]. As T-REQ-223, but the user closed B (an untick) while it was `dead`; then a tick of B with the number
+    of A and no retry: HTTP 200, and B comes back `dead` (8.3)."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript(removed_after_frame=120)]) as app:
+        a, b = app.factory.camera_ids
+        app.detect()
+        response = app.apply([app.config(a, camera_index=0), app.config(b, camera_index=1)])
+        assert response.status_code == 200, response.text
+        app.wait_state(a, "ready")
+        app.wait_state(b, "dead")
+        assert app.apply([app.config(b, camera_index=1, use_this_camera=False)]).status_code == 200
+        response = app.apply([app.config(a, camera_index=1)])
+        assert response.status_code == 200, response.text
+        response = app.apply([app.config(b, camera_index=1)])
+        assert response.status_code == 200, response.text
+        assert app.state(b) == "dead"

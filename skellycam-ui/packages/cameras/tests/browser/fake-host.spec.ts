@@ -1,4 +1,4 @@
-// T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-12 and the screen part of T-PKG-11 of specs/shared-packages.md 9: the screens of @skellycam/cameras in
+// T-PKG-6, T-PKG-8, T-PKG-9, T-PKG-12 and the screen part of T-PKG-11 of specs/shared-packages.md 9 (and T-PRV-80, T-REQ-214, T-REQ-222): the screens of @skellycam/cameras in
 // a host of the FreeMoCap form, the harness page `fake-host` (packages/cameras/tests/harness/fake-host/page.tsx).
 import {expect, test} from '@playwright/test';
 import type {ElectronApplication, Page} from '@playwright/test';
@@ -88,7 +88,7 @@ for (const [key, other] of [['skellycam-camera-settings', 'freemocap-camera-sett
     });
 }
 
-test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row; the rowEnd slot is at the end of the row', async () => {
+test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row; the rowEnd slot is by the gear on the first line of the row, and its click opens no settings', async () => {
     await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, gridIds: ['cam0', 'cam1', 'ghost'], slot: true, rowEnd: true}, async page => {
         await page.evaluate(() => window['fake-host'].detect());
         await idle(page);
@@ -111,12 +111,20 @@ test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the b
         expect(await page.evaluate(() => window['fake-host'].slotCalls)).not.toContain('ghost');
 
         for (const [i, id] of ['cam0', 'cam1'].entries()) {
-            const line = page.locator('.camera-item-row').nth(i).locator('.camera-row-group');
-            await expect(line.locator(':scope > :last-child'), `${id}: the last item of the first line of its row`).toHaveAttribute('data-testid', `row-end-${id}`);
-            const end = (await line.getByTestId(`row-end-${id}`).boundingBox())!;
-            const settings = (await line.locator('.camera-settings-button').boundingBox())!;
-            expect(end.x, `${id}: right of the camera button`).toBeGreaterThanOrEqual(settings.x + settings.width - 1);
+            // the first line of the row, by the gear (Dom, the retest of 2026-12-16: it lines up with the gear)
+            const row = page.locator('.camera-item-row').nth(i);
+            const box = row.locator('.camera-row-end');
+            await expect(box.locator(':scope > *'), `${id}: the slot of the host`).toHaveAttribute('data-testid', `row-end-${id}`);
+            await expect(row.locator('.camera-row-gear + .camera-row-end'), `${id}: directly after the gear`).toHaveCount(1);
+            const end = (await box.boundingBox())!;
+            const gear = (await row.locator('.camera-row-gear').boundingBox())!;
+            expect(end.x, `${id}: right of the gear`).toBeGreaterThanOrEqual(gear.x + gear.width - 1);
+            expect(Math.abs(end.height - gear.height), `${id}: the height of the gear`).toBeLessThan(1);
+            expect(Math.abs(end.y + end.height / 2 - (gear.y + gear.height / 2)), `${id}: centred on the gear`).toBeLessThan(1);
+            await row.getByTestId(`row-end-${id}`).click();
+            await expect(row.locator('.selected-camera-settings'), `${id}: a click in the slot opens no settings`).toHaveCount(0);
         }
+        expect(await page.evaluate(() => window['fake-host'].rowEndClicks), 'the slot got each click').toEqual(['cam0', 'cam1']);
     });
     // a host with no bottomLeft and no rowEnd (SkellyCam): no layer, and the first line of a row ends with its camera button
     await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
@@ -297,5 +305,106 @@ test('the Detect button is disabled while the host blocks a detect, and its tool
     });
     await withPage({settingsKey: 'freemocap-camera-settings', cameras: 1}, async page => {
         await expect(page.getByRole('button', {name: 'Detect new cameras'}), 'no field').toBeEnabled();
+    });
+});
+
+test('T-PRV-80 the start box: "Camera starting..." in the middle of the tile of a camera that starts, after Connect and in starting and waiting; it goes when the camera streams or fails', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        const box = (id: string) => page.locator(`[data-tile="${id}"]`).getByRole('status').filter({hasText: 'Camera starting...'});
+        await expect(box('cam0'), 'before Connect: no camera starts').toHaveCount(0);
+        await page.getByRole('button', {name: 'Connect Cameras'}).click();
+        await idle(page);
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: the apply answer, before the first live state`).toBeVisible();
+
+        await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'starting', cam1: 'waiting'}));
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: starting and waiting`).toBeVisible();
+        const b = (await box('cam0').boundingBox())!;
+        const tile = (await page.locator('[data-tile="cam0"]').boundingBox())!;
+        expect(Math.abs(b.x + b.width / 2 - (tile.x + tile.width / 2)), 'in the middle, across').toBeLessThan(2);
+        expect(Math.abs(b.y + b.height / 2 - (tile.y + tile.height / 2)), 'in the middle, down').toBeLessThan(2);
+        expect(await box('cam0').evaluate(el => getComputedStyle(el).backgroundColor), 'the text box of the search box')
+            .toBe(await page.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--color-video-text-box)';
+                document.body.append(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; }));
+
+        await page.evaluate(() => window['fake-host'].liveState(['cam0', 'cam1'], null, {cam0: 'ready', cam1: 'dead'}));
+        for (const id of ['cam0', 'cam1']) await expect(box(id), `${id}: ready, dead`).toHaveCount(0);
+        await expect(page.locator('[data-tile="cam1"]').getByRole('alert'), 'a failed camera keeps its error box').toBeVisible();
+    });
+});
+
+test('T-REQ-222 an unplugged camera keeps its tile with the reason; when it comes back, one retry opens it and the tile streams again', async () => {
+    test.setTimeout(60_000);
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 3}, async page => {
+        const ids = ['cam0', 'cam1', 'cam2'];
+        const applies = () => page.evaluate(() => window['fake-host'].calls.filter(call => call.route === 'apply')
+            .map(call => call.body as {camera_configs: Record<string, {use_this_camera: boolean}>; retry_camera_ids?: string[]}));
+        const tile = page.locator('[data-tile="cam1"]');
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        await page.getByRole('button', {name: 'Connect Cameras'}).click();
+        await idle(page);
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 0, detected_changes: 0}), ids);
+        const before = (await applies()).length;
+
+        await page.evaluate(() => window['fake-host'].unplug('cam1'));
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 1, detected_changes: 0}, {cam1: 'dead'}), ids);
+        await expect.poll(async () => (await detects(page)).length).toBe(2);
+        await idle(page);
+        await page.waitForTimeout(500);
+        await expect(tile.getByRole('alert'), 'the tile stays with its error').toContainText('device removed');
+        await expect(tile.getByRole('button', {name: /Retry/})).toBeVisible();
+        expect((await cameras(page)).find(c => c.id === 'cam1')?.selected, 'its row stays ticked').toBe(true);
+        expect((await applies()).length, 'no close').toBe(before);
+
+        await page.evaluate(() => window['fake-host'].plug('cam1'));
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 1}, {cam1: 'dead'}), ids);
+        await expect.poll(async () => (await detects(page)).length).toBe(3);
+        await expect.poll(async () => (await applies()).length, {timeout: 3000}).toBe(before + 1);
+        const reopen = (await applies())[before];
+        expect(reopen.retry_camera_ids, 'Update Cameras of camera 1').toEqual(['cam1']);
+        expect(Object.entries(reopen.camera_configs).map(([id, c]) => [id, c.use_this_camera]), 'no close, no other open').toEqual([['cam1', true]]);
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 2}, {cam1: 'starting'}), ids);
+        await expect(tile.getByRole('status').filter({hasText: 'Camera starting...'})).toBeVisible();
+        await page.evaluate(i => window['fake-host'].liveState(i, {device_changes: 2, detected_changes: 2}), ids);
+        await expect(tile.getByRole('alert')).toHaveCount(0);
+        await expect(tile.getByRole('status').filter({hasText: 'Camera starting...'})).toHaveCount(0);
+        await page.waitForTimeout(1500);
+        expect((await applies()).length, 'one change of the camera set: one request').toBe(before + 1);
+    });
+});
+
+test('T-REQ-214 the USB link chip is next to the camera name, in the shared chip style; the line under the name holds only the settings', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
+        await page.evaluate(() => window['fake-host'].detect());
+        await idle(page);
+        const row = page.locator('.camera-item-row').first();
+        const chip = row.getByText('USB 3', {exact: true});
+        await expect(chip).toHaveAttribute('title', 'Connected at USB 3 speed (5 Gbit/s or more)');
+        await expect(chip).toHaveClass(/\binfo-chip\b/);
+        const name = (await row.locator('.camera-row-name').boundingBox())!;
+        const gear = (await row.locator('.camera-row-gear').boundingBox())!;
+        const c = (await chip.boundingBox())!;
+        expect(Math.abs(c.y + c.height / 2 - (name.y + name.height / 2)), 'on the line of the name').toBeLessThan(3);
+        expect(c.x, 'right of the name').toBeGreaterThanOrEqual(name.x + name.width - 1);
+        expect(c.x + c.width, 'left of the settings button').toBeLessThanOrEqual(gear.x + 1);
+        // the whole chip, its bottom border too, is inside the one-line box of the name, which clips it
+        const group = (await row.locator('.camera-row-name-group').boundingBox())!;
+        expect([c.y >= group.y - 0.5, c.y + c.height <= group.y + group.height + 0.5, c.x >= group.x - 0.5, c.x + c.width <= group.x + group.width + 0.5],
+            `the chip ${JSON.stringify(c)} is inside its group ${JSON.stringify(group)} (top, bottom, left, right)`).toEqual([true, true, true, true]);
+        const style = await chip.evaluate(el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderTopStyle, s.borderTopLeftRadius, s.whiteSpace]; });
+        expect(style, 'the chip of the old FreeMoCap camera row').toEqual(['1px', 'solid', '4px', 'nowrap']);
+        const values = row.locator('.camera-config-chip');
+        expect(await values.count(), 'the settings').toBeGreaterThan(0);
+        await expect(values.filter({hasText: 'USB 3'}), 'no link chip among the settings').toHaveCount(0);
+
+        // a narrow list: the chip gives way, and the whole name stays (T-REQ-129)
+        await page.locator('#list').evaluate(el => { el.style.width = '200px'; });
+        const name2 = row.locator('.camera-row-name');
+        expect(await name2.evaluate(el => el.scrollWidth <= el.clientWidth), 'the name is not cut').toBe(true);
+        const hidden = await chip.evaluate(el => { const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el; });
+        expect(hidden, 'the chip is on the hidden second line').toBe(true);
     });
 });

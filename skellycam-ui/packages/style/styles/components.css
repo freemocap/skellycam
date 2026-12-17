@@ -422,6 +422,24 @@
 }
 
 /* ---- Toast Notification ---- */
+/* The messages of a host stand over the bottom of its page, one above the other, at the left. A host that shows
+   controls at the bottom (FreeMoCap: the playback controls) names their top `--progress-card-floor`; with no such
+   anchor the stack stands on the bottom edge. */
+.message-stack {
+  position: absolute;
+  bottom: anchor(--progress-card-floor top, 0px);
+  left: 0;
+  width: min(640px, 100%);
+  max-height: 50%;
+  padding: 8px;
+  overflow-y: auto;
+  z-index: var(--z-dropdown);
+}
+
+.message-stack:empty {
+  display: none;
+}
+
 .operation-error-banner {
   position: relative;
   z-index: var(--z-dropdown);
@@ -1229,6 +1247,18 @@ a.server-api-link {
 .chip.error { background-color: var(--color-danger-surface); color: var(--color-danger-text); }
 .chip.record { background-color: var(--color-status-record-surface); color: var(--color-status-record); }
 .chip.mono { font-family: var(--font-mono); font-weight: 500; }
+
+/* =========================================
+   INFO CHIP (.info-chip)
+   A fact next to a name, not a setting: the camera chip of FreeMoCap before the shared packages (ADR-4XKF).
+========================================= */
+.info-chip {
+  padding: 0 4px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* A working control shown dimmed (ADR-TCW5): the label keeps 4.5:1. */
 .dim-working {

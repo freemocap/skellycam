@@ -63,8 +63,8 @@ export interface CamerasHost {
     /** The slot at the bottom left of the image of a preview tile, as a layer over it; none: no layer. Called in the
      * render of the tile, so a hook belongs in a component that it returns. */
     bottomLeft?(cameraId: string): ReactNode;
-    /** The slot at the end of the first line of a camera row; none: nothing. Called in the render of the row, as
-     * bottomLeft. */
+    /** The slot on the first line of a camera row, directly after the gear and of its height; a click in it does not
+     * open the settings. None: nothing. Called in the render of the row, as bottomLeft. */
     rowEnd?(cameraId: string): ReactNode;
 }
 

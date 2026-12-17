@@ -573,6 +573,14 @@ The camera is never opened by its index [D12].
 - Other cameras are not touched [D10].
 - A bounded call keeps its own COM reference. Thus a hung call never uses an object that the caller
   released [proto mf.py `ref`].
+- The log of a bounded call (`capture/bounded.py`): a hang writes an ERROR line, a call that raises writes a WARNING line
+  with its time, and a call that returns writes a DEBUG line with its time. One exception: the control read of each
+  second of 11.4 (`set_controls({})` of the control thread after its wait of 1 s) that returns in less than 100 ms
+  writes no line. The control thread makes that read inside `bounded.quiet_below(100)`, a flag of its own thread, so
+  the rule holds for each source that makes its control calls through `bounded.call`. A read of 100 ms or more keeps
+  its line. So does each one-off step, however quick: the open, the mode set, a control set of the start-up, a live
+  change of the user, the close with its control call. The read of each second gave 2951 of 6172 log
+  lines in 19 minutes of a live test [U Q1707] ([ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md)).
 
 ### 6.7 Errors: in use, device removed, stall
 
@@ -880,17 +888,20 @@ Rules of this spec:
    runs on [U Q1064] [13D4 8].
 9. Off Windows, `start` registers nothing, loads nothing, writes no WARNING line and returns false [13D4 9].
 10. A camera that is open and is unplugged: the server does nothing more than for an arrival. The camera
-    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. The UI
-    rescan then closes it, as a Detect does (Q1079 of
+    process finds the removal itself (6.7, "device removed"; 9.5, the stall watch) and goes `dead`. Changed on
+    2026-12-16: the UI rescan keeps a ticked camera of the group and closes it no more; the server keeps it `dead`
+    in the group until an unselect or a retry ([`camera-requests.md`](camera-requests.md) 1.8, the reopen after
+    an unplug) [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). Before, the rescan closed it (Q1079 of
     [ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)) [13D4 10].
 11. A camera that is plugged in again is the camera of its link (7.2): the same link gives the same
     `camera_id`. The link holds the device instance ID. A USB device with a serial number keeps one instance
     ID on each port; with no serial number, the PnP manager adds information about the parent, so the ID
     depends on the port (`IRP_MN_QUERY_ID`, below) [13D4 11] [NV on the test cameras]. A `dead` camera that is
-    plugged in again with the same link is the case of 8.3: its row went at the rescan that closed it, so it
-    comes back as a new row, unticked while cameras are open; a tick does not open it while the group lives,
-    because the group holds it in `removed_failed` (the answer names it in `camera_not_retried`); only "Update
-    Cameras" (`retry_camera_ids`) opens it [U Q1078]; after Close All and Connect it is a plain new open (11.3,
+    plugged in again with the same link while its row is still ticked opens again by one "Update Cameras" of the
+    UI (`retry_camera_ids`) [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). A `dead` camera that the user unticked first is the case of 8.3: its
+    row went at a later detection, so it
+    comes back as a new row, unticked while cameras are open. A tick opens it, because its device left and came
+    back since its last open attempt: the server adds it to the retry list (8.3) [U Q1711] [ADR-7JZK](../decisions/entries/7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md). After Close All and Connect it is a plain new open (11.3,
     [ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)) (T-CAP-183, T-REQ-145).
 12. One detection at a time: the endpoint takes `detect_lock` of the manager for each detection. A
     `new_only` request that finds `detected_changes` equal to `device_changes` (another client started a
@@ -924,8 +935,11 @@ Rules of this spec:
     camera with no such modes is listed with `modes_read` false and `needs_detect` true. Its modes are read only
     by a Detect or by "Update Cameras", and never while it is in `hung_camera_ids` (items 17, 19). The
     detection of an apply request uses the same hold (item 19) [U Q1158]. Thus a wedged Kiyo Pro that drops off
-    USB and comes back (its row and its stored modes went at the rescan that closed it) is not activated with no
-    action of the user [13D4 13]. Items 16 to 19 keep this sentence true for a camera whose mode read hung: a
+    USB and comes back is not activated with no action of the user [13D4 13]. A held camera with read modes that a
+    detection no longer lists keeps its stored row in `absent_held` of the manager while it is held, and each later
+    detection takes that row into its `known` (item 6). Thus a `dead` camera that is unplugged and plugged in again on
+    the same USB link gets its stored modes by a copy, with no `needs_detect` and no activation (the retest of
+    2026-12-16, T-CAP-344) [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md). Items 16 to 19 keep this sentence true for a camera whose mode read hung: a
     replug or a drop-off by itself only moves it into the hold of this item, and only an act of the user (a
     Detect or a tick) reads it [U Q1161].
 14. A new camera whose mode read fails in a `new_only` rescan: the same request reads it one more time after
@@ -1198,7 +1212,9 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   when it was unselected comes back to the group in that state, with its failure and no new process,
   when a request selects it again without it in `retry_camera_ids`. The answer names it as a camera left
   alone (`camera_failures` and `camera_not_retried`). Thus an unselect and a select never reopen a
-  wedged camera (8.2) [U Q1078] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). A camera that was never in the group joins through a spare place (11.3).
+  wedged camera (8.2) [U Q1078]. The one exception: the server adds to `retry_camera_ids` each camera that the
+  request selects, that is not in the running group, and that is a camera whose device left and came back since the last open attempt of the camera: a detection that completed did not list its device, or a device notice named its removal, and a later detection lists it again (`replugged_ids`, `camera-requests.md` 1.8)
+  [U Q1711] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). A camera that was never in the group joins through a spare place (11.3).
 - For a camera in `ready`, `checking` or `too_slow`, a changed config is a live change or a reopen of
   that camera (11.2) [D31].
 - "Unselect" is `use_this_camera: false` for the camera in a request to `/camera/group/apply`. The
@@ -1683,7 +1699,8 @@ Changed on 2026-11-20 ([ADR-JK79](../decisions/entries/JK79-exposure-search-at-e
   value [D30].
 - From 3a, the status reports exposure, gain and focus, read only. The control thread (4.3) reads them
   one time per second with `set_controls({})` [D30, U16] [agent 31]. Gain and focus are set through the config from 3c
-  [D43].
+  [D43]. The read stays at one time per second, and no new switch is built for it [U Q1710]
+  [[ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md)].
 - The read goes on during a take. On a build with no control monitor it also finds a change by another program
   (21.6, Q811). It pauses during a take only for a camera model that certify shows it harms (21.6).
 - The setting `SKELLYCAM_CONTROL_READ=0` turns this read off, as `SKELLYCAM_RESTORE_CONTROLS=0` turns off the
@@ -2769,6 +2786,8 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-340 | 3a | fake | Windows only: the detection of 7.1 in its child with the `FakeDetectionBackend` of T-CAP-206 and a `progress` dict. (1) The caller kills `progress["child"]` while the mode read of B hangs. (2) `progress["kill"]` is set before the call. | (1) The call ends within 3 s with `process-ended` and `hung_camera_id` B, not at the bounded limit. (2) The child ends within 3 s of its start and reads no camera; the call names no camera (7.6 item 16, certify.md 2.4 [U Q1621]). |
 | T-CAP-341 | 3a | fake | Fake sources, PROCESS and THREAD workers. (a) An apply that makes a group is cancelled in the start loop of its group (its worker start is slowed), and no close follows. (b) The same, cancelled in `_await_settled`, after the rings are open. (c) THREAD workers: an apply is cancelled in the start loop, then a close of all groups runs at once, with no wait for the request (the order of the server end); the teardown close and that close overlap, in both orders of their ends. | (a), (b): the caller gets `CancelledError`; no group, framerate subscription, live worker or ring that a reader can attach is left (in (b) the group had rings); `creating` and `opening_camera_ids` are clear; the next apply gets 200 and its cameras are `ready`. (c): the close of all groups raises nothing, the teardown logs no close error, and no group or worker is left (camera-requests.md 2.4a item 7) [ADR-5XBK]. |
 | T-CAP-342 | 3a | fake | `_create_and_start` with a stand-in group whose `start` waits on an event, on one event loop. (a) The task is cancelled; the close raises `CamerasNotClosed`. (b) The task is cancelled, and cancelled again while the close waits on an event; then the close ends. (c) As (b), and the close raises. (d) One cancel; the close waits on an event. (e) As (b), and the teardown task is cancelled. (f) `start` raises `RuntimeError`; the close raises. | (a) The caller gets `CancelledError`; the group stays listed with `request_runs`, and `held_camera_ids()` holds its camera. (b) The caller gets `CancelledError` while the group is still listed; after the close the group and its subscription are gone. (c) The group stays listed; one close error is logged. (d) The caller is not done until the close ends. (e) The group stays listed; one close error is logged, and no other error. (f) The caller gets the `RuntimeError`, not the close error. The manager holds each teardown task until it ends (2.4a item 7) [ADR-5XBK]. |
+| T-CAP-343 | 3a | fake | A log capture. `_ControlThread` with a stand-in loop whose source reads through `bounded.call` at once, and a wait of 0.02 s; then, inside `quiet_below(100)`, a read of 120 ms; outside it, a quick control call and a quick `ActivateObject`; inside it, a control call that raises; then a quick control call. | No line for three or more reads of the thread; one DEBUG line with its time for the slow read; one line each for the quick control call (a start-up set or a live change) and the open; one WARNING line for the call that raises; one line for the last call (the block ended) (6.6) [U Q1707] [ADR-4XKF]. |
+| T-CAP-344 | 3a | fake | Added on 2026-12-16 (lane `camera-live-findings`), 7.6 item 13 [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md), through the router, the real detection and its child with a fake backend: a Detect reads four cameras; camera 0 is held as `dead`; a rescan with cameras 0 and 1 unplugged; then a rescan with both back on the same links. | The first rescan lists neither, and the manager keeps the row of camera 0 only (camera 1 is not held). The second reads only camera 1; camera 0 has its stored modes, `modes_read` true and no `needs_detect`; the kept row goes. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2785,6 +2804,8 @@ is 3a. T-CAP-336 to T-CAP-340 come with the Detect hold of Q1614, `hold_hung` an
 2026-12-15 ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)); their step is 3a.
 T-CAP-341 and T-CAP-342 come with the teardown of a cancelled start on 2026-12-16
 ([ADR-5XBK](../decisions/entries/5XBK-choices-of-the-cancel-start-lane.md)); their step is 3a.
+T-CAP-343 comes with the quiet control calls of 6.6 on 2026-12-16
+([ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md)); its step is 3a.
 T-CAP-310 to T-CAP-312 come with the rule of 10.2 that a reopen ends the check, on 2026-12-14
 ([ADR-9K4F](../decisions/entries/9K4F-a-reopen-ends-the-rate-check.md)); their step is 3a.
 T-CAP-176 to T-CAP-178 come with 10.6 and 10.7 on 2026-12-01
@@ -2928,10 +2949,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 197 (197 / 169 / 169) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 212 (212 / 170 / 170) |
+| 3a | 199 (199 / 170 / 170) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 214 (214 / 171 / 171) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 257 (256 / 228 / 228) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 292 (291 / 241 / 241) |
+| All | 259 (258 / 229 / 229) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 294 (293 / 242 / 242) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3292,9 +3313,11 @@ Reasons:
 | T-CAP-340 | runs | not applicable (h) | not applicable (h) |
 | T-CAP-341 | runs | runs | runs |
 | T-CAP-342 | runs | runs | runs |
+| T-CAP-343 | runs | runs | runs |
+| T-CAP-344 | runs | not applicable (h) | not applicable (h) |
 
-Short form: Windows runs 291 tests, Linux 241 and macOS 241 (16.6). 7 Windows hardware tests have a counterpart
-on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 11 tests
+Short form: Windows runs 293 tests, Linux 242 and macOS 242 (16.6). 7 Windows hardware tests have a counterpart
+on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 12 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 
 ### 16.8 Tests of step 3c items 1 and 2 (focus and gain)

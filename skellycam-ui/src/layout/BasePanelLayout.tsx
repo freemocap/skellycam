@@ -69,7 +69,7 @@ export const BasePanelLayout = ({children, welcomeOpen = false, onOpenWelcome}: 
               <PanelResizeHandle
                 className="resizable-component panel-handle-col"
               />
-              <Panel className="right-side-panel" defaultSize={60} minSize={10}>
+              <Panel className="right-side-panel" defaultSize={72} minSize={10}>
                 {children}
               </Panel>
             </PanelGroup>

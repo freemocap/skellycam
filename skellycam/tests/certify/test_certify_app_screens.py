@@ -613,7 +613,7 @@ def test_t_cert_372_the_app_refuses_an_unchecked_model_until_not_now(monkeypatch
         raise RequestRefused(409, {"code": "stand-in-open"})
 
     monkeypatch.setattr(manager, "_create_and_start", stand_in_open)
-    monkeypatch.setattr(manager, "_check_request", lambda configs, group: ([], True))  # the content checks of 8.3
+    monkeypatch.setattr(manager, "_check_request", lambda *_: ([], True))  # the content checks of 8.3
     app = FastAPI()
     app.state.global_kill_flag, app.state.worker_registry = flag, registry
     body = {"camera_configs": {camera.camera_id: _config(camera, 0).model_dump(mode="json")}}

@@ -163,7 +163,7 @@ test('the app bundles the font JetBrains Mono for --font-mono, with its licence 
 test('a long recording folder shows in full in the sidebar of the default window', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
-        // 355 px: the inner width of the sidebar (24 %) in the default window of 1280 x 720
+        // 355 px: the inner width of the sidebar (28 %) in the default window of 1280 x 720
         await page.evaluate(() => window['camera-list'].recordingFolder('D:\\motion_capture_project\\skellycam_data\\recordings', 355));
         const folder = page.locator('#recording-folder .select-path .recording-path-preview');
         await expect(folder).toContainText('skellycam_data');

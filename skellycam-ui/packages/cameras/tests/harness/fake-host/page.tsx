@@ -58,6 +58,7 @@ const calls: {route: string; query?: string; body?: unknown}[] = [];
 const setTiles: {cameraId: string; tile: boolean; canvas: boolean}[] = [];
 const slotCalls: string[] = [];
 const rowEndCalls: string[] = [];
+const rowEndClicks: string[] = [];
 let virtualDevice = false;
 let detected: {camera_id: string; index: number; name: string; virtual: boolean; usb_link: string; supported_modes: unknown[]}[] = [];
 
@@ -93,7 +94,7 @@ const state = () => store!.getState();
 const dispatch = (action: Parameters<CamerasDispatch>[0]) => (store!.dispatch as CamerasDispatch)(action);
 
 const fakeHost = {
-    calls, setTiles, slotCalls, rowEndCalls,
+    calls, setTiles, slotCalls, rowEndCalls, rowEndClicks,
 
     /** Make the store and the host, and mount the camera list and the grid (once). */
     async start(options: StartOptions): Promise<void> {
@@ -135,7 +136,7 @@ const fakeHost = {
             }} : {}),
             ...(options.rowEnd ? {rowEnd: (cameraId: string) => {
                 rowEndCalls.push(cameraId);
-                return <span className="text sm" data-testid={`row-end-${cameraId}`}>{cameraId}</span>;
+                return <button className="text sm" data-testid={`row-end-${cameraId}`} onClick={() => rowEndClicks.push(cameraId)}>{cameraId}</button>;
             }} : {}),
         };
         store = makeStore(host);
@@ -167,10 +168,19 @@ const fakeHost = {
         const configs = Object.fromEntries(cams.map(c => [c.id, c.desiredConfig])) as unknown as CamerasGroup['configs'];
         // only the fields that the package reads (specs/shared-packages.md 7)
         const cameras = Object.fromEntries(cams.map(c => [c.id, {status: {
-            state: (states[c.id] ?? 'ready') as CameraStateName, failure: null, mode: null, measured_fps: null, warnings: [], exposure_search: null, controls: null,
+            state: (states[c.id] ?? 'ready') as CameraStateName, mode: null, measured_fps: null, warnings: [], exposure_search: null, controls: null,
+            // T-REQ-222: a `dead` camera has the failure of an unplug (windows-capture.md 6.7)
+            failure: states[c.id] === 'dead' ? {stage: 'streaming', reason: 'device removed', code: 'device_removed'} : null,
         }}]));
         const group: CamerasGroup = {configs, cameras, recording_in_progress: false};
         store!.dispatch(appState({state: {camera_groups: {g: group}, ...(counts ?? {})}}));
+    },
+    /** T-REQ-222: the fake server no longer detects `cameraId` (an unplug), or detects it again (a plug-in). */
+    unplug: (cameraId: string) => { detected = detected.filter(c => c.camera_id !== cameraId); },
+    plug: (cameraId: string) => {
+        const index = Number(cameraId.replace('cam', ''));
+        detected = [...detected, {camera_id: cameraId, index, name: `Camera ${index}`, virtual: false, usb_link: 'USB 3', supported_modes: []}]
+            .sort((a, b) => a.index - b.index);
     },
     pause: () => { dispatch(displayPauseToggled()); },
     /** One update of the tile of `cameraId` with a label and no image; gives the overlay that the tile drew. */

@@ -164,8 +164,9 @@ async def cameras_detect_endpoint(
             # another Detect holds each held camera, which keeps its stored modes
             user = user_act and not new_only
             held = manager.held_camera_ids()
-            known = manager.detected_cameras if new_only else None if user else {
-                camera_id: camera for camera_id, camera in manager.detected_cameras.items() if camera_id in held}
+            stored = {**manager.absent_held, **manager.detected_cameras}  # item 13: also a held camera that left
+            known = stored if new_only else None if user else {
+                camera_id: camera for camera_id, camera in stored.items() if camera_id in held}
             cameras = await manager.detect_cameras(
                 detect_available_cameras, known=known, hold_all=not user,
                 retry_after_s=RETRY_AFTER_S if new_only else None, backend_id=backend_id,
@@ -174,7 +175,8 @@ async def cameras_detect_endpoint(
             manager.detected_changes = before
             raise
         # The last detection result, for the whole-request check of the apply request (7.1, U17)
-        manager.detected_cameras = {camera.camera_id: camera for camera in cameras}
+        previous, manager.detected_cameras = manager.detected_cameras, {camera.camera_id: camera for camera in cameras}
+        manager.keep_absent_modes(previous, cameras)
         return DetectedCamerasResponse(cameras=cameras)
 
 

@@ -92,7 +92,7 @@ function Page() {
                                 </div>
                             </SidebarPanel>
                             <PanelResizeHandle className="resizable-component" style={{width: '4px'}}/>
-                            <Panel id="main" className="right-side-panel" defaultSize={60} minSize={10}>
+                            <Panel id="main" className="right-side-panel" defaultSize={72} minSize={10}>
                                 <div id="main-area" style={{width: '100%', height: '100%'}}/>
                             </Panel>
                         </PanelGroup>
@@ -266,6 +266,10 @@ const cameraList = {
     server: null as {configs: Record<string, unknown>; failures: Record<string, unknown>} | null,
     unselectedFailures: {} as Record<string, unknown>,
     closedFailures: {} as Record<string, unknown>,
+    // camera-requests.md 1.8 [U Q1711]: the server's marks of a device that left (`gone`), and left and came back
+    // (`replugged`), since the last open attempt of the camera
+    gone: new Set<string>(),
+    replugged: new Set<string>(),
     detects: [] as ((change?: {add?: {id: string; index: number; name: string; needsDetect?: boolean; hung?: boolean}[]; drop?: string[]; status?: number}) => void)[],
     detectUrls: [] as string[],
     /** T-REQ-125, T-REQ-142: answer detection i with the cameras of the list, plus `add`, less `drop`; T-REQ-150: `hung`; T-REQ-148: `status`
@@ -285,7 +289,9 @@ const cameraList = {
                 cameraList.detectUrls.push(String(input));
                 return new Promise<Response>(resolve => cameraList.detects.push(({add = [], drop = [], status = 200} = {}) => {
                     if (status !== 200) return resolve(new Response(JSON.stringify({detail: `refused ${status}`}), {status, headers: {'Content-Type': 'application/json'}}));
-                    const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id)).map(c => ({
+                    drop.forEach(id => cameraList.gone.add(id));  // [U Q1711]: a detection that completed does not list it
+                    add.filter(c => cameraList.gone.delete(c.id)).forEach(c => cameraList.replugged.add(c.id));
+                    const cameras = [...store.getState().cameras.cameras.filter(c => !drop.includes(c.id) && !add.some(a => a.id === c.id)).map(c => ({
                         camera_id: c.id, index: c.index, name: c.name, virtual: false,
                         usb_link: c.deviceInfo.usbLink, supported_modes: c.deviceInfo.supportedModes,
                     })), ...add.map(c => ({camera_id: c.id, index: c.index, name: c.name, virtual: false, usb_link: 'USB 3', supported_modes: [], needs_detect: Boolean(c.needsDetect), hung: Boolean(c.hung)}))];
@@ -317,8 +323,12 @@ const cameraList = {
                 const now = cameraList.server ?? {configs: Object.assign({}, ...store.getState().connection.cameraGroups.map(g => g.configs)), failures: {}};
                 const configs: Record<string, unknown> = {...now.configs};
                 const failures: Record<string, unknown> = {...now.failures};
-                const retry: string[] = body.retry_camera_ids ?? [];
                 const made = Object.keys(now.configs).length === 0;  // this request makes the group
+                const selects = Object.entries(body.camera_configs as Record<string, {use_this_camera: boolean}>)
+                    .filter(([id, config]) => config.use_this_camera && !(id in now.configs)).map(([id]) => id);
+                // [U Q1711]: a tick of a replugged camera that is not in the running group retries it
+                const retry: string[] = [...(body.retry_camera_ids ?? []),
+                                         ...(made ? [] : selects.filter(id => cameraList.replugged.has(id) && !(body.retry_camera_ids ?? []).includes(id)))];
                 for (const [id, config] of Object.entries(body.camera_configs as Record<string, {use_this_camera: boolean}>)) {
                     if (config.use_this_camera && !(cameraList.closedAll ? [] : options.leaveOut ?? []).includes(id)) {
                         // the server never stores the request value "auto" of focus (windows-capture.md 11.5.4)
@@ -333,6 +343,16 @@ const cameraList = {
                     }
                 }
                 retry.forEach(id => { delete failures[id]; });
+                // 8.1 [ADR-9SG6]: camera_index is unique among the cameras that can stream after the request
+                const numbers = Object.entries(configs).filter(([id]) => !(id in failures))
+                    .map(([id, config]) => [id, (config as {camera_index: number}).camera_index] as const);
+                const twice = numbers.filter(([id, n]) => numbers.some(([other, m]) => other !== id && m === n));
+                if (status === 200 && twice.length > 0) {
+                    resolve(new Response(JSON.stringify({detail: `${twice.map(([id]) => `camera ${id}`).join(' and ')} have the same camera number ${twice[0][1]}`}),
+                                         {status: 422, headers: {'Content-Type': 'application/json'}}));
+                    return;
+                }
+                if (status === 200) [...retry, ...selects].forEach(id => { cameraList.gone.delete(id); cameraList.replugged.delete(id); });
                 if (status === 200) {
                     if (made && body.carry_failures) {  // a camera of the memory that the request does not select stays failed
                         for (const [id, failure] of Object.entries(cameraList.closedFailures)) {

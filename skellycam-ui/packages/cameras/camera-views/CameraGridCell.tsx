@@ -34,7 +34,7 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
     // shortcut: a camera with no row has no untick, so its tile has no X; it leaves at the next detection
     if (!camera) return <CameraView cameraId={cameraId} />;
 
-    const { searching, failed, canClose, canRetry } = tileControls(camera, isRecording);
+    const { searching, starting, failed, canClose, canRetry } = tileControls(camera, isRecording);
     const label = cameraLabel(camera);
     const closeName = t('closeCameraLabel', { label });
     const busyText = isRecording ? t('stopRecordingFirst') : undefined;
@@ -81,6 +81,11 @@ export const CameraGridCell: React.FC<CameraGridCellProps> = ({ cameraId }) => {
             {/* The search of this camera: a text box over the image, at full brightness */}
             {searching && (
                 <div className="camera-tile-search text md" role="status">{t('autoSettingExposure')}</div>
+            )}
+
+            {/* A camera that starts, also after a reconnect: a text box in the place and style of the search box */}
+            {starting && (
+                <div className="camera-tile-search text md" role="status">{t('cameraStarting')}</div>
             )}
 
             {/* A failed or dead camera: its reason, with Retry and Close, in the middle */}
