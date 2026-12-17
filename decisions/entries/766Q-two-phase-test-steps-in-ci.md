@@ -1,15 +1,13 @@
 # 766Q — Two-phase test steps in CI (Q1606)
 
-**Status:** accepted, 2026-12-15 (user, Q1636; commit to dom/accept-entries; was proposed, 2026-12-15 (agent)). The
+**Status:** absorbed into [`AGENTS.md#when-to-run`](../../AGENTS.md#when-to-run), [`skellycam/tests/test_pace_marker.py`](../../skellycam/tests/test_pace_marker.py), [`tools/tests/test_workflows.py`](../../tools/tests/test_workflows.py), [`specs/windows-capture.md#232-not-verified`](../../specs/windows-capture.md#232-not-verified), 2026-12-16 (commit to dom/absorb-entries-2; was accepted, 2026-12-15 (user, Q1636; commit to dom/accept-entries; was proposed, 2026-12-15 (agent)). The
 user answered Q1606 "yes" on 2026-12-15, and Q1613 "yes" on 2026-12-15 (item 4). The user accepted the "Choices of
 the lane" and the rule of the Consequences by Q1636, word for word: "Q1606 and Q1613 are yours. The lane chose items
 1, 2, 3, 5 and 6 (CI step form, phase 2 after a phase-1 failure, the steps that stay, exit code 5 for an empty phase
 2, the check) and the rule that a test that fails only in phase 1 gets `alone`. Yes: accept these choices and mark
 766Q accepted." The user answered "Q1628 to Q1636 yes" on 2026-12-15. The trial CI run of 2026-12-15 is in the Evidence section. The macOS jobs did not run in
 it. [ADR-JV30](JV30-ci-shards-and-no-full-local-run-before-a-push.md) splits the steps of `test.yml` into shards and
-changes the condition of the pace steps (item 3). It stays accepted: no absorb document states the rule of the
-Consequences (a test that fails only in phase 1 of CI gets `alone`, not a looser bound), or the [NV] of the
-two-phase steps on macOS (item 4).
+changes the condition of the pace steps (item 3).)
 
 ## Decision
 

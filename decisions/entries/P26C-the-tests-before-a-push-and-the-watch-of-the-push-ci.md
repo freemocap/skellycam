@@ -1,6 +1,6 @@
 # P26C — The tests before a push and the watch of the push CI (Q1661, Q1666)
 
-**Status:** accepted, 2026-12-16 (user, Q1666; commit to dom/absorb-entries-2).
+**Status:** absorbed into [`AGENTS.md#when-to-run`](../../AGENTS.md#when-to-run), [`.claude/skills/supervise-lanes/SKILL.md#merge-and-push`](../../.claude/skills/supervise-lanes/SKILL.md#merge-and-push), 2026-12-16 (commit to dom/absorb-entries-2; was accepted, 2026-12-16 (user, Q1666; commit to dom/absorb-entries-2).)
 
 ## Decision
 

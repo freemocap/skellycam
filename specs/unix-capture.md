@@ -2461,3 +2461,13 @@ Question 5 of the earlier commit is superseded by the route ruling
    `modprobe vivid` without failing, and the macOS build jobs run T-UNX-88. Yes?
 4. Decided: item 15 of ADR-22EJ computes the layout for the host, 32-bit included (A-23). The x32 ABI
    and a 32-bit userspace on a kernel older than 5.6 keep the OpenCV source (choice 31).
+
+## 10. Not built, not verified, weak points
+
+This section holds open work that moved from [`decisions/open-work.md`](../decisions/open-work.md). Each item is word
+for word.
+
+### 10.1 Weak points
+
+- **Fix lane 5 follow-ups** ([ADR-DC43](../decisions/entries/DC43-choices-of-fix-lane-5.md)): `stop_after_frame=200`
+  tests that wait for `ready` have the risk of T-UNX-95.

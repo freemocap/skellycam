@@ -109,6 +109,8 @@ The local set holds the tests that no push runs in CI. It runs in one process:
 
 The full run and the local set take the test lock of the machine alone. A run of a test with a marker that the quick set
 leaves out, or with the marker `alone`, also takes it alone. Each phase of the quick set takes it alone.
+After a trial of phase 1 of the quick set beside other runs, phase 1 can share the lock again
+([ADR-QEB4](decisions/entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) item 6).
 A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
 A run of tests with none of these markers can share the lock
 with two other such runs (skill [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md#test-runs)).
@@ -140,7 +142,10 @@ Set `SKELLYCAM_HARDWARE=1` only for phase 2. A phase-1 worker with it set can en
 session (`skellycam/tests/capture/conftest.py`).
 Phase 1 runs each other test on 4 workers of `pytest-xdist`.
 Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
-(`one_run`) with a `pace` test.
+(`one_run`) with a `pace` test. Write the reason after the marker in the comment `# Q1584: <reason>`.
+A test that fails only in phase 1 of CI gets `alone`, not a looser bound (Q912). When a fault of the product
+causes the failure, fix the product, and the test stays in phase 1
+([ADR-766Q](decisions/entries/766Q-two-phase-test-steps-in-ci.md)).
 Run phase 2 also when phase 1 fails.
 
 - Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone"`

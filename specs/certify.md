@@ -7425,7 +7425,7 @@ Each item is word for word. An item that names another source came from that sou
 - The collect of an ended child (2.1.1) on Linux and macOS, until a CI run of T-CERT-305 to T-CERT-310. The place of
   the lookup there rests on the [NV] sentence of 9.3 about the new parent of an orphan.
 - **Linux CI** ([ADR-X9DC](../decisions/entries/X9DC-choices-of-the-collect-of-the-ended-certify-children.md)). Not
-  verified until a CI run [NV]: the collect of `specs/certify.md` 2.1.1 (22.2 there), one browser worker, the test
+  verified until a CI run [NV]: the collect of `specs/certify.md` 2.1.1 (23.2 there), one browser worker, the test
   fixes of 58a1ecea7.
 - The platform key of 2.5 (`camera_checks.current_platform`) on Linux and macOS: the `ID` and `VERSION_ID` of
   `/etc/os-release`, the major version of `platform.mac_ver()`, and `platform.machine()` of a Python under Rosetta 2
@@ -7440,6 +7440,8 @@ Each item is word for word. An item that names another source came from that sou
   ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)).
 - 3.10 items 2 and 3 on Windows and macOS: the architecture of the CPU (`native_machine`), the device tree of Windows and the IOKit
   registry of macOS have tests with fakes only. No run on a real Windows or Mac computer checked them.
+- **Fix lane 5 follow-ups** ([ADR-DC43](../decisions/entries/DC43-choices-of-fix-lane-5.md)): Windows Server
+  `os.label` `Windows 2025Server 24H2` [NV].
 
 ### 23.3 Weak points
 

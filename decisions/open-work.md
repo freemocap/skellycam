@@ -55,8 +55,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Phase 6a (the canvas player)** ([ADR-4D94](entries/4D94-step-6a-choices-of-the-canvas-player.md),
   `specs/player.md`).
   - The recorder spec needs one sentence for a `camera_dead` detail that does not parse (item 4 of ADR-1ACK).
-  - Owed to `player.md` 4.1 (Q851): a `.gitignore` exception for `skellycam-ui/src/player/` that wins over the
-    later `index.ts` lines.
   - `player.md` lacks about 30 rules of ADR-4D94 (4MJ4 names, 1ACK 7, 9 to 18, 5FBS 12); then absorb it.
 - **Order of work** ([ADR-J83M](entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md) rule 1): step 3c items 1 and 2; the same frame at a pause; phase 7; phase 6 (the v1
   reader; audio waits); step 5c; step 5d. The 60 fps lane (`camera-requests.md` 2.4) runs beside them (ADR-JHK0 rule 7).
@@ -125,10 +123,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
     change. Until then FreeMoCap on Linux opens no camera: skellycam refuses its method `fork` (`start-method-fork`, `unix-capture.md` 4.12). A candidate, not verified on Linux:
     `multiprocessing.set_start_method("spawn")` at the top of `freemocap/__main__.py`, before
     `create_websocket_log_queue()`.
-- **Fix lane 5 follow-ups** ([ADR-DC43](entries/DC43-choices-of-fix-lane-5.md)): Windows Server `os.label`
-  `Windows 2025Server 24H2` [NV]; `stop_after_frame=200` tests that wait for `ready` have the risk of T-UNX-95.
-- **Fix lane 7 follow-ups** ([ADR-R394](entries/R394-choices-of-fix-lane-7.md)): macOS [NV]: the runner's open-file
-  limit, and that its errors came from this leak; a run of the macOS jobs by hand tells.
 - **The CI lane** ([ADR-C47T](entries/C47T-choices-of-the-ci-lane.md)). Q953
   ([ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 12), one CI lane: fix the type error of
   `vite.config.ts` and type-check it; the player's own type check; a 1920 x 1080 virtual screen for the Linux player
