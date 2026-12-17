@@ -651,3 +651,21 @@ def test_t_cert_529_the_start_check_routes_give_each_packages_plan_and_start_or_
     assert started[0]["pair"] is None and started[0]["ui_remote"] is True  # the test client's host is not loopback
     assert client.post("/certify/start_check", json={"blenderExePath": "C:/Blender/blender.exe"}).status_code == 202
     assert started[0]["blender_exe_path"] is None and started[1]["blender_exe_path"] == "C:/Blender/blender.exe"
+
+
+def test_t_cert_530_the_start_route_answers_reporting_off_with_no_relay_address(camapp, monkeypatch):
+    """ADR-P1MS: with no relay address certify is off, so the start route refuses (409 `reporting-off`) and starts
+    nothing; with one it starts (T-CERT-529)."""
+    from skellycam.certify_app import quick_check_router as module
+    started = []
+    _values(monkeypatch, plans=lambda level, **options: (camapp_values.PLAN,),
+            manager=lambda: SimpleNamespace(start=lambda **kwargs: started.append(kwargs) or CertificationRun(
+                seconds_estimate=kwargs["seconds_estimate"])),
+            holds=lambda: (), hung_cameras=lambda: set(), wedged_cameras=lambda: {})
+    app = FastAPI()
+    app.include_router(module.quick_check_router)
+    client = TestClient(app)
+    assert client.post("/certify/start_check").status_code == 202 and len(started) == 1
+    monkeypatch.delenv("CAMAPP_CERTIFY_RELAY_URL")
+    refused = client.post("/certify/start_check")
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "reporting-off" and len(started) == 1

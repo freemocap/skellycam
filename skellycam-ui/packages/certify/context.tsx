@@ -23,6 +23,8 @@ export interface CertifyAppValues {
     /** Extra fields of the start requests, also the query of the full benchmark's plan when not null
      * (freemocap: `{blenderExePath}`). */
     startOptions?: Readonly<Record<string, string | null>>;
+    /** The width of the certify dialog (Modal sizes): `lg` while the app shows a wide section, for example downloads. Default `md`. */
+    dialogSize?: 'md' | 'lg';
     /** Opens the certify dialog (freemocap: its `open-certification` window event). */
     onOpen: () => void;
     /** "<item> on <device>" of a run's item or a full benchmark row (freemocap: the EP and GPU names of its state). */

@@ -287,13 +287,12 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
           {/* Footer: "Update Settings" sends the cameras that "Copy to N others" prepared; Reset of this camera and of
               all cameras (camera-requests.md 1.8a) [U Q1433, Q1436] */}
           <div className="camera-settings-footer flex flex-row gap-1 pt-1">
-            <ButtonSm
-              text="Update Settings"
-              buttonType="accent"
-              className="flex-1"
-              disabled={!canUpdate}
-              onClick={() => { beforeCopy.current = null; void dispatch(applyCameraSettings()); }}
-              title={t('updateSettingsTooltip')}
+            <IconButton
+              icon="clear-icon"
+              disabled={groupLocked}
+              onClick={() => setAskResetAll(true)}
+              title={t('resetAllCameraSettings')}
+              ariaLabel={t('resetAllCameraSettings')}
             />
             <ButtonSm
               text={t('resetCamera')}
@@ -301,12 +300,13 @@ export const CameraGridSettingsModal: React.FC<CameraGridSettingsModalProps> = (
               disabled={lock !== null}
               onClick={() => void dispatch(resetCameraSettings([camera.id]))}
             />
-            <IconButton
-              icon="clear-icon"
-              disabled={groupLocked}
-              onClick={() => setAskResetAll(true)}
-              title={t('resetAllCameraSettings')}
-              ariaLabel={t('resetAllCameraSettings')}
+            <ButtonSm
+              text="Update Settings"
+              buttonType="accent"
+              className="flex-1"
+              disabled={!canUpdate}
+              onClick={() => { beforeCopy.current = null; void dispatch(applyCameraSettings()); }}
+              title={t('updateSettingsTooltip')}
             />
           </div>
           {askResetAll && (

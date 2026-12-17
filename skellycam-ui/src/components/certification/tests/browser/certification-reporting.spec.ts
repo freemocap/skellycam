@@ -37,9 +37,9 @@ for (const app of ['skellycam', 'freemocap'] as const) {
     for (const reporting of [false, undefined]) {
         test(`T-PKG-14 ${name}, reporting ${reporting ?? 'not in the state'}: no hand-in, no full benchmark and no count on the button; the start check and Check now work`, async () => {
             await withPage({app, reporting}, async page => {
-                const button = page.getByRole('button', {name: /^Certification/});
-                await expect(button).toHaveText(`Certification · camera not checked${at}`);
-                await button.click();
+                // ADR-P1MS: no relay address, no button (the host still opens the dialog by its own event).
+                await expect(page.getByRole('button', {name: /^Certification/})).toHaveCount(0);
+                await page.evaluate(() => window.certify.open());
                 const shown = dialog(page, name);
                 await expect(shown.getByRole('button', {name: 'Run quick checks'})).toBeVisible();
                 await expect(shown.getByText('1 check, about 30 seconds')).toBeVisible();
@@ -70,6 +70,19 @@ for (const app of ['skellycam', 'freemocap'] as const) {
         });
     }
 
+    test(`T-PKG-14 ${name}: the title of the dialog has the left edge of its text`, async () => {
+        await withPage({app, reporting: true}, async page => {
+            await page.getByRole('button', {name: /^Certification/}).click();
+            const shown = dialog(page, name);
+            await expect(shown).toBeVisible();
+            const edges = await shown.evaluate(panel => {
+                const left = (element: Element | null) => element!.getBoundingClientRect().left;
+                return {title: left(panel.querySelector('.modal-header p')), body: left(panel.querySelector('.modal-body p'))};
+            });
+            expect(edges.title).toBe(edges.body);
+        });
+    });
+
     test(`T-PKG-14 ${name}, reporting on: the hand-in, the full benchmark and the count show, and a snapshot that turns it off hides them at once`, async () => {
         await withPage({app, reporting: true}, async page => {
             const button = page.getByRole('button', {name: /^Certification/});
@@ -84,7 +97,7 @@ for (const app of ['skellycam', 'freemocap'] as const) {
             await page.evaluate(() => window.certify.reporting(false));
             for (const text of HIDDEN) await expect(shown.getByRole('button', {name: text}), text).toHaveCount(0);
             await expect(shown.getByRole('button', {name: 'Continue'})).toBeVisible();
-            await expect(button).toHaveText(`Certification · camera not checked${at}`);
+            await expect(button, 'certify off: no button').toHaveCount(0);
         });
     });
 }

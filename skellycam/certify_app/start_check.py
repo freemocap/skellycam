@@ -106,9 +106,11 @@ def start_check_needed(*, full: bool = False) -> bool:
     package's quick plan has a check to run. With `full` (the full benchmark's gate, owner Q79): the recorded check
     counts only when the app's own row passed. A None platform never matches a reviewed row, but it matches a record of
     a None platform, so it does not lock at each start. Without `full`, an app whose lock is off, or whose
-    `lock_condition()` is false, needs no start check (C8)."""
+    `lock_condition()` is false, needs no start check (C8). Without `full`, no relay address (reporting off) also
+    needs none: with certify off, the start check never locks anything."""
+    from .relay import reporting_enabled
     app = current()
-    if not full and not (app.lock_on_new_platform and app.lock_condition()):
+    if not full and not (reporting_enabled() and app.lock_on_new_platform and app.lock_condition()):
         return False
     key = platform_key()
     if key is not None and any(row.get("kind") == "full" and row.get("platform") == key for row in app.reviewed_rows):

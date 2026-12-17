@@ -94,6 +94,19 @@ test('the recording dialog: Cancel, Escape, the backdrop and the close button ke
     });
 });
 
+test('a dialog title has the left edge of the text under it (Modal header)', async () => {
+    await withPage(async page => {
+        await recording(page);
+        await page.locator('.camera-header-buttons button', {hasText: 'Connect'}).click();
+        await expect(guard(page)).toBeVisible();
+        const edges = await guard(page).evaluate(panel => {
+            const left = (element: Element | null) => element!.getBoundingClientRect().left;
+            return {title: left(panel.querySelector('.modal-header p')), body: left(panel.querySelector('.modal-body p'))};
+        });
+        expect(edges.title).toBe(edges.body);
+    });
+});
+
 test('the recording dialog: its confirm button stops the recording, then does the action', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {

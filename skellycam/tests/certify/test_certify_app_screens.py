@@ -34,12 +34,12 @@ DETECT = "/skellycam/camera/detect"
 PLAN = {"package": "skellycam", "seconds_estimate": 30, "total": 3, "downloads": [], "details": {"checks": []}}
 
 
-def values_env(monkeypatch, tmp_path):
-    """`skellycam.certify_values` with the data folder `tmp_path`, the relay off, and no cached app."""
+def values_env(monkeypatch, tmp_path, relay=False):
+    """`skellycam.certify_values` with the data folder `tmp_path`, the relay off (or on with `relay`), and no cached app."""
     import skellycam.certify_values as values
     from skellycam.certify_app import app as shared
     monkeypatch.setattr(values, "_data_folder", lambda: tmp_path)
-    monkeypatch.setenv("SKELLYCAM_CERTIFY_RELAY_URL", "")
+    monkeypatch.setenv("SKELLYCAM_CERTIFY_RELAY_URL", "https://relay.example.test/certify" if relay else "")
     monkeypatch.setattr(shared, "_app", None)
     return values, shared
 
@@ -475,7 +475,7 @@ def test_t_cert_349_the_refresh_loop_logs_an_error_and_goes_on(monkeypatch, tmp_
 
 
 def test_t_cert_352_the_lock_on_an_unseen_platform(monkeypatch, tmp_path, logging_runtime):
-    values_env(monkeypatch, tmp_path)
+    values_env(monkeypatch, tmp_path, relay=True)
     from skellycam.api import certify_checks
     from skellycam.certify_app import start_check
     cameras = stand_in_cameras()
@@ -563,7 +563,7 @@ def test_t_cert_354_a_certify_read_fault_gives_null(monkeypatch, tmp_path):
 def test_t_cert_371_the_app_turns_the_gate_on(monkeypatch, tmp_path, logging_runtime):
     """22.6, 2.5.1 item 1: the lifespan of an app with a worker registry turns the switch on with the check manager
     and off at its end; with no registry (no check manager, so no pop-up) it stays off."""
-    values_env(monkeypatch, tmp_path)
+    values_env(monkeypatch, tmp_path, relay=True)
     import skellycam.core.camera_group.camera_group_manager as cgm_module
     app_module, app = lifespan_env(monkeypatch, tmp_path, [])
     seen = []
@@ -599,7 +599,7 @@ def test_t_cert_372_the_app_refuses_an_unchecked_model_until_not_now(monkeypatch
     from skellycam.core.camera_group.camera_group import RequestRefused
     from skellycam.tests.capture.test_device_notifications import _config
     from skellycam.tests.certify.test_certify_gate import cam, model
-    values_env(monkeypatch, tmp_path)
+    values_env(monkeypatch, tmp_path, relay=True)
     flag = multiprocessing.Value("b", False, lock=False)
     registry = WorkerRegistry(global_kill_flag=flag, worker_mode=WorkerMode.THREAD)
     manager = CameraGroupManager(global_kill_flag=flag, worker_registry=registry)
@@ -751,3 +751,10 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
         assert ended(None, []) == {m1.camera_id, m2.camera_id, n1.camera_id}  # "Run quick checks", none unchecked
         assert ended(None, [], cameras_only=True) == set()  # "Check now" of no camera
     assert run_during_hook == [True, True, True, True, True]
+
+
+def test_t_cert_373_no_relay_address_turns_the_gate_and_the_lock_off(monkeypatch, tmp_path, logging_runtime):
+    """With no relay address certify is off: the start check never locks, and the pop-up gate stays off."""
+    values_env(monkeypatch, tmp_path)
+    from skellycam.certify_app import start_check
+    assert start_check.start_check_needed() is False

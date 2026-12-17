@@ -160,7 +160,8 @@ def camapp(tmp_path, monkeypatch):
     manager = camapp_values.stand_in_manager()
     monkeypatch.setenv("SKELLYCAM_CERTIFY_VALUES", camapp_values.__name__)
     monkeypatch.setenv("CAMAPP_DATA_FOLDER", str(tmp_path))
-    monkeypatch.delenv("CAMAPP_CERTIFY_RELAY_URL", raising=False)
+    # A relay address: with none, certify is off and nothing locks.
+    monkeypatch.setenv("CAMAPP_CERTIFY_RELAY_URL", "https://relay.example.test/certify")
     monkeypatch.setattr(shared, "_app", camapp_values.certify_app(lambda: tmp_path, manager, cameras))
     return SimpleNamespace(values=shared._app, cameras=cameras, manager=manager, folder=tmp_path,
                            replace=lambda **changes: monkeypatch.setattr(shared, "_app",

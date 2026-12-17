@@ -17,6 +17,8 @@ import {FullBenchmarkSection} from './FullBenchmarkSection.tsx';
 /** The button after the Streaming and Playback tabs, clear of the pages' toolbars at the right: a fixed label with a suffix from the server state (25). */
 export function CertificationButton() {
     const {connected: isConnected, certification, remote, onOpen} = useCertifyApp();
+    // With no relay address certify is off: no button, also before the first state arrives (no flash).
+    if (!reportingOn(certification)) return null;
     const suffix = certificationButtonSuffix(certification, remote);
     // Dimmed to the inactive tab colour (5.8:1); the quaternary rule colours its label with --color-text-primary, so a class has no effect.
     return <div className={isConnected ? undefined : 'dim-working'}>
@@ -49,7 +51,7 @@ const link = (url: string, text: string) => <a href={url} target="_blank" rel="n
  * no line gates a request.
  */
 export function CertificationDialog({open, onClose, required = false}: {open: boolean; onClose: () => void; required?: boolean}) {
-    const {appName, connected: isConnected, certification, httpBase, serverKey, beforeStartCheck, extraSections, startCheckOptional} = useCertifyApp();
+    const {appName, connected: isConnected, certification, httpBase, serverKey, beforeStartCheck, extraSections, startCheckOptional, dialogSize = 'md'} = useCertifyApp();
     const texts = certifyTexts(appName, startCheckOptional);
     const alarm = useCheckWatch(certification?.run, isConnected);
     const handIn = useHandIn(httpBase, serverKey, open, certification);
@@ -101,7 +103,7 @@ export function CertificationDialog({open, onClose, required = false}: {open: bo
     return <>
         {/* Anchored at a fixed top, so the one step when the reports appear grows downward and nothing above moves.
             Required: no dismiss, and the layer takes each pointer event of the window (ADR-X7JD). */}
-        <Modal open title={texts.certification.title} size="md" anchor="top" dismissible={!required} closeOnEscape={false}
+        <Modal open title={texts.certification.title} size={dialogSize} anchor="top" dismissible={!required} closeOnEscape={false}
                onClose={onClose} panelRef={dialogRef}
                footer={required ? undefined : offer ? <>
                    {/* "Do not send": the pending reports stay pending, and a kept file of theirs is deleted so nothing is retried. */}

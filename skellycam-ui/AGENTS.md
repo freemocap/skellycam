@@ -22,7 +22,8 @@ there changes both apps.
 - Controls: ButtonSm, IconButton, Checkbox, ToggleComponent, SegmentedControl, ValueSelector,
   NameDropdownSelector, TextSelector, DropdownButton. Do not write a raw control in a screen.
 - Tooltips: use `Tooltip`. It uses TooltipSurface and the top layer. Do not copy tooltip markup.
-- Dialogs: use `Modal` and the z-index tokens. Do not make an overlay in a screen.
+- Dialogs: use `Modal` and the z-index tokens. Do not make an overlay in a screen. In a row of
+  buttons, put the action or next button at the right and the less important buttons at its left.
 - Errors on a surface: use `Callout` with the `error` tone.
 - Tables: `.data-table`. Chips and badges: `.chip`.
 - Charts: the series colours are `--chart-camera-1` to `--chart-camera-10`.

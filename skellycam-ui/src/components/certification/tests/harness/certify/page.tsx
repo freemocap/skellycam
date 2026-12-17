@@ -112,6 +112,10 @@ const certify = {
             flushSync(() => root.render(<FreemocapHost initial={certification(reporting)}/>));
         }
     },
+    /** The host's own open of the dialog (FreeMoCap: its `open-certification` event), for a state with no button. */
+    open(): void {
+        window.dispatchEvent(new CustomEvent(openEvent));
+    },
     /** A new snapshot with another value of the switch. */
     reporting(reporting?: boolean): void {
         flushSync(() => setState!(certification(reporting)));

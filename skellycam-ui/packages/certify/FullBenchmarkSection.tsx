@@ -39,10 +39,10 @@ export function FullBenchmarkConsent({plans, removeData, onRemoveData, onStart, 
         {plans.flatMap(plan => plan.risks).map(risk => <p key={risk} className="text sm text-error">{risk}</p>)}
         <Checkbox label={FULL_BENCHMARK_TEXT.removeData} checked={removeData} onChange={event => onRemoveData(event.target.checked)}/>
         <p className="text sm text-darkgray">{FULL_BENCHMARK_TEXT.removeDataHelp}</p>
-        <div className="flex flex-row gap-2 items-center">
-            <ButtonSm text={FULL_BENCHMARK_TEXT.start} textColor="text-white" className="primary accent" onClick={onStart}/>
-            <ButtonSm text={FULL_BENCHMARK_TEXT.cancel} buttonType="secondary" onClick={onCancel}/>
+        <div className="flex flex-row gap-2 items-center flex-end">
             {refusal && <p className="text sm text-error" role="alert">{refusal}</p>}
+            <ButtonSm text={FULL_BENCHMARK_TEXT.cancel} buttonType="secondary" onClick={onCancel}/>
+            <ButtonSm text={FULL_BENCHMARK_TEXT.start} textColor="text-white" className="primary accent" onClick={onStart}/>
         </div>
     </div>;
 }
