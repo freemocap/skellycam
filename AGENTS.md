@@ -94,8 +94,10 @@ The development machine runs the tests of a change. CI runs the full set: it has
 `test.yml` has its own ([ADR-JV30](decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
 
 - **Before a push**, each lane has run the tests of its change. The supervisor makes no extra test run on the merged
-  head. Thus the line "Before a push, run the full test set once on the final merged head" of the skill
-  `lanes-and-worktrees` does not apply in this repository
+  head. Thus, in this repository, the lines of the skill `lanes-and-worktrees` "Before a push, run the full test set
+  once on the final merged head", "runs the tests on the merged head" and "Only merges and the test runs on the merged
+  head happen in it" ask for no test run, and in "the merged head is green" "green" means that the tests of the lane
+  passed and its review is clean
   ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).
 - **After a push**, go on with the work, and watch the CI run of the push to the end. A red CI run stops each later
   push until a fix is green ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).

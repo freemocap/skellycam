@@ -19,8 +19,9 @@ task. Delete an item when its work is done. The PR that closes an item records t
   - Q1362: a later lane writes the missing sentences of the entries that the absorb documents nearly state, then
     absorbs them.
 - **The kit line before a push** ([ADR-P26C](entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)):
-  the kit session gets the reword of the Consequences of P26C for `lanes-and-worktrees`. Delete this item when the kit
-  has the request.
+  the reword of the Consequences of P26C for `lanes-and-worktrees` replaces the request of 9NRJ item 4, which is not
+  committed in the kit checkout (`repo-kit/changes/+tests-before-a-push.patch.md` and its request line on "the full
+  test set" in `AGENTS.md`). Delete this item when the kit has the new request.
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
   skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
   (Q1511). This item is open until the change lands.
