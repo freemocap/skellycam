@@ -6,14 +6,22 @@ Each answer describes the current state on this backend host. Nothing here sends
 import hashlib
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from . import relay
 from .relay import HandInError
 from .report_file import ReportFileError
 
-certify_router = APIRouter(prefix="/certify", tags=["Certification"])
+
+def reporting_required() -> None:
+    """A route dependency: refuse a hand-in route and the full benchmark while reporting is off."""
+    if not relay.reporting_enabled():
+        text = "Certify reports are not collected in this build."
+        raise HTTPException(status_code=409, detail={"code": "reporting-off", "message": text, "detail": text})
+
+
+certify_router = APIRouter(prefix="/certify", tags=["Certification"], dependencies=[Depends(reporting_required)])
 
 ERROR_STATUS = {"file-changed": 409, "relay-off": 409}  # every other refusal is 422
 
@@ -105,7 +113,7 @@ def _refused(error: HandInError | ReportFileError) -> HTTPException:
 @certify_router.get("/hand_in")
 def get_hand_in() -> HandInList:
     """Every certify report on this host with its hand-in state, the files waiting in the outbox, and whether the
-    relay is on (when it is off, only the issue form is offered)."""
+    relay has an address (always true here: with none, this route refuses)."""
     return HandInList(
         relay_enabled=bool(relay.relay_url()),
         reports=[HandInReport(**{**row, "reference": relay.issue_url_or_none(row.get("reference")),

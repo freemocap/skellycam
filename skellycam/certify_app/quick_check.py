@@ -691,13 +691,15 @@ class CheckManager:
 
     def shared_state(self, holds: tuple[PipelineHold, ...]) -> CertifyState | None:
         """The shared part of the `certification` object, or None before the first status read."""
+        from .relay import reporting_enabled
         parts = self._parts
         if parts is None:
             return None
         return CertifyState(host=parts[0], run=self.run, gpu_held_by=holds, pending_reports=parts[3],
                             start_required=self.start_required, start_results=self.start_results,
                             full_results=self.full_results, full_rows=self.full_rows,
-                            unchecked_cameras=unchecked_cameras(), camera_results=self.camera_results)
+                            unchecked_cameras=unchecked_cameras(), camera_results=self.camera_results,
+                            reporting_enabled=reporting_enabled())
 
     def shutdown(self) -> None:
         with self.lock:

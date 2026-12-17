@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .app import current
+from .certify_router import reporting_required
 from .state import CertificationRun
 
 quick_check_router = APIRouter(prefix="/certify", tags=["Certification"])
@@ -210,7 +211,7 @@ def start_start_check(request: Request, body: StartCheckRequest | None = None) -
     return QuickCheckRunState.of(run)
 
 
-@quick_check_router.get("/full_benchmark/plan")
+@quick_check_router.get("/full_benchmark/plan", dependencies=[Depends(reporting_required)])
 def get_full_benchmark_plan(blender_exe_path: str | None = Query(None, alias="blenderExePath", description=
                             "The Blender path chosen in Blender settings; absent uses freemocap's best guess.")) -> StartCheckPlan:
     """What the full benchmark runs on this system, for the consent step: each package's checks, estimate, downloads,
@@ -227,8 +228,8 @@ class FullBenchmarkRequest(BaseModel):
                                  "listed; the start is refused when the current plan needs another one.")
 
 
-@quick_check_router.post("/full_benchmark", status_code=202, responses={
-    409: {"description": "`downloads-changed`, `start-check-not-passed`, `pipelines-running` (with `gpu_held_by`), "
+@quick_check_router.post("/full_benchmark", status_code=202, dependencies=[Depends(reporting_required)], responses={
+    409: {"description": "`reporting-off`, `downloads-changed`, `start-check-not-passed`, `pipelines-running` (with `gpu_held_by`), "
                          "`quick-check-running`, `camera-not-responding` or `camera-wedged` (with `camera_ids`)"}})
 def start_full_benchmark(body: FullBenchmarkRequest) -> QuickCheckRunState:
     """Start every package's level full in a child process, once the start check passed on this system. Refused like the

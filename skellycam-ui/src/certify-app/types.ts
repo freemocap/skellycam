@@ -73,6 +73,8 @@ export interface CertifyState {
     unchecked_cameras?: UncheckedCamera[];
     /** How the last camera-only check ("Check now") of this server session ended. */
     camera_results?: StartCheckResult[];
+    /** The reporting switch: false hides the full benchmark and each hand-in and issue form option. */
+    reporting_enabled?: boolean;
     gpu_held_by: {kind: string; id: string}[];
     pending_reports: PendingReport[];
 }

@@ -23,17 +23,19 @@ REPORT_STATES = ("pending", "opened", "covered")  # as skellytracker's: `opened`
 REPORT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")  # a safe file name only; ids are v4 UUIDs, never parsed
 
 
-def keep_report(report: dict) -> None:
+def keep_report(report: dict) -> bool:
     """Keep a module report with a `pass` or `fail` check in the app's hand-in list, unchanged; a report with no `id`
-    gets a new file name."""
+    gets a new file name. True when the report is kept."""
     if not any(isinstance(row, dict) and row.get("result") in ("pass", "fail") for row in report.get("checks") or ()):
-        return
+        return False
     try:
         write_json(reports_dir() / f"{report.get('id') or uuid.uuid4()}.json", report)
         _prune_reports()
     except OSError:  # a data folder that cannot be written is the `data-folder` check's result, not a crash
         logger.warning("The certify report of %s could not be kept", (report.get("package") or {}).get("name"),
                        exc_info=True)
+        return False
+    return True
 
 
 # - The hand-in list (the shapes of skellytracker's `pending_reports`, `read_report` and `mark_reports`) -

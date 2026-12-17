@@ -1,4 +1,4 @@
-"""The certify report file: one Markdown file that merges module reports (skellycertify report format 1.13.0-alpha.2,
+"""The certify report file: one Markdown file that merges module reports (skellycertify report format 1.13.0-alpha.3,
 section 4).
 
 `build_report_file()` is pure: the same module reports, note and app block give the same bytes, so the file the
@@ -8,11 +8,11 @@ applies rules 12 and 13 to the person's note before the file is built, and `clea
 whatever note reaches `build_report_file()`. At hand-in, `build_shareable_report_file()` leaves out each module report
 that these checks refuse alone and builds the file from the others (ADR-4ZPY).
 
-The file declares 1.13.0-alpha.2, the format of its layout: the system list has `- Recording disk:` when a module has
+The file declares 1.13.0-alpha.3, the format of its layout: the system list has `- Recording disk:` when a module has
 `host.recording_disk`, and the component table also has a row for each `platform`, `codec` and `usb-controller` item
-(format 1.13.0, 4.2 parts 3 and 6). Part 8 shows the text for the person of each reason code
-(`reason_text()`, format 1.12.0, 5.3 and 5.4). Each module report keeps its own schema id: a module of an older
-1.x report (one kept from an earlier version of a package) is a module the reader of major version 1 accepts (spec 8),
+(format 1.13.0, 4.2 parts 3 and 6). Part 8 shows the text for the person of each reason code (`reason_text()`, format
+1.12.0, 5.3 and 5.4; from 1.13.0 the package's template file). Each module report keeps its own schema id: a module of
+an older 1.x report (one kept from an earlier version of a package) is a module the reader of major version 1 accepts (spec 8),
 and the JSON block holds each report as its package wrote it.
 """
 
@@ -22,13 +22,14 @@ import json
 import re
 import socket
 import textwrap
+import tomllib
 import unicodedata
 from functools import cache
 from pathlib import Path
 
 from .app import current
 
-SCHEMA = "skellycertify.report/1.13.0-alpha.2"  # the file declares the format of its Markdown layout (spec 4.1, 4.2)
+SCHEMA = "skellycertify.report/1.13.0-alpha.3"  # the file declares the format of its Markdown layout (spec 4.1, 4.2)
 NOTE_MAX_CHARS = 2000
 DISK_KINDS = {"nvme": "NVMe", "ssd": "SSD", "hdd": "HDD", "usb": "USB disk", "network": "network disk"}  # format 1.13.0, 4.2
 CREATED_UTC = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$")
@@ -294,6 +295,7 @@ def _row(cells: list[str]) -> str:
 # Part 8 (format 1.12.0): the texts of the common codes of a check or a section (5.3); `None` is a note for the team,
 # which gives no row. A copy of the contract's table: a test compares it with the skellycertify checkout when present.
 COMMON_TEXTS = {"timed-out": "The check took longer than its time limit.", "crashed": "The check stopped with an error.",
+                "raised": "The check stopped with an unexpected error.",  # from 1.13.0 (skellyspecs ADR-9BCA)
                 "bad-output": "The check gave a result that cannot be read.",
                 "hung-at-exit": "The check did not close after it finished.",
                 "cancelled": "The run was cancelled before this check ended.", "gpu-busy": "Another task used the GPU.",
@@ -338,11 +340,37 @@ def code_texts(path: Path) -> dict[str, str | None]:
     return texts
 
 
+TEMPLATE_FILE = "certify-templates.toml"  # format 1.13.0, 5.4: the package's template file is its list of codes
+
+
+def template_texts(path: Path, package: str) -> dict[str, str | None] | None:
+    """The texts for the person of a package's template file (format 1.13.0, 5.4; skellyspecs `failure-text.md`): the
+    `text` of each entry of `codes`, `None` for an entry with a `team_note`. A text that `text_ok()` refuses is left
+    out, so it shows `NO_TEXT`. None when the file is absent, cannot be read or names another package."""
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    codes = data.get("codes")
+    if data.get("package") != package or not isinstance(codes, dict):
+        return None
+    texts = {}
+    for code, entry in codes.items():
+        if not (isinstance(entry, dict) and REASON_RE.match(code)):
+            continue
+        if "team_note" in entry:
+            texts[code] = None
+        elif text_ok(entry.get("text")):
+            texts[code] = entry["text"]
+    return texts
+
+
 @cache
 def package_texts(name: str) -> dict[str, str | None]:
     """The texts of the package that owns a code: the app's own texts (`CertifyApp.own_reason_texts`), else the
-    package's own `<package folder>/REASON_CODES.md` (skellytracker, skellycam). Read once, so the file the person views
-    is the file that is sent. A package that is not installed, or a list with no texts yet, gives `{}`."""
+    package's template file `certify-templates.toml` in its package folder or the folder above it (its repository in a
+    source tree), else its `<package folder>/REASON_CODES.md` (format 1.12.0; skellytracker, skellycam). Read once, so the
+    file the person views is the file that is sent. A package that is not installed, or a list with no texts yet, gives `{}`."""
     app = current()
     if name == app.name:
         return {code: text for code, text in app.own_reason_texts.items() if text is None or text_ok(text)}
@@ -353,7 +381,13 @@ def package_texts(name: str) -> dict[str, str | None]:
     except (ImportError, ValueError):
         return {}
     folders = list(spec.submodule_search_locations or ()) if spec else []
-    return code_texts(Path(folders[0]) / "REASON_CODES.md") if folders else {}
+    if not folders:
+        return {}
+    for folder in (Path(folders[0]), Path(folders[0]).parent):
+        texts = template_texts(folder / TEMPLATE_FILE, name)
+        if texts is not None:
+            return texts
+    return code_texts(Path(folders[0]) / "REASON_CODES.md")
 
 
 def reason_text(package: object, code: object) -> str | None:

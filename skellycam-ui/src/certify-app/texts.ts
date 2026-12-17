@@ -95,6 +95,7 @@ export const COMMON_REASON_TEXT: Readonly<Record<string, string | null>> = {
     'not-selected': 'This check was not selected for the run.',
     'not-built': null,
     'over-budget': 'The time limit of the run ended before this check.',
+    'raised': 'The check stopped with an unexpected error.',
 };
 /** The common codes, then plain sentences for the reason codes of the packages' checks (skellytracker's REASON_CODES.md
  * and freemocap's checks: a failed freemocap module names its failed check); any other code shows as sent. A code that

@@ -63,6 +63,12 @@ def relay_url() -> str:
     return os.environ.get(app.relay_url_env_var, app.relay_url).strip().rstrip("/")
 
 
+def reporting_enabled() -> bool:
+    """The reporting switch: a relay address is configured. With none, the app offers no hand-in, no issue form and no
+    full benchmark. Configuration only: a relay that is down or switched off does not change it."""
+    return bool(relay_url())
+
+
 def _issue_url() -> re.Pattern:
     return re.compile(rf"^https://github\.com/{re.escape(current().relay_repository)}/issues/([1-9][0-9]{{0,9}})$")
 

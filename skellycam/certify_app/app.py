@@ -60,7 +60,7 @@ class CertifyApp:
     stores: Callable[[], Mapping[str, Any]]
     """The `ReportStore` of each other package whose reports the app hands in; the folder adds its own store."""
     relay_url: str
-    """The relay address; empty: the relay is off and only the issue form is offered."""
+    """The relay address; empty: reporting is off (`relay.reporting_enabled`)."""
     relay_url_env_var: str
     """The environment variable that replaces `relay_url` when it is set, also to empty."""
     relay_repository: str

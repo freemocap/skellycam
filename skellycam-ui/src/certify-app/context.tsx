@@ -30,6 +30,8 @@ export interface CertifyAppValues {
     /** The dialog's line on what an optional start check checks on this system. Default: a sentence that names the cameras and the
      * app's own checks (freemocap adds its GPU execution providers). */
     startCheckOptional?: string;
+    /** A section of the dialog before the start check, for example the model files that the app still needs. */
+    beforeStartCheck?: React.ReactNode;
     /** More sections of the dialog after the start check, for example GPU or Blender rows. */
     extraSections?: React.ReactNode;
 }
