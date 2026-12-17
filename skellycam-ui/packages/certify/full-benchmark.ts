@@ -1,32 +1,10 @@
-import {certifyRequest, describeError} from './http';
-import {type CertifyTexts, keyPairLabel, type PairLabel, reasonText, withReason} from './texts';
-import {cameraStatus, STATUS_TEXT} from './start-check';
-import type {CertificationRun, CertifyState, FullRunRow, PackagePlan, StartCheckResult} from './types';
+import {certifyRequest, describeError} from './http.ts';
+import {type CertifyTexts, keyPairLabel, type PairLabel, reasonText, withReason} from './texts.ts';
+import {cameraStatus} from './start-check.ts';
+import {FULL_BENCHMARK_TEXT, plural, STATUS_TEXT} from './text-tables.ts';
+import type {CertificationRun, CertifyState, FullRunRow, PackagePlan, StartCheckResult} from './types.ts';
 
-export type {FullRunRow} from './types';
-
-/** Every text of the full benchmark (fifth grilling, "Full benchmark"), in one place; "system" for the computer. */
-export const FULL_BENCHMARK_TEXT = {
-    button: 'Run a full benchmark',
-    crashed: 'Full benchmark',
-    invitationStart: "If you have the time",
-    invitationEnd: ", we'd really appreciate the results from a full benchmark run on your system.",
-    downloadsHeading: 'Downloads',
-    nothingDownloaded: 'Nothing is downloaded.',
-    estimatesHeading: 'Time estimate',
-    removeData: 'Remove benchmark data after a successful run',
-    removeDataHelp: 'The report, the bundled test images and files that were there before are kept. After a failed or '
-        + 'cancelled run nothing is removed.',
-    start: 'Start',
-    cancel: 'Cancel',
-    couldNotStart: 'Full benchmark could not start: ',
-    couldNotReadPlan: 'Could not read what the full benchmark runs: ',
-    loadingPlan: 'Reading what the full benchmark runs…',
-    sourceNotGiven: 'not given',
-    total: 'Total',
-} as const;
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+export type {FullRunRow} from './types.ts';
 
 /** A one-off estimate in words: seconds under a minute, else whole minutes rounded up. */
 export const durationText = (seconds: number): string => seconds < 60 ? plural(seconds, 'second') : plural(Math.ceil(seconds / 60), 'minute');

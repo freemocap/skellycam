@@ -1,6 +1,6 @@
 import React, {createContext, useContext} from 'react';
-import type {PairLabel} from './texts';
-import type {CertifyState} from './types';
+import type {PairLabel} from './texts.ts';
+import type {CertifyState} from './types.ts';
 
 /**
  * The values that an app gives to the certify screens. The folder reads no store, no server address and no build

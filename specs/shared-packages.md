@@ -194,35 +194,60 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
 - The browser tests, their harness pages and the bench stay in the app, in the `tests/` folders of today. A harness
   page is a host app: it imports the store, the i18n and the server context of the app.
 
-### 5.4 `@skellycam/certify` [U 8] [P 8] [S4 1] [S4 2]
+### 5.4 `@skellycam/certify` [U 8] [P 8] [S4 1] [S4 2] [S4 7] [S4 8]
 
 | Export | For |
 |---|---|
 | `.` (`index.ts`) | The screens: `CertificationDialog`, `CertificationButton`, `UncheckedCameraDialog`. The host values: `CertifyAppProvider`, `CertifyAppValues`. The helpers: `appLocked`, `isLocalHost`, `megabytes`, `requestQuickCheckCancel`. The texts: `CERTIFICATION_TEXT`, `QUICK_CHECK_TEXT`, `COMMON_REASON_TEXT`, `certifyTexts`, `quickCheckProgressText`, `quickCheckResultText`, `reasonText`, `withReason`. The types: `NotNowModel`, `CertifyState`, `HandInList`, `PackagePlan`, `ReportFile`, `SendOutcome` |
 
-- The list is the names that the app code of the two apps imports (FreeMoCap `dom/sidecars-pipelines-jpegs` at
-  `e0c2dc5e`, SkellyCam at `f6cf06fb2`), and no more. A name joins the list only when the code of an app imports it.
-  `dom/certify-gate-on` and later work can change these imports, so step 4 makes the list again from both apps at
-  its start.
-- The tests of the shared screens are in FreeMoCap `freemocap-ui/src/certify-app-tests/` today. SkellyCam has none.
-  They come to `packages/certify/tests/` at step 4 and import the files of the package by relative path, so the list
-  holds no name that only a test uses.
+- The list is the names that the app code of the two apps imports, and no more. A name joins the list only when the
+  code of an app imports it. Step 4 made the list again from FreeMoCap `0766df7b` and SkellyCam `362454ad1`: the
+  same names as before. `beforeStartCheck` (the slot of FreeMoCap ADR-F46B) is a member of `CertifyAppValues`, and
+  `reporting_enabled` is a member of `CertifyState`, so a host needs no other name for them.
+- The tests of the shared screens are in `packages/certify/tests/unit/`. They came from FreeMoCap
+  `freemocap-ui/src/certify-app-tests/` at `0766df7b`, with its `clean-note-cases.json`, and import the files of the
+  package by relative path, so the list holds no name that only a test uses. A FreeMoCap name of a test (its
+  `Certification` type, its `pairLabel`) is in `tests/unit/freemocap-values.ts`.
+- **The test runner** [S4 8]. `npm run test:certify` runs the `.test.ts` files with the Node test runner by their real
+  path (4). Node cannot load a `.tsx` file, so `vite.certify-tests.config.ts` first bundles each `.test.tsx` file into
+  `dist-certify-tests/` (an SSR build: the `@skellycam` packages go into the bundle, React stays external), and the
+  Node test runner runs the bundles. FreeMoCap bundles the same tests with esbuild. The `Player` workflow runs the script.
 - `certify-app-values.tsx` and `UncheckedCameraPrompt.tsx` stay in each app [U 8] [U 13].
-- **One `plural`.** Today `certification-hand-in.ts`, `full-benchmark.ts` and `start-check.ts` each hold the same
-  private `plural`.
-- **One place for the result texts, with no import cycle.** Today `texts.ts` imports the text tables of
-  `certification-hand-in.ts`, `start-check.ts` and `full-benchmark.ts`, and the last two import `texts.ts`: two
+- **One `plural`.** Before step 4, `certification-hand-in.ts`, `full-benchmark.ts`, `start-check.ts` and `texts.ts`
+  each held the same private `plural`.
+- **One place for the result texts, with no import cycle.** Before step 4, `texts.ts` imported the text tables of
+  `certification-hand-in.ts`, `start-check.ts` and `full-benchmark.ts`, and the last two imported `texts.ts`: two
   cycles. The plain tables (`CERTIFICATION_TEXT`, `CAMERA_NOT_CHECKED`, `START_CHECK_TEXT`, `CAMERA_REASON_TEXT`,
   `STATUS_TEXT`, `FULL_BENCHMARK_TEXT`, `QUICK_CHECK_TEXT`, `COMMON_REASON_TEXT`, `REASON_TEXT`) and the one `plural`
   go to one leaf file `text-tables.ts` that imports only `types.ts`. The other files import the tables from it.
 - The five `@/components/ui-components/*` imports become imports of `@skellycam/style`. The five re-export files of
   the app go (5.1).
+- `CheckWatch` (`useCheckWatch.ts`) and `CheckNowFlow` (`unchecked-camera.ts`) set their fields in the constructor
+  body, because a type stripper refuses a parameter property (6, rule 4).
 - The wire types: 8.4.
 - The shared files hold some FreeMoCap words and values, for example the EP and GPU reason texts and
   `package === 'freemocap'` in `full-benchmark.ts`. They are texts and wire values, not imports, and they stay as
   today (11.3).
 - `check_ui_style.py` reads the package. Without the exclude, the 17 files of `src/certify-app/` give 0 findings
   (measured at `f6cf06fb2`).
+- **The reporting switch** [S4 7]. The user decided it
+  ([ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md), FreeMoCap
+  ADR-3H7Y). [`certify.md`](certify.md) gives the server part. The package reads `reporting_enabled` of the current
+  `certification` state. Reporting is on only when the value is `true`. With `false`, with no field or with no state,
+  reporting is off. When reporting is off:
+  - The dialog shows no reports section: no pending reports, no "View reports", no note, no send, no issue form, no
+    kept file and no hand-in. It shows no full benchmark and no report pop-up. Its footer is only "Continue".
+  - The package sends no request to `/certify/hand_in`, to a route below it, to `/certify/full_benchmark` or to a
+    route below it: not when the dialog opens, not when it closes, and not at the start of the app. The server
+    answers these routes with 409 `reporting-off` then.
+  - The Certification button shows no count of reports to file (`· 2 to file`, `· 1 failure to file`). The progress
+    of a running check, the mark of an unchecked camera model and `@ <host>` of a remote server stay, because they
+    belong to the start check, to "Check now" and to the server address, which do not change [S4 7].
+  - The start check ("Run quick checks", its cancel and its rows), "Check now" of an unchecked camera model and the
+    quick check of one pair do not change.
+
+  When reporting is on, each part shows as before. The value comes from the current state, so a new snapshot changes
+  the dialog at once, with no new page.
 
 ### 5.5 The certify server code [U 8] [U 11] [S4 3] [S4 4] [S4 6]
 
@@ -497,7 +522,7 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 | 1 style | the shared CSS files, `modal-window.css`, the 22 files of `ui-components/`, the icons, the two lint files → `packages/style/`; `style-copy.toml` goes; `AGENTS.md` "UI style" text and the skill `ui-style-system` name SkellyCam as the source; the two unused icons `close_icon_icon.svg` and `reset_icon.svg` go, and the Q1508 item of `open-work.md` with them; ADR-8YD2 supersedes [ADR-M8NG](../decisions/entries/M8NG-take-the-ui-style-system-from-freemocap.md) | nothing | T-PKG-1 (boundary, style part), T-PKG-2 (one version), T-PKG-3 (each export names a file that exists), T-PKG-4 (no app import into `packages/`), T-PKG-5 (a peer dependency resolves from the host with `preserveSymlinks`); the `ui-components` unit and browser tests from the new folder; `check_ui_style.py --all` gives no new finding |
 | 2 player | `src/player/` → `packages/player/` | the 4 lines of `dom/review-fixes` in `tile/tile.ts` carry over (no wait) | T-PLAY-35 becomes T-PKG-1 (player part); T-PLAY-new: `onDrawn` is called once for each drawn image, mark or blank, and not for a superseded update; the `player.yml` path filter, the npm scripts and `playwright.player.config.ts` name the new folder |
 | 3 cameras | the files of 5.3 → `packages/cameras/`, with their unit tests → `packages/cameras/tests/unit/`; the camera keys of the 41 locale files → `packages/cameras/locales/`; the `ui` slice goes; the browser tests, the harness pages and the bench stay in the app; the moves and the host interface first, with no change of behaviour; then one commit for each new feature of section 10 item 5, with its tests: the row slot, the virtual-camera filter, zoom and pan | the UI store lane of `dom/review-fixes` and `dom/certify-gate-on` in `dom/native-jpeg-next` (done at `391655f96`); `dom/review-fixes` `3d8440bfb` in `dom/native-jpeg-next` (it changes `CameraView.tsx` and two camera tests) | the export list made again from both apps (5.3); the camera unit tests run from the new folder by their real path (4); the camera browser tests and the bench pass with no change of behaviour; T-PKG-1 (cameras part); T-PKG-6: the components run with a fake host of the FreeMoCap form (SDK server, other storage key, other action matchers, an app_state with no `device_changes` and no `detected_changes`); T-PKG-7: `en` of the package has each key that a file of the module uses, no other locale of the package has a key that `en` does not have, and no app locale has a key of the package; T-PKG-8: the stored settings load under each storage key; T-PKG-9: the `bottomLeft` slot renders over the image, and not for a camera with no row, and the `rowEnd` slot renders at the end of the row, and nothing with no `rowEnd`; T-PKG-11: the filter is on with no stored value, each of the four detect paths sends the setting (`filter_virtual=false` when off), the setting loads under each `storageKeys.filterVirtual`, also the stored FreeMoCap form, a turn-on removes the virtual rows at once with no request, and a turn-off sends one detect with no `user_act`, which a recording or a running request delays until it ends; T-PKG-12: the wheel zooms at the cursor, a double click resets, a drag pans while zoomed and does not move the tile, a drag at zoom 1 moves the tile, the buttons, the search box, the error text, the pause icon and the `bottomLeft` slot keep their place and size while zoomed, and a tile with `showLabel: false` draws no label; T-REQ-197 tests the two reset buttons of the package (Reset all asks first, changes each listed camera with one request, and keeps the ticks), with one check more: after "Reset" of one camera, the desired configs of the other cameras are unchanged; T-PRV-74 and T-PRV-76 compare the package copy of `server-contract.ts` (8.4); the paths of `player.yml`, the npm scripts and the Playwright configs |
-| 4 certify | first one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says (built: T-CERT-417 to T-CERT-541); T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333 (built); T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-411 and T-CERT-412 (built): with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
+| 4 certify | **Built**: the moves, the clean-ups, the tests from FreeMoCap, the reporting switch (5.4, 5.5) and the Python tests of the folder. First one last `pull` of the two certify folders from FreeMoCap `dom/sidecars-pipelines-jpegs` (commit `e0c2dc5e` or later, not the pin `4b566483`); then `src/certify-app/` → `packages/certify/`, and FreeMoCap `freemocap-ui/src/certify-app-tests/` → `packages/certify/tests/`; `tools/certify_copy.py`, `certify-copy.toml`, the `exclude` line of `src/certify-app` in `kit.toml`, the "Certify screens" text of `AGENTS.md` and [`certify.md`](certify.md) 22.1 go | step 3 (the order of 8YD2 item 12); the generator of `dom/review-fixes` (8.4); `dom/certify-gate-on` in `dom/native-jpeg-next`, because it changes [`certify.md`](certify.md) 22 and the certify files of the app | the export list made again from both apps (5.4); the clean-ups first (5.4): one `plural`, the leaf `text-tables.ts`, the generated types; the Python tests of the folder from FreeMoCap, file by file as the table of 5.5 says (built: T-CERT-417 to T-CERT-541); T-PKG-1 (certify part) replaces T-CERT-334; T-PKG-10: no import cycle among the files of a package; the 66 tests from FreeMoCap (42 unit, 24 component) run with `npm run test:certify`; T-PKG-13: the reporting switch in the unit and component tests: with `reporting_enabled` not `true`, the button has no count of reports to file and keeps its progress, its camera mark and its host, and the dialog has no reports section, no full benchmark, no report pop-up and only "Continue"; with `true`, each part shows as before; T-PKG-14: the browser tests of the switch in the SkellyCam app (its `SkellycamCertifyApp`, its store and the snapshot of its connection slice) and in a host of the FreeMoCap form (three packages, `startOptions`, `pairLabel`, `beforeStartCheck`, `extraSections`): off: the hidden parts are absent, no request goes to `/certify/hand_in*` or `/certify/full_benchmark*`, and "Run quick checks" and "Check now" send their requests; on: the parts show and the dialog reads the hand-in list and the plan of the full benchmark; the new `tools/tests/test_certify_app_boundary.py` replaces T-CERT-333 (built); T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go with the copy tool; T-CERT-338 names `skellycam.certify_app` in place of the copy; T-CERT-411 and T-CERT-412 (built): with `SKELLYCAM_CERTIFY_VALUES` set to a test module, `current()` returns the app of that module, also in a spawn child, and with a module that does not import, `current()` raises (5.5) |
 | 5 Python | nothing moves or changes name [U 11] | step 4 | a list in [`host-api.md`](host-api.md) of the modules that FreeMoCap product code imports, and a test (section 10 item 3) |
 
 ## 10. Answers of the user that shape the steps
@@ -541,8 +566,10 @@ the player has no dependency, and `tile-grid.ts` takes a type of `react-grid-lay
 
 ### 11.1 Not built
 
-- The certify tests that come from FreeMoCap at step 4 are React component tests that FreeMoCap bundles with esbuild
-  (4). SkellyCam has no such runner today. Step 4 decides their runner in its code step.
+- The wire types of `@skellycam/certify` (8.4). `types.ts` is still written by hand: the contract of
+  `skellycam/api/server_contract.py` gives `certification` as `dict[str, Any]` and has no body of a certify route.
+  The generator can write `packages/certify/server-contract.ts` only after `ServerContract` names the shapes of the
+  certify state and routes.
 - No CI job runs `tsc -p packages/player` (no job ran it for `src/player` either). A CI change adds it to
   `frontend-typecheck.yml`.
 - The English texts in the code of the camera module (for example "Resolution", "Exposure", "Rotate", "Camera

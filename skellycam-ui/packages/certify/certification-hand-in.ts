@@ -1,48 +1,12 @@
-import {certifyRequest, describeError} from './http';
-import type {CertifyState, HandInList, PendingReport, RelayError, ReportFile, SendOutcome} from './types';
+import {certifyRequest, describeError} from './http.ts';
+import {CAMERA_NOT_CHECKED, CERTIFICATION_TEXT, plural} from './text-tables.ts';
+import type {CertifyState, HandInList, PendingReport, RelayError, ReportFile, SendOutcome} from './types.ts';
 
-export type {HandInList, HandInReport, PendingReport, ReportFile} from './types';
+export type {HandInList, HandInReport, PendingReport, ReportFile} from './types.ts';
 
 /** skellycertify's issue form (its README, "Send a report in 3 steps"); the permanent fallback for a hand-in. */
 export const ISSUE_FORM_URL = 'https://github.com/domisjustanumber/skellycertify/issues/new?template=certify-report.yml';
 const ISSUE_URL = /^https:\/\/github\.com\/domisjustanumber\/skellycertify\/issues\/[1-9][0-9]*$/;
-
-/** The texts of the Certification button and dialog that name no app ("system" for the computer in this dialog);
- * `certifyTexts(appName)` adds the others. */
-export const CERTIFICATION_TEXT = {
-    button: 'Certification',
-    nothingPending: 'Nothing to share right now.',
-    noteLabel: "Anything you'd like to tell us about your system or cameras?",
-    noteKept: 'Letters, numbers and basic punctuation are kept; links and other symbols are removed.',
-    noteCleaned: 'Your note will read: ',
-    privacy: 'The note becomes part of the report, which is public. Do not write your name, contact details or other '
-        + 'personal details. Paths and this system\'s user and host names are removed.',
-    viewReports: 'View reports',
-    resultsLater: 'Your results appear here when the checks are done.',
-    runQuickChecks: 'Run quick checks',
-    runningQuickChecks: 'Running...',
-    issueForm: 'Save file and open issue form',
-    issueFormHelp: 'Attach the saved file to the issue form. If GitHub does not accept the .md file, rename it to .txt.',
-    relayNotSetUp: 'Sending is not set up in this build; use the issue form.',
-    tooLarge: 'The report is too large to send; use the issue form.',
-    relayOff: 'The relay is off. Use the issue form.',
-    fileChanged: 'The report changed after you viewed it. View it again.',
-    couldNotView: 'Could not build the report: ',
-    leftOut: 'Left out of this report file: ',
-    couldNotSend: 'Could not send: ',
-    couldNotMark: 'Could not record that the report was shared: ',
-    issueFormOpened: 'Issue form opened',
-    openIssueFormAgain: 'Open the issue form again',
-    runningCheck: 'Running check',
-    cancelCheck: 'Cancel check',
-    cancelChecks: 'Cancel checks',
-    fileReport: 'File report',
-    recordWaits: 'A recording can start once the quick check ends. ',
-    recordWaitsFull: 'A recording can start once the full benchmark ends. ',
-    continue: 'Continue',
-    doNotSendContinue: 'Do not send + Continue',
-    sendReportsContinue: 'Send reports + Continue',
-} as const;
 
 const NOTE_DROP = /[^\p{L}\p{M}\p{N} \n.,:;_+=()'%/?·-]/gu;
 const NOTE_LINK = /:\/\/|www\./gi;
@@ -79,24 +43,24 @@ export function reportFooterAction(list: HandInList | null, file: ReportFile, me
     return list?.relay_enabled === false || !file.fits_relay || message?.offerIssueForm ? 'issue-form' : 'submit';
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-/** The button mark while a detected camera model is not checked (`certifyTexts(appName).uncheckedCamera.buttonMark`). */
-export const CAMERA_NOT_CHECKED = '· camera not checked';
-
 /** Whether the backend runs on this machine; a remote one is named on the button (decision 25). */
 export const isLocalHost = (host: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase());
 
+/** The reporting switch of the server state (ADR-H30H): on only when the server says `true`. When it is off, the
+ * screens offer no hand-in and no full benchmark, and send no request to their routes, which answer 409 `reporting-off`. */
+export const reportingOn = (certification: CertifyState | null): boolean => certification?.reporting_enabled === true;
+
 /**
  * The button's suffix from the current server state only (decisions 25, F10): the running check's progress, else
- * the reports to file (failures named first), and `@ <host>` for a remote backend. Empty while nothing is known.
+ * the reports to file (failures named first; none while reporting is off), and `@ <host>` for a remote backend.
+ * Empty while nothing is known.
  */
 export function certificationButtonSuffix(certification: CertifyState | null, remote: boolean): string {
     if (!certification) return '';
     const {run, pending_reports: pending, host} = certification;
     const failures = pending.filter(report => report.has_failure).length;
     const parts = [run ? `· ${run.level === 'full' ? 'full benchmark' : 'quick check'}${run.total === undefined ? '' : ` ${run.done} of ${run.total}`}`
-        : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : '',
+        : !reportingOn(certification) ? '' : failures ? `· ${plural(failures, 'failure')} to file` : pending.length ? `· ${pending.length} to file` : '',
         // The mark of an unchecked camera model; it stays after "Not now" (ADR-E9BT).
         certification.unchecked_cameras?.length ? CAMERA_NOT_CHECKED : ''];
     if (remote) parts.push(`@ ${host.name}`);

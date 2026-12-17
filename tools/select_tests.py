@@ -39,7 +39,8 @@ DOCS = (f"{TOOLS} skellycam/tests/preview/test_interface_note.py skellycam/tests
         " skellycam/tests/certify/test_certify_check_list.py skellycam/tests/preview/test_old_format_deleted.py"
         " skellycam/tests/frame_ring/test_camera_process.py::test_t_ring_32_old_code_gone")
 UI_SUITES = ["npm run test:player:unit", "npm run test:player:browser"]
-UI = ["npm run test:cameras", *UI_SUITES, "npm run test:recording-shutdown", "npx tsc --noEmit",
+UI = ["npm run test:cameras", *UI_SUITES, "npm run test:recording-shutdown", "npm run test:certify",
+      "npx tsc --noEmit",
       "npx tsc -p tsconfig.tests.json --noEmit",
       "uv run pytest skellycam/tests/preview/test_camera_message_fixture.py skellycam/tests/preview/test_old_format_deleted.py"]
 MIXED = ("A file of the first row or of the row \"Only test files\" in a change with other files adds the"

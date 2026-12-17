@@ -1,15 +1,13 @@
 import {type ReactNode, useEffect, useMemo, useReducer} from 'react';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import Modal from '@/components/ui-components/Modal';
-import Callout from '@/components/ui-components/Callout';
-import {useCertifyApp} from './context';
-import {requestQuickCheckCancel} from './http';
-import {CERTIFICATION_TEXT} from './certification-hand-in';
-import {requestStartCheck} from './start-check';
-import {certifyTexts, quickCheckProgressText} from './texts';
-import {CheckNowFlow, modelNames, type NotNowModel, stillUnchecked} from './unchecked-camera';
-import {PAUSED, useCheckWatch} from './useCheckWatch';
-import type {UncheckedModel} from './types';
+import {ButtonSm, Callout, Modal} from '@skellycam/style';
+import {useCertifyApp} from './context.tsx';
+import {requestQuickCheckCancel} from './http.ts';
+import {CERTIFICATION_TEXT} from './text-tables.ts';
+import {requestStartCheck} from './start-check.ts';
+import {certifyTexts, quickCheckProgressText} from './texts.ts';
+import {CheckNowFlow, modelNames, type NotNowModel, stillUnchecked} from './unchecked-camera.ts';
+import {PAUSED, useCheckWatch} from './useCheckWatch.ts';
+import type {UncheckedModel} from './types.ts';
 
 /**
  * The pop-up of an unchecked camera model (ADR-E9BT): the shared `Modal` with "Check now" and "Not now".

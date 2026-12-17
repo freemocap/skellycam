@@ -24,28 +24,9 @@ from skellycam.certify_app.report_file import ReportFileError, build_report_file
 from skellycam.tests.certify.certify_app_report_file_samples import SAMPLES
 
 RELAY_SRC = Path(__file__).resolve().parents[4] / "skellycertify" / "relay" / "src"
-# The cases of the `cleanNote` test of the UI (FreeMoCap `freemocap-ui/src/services/server/clean-note-cases.json`).
-CLEAN_NOTE_CASES = json.loads(r"""
-[
-  ["Line one.\nLine two: 5 min, 30% (ok) - fine? yes/no; a_b + c = d · it's", "Line one.\nLine two: 5 min, 30% (ok) - fine? yes/no; a_b + c = d · it's"],
-  ["great!", "great "],
-  ["say \"hi\" & `code` *", "say  hi     code   "],
-  ["a\tb\r\nc\u0000d\u202ee\u00a0f", "a b \nc d e f"],
-  ["ok \ud83d\ude00", "ok  "],
-  ["it\u2019s \u2014 fine", "it s   fine"],
-  ["<b>@me #1 [x](y)", " b  me  1  x (y)"],
-  ["see https://example.com", "see httpsexample.com"],
-  ["www.example.com and WwW.Example", "example.com and Example"],
-  ["ww://w.", ""],
-  [":/:///", ""],
-  ["wwwww.w.", ""],
-  ["h:t/t/p://x", "h:t/t/px"],
-  ["\u65e5\u672c\u8a9e \u00dcn\u00efc\u00f6d\u00e9 e\u0301 \u0928\u092e\u0938\u094d\u0924\u0947 \u00b2\u00bd", "\u65e5\u672c\u8a9e \u00dcn\u00efc\u00f6d\u00e9 e\u0301 \u0928\u092e\u0938\u094d\u0924\u0947 \u00b2\u00bd"],
-  ["my address is 203.0.113.9.", "my address is 203 0 113 9."],
-  ["1.2.3.4.5.6.7", "1 2 3 4 5 6 7"],
-  ["version 1.2.3, 256.1.1.1, x1.2.3.4", "version 1.2.3, 256.1.1.1, x1.2.3.4"]
-]
-""")
+# The cases of the `cleanNote` test of the UI: one file, so that the two languages cannot drift.
+CLEAN_NOTE_CASES = json.loads((Path(__file__).resolve().parents[3] / "skellycam-ui" / "packages" / "certify" / "tests"
+                               / "unit" / "clean-note-cases.json").read_text(encoding="utf-8"))
 # The own texts of the app that the tests use: a code of the app, `reason-lost` and the text of an exception class name.
 OWN_TEXTS = {"session-failed": "The test session stopped with an error.",
              "reason-lost": "The app stopped before the run ended, so the reason is not known."}

@@ -38,6 +38,7 @@
     "src/components/playback/tests",
     "src/components/camera-views/tests",
     "src/components/camera-config-tree-view/tests",
+    "src/components/certification/tests",
     "src/components/ui-components/tests",
     "src/services/server/preview/tests",
     "packages/tests"

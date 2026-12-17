@@ -1,10 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
-    type HandInList, type HandInMessage, type SendPhase, CERTIFICATION_TEXT, ISSUE_FORM_URL, requestHandIn, requestNotSent, requestOpened,
-    requestReportFile, requestSend, type ViewedReport, viewIsCurrent,
-} from "./certification-hand-in";
-import {describeError} from "./http";
-import type {CertifyState} from "./types";
+    type HandInList, type HandInMessage, type SendPhase, ISSUE_FORM_URL, requestHandIn, requestNotSent, requestOpened,
+    reportingOn, requestReportFile, requestSend, type ViewedReport, viewIsCurrent,
+} from "./certification-hand-in.ts";
+import {CERTIFICATION_TEXT} from "./text-tables.ts";
+import {describeError} from "./http.ts";
+import type {CertifyState} from "./types.ts";
 
 /** `phase`: this window's send in flight or just accepted; held per server identity, so a reconnect clears it. */
 interface Local {list: HandInList | null; note: string; view: ViewedReport | null; message: HandInMessage | null; phase: SendPhase}
@@ -42,15 +43,16 @@ export function useHandIn(endpoint: string, serverKey: string, open: boolean, ce
 
     const pending = certification?.pending_reports ?? [];
     const pendingKey = pending.map(report => report.report_id).join('\n');
-    const known = certification !== null;
+    // With reporting off the list route answers 409 `reporting-off`, so it is not read (ADR-H30H).
+    const reporting = reportingOn(certification);
     useEffect(() => {
-        if (!open || !known) return;
+        if (!open || !reporting) return;
         const controller = new AbortController();
         requestHandIn(endpoint, controller.signal)
             .then(list => { if (!controller.signal.aborted) update({list}); })
             .catch(error => { if (!controller.signal.aborted) console.warn("Could not read the hand-in list:", error); });
         return () => controller.abort();
-    }, [open, known, endpoint, serverKey, pendingKey, update]);
+    }, [open, reporting, endpoint, serverKey, pendingKey, update]);
 
     const view = useCallback(() => {
         const key = serverKey, reportIds = pendingKey ? pendingKey.split('\n') : [], note = local.note;

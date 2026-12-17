@@ -10,8 +10,7 @@ import {WelcomeModal} from "@/components/ui-components/WelcomeModal";
 import {RecordingGuardProvider} from "@/components/RecordingGuardProvider";
 import {PlaybackContextProvider} from "@/contexts/PlaybackContext";
 import {useAppSelector} from "@/store";
-import {CertificationDialog} from "@/certify-app/CertificationDialog";
-import {appLocked} from "@/certify-app/full-benchmark";
+import {appLocked, CertificationDialog} from "@skellycam/certify";
 import {SkellycamCertifyApp} from "@/components/certification/certify-app-values";
 import {UncheckedCameraPrompt} from "@/components/certification/UncheckedCameraPrompt";
 

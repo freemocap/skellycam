@@ -1,10 +1,9 @@
 import React, {useMemo} from 'react';
 import {serverUrls} from '@/services/server/server-helpers/server-urls';
 import {useAppSelector} from '@/store';
-import {CertifyAppProvider, type CertifyAppValues} from '@/certify-app/context';
-import {isLocalHost} from '@/certify-app/certification-hand-in';
+import {CertifyAppProvider, type CertifyAppValues, isLocalHost} from '@skellycam/certify';
 
-/** SkellyCam's values of the certify screens (`src/certify-app/`, a copy of FreeMoCap; specs/certify.md 22.4). */
+/** SkellyCam's values of the certify screens (`@skellycam/certify`; specs/certify.md 22.4). */
 const START_CHECK_PACKAGES = ['skellycam'] as const;
 
 /** Opens the Certification dialog from anywhere (the button). */

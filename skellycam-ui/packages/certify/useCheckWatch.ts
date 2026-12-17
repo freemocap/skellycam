@@ -1,5 +1,5 @@
 import {type CSSProperties, useEffect, useMemo, useReducer} from "react";
-import type {CertificationRun} from "./types";
+import type {CertificationRun} from "./types.ts";
 
 /** No change of the running check in the server state for this long, its heartbeat included: the check is hung. */
 export const HUNG_AFTER_MS = 180_000;
@@ -22,8 +22,11 @@ export class CheckWatch {
     private ranAtDrop = false;
     private hung = false;
     private timer?: ReturnType<typeof setTimeout>;
+    private readonly changed: () => void;
 
-    constructor(private readonly changed: () => void = () => {}) {}
+    constructor(changed: () => void = () => {}) {
+        this.changed = changed;
+    }
 
     observe(run: string | null, connected: boolean): void {
         const before = this.alarm();

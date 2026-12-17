@@ -2,8 +2,9 @@ name: Player
 
 # specs/player.md section 12.6: the unit, component and electron tests of the step 6a player on Windows,
 # Linux and macOS (Y7). The benchmarks do not run here. Each job also runs the unit tests of the cameras slice
-# (`npm run test:cameras`) in a step of its own. The step 4b preview component tests start a Python server with
-# uv, so each job installs uv, Python and the dev group as capture.yml does (specs/preview-4b.md 7.8, ADR-S1DJ).
+# (`npm run test:cameras`) and the tests of the certify package (`npm run test:certify`) in steps of their own.
+# The step 4b preview component tests start a Python server with uv, so each job installs uv, Python and the dev
+# group as capture.yml does (specs/preview-4b.md 7.8, ADR-S1DJ).
 # The ui-browser tests of the camera list run in the same step (specs/camera-requests.md 0, ADR-66VD).
 # A pull request into main, development or dom/native-jpeg runs it with no path filter, so that the check "Player
 # gate" always reports; a pull request into dom/native-jpeg (the quick tier) leaves out macOS [ADR-FM2D].
@@ -19,6 +20,7 @@ on:
       - "skellycam-ui/src/components/ui-components/**"
       - "skellycam-ui/src/components/recording-info-panel/**"
       - "skellycam-ui/src/components/framerate-viewer/**"
+      - "skellycam-ui/src/components/certification/**"
       - "skellycam-ui/packages/**"
       - "skellycam-ui/src/styles/**"
       - "specs/camera-requests.md"
@@ -32,6 +34,7 @@ on:
       - "skellycam-ui/package-lock.json"
       - "skellycam-ui/tsconfig.json"
       - "skellycam-ui/vite.player-harness.config.ts"
+      - "skellycam-ui/vite.certify-tests.config.ts"
       - "skellycam-ui/playwright.player.config.ts"
       - "skellycam-ui/playwright.global-setup.ts"
       - "specs/player.md"
@@ -95,6 +98,10 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
 
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
+
       - name: Run the unit tests of the recording shutdown
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:recording-shutdown
@@ -156,6 +163,10 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
 
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
+
       - name: Run the unit tests of the recording shutdown
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:recording-shutdown
@@ -211,6 +222,10 @@ jobs:
       - name: Run the unit tests of the cameras slice
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run test:cameras
+
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
 
       - name: Run the unit tests of the recording shutdown
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}

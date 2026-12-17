@@ -1,14 +1,13 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
-import {useCertifyApp} from './context';
-import {requestQuickCheckCancel} from './http';
-import {PAUSED} from './useCheckWatch';
-import {certifyTexts, QUICK_CHECK_TEXT, quickCheckProgressText} from './texts';
-import {CERTIFICATION_TEXT} from './certification-hand-in';
+import {ButtonSm, SubactionHeader} from '@skellycam/style';
+import {useCertifyApp} from './context.tsx';
+import {requestQuickCheckCancel} from './http.ts';
+import {PAUSED} from './useCheckWatch.ts';
+import {certifyTexts, quickCheckProgressText} from './texts.ts';
+import {CERTIFICATION_TEXT, QUICK_CHECK_TEXT, START_CHECK_TEXT} from './text-tables.ts';
 import {
-    type PackagePlan, planDetail, requestStartCheck, requestStartCheckPlan, START_CHECK_TEXT, startCheckRowStatus, statusColour,
-} from './start-check';
+    type PackagePlan, planDetail, requestStartCheck, requestStartCheckPlan, startCheckRowStatus, statusColour,
+} from './start-check.ts';
 import './certification-sections.css';
 
 /**
