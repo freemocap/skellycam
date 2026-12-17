@@ -149,6 +149,12 @@ button.quaternary:hover,
   transition: background-color var(--speed-1) ease-in-out;
 }
 
+/* A bordered small button gives its 1px border back from the padding, so it has the height of a filled one (25px). */
+.button.sm.secondary,
+.button.sm.accent-outline {
+  padding: 3px 5px;
+}
+
 .button.sm:after {
   /* right side icon setup*/
   width: 16px;
