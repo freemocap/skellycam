@@ -85,6 +85,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     const configSummary = [...getConfigSummary(camera.desiredConfig), ...(exposureRow.chip ? [exposureRow.chip] : [])];
     // The chips "Add light" and "Exposure search failed" show the text of their warning as the tooltip (1.8)
     const warningOf: Record<string, string> = { addLight: 'add_light', exposureSearchFailed: 'exposure_search_failed' };
+    const exposureKey: string | undefined = exposureRow.keys[0];
     const tooltipOf = (key: string): string | undefined => {
         const item = warnings.find(warning => warning.kind === warningOf[key]);
         return item?.text ? labelText(item.text, cameras) : undefined;
@@ -165,7 +166,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                     {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
                     {configSummary.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="camera-settings-row flex flex-wrap gap-1">
                             {configSummary.map(item => (
                                 <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
                             ))}
@@ -173,11 +174,6 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     )}
 
                     {/* The exposure texts of 1.8; a slow camera is not a failure: it keeps streaming (Q10 of ADR-VYS7, G3) */}
-                    {exposureRow.keys.map(key => key in warningOf ? (
-                        <span key={key} className="camera-config-chip text-warning text-nowrap" title={tooltipOf(key)}>{t(key)}</span>
-                    ) : (
-                        <p key={key} className="text sm text-warning text-wrap">{t(key)}</p>
-                    ))}
 
                     {/* The chips of the warnings of focus and gain, with the text as the tooltip (1.8, step 3c) */}
                     {controlChips(warnings).map(({ key, text }, i) => (
@@ -185,8 +181,11 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                     ))}
 
                     {/* a live region that stays mounted: only its text changes (1.8) */}
-                    <p role="status" className={clsx("text sm text-gray", !selectionKey && "live-region-empty")}>
-                        {selectionKey ? t(selectionKey) : ''}
+                    {/* One message slot per camera that always takes its line, so the list does not jump (ADR-8Y9N): the
+                        exposure message of 1.8, else the selection text. Plain gray text, never in a box. */}
+                    <p role="status" className="camera-message text sm text-gray text-wrap"
+                       title={exposureKey ? tooltipOf(exposureKey) : undefined}>
+                        {exposureKey ? t(exposureKey, { fps: +modeRate.toFixed(2) }) : selectionKey ? t(selectionKey) : ''}
                     </p>
 
                     {failed && (

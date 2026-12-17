@@ -233,24 +233,27 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                     </div>
 
             </div>
-            {(rateChecking || rateNote) && (
-                <p className="text sm text-gray p-1 text-wrap">
-                    {rateChecking ? t('checkingSixtyFps') : rateNote}
+            {/* The list-level messages share one slot that always takes its line, so the list does not jump (ADR-8Y9N). */}
+            <div className="camera-message">
+                {(rateChecking || rateNote) && (
+                    <p className="text sm text-gray p-1 text-wrap">
+                        {rateChecking ? t('checkingSixtyFps') : rateNote}
+                    </p>
+                )}
+                {rateReason && (
+                    <p id={rateReasonId} className="text sm text-gray p-1 text-wrap">{rateReason}</p>
+                )}
+                {/* a live region that stays mounted: only its text changes (1.8) */}
+                <p role="status" className={`text sm text-warning p-1 ${noSpareNote || ringNote ? 'text-wrap' : 'live-region-empty'}`}>
+                    {[...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+                        .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
+                      // an apply whose frame ring close failed (host-api.md 6) [ADR-VV21]; a camera with no row shows its ID
+                      ...(ringNote ?? []).map(id => {
+                          const cam = cameras.find(row => row.id === id);
+                          return t('ringNotClosed', { label: cam ? cameraLabel(cam) : id });
+                      })].join(' ')}
                 </p>
-            )}
-            {rateReason && (
-                <p id={rateReasonId} className="text sm text-gray p-1 text-wrap">{rateReason}</p>
-            )}
-            {/* a live region that stays mounted: only its text changes (1.8) */}
-            <p role="status" className={`text sm text-warning p-1 ${noSpareNote || ringNote ? 'text-wrap' : 'live-region-empty'}`}>
-                {[...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
-                    .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
-                  // an apply whose frame ring close failed (host-api.md 6) [ADR-VV21]; a camera with no row shows its ID
-                  ...(ringNote ?? []).map(id => {
-                      const cam = cameras.find(row => row.id === id);
-                      return t('ringNotClosed', { label: cam ? cameraLabel(cam) : id });
-                  })].join(' ')}
-            </p>
+            </div>
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1 text-wrap">{labelText(cameraError, cameras)}</p>
             )}

@@ -149,12 +149,25 @@
    ============================================================ */
 
 .camera-item-row {
+  border: 1px solid var(--color-border-secondary);  /* a thin line marks what belongs to one camera */
   background-color: var(--color-bg-secondary);
   transition: background-color var(--speed-1);
 }
 
 .camera-item-row.expanded {
   background-color: var(--color-bg-tertiary);
+}
+
+/* The row of a camera's settings: its own shade, so settings differ from the facts beside the name. */
+.camera-settings-row {
+  padding: 2px;
+  border-radius: 4px;
+  background-color: var(--color-bg-primary);
+}
+
+/* The message slot of a camera always takes one line; a longer message wraps and keeps its advice. */
+.camera-message {
+  min-height: 1lh;
 }
 
 /* ============================================================

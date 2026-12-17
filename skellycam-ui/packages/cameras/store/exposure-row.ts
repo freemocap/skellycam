@@ -47,23 +47,31 @@ export function exposureRowText(
     search?: { state?: string; count?: number } | null,  // `exposure_search` of the live status; undefined: in no group
 ): { chip: string | null; keys: string[] } {
     const kinds = warnings.map(item => item.kind);
-    const keys: string[] = [];
+    // Candidates by priority; the row shows only the first, so it never shows two similar messages (ADR-8Y9N).
+    const candidates: string[] = [];
     let chip: string | null = null;
+    const searchFailed = kinds.includes('exposure_search_failed') || search?.state === 'failed';
     if (kinds.includes('no_manual_exposure')) {
-        keys.push('noManualExposure');
+        candidates.push('noManualExposure');
     } else if (config.exposure_mode === 'AUTO' && config.exposure_found_at_fps == null) {
         // Q1056: the warning only after a search of the group started on the camera or failed; before, "E: auto"
-        if (search?.state === 'failed' || (search?.count ?? 0) >= 1) keys.push('exposureAutoNoValue');
+        if (searchFailed || (search?.count ?? 0) >= 1) candidates.push('exposureAutoNoValue');
         else chip = 'E: auto';
     } else {
         chip = `E:${config.exposure}${config.exposure_mode === 'AUTO' ? ' auto' : ''}`;
     }
-    if (state === 'adjusting') keys.push('settingExposure');
-    if (state === 'too_slow') keys.push(measuredFps != null && measuredFps > modeRate ? 'cameraDeliversMoreFrames' : 'cameraIsSlow');
-    if (kinds.includes('add_light')) keys.push('addLight');
-    if (kinds.includes('exposure_search_failed')) keys.push('exposureSearchFailed');
-    if (kinds.includes('exposure_clamped') && config.exposure_mode === 'MANUAL') keys.push('exposureClamped');  // a plain line (1.8)
-    return { chip, keys };
+    const slow = state === 'too_slow';
+    const noWorking = searchFailed && (!slow || !(measuredFps != null && measuredFps > modeRate));
+    const order = [
+        candidates.includes('noManualExposure') && 'noManualExposure',
+        noWorking && 'noWorkingExposure',
+        slow && (measuredFps != null && measuredFps > modeRate ? 'cameraDeliversMoreFrames' : 'cameraIsSlow'),
+        state === 'adjusting' && 'settingExposure',
+        candidates.includes('exposureAutoNoValue') && 'exposureAutoNoValue',
+        kinds.includes('add_light') && 'addLight',
+        kinds.includes('exposure_clamped') && config.exposure_mode === 'MANUAL' && 'exposureClamped',  // a plain line (1.8)
+    ].filter((key): key is string => typeof key === 'string');
+    return { chip, keys: order.slice(0, 1) };
 }
 
 /**

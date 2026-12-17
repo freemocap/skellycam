@@ -51,6 +51,7 @@ These entries wait for a decision of the user. Section is the section or area of
 | # | Decision | Section | Status |
 |---|----------|---------|--------|
 | [AT04](entries/AT04-choices-of-the-linux-and-macos-capture-spec.md) | Spec `specs/unix-capture.md`, tests T-UNX: stdlib V4L2, PyObjC 13.0, identity, exposure map, controls, JPEG fallback, failure codes, diagnostics | `skellycam.core.camera.capture` | proposed |
+| [8Y9N](entries/8Y9N-one-message-per-camera-row.md) | One message per camera row, in a slot that always takes its line; a failed search on a slow camera shows the no-working-exposure text; a border per row | `none` | proposed |
 | [P1MS](entries/P1MS-no-relay-address-means-certify-off.md) | No relay address means certify is off: no lock, no start-check route, no button; dialog size, button order and an icon option for `NameDropdownSelector` | `certify_app` | proposed |
 | [0XH1](entries/0XH1-the-ui-offers-no-60-fps-for-now.md) | The UI offers no 60 fps for now: one switch `OFFER_60`, 30 fps in each request, no reason text; the server keeps 60 fps | `skellycam_ui` | proposed |
 | [FS8V](entries/FS8V-choices-of-the-phase-7-spec-update.md) | Phase 7 spec: system turn-on, failures, quick list, full-run alternatives (phase P), build order | `skellycam.core.camera.capture` | proposed |

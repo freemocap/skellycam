@@ -25,13 +25,13 @@ test('T-REQ-27: the exposure row texts of 1.8, to the character; no "Found at" t
     const unset = { exposure_mode: 'AUTO', exposure: -7, exposure_found_at_fps: null };
     assert.deepEqual(texts(exposureRowText(manual, 30, 'ready', [], 30)), ['E:-8']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [], 30)), ['E:-8 auto']);
-    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['Auto: no value found yet']);
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['No working exposure found at {{fps}}fps - Try adding more light']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'adjusting', [], null)), ['E:-8 auto', 'Setting exposure…']);
     assert.deepEqual(texts(exposureRowText(manual, 30, 'too_slow', [], 25.76)), ['E:-8', 'Camera is slow. Try adding more light']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'too_slow', [], 25.76)), ['E:-8 auto', 'Camera is slow. Try adding more light']);
     assert.deepEqual(texts(exposureRowText(manual, 30, 'too_slow', [], 31.42)), ['E:-8', 'The camera delivers more frames than its mode rate']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [{ kind: 'add_light' }], 30)), ['E:-8 auto', 'Add light']);
-    assert.deepEqual(texts(exposureRowText(manual, 30, 'ready', [{ kind: 'exposure_search_failed' }], 30)), ['E:-8', 'Exposure search failed']);
+    assert.deepEqual(texts(exposureRowText(manual, 30, 'ready', [{ kind: 'exposure_search_failed' }], 30)), ['E:-8', 'No working exposure found at {{fps}}fps - Try adding more light']);
     assert.deepEqual(texts(exposureRowText(manual, 30, 'ready', [{ kind: 'exposure_clamped' }], 30)), ['E:-8', 'The longest manual exposure is -5. The camera uses -5.']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [{ kind: 'exposure_clamped' }], 30)), ['E:-8 auto']);
     assert.deepEqual(texts(exposureRowText(auto, 30, 'ready', [{ kind: 'no_manual_exposure' }], 30)), ['No manual exposure on this camera']);
@@ -43,8 +43,8 @@ test('T-REQ-113 (Q1056): a camera with no held value shows "E: auto" until a sea
     assert.deepEqual(texts(exposureRowText(unset, 30, undefined, [], null, undefined)), ['E: auto'], 'not in a group');
     assert.deepEqual(texts(exposureRowText(unset, 30, 'starting', [], null, null)), ['E: auto'], 'opens, no search yet');
     assert.deepEqual(texts(exposureRowText(unset, 30, 'adjusting', [], null, { state: 'running', count: 1 })),
-        ['Auto: no value found yet', 'Setting exposure…']);
-    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['Auto: no value found yet']);
+        ['Setting exposure…']);
+    assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'failed', count: 1 })), ['No working exposure found at {{fps}}fps - Try adding more light']);
     assert.deepEqual(texts(exposureRowText(unset, 30, 'ready', [], 30, { state: 'done', count: 0 })), ['E: auto']);
 });
 
@@ -84,4 +84,14 @@ test('the search buttons wait while a camera starts, waits or searches; the mode
     assert.equal(serverModeRate([group('ready', { mode: { fps_num: 30000, fps_den: 1001 } })], 'a', 60), 30000 / 1001);
     assert.equal(serverModeRate([group('ready')], 'a', 60), 30);
     assert.equal(serverModeRate([], 'a', 60), 60);
+});
+
+test('ADR-8Y9N: a camera row has one message; a failed search on a slow camera shows only the no-working-exposure text', () => {
+    const unset = { exposure_mode: 'AUTO', exposure: -7, exposure_found_at_fps: null };
+    const failed = { state: 'failed', count: 1 };
+    assert.deepEqual(exposureRowText(unset, 30, 'too_slow', [{ kind: 'exposure_search_failed' }], 25.7, failed).keys, ['noWorkingExposure']);
+    assert.deepEqual(exposureRowText(unset, 30, 'too_slow', [], 25.7, null).keys, ['cameraIsSlow'], 'slow with no failed search keeps its G3 text');
+    assert.deepEqual(exposureRowText(unset, 30, 'too_slow', [{ kind: 'exposure_search_failed' }], 31.4, failed).keys, ['cameraDeliversMoreFrames']);
+    assert.deepEqual(exposureRowText(unset, 30, 'adjusting', [{ kind: 'add_light' }], 30, { state: 'running', count: 1 }).keys, ['settingExposure']);
+    for (const keys of [exposureRowText(unset, 30, 'too_slow', [{ kind: 'add_light' }, { kind: 'exposure_search_failed' }], 25, failed).keys]) assert.ok(keys.length <= 1);
 });

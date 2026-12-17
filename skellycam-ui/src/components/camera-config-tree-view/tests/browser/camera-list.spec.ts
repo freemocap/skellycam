@@ -157,7 +157,7 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
         await page.setViewportSize({width: 1280, height: 800});
         await start(page, {cameras: 4, can60: false});
         await page.evaluate(() => window['camera-list'].addLight('cam1'));
-        await expect(page.locator('.camera-config-chip', {hasText: 'Add light'})).toHaveCount(1);
+        await expect(page.locator('.camera-message', {hasText: 'Add light'})).toHaveCount(1);   // plain text in the message slot (ADR-8Y9N)
         await page.mouse.move(1270, 790);   // no row is hovered
         const {rows, warning} = await rowStyles(page);
         expect(rows.length, 'four rows').toBe(4);
@@ -171,7 +171,7 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
         const faults: string[] = [];
         for (const row of rows) {
             const at = `row "${row.number.text} ${row.name.text}"`;
-            const quiet = [row.number, ...row.chips.filter(c => c.text !== 'Add light')];
+            const quiet = [row.number, ...row.chips];
             expect(row.chips.length, `${at}: the row has chips`).toBeGreaterThan(2);
             for (const t of quiet) {   // the warning chips do not change (Q1038)
                 if (!(row.name.size > t.size)) faults.push(`${at}: the name (${row.name.size} px) is not larger than "${t.text}" (${t.size} px)`);
@@ -185,11 +185,26 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
                     if (ratio < 4.5) faults.push(`${at}: "${t.text}" has a contrast of ${ratio.toFixed(2)}:1 against ${where}`);
                 }
             }
-            for (const t of row.chips.filter(c => c.text === 'Add light')) {
-                if (t.color !== warning) faults.push(`${at}: the warning chip has ${t.color}, not the warning colour ${warning}`);
-            }
         }
         expect(faults, 'the faults of the row styles').toEqual([]);
+        // The message is plain gray text, not the warning colour and not in a box (ADR-8Y9N).
+        const message = await page.locator('.camera-message', {hasText: 'Add light'}).evaluate(e => ({color: getComputedStyle(e).color, border: getComputedStyle(e).borderTopWidth}));
+        expect(message.color, 'the message is not orange').not.toBe(warning);
+        expect(message.border, 'the message has no box').toBe('0px');
+    });
+});
+
+test('ADR-8Y9N: a camera message appears and goes with no change in the height of any row, and each row has a thin border', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.setViewportSize({width: 1280, height: 800});
+        await start(page, {cameras: 2, can60: false});
+        const heights = () => page.locator('.camera-item-row').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+        const before = await heights();
+        await page.evaluate(() => window['camera-list'].addLight('cam1'));
+        await expect(page.locator('.camera-message', {hasText: 'Add light'})).toHaveCount(1);
+        expect(await heights(), 'the rows keep their height').toEqual(before);
+        expect(await page.locator('.camera-item-row').first().evaluate(row => getComputedStyle(row).borderTopWidth)).toBe('1px');
     });
 });
 

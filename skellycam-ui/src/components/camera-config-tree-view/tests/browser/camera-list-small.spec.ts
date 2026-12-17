@@ -26,13 +26,13 @@ async function withPage(run: (page: Page) => Promise<void>): Promise<void> {
     }
 }
 
-/** Twelve fake cameras in a group, each `ready`; camera 1 has the warning chip "Add light". `names` and `indexes`: the
+/** Twelve fake cameras in a group, each `ready`; camera 1 has the message "Add light". `names` and `indexes`: the
  * name and the index of camera i in place of its default name and of i. */
 async function seed(page: Page, names: Record<number, string> = {}, indexes: Record<number, number> = {}): Promise<void> {
     await page.evaluate(([n, names, indexes]) => window['camera-list'].start({cameras: n, can60: true, names, indexes}), [N, names, indexes] as const);
     await page.evaluate(ids => window['camera-list'].group(ids), IDS);
     await page.evaluate(() => window['camera-list'].addLight('cam1'));
-    await expect(page.locator('.camera-config-chip', {hasText: 'Add light'})).toHaveCount(1);
+    await expect(page.locator('.camera-message', {hasText: 'Add light'})).toHaveCount(1);   // plain text in the message slot (ADR-8Y9N)
 }
 
 interface Box {left: number; top: number; right: number; bottom: number}
