@@ -93,10 +93,14 @@ The tests of each row must pass.
 The development machine runs the tests of a change. CI runs the full set: it has many machines, and each shard of
 `test.yml` has its own ([ADR-JV30](decisions/entries/JV30-ci-shards-and-no-full-local-run-before-a-push.md)).
 
-- **Before a push**, run the commands that `uv run python tools/select_tests.py --base origin/dom/native-jpeg`
-  prints, one time on the merged head. Do not make the full run. This is "the full test set" of the skill
-  `lanes-and-worktrees` in this repository.
-- **After a push**, go on with the work while CI runs. When a CI run of the push fails, fix it before the next push.
+- **Before a push**, each lane has run the tests of its change. The supervisor makes no extra test run on the merged
+  head. Thus, in this repository, the lines of the skill `lanes-and-worktrees` "Before a push, run the full test set
+  once on the final merged head", "runs the tests on the merged head" and "Only merges and the test runs on the merged
+  head happen in it" ask for no test run, and in "the merged head is green" "green" means that the tests of the lane
+  passed and its review is clean
+  ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).
+- **After a push**, go on with the work, and watch the CI run of the push to the end. A red CI run stops each later
+  push until a fix is green ([ADR-P26C](decisions/entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)).
   A new push cancels a test run of CI that has not ended. This is allowed: the new run tests the newer head.
 - **Before a pull request into upstream or a release**, the CI runs of the head must pass. Also run the local set,
   and start `test.yml` by hand: that run adds macOS and the `pace` tests.
@@ -107,6 +111,8 @@ The local set holds the tests that no push runs in CI. It runs in one process:
 
 The full run and the local set take the test lock of the machine alone. A run of a test with a marker that the quick set
 leaves out, or with the marker `alone`, also takes it alone. Each phase of the quick set takes it alone.
+After a trial of phase 1 of the quick set beside other runs, phase 1 can share the lock again
+([ADR-QEB4](decisions/entries/QEB4-two-phase-test-runs-with-pytest-xdist.md) item 6).
 A run with `SKELLYCAM_BENCH=1` or `SKELLYCAM_HARDWARE=1` also takes it alone.
 A run of tests with none of these markers can share the lock
 with two other such runs (skill [`supervise-lanes`](.claude/skills/supervise-lanes/SKILL.md#test-runs)).
@@ -138,7 +144,10 @@ Set `SKELLYCAM_HARDWARE=1` only for phase 2. A phase-1 worker with it set can en
 session (`skellycam/tests/capture/conftest.py`).
 Phase 1 runs each other test on 4 workers of `pytest-xdist`.
 Give `alone` to a test that measures real time with a tight bound, holds a no-trip window, or shares one run
-(`one_run`) with a `pace` test.
+(`one_run`) with a `pace` test. Write the reason after the marker in the comment `# Q1584: <reason>`.
+A test that fails only in phase 1 of CI gets `alone`, not a looser bound (Q912). When a fault of the product
+causes the failure, fix the product, and the test stays in phase 1
+([ADR-766Q](decisions/entries/766Q-two-phase-test-steps-in-ci.md)).
 Run phase 2 also when phase 1 fails.
 
 - Phase 1 of the quick set: `uv run pytest -n 4 --dist loadgroup -m "not pace and not capture_timing and not capture_local and not ring_slow and not recorder_slow and not certify_slow and not sample_data and not real_data and not camera_hardware and not recorder_bench and not alone"`

@@ -2425,10 +2425,12 @@ and each set forces auto exposure.
   mode that the product does not use, and a loop that gets no GIL for 2 s ends by the in-process rule (CI run
   45933928951, [evidence](../decisions/evidence/stall-watch-under-load-thread-20261127.md)). There the check "no
   camera ended" is the `pace` test `test_no_camera_ends_under_load_with_thread_workers` [U Q931]
-  [ADR-6PJ2](../decisions/entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md). `ready` and more than 30 passes
-  stay blocking for each camera that did not end, and each loop must pass under the load (at least one pass).
-  Whether these two checks may move too is a question of
-  [ADR-9GHT](../decisions/entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) (proposed). T-CAP-110 (16.2) and the gate test
+  [ADR-6PJ2](../decisions/entries/6PJ2-decisions-of-the-user-on-q929-to-q941.md). The check of `ready` and the check
+  of more than 30 passes also move into that `pace` test, and a blocking check of at least one pass of each loop
+  under the load stays [U Q1401]
+  [ADR-9GHT](../decisions/entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) item 1. This test change is
+  not built (23.1): until then, `ready` and more than 30 passes stay blocking for each camera that did not end.
+  T-CAP-110 (16.2) and the gate test
   have no fixed count of rows (Q671): conditions replace the counts. The gate test waits for frame 300 of camera A
   with a loose time limit (100 s), not for 12 s, and the take must hold the gap of A. After frame 300 it waits for 30 ring
   frames of A, not for a source frame number: a ring frame of a take is one row, and a loop that waits lets the
@@ -4634,3 +4636,23 @@ T-CAP-240 to T-CAP-242 start no child and use a virtual clock.
 Until 2026-12-02, T-CAP-156 (22.3) checked that the check of `request_runs` and its set have no wait between
 them, with a slow check in place of `quick_sync_works`. The tests of the detection child (T-CAP-23, T-CAP-24, T-CAP-48) check the
 detection through `in_child`.
+
+## 23. Not built, not verified, weak points
+
+This section holds open work that moved from [`decisions/open-work.md`](../decisions/open-work.md) and from decision
+entries. Each item that moved from `open-work.md` is word for word. Section 17.3 holds the known weak points.
+
+### 23.1 Not built
+
+- Q1401 ([ADR-9GHT](../decisions/entries/9GHT-choices-of-the-answers-lane-of-q929-to-q955.md) item 1): the check of
+  `ready` and the check of more than 30 passes of the blocking `[thread]` case of
+  `test_the_watch_ends_no_healthy_camera_under_load` move into the `pace` test
+  `test_no_camera_ends_under_load_with_thread_workers`, and a blocking check of at least one pass stays (16.1).
+
+### 23.2 Not verified
+
+- **Fix lane 7 follow-ups** ([ADR-R394](../decisions/entries/R394-choices-of-fix-lane-7.md)): macOS [NV]: the runner's
+  open-file limit, and that its errors came from this leak; a run of the macOS jobs by hand tells.
+- The two-phase test steps of CI on the `macos-15` runners (`-n auto`, 3 workers) are not verified [NV] until a macOS
+  run passes. A macOS run must still show the times and the failures of the macOS jobs with `-n auto`
+  ([ADR-766Q](../decisions/entries/766Q-two-phase-test-steps-in-ci.md) item 4).

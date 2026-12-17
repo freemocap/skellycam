@@ -2,6 +2,8 @@
 
 **Status:** proposed, 2026-12-15 (agent). The user accepted the three changes below on 2026-12-15. The items under
 "Choices of the lane" are choices of the agent.
+[ADR-P26C](P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md) changes the row "Before a push" (no run on
+the merged head) and the words "Nobody waits for it" of the row "After a push".
 
 ## Decision
 

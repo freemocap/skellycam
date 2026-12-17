@@ -18,6 +18,10 @@ task. Delete an item when its work is done. The PR that closes an item records t
   session did not review the kit commits 5d041d8 and f143f41. Rule 7 waits for that review or a full index (Q1363).
   - Q1362: a later lane writes the missing sentences of the entries that the absorb documents nearly state, then
     absorbs them.
+- **The kit line before a push** ([ADR-P26C](entries/P26C-the-tests-before-a-push-and-the-watch-of-the-push-ci.md)):
+  the reword of the Consequences of P26C for `lanes-and-worktrees` replaces the request of 9NRJ item 4, which is not
+  committed in the kit checkout (`repo-kit/changes/+tests-before-a-push.patch.md` and its request line on "the full
+  test set" in `AGENTS.md`). Delete this item when the kit has the new request.
 - **Q848** ([ADR-88HQ](entries/88HQ-decisions-of-the-user-on-q842-to-q856.md) item 7): `recording-files/conformance.md` of skellyspecs names a converter of
   skellycam in stage 1a. The skellyspecs session makes it name only skellysync. It has the exact change of the sentence
   (Q1511). This item is open until the change lands.
@@ -52,8 +56,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
 - **Phase 6a (the canvas player)** ([ADR-4D94](entries/4D94-step-6a-choices-of-the-canvas-player.md),
   `specs/player.md`).
   - The recorder spec needs one sentence for a `camera_dead` detail that does not parse (item 4 of ADR-1ACK).
-  - Owed to `player.md` 4.1 (Q851): a `.gitignore` exception for `skellycam-ui/src/player/` that wins over the
-    later `index.ts` lines.
   - `player.md` lacks about 30 rules of ADR-4D94 (4MJ4 names, 1ACK 7, 9 to 18, 5FBS 12); then absorb it.
 - **Order of work** ([ADR-J83M](entries/J83M-decisions-of-the-user-on-the-order-of-work-and-on-native-capture-on-linux-and-macos.md) rule 1): step 3c items 1 and 2; the same frame at a pause; phase 7; phase 6 (the v1
   reader; audio waits); step 5c; step 5d. The 60 fps lane (`camera-requests.md` 2.4) runs beside them (ADR-JHK0 rule 7).
@@ -122,10 +124,6 @@ task. Delete an item when its work is done. The PR that closes an item records t
     change. Until then FreeMoCap on Linux opens no camera: skellycam refuses its method `fork` (`start-method-fork`, `unix-capture.md` 4.12). A candidate, not verified on Linux:
     `multiprocessing.set_start_method("spawn")` at the top of `freemocap/__main__.py`, before
     `create_websocket_log_queue()`.
-- **Fix lane 5 follow-ups** ([ADR-DC43](entries/DC43-choices-of-fix-lane-5.md)): Windows Server `os.label`
-  `Windows 2025Server 24H2` [NV]; `stop_after_frame=200` tests that wait for `ready` have the risk of T-UNX-95.
-- **Fix lane 7 follow-ups** ([ADR-R394](entries/R394-choices-of-fix-lane-7.md)): macOS [NV]: the runner's open-file
-  limit, and that its errors came from this leak; a run of the macOS jobs by hand tells.
 - **The CI lane** ([ADR-C47T](entries/C47T-choices-of-the-ci-lane.md)). Q953
   ([ADR-318R](entries/318R-decisions-of-the-user-on-q942-to-q955.md) item 12), one CI lane: fix the type error of
   `vite.config.ts` and type-check it; the player's own type check; a 1920 x 1080 virtual screen for the Linux player
