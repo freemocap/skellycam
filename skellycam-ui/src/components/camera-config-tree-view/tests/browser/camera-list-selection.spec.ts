@@ -400,6 +400,35 @@ test('T-REQ-156 an apply whose frame ring close failed shows the warning ring_no
     });
 });
 
+test('ADR-8Y9N item 8: the list shows one message, by priority; the warning wins over the rate reason, which goes to the tooltip and keeps its id; no row moves', async () => {
+    test.setTimeout(60_000);
+    await withPage(async page => {
+        await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));
+        await page.evaluate(() => window['camera-list'].holdApplies());
+        await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1', 'cam2']));
+        const line = page.locator('.camera-list-message p[role="status"]');
+        const rows = () => page.locator('.camera-item-row').evaluateAll(all => all.map(r => r.getBoundingClientRect().top));
+        await box(page, 2).click();
+        await expect.poll(async () => (await sent(page)).length).toBe(1);
+        await page.evaluate(() => window['camera-list'].releaseApply(0, 200, [{kind: 'ring_not_closed', camera_ids: ['cam2'],
+            text: 'The frame ring of camera cam2 did not close: OSError: x'}]));
+        await idle(page);
+        const warning = /^Camera 2 · HD Pro Webcam C920: SkellyCam could not free the memory/;
+        await expect(line).toHaveText(warning);
+        const before = await rows();   // this long warning wraps (ADR-8Y9N: wrap, do not cut); a second text must move nothing
+        // a search gives the rate reason "Setting exposure…" (2.5): the warning stays, the reason is the tooltip
+        await page.evaluate(() => window['camera-list'].liveStatus({cam0: {state: 'adjusting'}}));
+        await expect(line, 'the rate reason is the tooltip').toHaveAttribute('title', 'Setting exposure…');
+        await expect(line, 'only the warning shows').toHaveText(warning);
+        await expect(line).toHaveClass(/text-warning/);
+        await expect(page.locator('.camera-list-message p'), 'one text line').toHaveCount(1);
+        const ids = (await page.locator('[aria-describedby]').evaluateAll(all => all.map(e => e.getAttribute('aria-describedby')!)))
+            .flatMap(list => list.split(' ')).filter(Boolean);
+        for (const id of ids) expect(await page.locator(`[id="${id}"]`).count(), `the element of ${id} exists`).toBe(1);
+        expect(await rows(), 'a second message moves no row').toEqual(before);
+    });
+});
+
 for (const status of [500, 200]) test(`T-REQ-156 (B) a Close All that answers ${status} leaves the warning ring_not_closed shown`, async () => {
     test.setTimeout(60_000);
     await withPage(async page => {

@@ -102,6 +102,16 @@ export const CameraConfigSidebarPanel: React.FC = () => {
     const { can60, reasons } = OFFER_60 ? rateChoice(cameras) : { can60: false, reasons: [] };
     const rateDisabledText = isRecording ? t('stopRecordingFirst') : searchBlocked(groups) ? t('settingExposure') : undefined;
     const rateReason = rateDisabledText ?? (can60 ? undefined : reasons.join(' '));
+    // The list's own texts, by priority: a warning of the last apply (no spare place, a frame ring not closed: host-api.md 6,
+    // ADR-VV21; a camera with no row shows its ID), then the rate reason, then the rate note (2.4)
+    const listWarning = [...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
+        .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
+        ...(ringNote ?? []).map(id => {
+            const cam = cameras.find(row => row.id === id);
+            return t('ringNotClosed', { label: cam ? cameraLabel(cam) : id });
+        })].join(' ');
+    const listMessages = [listWarning, rateReason, rateChecking ? t('checkingSixtyFps') : rateNote]
+        .filter((text): text is string => Boolean(text));
     const handleRate = async (value: string) => {
         const picked = Number(value);
         if (picked === rate || rateDisabledText || (picked === 60 && !can60)) return;
@@ -233,26 +243,14 @@ export const CameraConfigSidebarPanel: React.FC = () => {
                     </div>
 
             </div>
-            {/* The list-level messages share one slot that always takes its line, so the list does not jump (ADR-8Y9N). */}
+            {/* The list shows one message, by priority, in one line that always stays, so the list does not jump; the other
+                texts are its tooltip (ADR-8Y9N). The rate reason keeps its id for the rate selector, also when it is not shown. */}
             <div className="camera-list-message text sm">
-                {(rateChecking || rateNote) && (
-                    <p className="text sm text-gray p-1 text-wrap">
-                        {rateChecking ? t('checkingSixtyFps') : rateNote}
-                    </p>
-                )}
-                {rateReason && (
-                    <p id={rateReasonId} className="text sm text-gray p-1 text-wrap">{rateReason}</p>
-                )}
-                {/* a live region that stays mounted: only its text changes (1.8) */}
-                <p role="status" className={`text sm text-warning p-1 ${noSpareNote || ringNote ? 'text-wrap' : 'live-region-empty'}`}>
-                    {[...(noSpareNote ? [t('noSparePlaceReopened'), ...cameras.filter(cam => noSpareNote.includes(cam.id))
-                        .map(cam => t('failedCameraLeftClosed', { label: cameraLabel(cam) }))] : []),
-                      // an apply whose frame ring close failed (host-api.md 6) [ADR-VV21]; a camera with no row shows its ID
-                      ...(ringNote ?? []).map(id => {
-                          const cam = cameras.find(row => row.id === id);
-                          return t('ringNotClosed', { label: cam ? cameraLabel(cam) : id });
-                      })].join(' ')}
+                <p role="status" title={listMessages.slice(1).join(' ') || undefined}
+                   className={`text sm p-1 text-wrap ${listWarning ? "text-warning" : "text-gray"}`}>
+                    {listMessages[0] === rateReason && rateReason ? <span id={rateReasonId}>{rateReason}</span> : listMessages[0]}
                 </p>
+                {rateReason && listMessages[0] !== rateReason && <span id={rateReasonId} className="live-region-empty">{rateReason}</span>}
             </div>
             {cameraError && (
                 <p role="alert" className="text sm text-error p-1 text-wrap">{labelText(cameraError, cameras)}</p>
