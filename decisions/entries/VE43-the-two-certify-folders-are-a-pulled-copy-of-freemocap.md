@@ -1,6 +1,6 @@
 # VE43 — The two certify folders are a pulled copy of FreeMoCap
 
-**Status:** absorbed into [`specs/certify.md#221-the-copy-of-the-shared-certify-folders-u-q1569`](../../specs/certify.md#221-the-copy-of-the-shared-certify-folders-u-q1569), [`specs/certify.md#222-the-values-of-skellycam-skellycamcertify_valuespy-p`](../../specs/certify.md#222-the-values-of-skellycam-skellycamcertify_valuespy-p), [`AGENTS.md#certify-screens`](../../AGENTS.md#certify-screens), [`AGENTS.md#4-project-rules`](../../AGENTS.md#4-project-rules), 2026-12-16 (commit to dom/absorb-entries; was accepted, 2026-12-15 (user, Q1569, and the words of the user "use a copy script to copy the process in")).
+**Status:** superseded by [8YD2](8YD2-decisions-of-the-user-on-the-shared-packages.md), 2026-12-16 (commit to dom/shared-ui-package; was absorbed, 2026-12-16 (commit to dom/absorb-entries); was accepted, 2026-12-15 (user, Q1569, and the words of the user "use a copy script to copy the process in")).
 
 ## Decision
 
@@ -18,7 +18,7 @@
 6. The user wants the copy and the build on their own branch, with a design review first, and pictures and a try-out
    for the user before the merge (Q1569).
 
-The rules are in [`specs/certify.md` 22.1](../../specs/certify.md#221-the-copy-of-the-shared-certify-folders-u-q1569)
+The rules are in [`specs/certify.md` 22.1](../../specs/certify.md#22-the-certify-screens-of-the-skellycam-app-u-q1569-p)
 and in the section "Certify screens" of [`AGENTS.md`](../../AGENTS.md#certify-screens).
 
 ## Reason

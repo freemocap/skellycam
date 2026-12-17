@@ -1,8 +1,8 @@
 """SkellyCam's values for the shared certify folder `skellycam/certify_app` (`CertifyApp`, `certify_app.app.current`).
 
-The folder is a copy of FreeMoCap (`tools/certify_copy.py`, `specs/certify.md` 22.1); this module is SkellyCam's own
-(22.2). The folder reads it in each process, also in the spawn child of a check, so the heavy parts are imported only
-inside the functions that need them.
+SkellyCam holds the original of the folder, and FreeMoCap imports it (`specs/certify.md` 22.1); this module holds the
+values of SkellyCam (22.2). The folder reads it in each process, also in the spawn child of a check, so the heavy parts
+are imported only inside the functions that need them.
 """
 from functools import cache
 from pathlib import Path
