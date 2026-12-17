@@ -174,3 +174,11 @@ task. Delete an item when its work is done. The PR that closes an item records t
   `_check_updates` reads the settings request before `signals`, and each open drops `signals`. A request with `focus:
   None` or `gain: None` then keeps the focus or gain from before the dropped result, and a later live change result can
   put back the rotation of an earlier request. Read `signals` first; a test must fail first.
+- **The replug of a camera, shelved by the user on 2026-12-16** ("still not reliable … an edge case for now";
+  [ADR-7JZK](entries/7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md),
+  [ADR-9SG6](entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md), [ADR-J3FH](entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md)).
+  The rule of Q1711 did not act in the real test of 39ebcddd8 (C922 out, Kiyo Pro moved from number 7 to 6), and no
+  rescan ran at the replug, so no automatic reopen. Two faults: (1) a retry of the C922 at its old number 6 got 422
+  while the Kiyo Pro held 6, until a rescan moved it back; (2) the replug mark was not set or was lost. Probable cause
+  of (2), not verified: each open attempt ends the marks, also a tick that keeps the camera failed, and two ticks came
+  before the Detect that listed the camera again. Workaround: Detect, then Update Cameras.
