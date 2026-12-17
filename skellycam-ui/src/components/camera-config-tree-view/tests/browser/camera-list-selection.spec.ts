@@ -400,7 +400,7 @@ test('T-REQ-156 an apply whose frame ring close failed shows the warning ring_no
     });
 });
 
-test('ADR-8Y9N item 8: the list shows one message, by priority; the warning wins over the rate reason, which goes to the tooltip and keeps its id; no row moves', async () => {
+test('T-REQ-235 (ADR-8Y9N item 8): the list shows one message, by priority; the warning wins over the rate reason, which goes to the tooltip and keeps its id; no row moves', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await page.evaluate(() => window['camera-list'].start({cameras: 3, can60: true}));

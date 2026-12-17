@@ -73,7 +73,6 @@
   "closeCameraLabel": "Close {{label}}",
   "cameraDeliversMoreFrames": "The camera delivers more frames than its mode rate",
   "addLight": "Add light",
-  "exposureSearchFailed": "Exposure search failed",
   "noWorkingExposure": "No working exposure found at {{fps}}fps - Try adding more light",
   "exposureClamped": "The longest manual exposure is -5. The camera uses -5.",
   "noManualExposure": "No manual exposure on this camera",

@@ -753,8 +753,8 @@ def test_t_cert_375_the_end_of_a_check_holds_the_cameras_in_the_real_manager(mon
     assert run_during_hook == [True, True, True, True, True]
 
 
-def test_t_cert_373_no_relay_address_turns_the_gate_and_the_lock_off(monkeypatch, tmp_path, logging_runtime):
-    """With no relay address certify is off: the start check never locks, and the pop-up gate stays off."""
+def test_t_cert_542_no_relay_address_turns_the_start_check_lock_off(monkeypatch, tmp_path, logging_runtime):
+    """T-CERT-542: with no relay address certify is off, so the start check never locks."""
     values_env(monkeypatch, tmp_path)
     from skellycam.certify_app import start_check
     assert start_check.start_check_needed() is False

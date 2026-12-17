@@ -86,7 +86,7 @@ test('the search buttons wait while a camera starts, waits or searches; the mode
     assert.equal(serverModeRate([], 'a', 60), 60);
 });
 
-test('ADR-8Y9N: a camera row has one message; a failed search on a slow camera shows only the no-working-exposure text', () => {
+test('T-REQ-233 (ADR-8Y9N): a camera row has one message; a failed search on a slow camera shows only the no-working-exposure text', () => {
     const unset = { exposure_mode: 'AUTO', exposure: -7, exposure_found_at_fps: null };
     const failed = { state: 'failed', count: 1 };
     assert.deepEqual(exposureRowText(unset, 30, 'too_slow', [{ kind: 'exposure_search_failed' }], 25.7, failed).keys, ['noWorkingExposure']);

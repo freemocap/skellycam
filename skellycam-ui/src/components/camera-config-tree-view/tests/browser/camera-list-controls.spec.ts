@@ -1,6 +1,6 @@
 // ui-browser tests of the focus and gain controls of step 3c (specs/camera-requests.md 1.8): T-REQ-174 (the focus
-// slider, a camera with no focus, a recording), T-REQ-175 (the gain row in MANUAL and in AUTO), T-REQ-176 (the chips
-// of the warnings of focus and gain), and the store and request parts of T-REQ-172, T-REQ-177 and T-REQ-181 through the
+// slider, a camera with no focus, a recording), T-REQ-175 (the gain row in MANUAL and in AUTO), T-REQ-176 (the
+// warning messages of focus and gain), and the store and request parts of T-REQ-172, T-REQ-177 and T-REQ-181 through the
 // real reducer and thunk. The harness page `camera-list` with fake cameras in the store and a fake live
 // state; the apply route answers only when the test releases it.
 import {expect, test} from '@playwright/test';
@@ -126,10 +126,10 @@ test('T-REQ-176 the row shows "Focus not set", then "Gain search failed", in the
         await page.evaluate(() => window['camera-list'].start({cameras: 2, can60: false}));
         const focusText = 'Camera cam0: the focus could not be fixed: the camera refused it. Auto focus can still be on.';
         await page.evaluate(t => window['camera-list'].liveStatus({cam0: {warnings: [{kind: 'control_change_failed', control: 'focus', camera_ids: ['cam0'], text: t}]}}), focusText);
-        const chip = row(page, 0).getByText('Focus not set', {exact: true});
-        await expect(chip).toHaveCount(1);
-        await expect(chip).toHaveClass(/text-warning/);
-        await expect(chip).toHaveAttribute('title', 'Camera 0 · Logitech BRIO: the focus could not be fixed: the camera refused it. Auto focus can still be on.');
+        const message = row(page, 0).getByText('Focus not set', {exact: true});
+        await expect(message).toHaveCount(1);
+        await expect(message).toHaveClass(/text-warning/);
+        await expect(message).toHaveAttribute('title', 'Camera 0 · Logitech BRIO: the focus could not be fixed: the camera refused it. Auto focus can still be on.');
         await expect(row(page, 1).getByText('Focus not set', {exact: true}), 'only the camera of the warning').toHaveCount(0);
 
         const gainText = 'Camera cam0: the gain search failed: it took more than 5 s. The gain is 0.';
