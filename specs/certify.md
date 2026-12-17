@@ -5996,7 +5996,8 @@ their rows, "rule n" is rule n of 9.3.1. The report shape of 3.6 adds T-CERT-91 
 after the table (not built). Format 1.12.0 and the reason texts of 3.8 add T-CERT-295 to T-CERT-299 (built). The camera
 model of 3.9 adds T-CERT-300 to T-CERT-304 and T-CERT-320 to T-CERT-322 (built). The collect of an ended child (2.1.1)
 adds T-CERT-305 to T-CERT-310 (built). The certify screens of the SkellyCam app (section 22) add T-CERT-333,
-T-CERT-334 (a pointer) and T-CERT-338 to T-CERT-354 (built); T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 went with the copy tool (22.1). Each
+T-CERT-334 (a pointer) and T-CERT-338 to T-CERT-354 (built); T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 went with the copy tool (22.1). The values module and the reporting switch (22.2, 22.7) add
+T-CERT-411 to T-CERT-416 (built). Each
 of these says where it runs: "3 OS" means with fakes on Windows, Linux and macOS, in the three CI
 jobs.
 
@@ -6373,11 +6374,11 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-322 | 3 OS, no camera [U Q1552; 11.2]. Evidence rows of one USB id with and with no `product`, `verified` and `known-bad`, in both orders; a local record row with no `product`. | A `known-bad` row with no `product` gives `known-bad` for each camera of the USB id, also with an exact `verified` row; a `verified` row with no `product` applies only to a model with no text; the local row marks no model with a text. |
 | T-CERT-333 | 3 OS, tool [P, 22.1 item 2] (`tools/tests/test_certify_app_boundary.py`). Each Python file of `skellycam/certify_app/`; then sources with `import skellytracker`, `from freemocap.x import y`, an `import requests` in a function, and a source with a relative import, `import json`, `import fastapi` and `from skellycam.core.types.type_overloads import SharedValue`. | No file of the folder imports outside the boundary. Each of the first three sources is refused; the last passes. |
 | T-CERT-334 | Replaced by T-PKG-1 of [`shared-packages.md`](shared-packages.md) (the certify part). | – |
-| T-CERT-338 | 3 OS, no camera [P, 22.2]. `certify_app()`, and `current()` of `skellycam.certify_app`. | `current()` returns the app of `skellycam.certify_values`. `name` `skellycam`, the data folder of the test, `platform_key` equal to `skellycam.platform_key()`, `lock_on_new_platform` `True`, the default `gated_kinds`, `lock_condition` the camera condition of 22.2; `unchecked_cameras` and `cameras_checked` are the functions of 22.2 [U Q1628]; `INTERFACE_VERSION` is 3. |
+| T-CERT-338 | 3 OS, no camera [P, 22.2]. `certify_app()`, and `current()` of `skellycam.certify_app`. | `current()` returns the app of `skellycam.certify_values`. `name` `skellycam`, the data folder of the test, `platform_key` equal to `skellycam.platform_key()`, `lock_on_new_platform` `True`, the default `gated_kinds`, `lock_condition` the camera condition of 22.2; `unchecked_cameras` and `cameras_checked` are the functions of 22.2 [U Q1628]; `INTERFACE_VERSION` is 4. |
 | T-CERT-339 | 3 OS, no camera [U Q1628, 22.2]. A stand-in camera group manager: a hung camera; `wedged_camera_ids()` with a `stalled` camera and a `camera-close-cut` camera with no name; a `closed_failures` entry that `wedged_camera_ids()` does not give; one unchecked model. | `hung_cameras` gives the hung camera. `wedged_cameras` gives the two cameras of `wedged_camera_ids()` with their name and code, and not the entry of `closed_failures`. `unchecked_cameras()` gives the model. |
 | T-CERT-340 | 3 OS, no camera [P, 22.3 item 4]. `holds()` with an open group, a group that records, a Detect that holds the lock, and claims. | `cameras` for the open group, `recording` for the other, `detect`, and each claim one time. |
 | T-CERT-341 | 3 OS, no camera [U Q1629, 22.2 `jobs`, `plans`]. The quick job with a stand-in of `skellycam.certify` that returns a report: with no `cameras`; with `cameras` and `only_cameras` false; with `cameras` `[]`; with `cameras` and `only_cameras` true, and no record; the plan with and with no `cameras`. | The stand-in gets `recording_folder` `<data folder>/certify` and a `wedged_out` set each time. The report is in the hand-in list. The start check record has the platform of this system. The stand-in gets `cameras` `None`, the labels, `None` for `[]` [U Q1642], then the labels; only the last run writes no record. The plan calls `certify_plan` with the `cameras` of the call (`None` when there are none or for `[]`). |
-| T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager: plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message ends with ": the live view (press Close all cameras to turn it off). Stop it first." The hold texts of `hold_text` are "the live view (press Close all cameras to turn it off)" and "a recording (press Stop Recording first)". |
+| T-CERT-342 | 3 OS, no camera [P, 22.3 items 1 and 3, 22.5 item 1]. The two routers on a bare app with a stand-in check manager and reporting on (22.7): plan, start, cancel, hand-in list; then a start with an open group. | The routes answer. The start with an open group gets 409 `pipelines-running`, and the message ends with ": the live view (press Close all cameras to turn it off). Stop it first." The hold texts of `hold_text` are "the live view (press Close all cameras to turn it off)" and "a recording (press Stop Recording first)". |
 | T-CERT-343 | 3 OS, no camera [P, 22.3 item 2]. The SkellyCam app while a check runs, after a good status read: an apply, a record start and a Detect. | Each gets 409 `quick-check-running`. `camera_router.dependencies` is empty. |
 | T-CERT-344 | 3 OS, no camera [P, 22.3 item 6]. `app_state` before the first refresh, after a start, and with no check manager. | `certification` is `null`, then the state with the run, then `null`. |
 | T-CERT-345 | 3 OS, no camera [P, 22.3 item 7]. `/shutdown` and the lifespan end with a check that runs; an apply while `end_check()` waits. | `end_check()` comes before the camera close and before the kill flag. The apply gets 409 `quick-check-running`. |
@@ -6431,6 +6432,12 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-408 | 3 OS, fakes, the child seam, `alone` [9.3, 9.3.1 rule 10]. A full run with two fakes, `FOCUS_RESTORE_LIMIT_S` patched to 1 s, and a cancel 0.5 s after the `begin` of the take (at least 3 s with no `begin`). | The hold reaches its limit: the stop is `grace`, 1 s to 2 s after the cause; `cancelled`, not `clean`, `refused` false; the take is in `pending`, so each camera counts as running and phase G opens no camera; `release:<label>` `camera-not-restored` and its notice for each camera; the run returns within the bound of 9.3 with `GRACE_S`. The test makes no assert on a restore or on the end of a camera process inside the grace (review M3). |
 | T-CERT-409 | 3 OS, fakes, the child seam [2.5 [U CR33, Q1702], 8.3, 9.3]. A full run with one fake whose open takes 1 s, and a cancel in the middle of the open (`AtOpen`). | The open ends, and `<label>:opens` is `pass`; `cancelled` in `evidence.reasons`; the session closes the camera: one open, no cleanup row and no notice; the record gets no row [U Q1702] (2.5). |
 | T-CERT-410 | 3 OS, no camera [U Q1702; 2.5]. `run()` with the stand-in session of T-CERT-368, each unit with `opens` `pass`: a stop `cancelled`; a stop `abandoned`; a stop `over-budget`; an end with no stop; a record with an earlier row, then a cancelled run. | The cancel and the abandon write no record row; the `over-budget` run and the run with no stop write a row for each model, `partial` included; after the cancelled run the record file is the same as before, so the earlier row stays valid. |
+| T-CERT-411 | 3 OS, no camera, a spawn child [P H3MQ item 3; 22.2]. `current()` with no `SKELLYCAM_CERTIFY_VALUES`, with an empty value, and with the module of the fake second app (`skellycam/tests/certify/camapp_values.py`); then a spawn child that calls `current()`. | `skellycam`, `skellycam`, then `camapp`; the second call gives the same object; the child gets `camapp`; `INTERFACE_VERSION` is 4. |
+| T-CERT-412 | 3 OS, no camera [P H3MQ item 3; 22.2]. `SKELLYCAM_CERTIFY_VALUES` names a module that does not exist, and a module in a package that is not a package. Two calls of `current()`. | Each call raises `ImportError`; no values are kept. |
+| T-CERT-413 | 3 OS, no camera [U H30H; 22.2, 22.7 item 1]. `RELAY_URL_FILE` replaced by a temporary file: no file; an address with white space; the variable empty; the variable set; an empty file. | `RELAY_URL_FILE` is `skellycam/certify_relay_url.txt`. No file: `""` and reporting off. The file: its address, and reporting on. The empty variable: off. The set variable wins over the file. The empty file: off. |
+| T-CERT-414 | 3 OS, source asserts [U H30H; 22.3 item 8, 22.7 item 2]. `git check-ignore` of `skellycam/certify_relay_url.txt`; the text of `skellycam.spec`. | Git ignores the file. The spec has the hidden import `skellycam.certify_values` and collects the file only when it exists. |
+| T-CERT-415 | 3 OS, no camera [U H30H; 22.7 items 3 to 5]. The SkellyCam app with a stand-in check manager and reporting off: the hand-in list, a send, the full benchmark plan and its start; the start check plan; the state after a status read. | The first four answer 409 `reporting-off`. The start check plan answers 200. `reporting_enabled` of the state is `false`. |
+| T-CERT-416 | 3 OS, no camera [U H30H; 22.7 items 3 and 5]. As T-CERT-415 with `SKELLYCAM_CERTIFY_RELAY_URL` `http://127.0.0.1:9`: the hand-in list and the full benchmark plan; the state. | Both answer 200; the plan names `skellycam`. `reporting_enabled` is `true`. |
 
 **The changes of 3.6 to the tests above [U Q591 to Q599, Q610 to Q618, A].** Where a row above and this list
 differ, this list is the rule. T-CERT-91 to T-CERT-132 are new. Q624 also changes T-CERT-61 to T-CERT-64:
@@ -7013,8 +7020,10 @@ and of the phase G child. It is a separate camera-safety lane, and this lane mer
 
 ## 22. The certify screens of the SkellyCam app [U Q1569, P]
 
-Status: proposed. Build 1 (22.1 to 22.5) and Build 2 (22.6) are built. The original of the shared code (22.1) is a
-decision of the user ([ADR-8YD2](../decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) item 8).
+Status: proposed. Build 1 (22.1 to 22.5), Build 2 (22.6) and the reporting switch (22.7) are built. The original of
+the shared code (22.1) is a decision of the user
+([ADR-8YD2](../decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) item 8), and so is the
+reporting switch (22.7, [ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md)).
 The other rules of this section are choices of the agent
 ([ADR-728X](../decisions/entries/728X-choices-of-the-certify-ui-lane.md), [ADR-F0RK](../decisions/entries/F0RK-choices-of-the-lane-that-turns-on-the-gate-in-the-skellycam-app.md) for 22.6, and
 [ADR-H3MQ](../decisions/entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) for the values module and the
@@ -7041,8 +7050,20 @@ tool are gone.
 
 ### 22.2 The values of SkellyCam (`skellycam/certify_values.py`) [P]
 
-`certify_app()` returns the `CertifyApp` of the shared code (`INTERFACE_VERSION` 3). The module imports its heavy
+`certify_app()` returns the `CertifyApp` of the shared code (`INTERFACE_VERSION` 4). The module imports its heavy
 parts only inside its functions, because each process imports it, also the spawn child of a check.
+
+`current()` of `skellycam/certify_app/app.py` finds the values module of the host
+([ADR-H3MQ](../decisions/entries/H3MQ-choices-of-the-spec-step-of-step-4-certify.md) item 3):
+
+1. When the environment variable `SKELLYCAM_CERTIFY_VALUES` holds a module name, `current()` imports that module and
+   calls its `certify_app()`. FreeMoCap sets it to `freemocap.certify_values`. A spawn child of a check gets the
+   environment of its parent, so it gets the same values.
+2. Else (no variable, or an empty value) `current()` imports `<root>.certify_values`, with the root package of its own
+   module name: in SkellyCam, `skellycam.certify_values`.
+3. When the module does not import, `current()` raises. It does not fall back to `<root>.certify_values`, and the next
+   call tries the import again.
+4. `current()` reads the variable only at its first use in a process. `configure()` replaces the values, for a test.
 
 | Field | Value |
 |---|---|
@@ -7056,7 +7077,7 @@ parts only inside its functions, because each process imports it, also the spawn
 | `own_reason_texts` | The texts of `skellycam/REASON_CODES.md` |
 | `exception_text` | `"The check stopped with an error."` |
 | `stores` | No other store |
-| `relay_url`, `relay_url_env_var`, `relay_repository` | The relay address and the repository of freemocap; the variable `SKELLYCAM_CERTIFY_RELAY_URL` |
+| `relay_url`, `relay_url_env_var`, `relay_repository` | `relay_url`: the text of the git-ignored file `skellycam/certify_relay_url.txt` (`RELAY_URL_FILE`) with no white space around it, read by `_relay_url_from_file`, or `""` when the file is missing (22.7); the repository of freemocap; the variable `SKELLYCAM_CERTIFY_RELAY_URL` |
 | `has_checks` | Always true. A plan enumerates the cameras in a child, and the shared code reads `has_checks` each 5 s. |
 | `jobs` | `quick`: `run_start_check` with one package run of `skellycam.certify` (`recording_folder` `<base>/certify`, `keep_report` true, `cameras` true). It gives `only_cameras` to `run_start_check`, and `cameras` of the start route to `skellycam.certify` [U Q1629] (22.4 item 5); with `only_cameras` false, `[]` becomes `None` [U Q1642]. Each job makes one new `wedged_out` set and gives it to `skellycam.certify` and to the `PackageRun` [U Q1628], so `cameras_checked` gets the wedged cameras (22.6 item 6). `full`: the same with `run_full_check`, with no `cameras`. |
 | `plans` | `(skellycam.certify_plan(level, cameras=cameras or None),)`: the estimate is for the cameras of the start; `[]` gives each camera [U Q1629, Q1642] |
@@ -7098,6 +7119,7 @@ parts only inside its functions, because each process imports it, also the spawn
    the camera groups and before they set the kill flag. `end_check()` never raises: it logs an error of each step, so
    the camera close always runs.
 8. The PyInstaller spec gets the hidden import `skellycam.certify_values`, because `current()` imports it by name.
+   It collects `skellycam/certify_relay_url.txt` as data only when the file exists (22.7).
 
 ### 22.4 The UI [P]
 
@@ -7175,7 +7197,35 @@ the pop-up (22.4 item 6). The choices of the lane are in [ADR-F0RK](../decisions
    `[]` as each camera. The shared code runs it in the thread of the refresh, while `run` is still set, so the admission
    refuses each apply and Detect until the hold is in place.
 
-### 22.7 Build plan
+### 22.7 The reporting switch [U [ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md)]
+
+The user decided one switch for the reports of both apps. It is off by default.
+
+1. **The rule.** Reporting is on when `relay.relay_url()` is not empty (`relay.reporting_enabled()`). `relay_url()`
+   takes the environment variable `SKELLYCAM_CERTIFY_RELAY_URL` when it is set; an empty value is off. Else it takes
+   `relay_url` of the values (22.2): the address in the git-ignored file `skellycam/certify_relay_url.txt`, or `""`
+   when the file is missing or empty. The file holds only the address.
+2. **The file.** `.gitignore` ignores it. No tracked file holds the address. A developer writes the file on a machine
+   where reporting must be on. The installer build of CI writes it from the repository variable `CERTIFY_RELAY_URL`
+   when that variable is set; with no variable, the build has no file and reporting is off. The address is not a
+   secret: each installer holds it.
+3. **The server.** While reporting is off, each route under `/certify/hand_in` (the list, the file, send, opened and
+   not sent) and both routes of the full benchmark (`GET /certify/full_benchmark/plan`, `POST /certify/full_benchmark`)
+   answer 409 with the detail `{"code": "reporting-off", "message": ..., "detail": ...}`
+   (`certify_router.reporting_required`). The outbox retry at the start sends nothing, because it has no address.
+4. **What stays.** The start check (its plan and its start), "Check now" of a new camera model, the cancel and the
+   quick check of a GPU option of FreeMoCap do not change.
+5. **The state.** `CertifyState.reporting_enabled` in the `certification` object of `app_state` (22.3 item 6) is
+   `reporting_enabled()` at each snapshot. Its default is `false`.
+6. **The UI** shows no full benchmark, no Submit, no "save and issue form" and no offer of the pending reports while
+   `reporting_enabled` is false ([`shared-packages.md`](shared-packages.md) 5.4).
+7. **Not covered.** The command `skellycam certify` (21) and `skellycam.certify("full")` do not read the switch. A
+   report has no field for it.
+8. **The tests.** `skellycam/tests/conftest.py` sets `SKELLYCAM_CERTIFY_RELAY_URL` to empty for each test, so that no
+   test reaches the relay. A test that needs reporting on sets the variable to `http://127.0.0.1:9`, where no server
+   answers.
+
+### 22.8 Build plan
 
 The lane `dom/certify-ui`. The commits:
 
@@ -7250,6 +7300,8 @@ Each item is word for word. An item that names another source came from that sou
   ([ADR-99EA](../decisions/entries/99EA-a-model-is-unchecked-again-only-on-a-new-platform.md)).
 - The certify screens of the SkellyCam app (22): the hidden import `skellycam.certify_values` in a built installer;
   the answer of the relay to a report of the app `skellycam`.
+- The relay address file in a built installer (22.7 item 2): no installer build with the repository variable
+  `CERTIFY_RELAY_URL` has run.
 - The gate of 2.5.1 on Linux and macOS when their native detection marks cameras; the order of the devices of the
   server detection and of the certify child, which gives the labels of `unchecked_models()` (host-api.md 6b)
   ([ADR-6M27](../decisions/entries/6M27-the-gate-of-an-unchecked-model-not-now-and-the-held-cameras-of-a-check.md)).

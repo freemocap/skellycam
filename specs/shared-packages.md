@@ -228,19 +228,22 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
 
 - `skellycam/certify_app/` keeps its place and its name. SkellyCam holds the original. FreeMoCap imports
   `skellycam.certify_app` in place of its `freemocap/certify_app/` at its switch (FreeMoCap work).
-- The last `pull` brings the two changed files of FreeMoCap `e0c2dc5e`: `quick_check.py` (`StartRefused` is an
-  `HTTPException`) and `quick_check_router.py` (no conversion in each route). The 17 UI files are equal at that commit.
+- The last `pull` brought the folder of FreeMoCap `0766df7b`, with the reporting switch ([`certify.md`](certify.md)
+  22.7). Then `tools/certify_copy.py`, its tests and `certify-copy.toml` went (built).
+- **The reporting switch** ([`certify.md`](certify.md) 22.7). The relay address left `skellycam/certify_values.py`
+  for the git-ignored file `skellycam/certify_relay_url.txt`, as in FreeMoCap. With no file and no
+  `SKELLYCAM_CERTIFY_RELAY_URL`, reporting is off (built; T-CERT-413 to T-CERT-416).
 - **The values of the host.** `current()` takes the module of the values from the environment variable
   `SKELLYCAM_CERTIFY_VALUES` when it is set, and else from `<root>.certify_values` as today. FreeMoCap sets it to
   `freemocap.certify_values` in `freemocap/__init__.py`: `freemocap.certify()` and the report functions also run from
   a script with no server, and each spawn child that loads a FreeMoCap job imports that file. A spawn child also gets
   the environment of its parent. `configure()` stays for the tests. Without the variable, FreeMoCap would get the
-  values of SkellyCam, because the root package of the folder is then `skellycam`.
+  values of SkellyCam, because the root package of the folder is then `skellycam`. Built: T-CERT-411.
 - When the variable names a module that does not import, `current()` raises. It does not fall back to
-  `<root>.certify_values`.
+  `<root>.certify_values`. Built: T-CERT-412.
 - A frozen build holds the values module as a hidden import, because `current()` imports it by name. `skellycam.spec`
   has `skellycam.certify_values`. The FreeMoCap build has `freemocap.certify_values` (FreeMoCap `b690b3af`).
-- `INTERFACE_VERSION` becomes 4, because `current()` changes.
+- `INTERFACE_VERSION` becomes 4, because `current()` changes (built).
 - **The tests of the folder** go with it [S4 6]. A test comes to `skellycam/tests/certify/` when it needs only
   the folder, the standard library, the test packages and `skellycam`, with a fake second app in place of
   `freemocap.certify_values`. A test of the values, the checks or the routes of FreeMoCap stays in FreeMoCap.
@@ -262,7 +265,7 @@ FreeMoCap file `hooks/useZoomTransform.ts` comes into the package (7, "Zoom and 
   `tools/tests/test_product_imports_no_other_app.py` fails on a moved test that still imports `freemocap`.
 - The boundary of the folder stays: a relative import, the standard library, `fastapi`, `pydantic`, `httpx`,
   `psutil` or `skellycam`. A new `tools/tests/test_certify_app_boundary.py` checks it with `ast`, as the FreeMoCap test
-  does, and imports no product.
+  does, and imports no product (built; T-CERT-333).
 
 ## 6. The boundary rule [U 3] [P 9]
 

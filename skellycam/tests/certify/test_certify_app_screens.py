@@ -146,7 +146,7 @@ def test_t_cert_338_the_values_of_skellycam(monkeypatch, tmp_path):
     assert app.relay_url_env_var == "SKELLYCAM_CERTIFY_RELAY_URL"
     assert app.unchecked_cameras is values._unchecked_cameras  # 22.6: the gate is on [U Q1628]
     assert app.cameras_checked is values._cameras_checked
-    assert shared.INTERFACE_VERSION == 3
+    assert shared.INTERFACE_VERSION == 4
 
 
 def test_t_cert_339_hung_and_wedged_cameras(monkeypatch, tmp_path):
@@ -268,6 +268,7 @@ def test_t_cert_340_the_holds(monkeypatch, tmp_path):
 def test_t_cert_342_the_routes_and_the_refusal_during_the_live_view(monkeypatch, tmp_path, client,
                                                                     mock_camera_group_manager):
     values_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("SKELLYCAM_CERTIFY_RELAY_URL", "http://127.0.0.1:9")  # reporting on (22.7); no server answers
     from skellycam.api.routers import SKELLYCAM_ROUTERS
     from skellycam.certify_app.certify_router import certify_router
     from skellycam.certify_app.quick_check_router import quick_check_router
