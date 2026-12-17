@@ -163,11 +163,17 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
         const {rows, warning} = await rowStyles(page);
         expect(rows.length, 'four rows').toBe(4);
 
-        // the hover background of a row: the button of the row under the mouse
-        await page.locator('.camera-item-row .camera-settings-button').first().hover();
+        // Dom, 2026-12-17 (ADR-8Y9N): a hover highlights only the button under the pointer, not the whole row
+        const group = page.locator('.camera-item-row .camera-settings-button').first();
+        await group.locator('.camera-row-name').hover();
         await page.waitForTimeout(400);   // the background transition (--speed-1)
-        const hover = await page.locator('.camera-item-row .camera-settings-button').first().evaluate(e => getComputedStyle(e).backgroundColor);
-        expect(hover, 'the hover background is opaque').toMatch(/^rgb\(/);
+        expect(await group.evaluate(e => getComputedStyle(e).backgroundColor), 'no highlight of the row').toBe('rgba(0, 0, 0, 0)');
+        const gear = page.locator('.camera-item-row .camera-row-gear').first();
+        await gear.hover();
+        await page.waitForTimeout(400);
+        const hover = await gear.evaluate(e => getComputedStyle(e).backgroundColor);
+        expect(hover, 'the gear under the pointer has its own opaque highlight').toMatch(/^rgb\(/);
+        expect(await group.evaluate(e => getComputedStyle(e).backgroundColor), 'still no highlight of the row').toBe('rgba(0, 0, 0, 0)');
 
         const faults: string[] = [];
         for (const row of rows) {
@@ -188,9 +194,9 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
             }
         }
         expect(faults, 'the faults of the row styles').toEqual([]);
-        // The message is plain gray text, not the warning colour and not in a box (ADR-8Y9N).
+        // A problem message is plain text in the warning colour, not in a box (ADR-8Y9N, Dom 2026-12-17).
         const message = await page.locator('.camera-message', {hasText: 'Add light'}).evaluate(e => ({color: getComputedStyle(e).color, border: getComputedStyle(e).borderTopWidth}));
-        expect(message.color, 'the message is not orange').not.toBe(warning);
+        expect(message.color, 'a problem is orange').toBe(warning);
         expect(message.border, 'the message has no box').toBe('0px');
     });
 });
@@ -211,6 +217,18 @@ test('ADR-8Y9N: a message of a camera or of the list comes and goes and no row m
         await page.evaluate(() => window['camera-list'].addLight('cam1'));
         await expect(page.locator('.camera-message', {hasText: 'Add light'})).toHaveCount(1);
         expect(await places(), 'a message of a camera moves no row').toEqual(before);
+        // a focus warning and a tick and untick share the one line (Dom, 2026-12-17: rows bounced at a tick)
+        await page.evaluate(() => window['camera-list'].liveStatus({cam0: {warnings: [{kind: 'control_change_failed', control: 'focus', camera_ids: ['cam0'], text: 'x'}]}}));
+        await expect(rows.nth(0).locator('.camera-message', {hasText: 'Focus not set'})).toHaveCount(1);
+        expect(await places(), 'a focus warning moves no row').toEqual(before);
+        await page.evaluate(() => window['camera-list'].liveStatus({}));
+        await page.evaluate(() => window['camera-list'].holdApplies());   // the ticks wait, so "Opening…" and "Closing…" show
+        for (const i of [1, 1, 0, 0]) {
+            await rows.nth(i).locator('input[type="checkbox"]').click();
+            await page.waitForTimeout(100);
+            expect(await places(), 'a tick or an untick moves no row').toEqual(before);
+        }
+        await page.evaluate(() => window['camera-list'].addLight('cam1'));
         // a search: the list shows "Setting exposure…" at its top and in the row, both in the same gray
         await page.evaluate(() => window['camera-list'].liveStatus({cam0: {state: 'adjusting'}}));
         const texts = page.locator('.camera-list-message p, p.camera-message', {hasText: 'Setting exposure…'});
@@ -228,8 +246,9 @@ test('ADR-8Y9N: a message of a camera or of the list comes and goes and no row m
         expect((await rows.nth(0).locator('.camera-config-chip').first().evaluate(style)).border, 'a setting has no box').toBe('0px');
         expect((await rows.nth(0).locator('.info-chip').evaluate(style)).border, 'the link chip keeps its box').toBe('1px');
 
-        // a failed camera: the failure line takes the line of the empty message, so no empty line is above it
+        // a failed camera: its failure is the one message, in the line of the message, directly below the settings
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1'], {failed: ['cam0']}));
+        await expect(rows.nth(0).locator('.camera-message [role="alert"]')).toHaveCount(1);
         const gap = await rows.nth(0).evaluate(r => r.querySelector('[role="alert"]')!.getBoundingClientRect().top - r.querySelector('.camera-settings-row')!.getBoundingClientRect().bottom);
         expect(gap, 'the failure line is directly below the settings').toBeLessThan(8);
     });

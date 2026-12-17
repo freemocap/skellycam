@@ -465,11 +465,10 @@
   margin: -2px 0 -2px auto;
 }
 
-/* the row slot of the host: the gear's height (the line plus the gear's -2px margins), centred on the first line */
-.camera-row-end {
+/* the host's slot at the start of the settings line: a box of the line's height, so it moves nothing */
+.camera-row-slot {
   display: flex;
   align-items: center;
-  align-self: stretch;
   margin: -2px 0;
 }
 

@@ -4,18 +4,21 @@
 
 ## Decision
 
-1. A camera row shows at most one exposure message, as plain gray text with no box, in a slot that always takes one line (a longer message wraps). The list top has one such slot too. No row moves when a message of one line comes or goes. In a row with a failure line or a note and no message, that line takes the place of the slot. The checkbox of a row stays on the line of the name.
-2. The message is the first of: no manual exposure; `No working exposure found at <mode rate>fps - Try adding more light` (the search failed, and the camera does not deliver more frames than its mode rate); the slow text of [G3] (`Camera is slow. Try adding more light`) or the more-frames text; `Setting exposure…`; `Auto: no value found yet`; `Add light`; the clamped text.
+1. A camera row shows at most one message, as plain text with no box, in a slot that always takes one line (a longer message wraps). The list top has one such slot too. No row moves when a message of one line comes or goes, and a tick or an untick moves no row. The checkbox of a row stays on the line of the name.
+2. The message is the first of: the failure of the camera, with the retry hint; then the exposure message, the first of: no manual exposure; `No working exposure found at <mode rate>fps - Try adding more light` (the search failed, and the camera does not deliver more frames than its mode rate); the slow text of [G3] (`Camera is slow. Try adding more light`) or the more-frames text; `Setting exposure…`; `Auto: no value found yet`; `Add light`; the clamped text; then the first warning of focus or gain (`Focus not set`, `Gain search failed`, with the warning text as the tooltip); then `Opening…` or `Closing…`; then the device note.
 3. A slow camera whose search did not fail keeps the G3 text. A slow camera whose search failed shows the new text only. This changes the "in every case" of specs/camera-requests.md 1.5a.
 4. A thin line is between two camera rows. A row has no box. The settings of a camera are plain values with no box in one strip with its own shade. The strip is as wide as its values. The connection chip keeps its box and place.
+5. A message that tells of a problem is in the warning colour: a failure, the no-working-exposure text, the slow text, the more-frames text, `Add light`, and a focus or gain warning (Dom, 2026-12-17). Each other message, for example `Setting exposure…`, is gray.
+6. The host slot of the row is `beforeSettings`: the first item of the settings line, before the settings, as upstream FreeMoCap has its real-time switch (Dom, 2026-12-17). It replaces `rowEnd` by the gear (specs/shared-packages.md 5.3).
+7. A hover highlights only the button under the pointer (the gear, or the host's slot). The settings target of the row has no hover highlight and does not move when it is pressed. A click on the row still opens the settings (Dom, 2026-12-17).
 
 ## Reason
 
-Dom's scenario: Cam 5 at 30 fps showed three similar messages, one in a box, and the list moved when they came and went.
+Dom's scenario: Cam 5 at 30 fps showed three similar messages, one in a box, and the list moved when they came and went. After a test in FreeMoCap, Dom saw the rows bounce at a tick and an untick, asked for the problem messages in orange, the real-time switch back on the left, and a hover highlight only under the button.
 
 ## Consequences
 
-When the user accepts this entry, `specs/camera-requests.md` 1.5a and 1.8 and the entries F2KY, JK79, KG00 and 379P need the change of item 3. The failure, note and retry-hint lines of a row are still conditional lines.
+When the user accepts this entry, `specs/camera-requests.md` 1.5a and 1.8 and the entries F2KY, JK79, KG00 and 379P need the change of item 3. FreeMoCap renames its `rowEnd` host value to `beforeSettings`.
 
 ## Open work
 

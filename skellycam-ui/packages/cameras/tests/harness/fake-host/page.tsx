@@ -26,7 +26,7 @@ export interface StartOptions {
     cameras: number;        // the cameras that the fake server detects, `cam0` to `cam<n-1>`
     gridIds?: string[];     // the tiles of the preview; default: each detected camera
     slot?: boolean;         // the host gives bottomLeft
-    rowEnd?: boolean;       // the host gives rowEnd
+    beforeSettings?: boolean;  // the host gives beforeSettings
     filterKey?: string;     // storageKeys.filterVirtual of the host; default: the key of FreeMoCap
     virtual?: boolean;      // the fake server also has the virtual camera `obs`, listed as the server does: only with filter_virtual=false
     labelOff?: boolean;     // the host turns off the label of each tile in setTile, as FreeMoCap does (its label is in bottomLeft)
@@ -134,7 +134,7 @@ const fakeHost = {
                 slotCalls.push(cameraId);
                 return <span className="text sm" data-testid={`slot-${cameraId}`}>{cameraId}</span>;
             }} : {}),
-            ...(options.rowEnd ? {rowEnd: (cameraId: string) => {
+            ...(options.beforeSettings ? {beforeSettings: (cameraId: string) => {
                 rowEndCalls.push(cameraId);
                 return <button className="text sm" data-testid={`row-end-${cameraId}`} onClick={() => rowEndClicks.push(cameraId)}>{cameraId}</button>;
             }} : {}),
