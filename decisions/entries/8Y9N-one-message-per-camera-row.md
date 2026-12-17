@@ -1,6 +1,6 @@
 # 8Y9N — One message per camera row
 
-**Status:** proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent).
+**Status:** accepted, 2026-12-17 (the user, in the supervising session, with item 8 added; commit to dom/accept-p1ms-8y9n; was proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent)).
 
 ## Decision
 
@@ -11,6 +11,7 @@
 5. A message that tells of a problem is in the warning colour: a failure, the no-working-exposure text, the slow text, the more-frames text, `Add light`, and a focus or gain warning (Dom, 2026-12-17). Each other message, for example `Setting exposure…`, is gray.
 6. The host slot of the row is `beforeSettings`: the first item of the settings line, before the settings, as upstream FreeMoCap has its real-time switch (Dom, 2026-12-17). It replaces `rowEnd` by the gear (specs/shared-packages.md 5.3).
 7. A hover highlights only the button under the pointer (the gear, or the host's slot). The settings target of the row has no hover highlight and does not move when it is pressed. A click on the row still opens the settings (Dom, 2026-12-17).
+8. The message line at the top of the list shows one text, by priority: the no-spare-place or ring-not-closed warning, then the rate reason, then the rate note (or the 60 fps check). The other texts are its tooltip (Dom, 2026-12-17).
 
 ## Reason
 
@@ -18,7 +19,7 @@ Dom's scenario: Cam 5 at 30 fps showed three similar messages, one in a box, and
 
 ## Consequences
 
-When the user accepts this entry, `specs/camera-requests.md` 1.5a and 1.8 and the entries F2KY, JK79, KG00 and 379P need the change of item 3. FreeMoCap renames its `rowEnd` host value to `beforeSettings`.
+`specs/camera-requests.md` 1.5a and 1.8 state the change of item 3 and cite this entry. The entries F2KY, JK79 and KG00 (absorbed) and 379P (superseded by 6QFG) also state the old "Camera is slow" rule. They keep their status: a change of the text under a heading that an entry links does not supersede that entry (the Rules of the skill `change-decision-log`). FreeMoCap renames its `rowEnd` host value to `beforeSettings`.
 
 ## Open work
 

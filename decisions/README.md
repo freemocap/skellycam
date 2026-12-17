@@ -42,6 +42,8 @@ These entries are `accepted`.
 | [M778](entries/M778-decisions-of-the-user-of-2026-12-10-q1499-to-q1512.md) | Supersedes TGD0, 6KDS: Q1499 to Q1512: C8GP, 6NQA accepted; `built: false` for each check that the code does not write; the fixed size list stays | accepted |
 | [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
 | [8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) | SkellyCam owns four UI packages (style, player, cameras, certify) that FreeMoCap imports by path, and the certify server code; Q1648 to Q1651 | accepted |
+| [P1MS](entries/P1MS-no-relay-address-means-certify-off.md) | No relay address means certify is off: no lock, no start-check route, no button; dialog size, button order and an icon option for `NameDropdownSelector` | accepted |
+| [8Y9N](entries/8Y9N-one-message-per-camera-row.md) | One message per camera row, in a slot that always takes its line; a failed search on a slow camera shows the no-working-exposure text; a line between rows | accepted |
 
 ### Proposed
 
@@ -51,8 +53,6 @@ These entries wait for a decision of the user. Section is the section or area of
 | # | Decision | Section | Status |
 |---|----------|---------|--------|
 | [AT04](entries/AT04-choices-of-the-linux-and-macos-capture-spec.md) | Spec `specs/unix-capture.md`, tests T-UNX: stdlib V4L2, PyObjC 13.0, identity, exposure map, controls, JPEG fallback, failure codes, diagnostics | `skellycam.core.camera.capture` | proposed |
-| [8Y9N](entries/8Y9N-one-message-per-camera-row.md) | One message per camera row, in a slot that always takes its line; a failed search on a slow camera shows the no-working-exposure text; a line between rows | `none` | proposed |
-| [P1MS](entries/P1MS-no-relay-address-means-certify-off.md) | No relay address means certify is off: no lock, no start-check route, no button; dialog size, button order and an icon option for `NameDropdownSelector` | `certify_app` | proposed |
 | [0XH1](entries/0XH1-the-ui-offers-no-60-fps-for-now.md) | The UI offers no 60 fps for now: one switch `OFFER_60`, 30 fps in each request, no reason text; the server keeps 60 fps | `skellycam_ui` | proposed |
 | [FS8V](entries/FS8V-choices-of-the-phase-7-spec-update.md) | Phase 7 spec: system turn-on, failures, quick list, full-run alternatives (phase P), build order | `skellycam.core.camera.capture` | proposed |
 | [EK6H](entries/EK6H-choices-of-the-second-ui-clean-up-lane.md) | Second UI clean-up: ten unreached files and six i18n keys deleted; `ResizableCameraView`, icons, types and configs stay | `skellycam_ui` | proposed |

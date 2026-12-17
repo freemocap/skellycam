@@ -1,6 +1,6 @@
 # P1MS — No relay address means certify is off
 
-**Status:** proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent).
+**Status:** accepted, 2026-12-17 (the user, in the supervising session; commit to dom/accept-p1ms-8y9n; was proposed, 2026-12-17 (the user, through the FreeMoCap session; the entry is filled by an agent)).
 
 ## Decision
 
