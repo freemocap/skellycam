@@ -13,6 +13,9 @@ import { exposureRowText, serverModeRate, serverStatusOf } from "../store/exposu
 import { deviceRowNote, selectionRowKey } from "../store/camera-updates.ts";
 import { controlChips } from "../store/control-row.ts";
 
+/** The exposure messages that tell of a problem, so they show in the warning colour; the others tell a state. */
+const PROBLEM_KEYS = new Set(['noWorkingExposure', 'cameraIsSlow', 'cameraDeliversMoreFrames', 'addLight']);
+
 
 interface CameraTreeItemProps {
     camera: Camera;
@@ -86,11 +89,19 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
     // The chips "Add light" and "Exposure search failed" show the text of their warning as the tooltip (1.8)
     const warningOf: Record<string, string> = { addLight: 'add_light', exposureSearchFailed: 'exposure_search_failed' };
     const exposureKey: string | undefined = exposureRow.keys[0];
-    const message = exposureKey ? t(exposureKey, { fps: +modeRate.toFixed(2) }) : selectionKey ? t(selectionKey) : '';
-    const tooltipOf = (key: string): string | undefined => {
+    const control = controlChips(warnings)[0];  // a focus or gain warning, with its text as the tooltip (1.8, step 3c)
+    // The one message of the row, by priority (ADR-8Y9N): a problem is orange, a state is gray. Each text shares this line,
+    // so a tick, an open and a warning change no row height.
+    const message: { text: string; problem: boolean; title?: string } | null =
+        exposureKey ? { text: t(exposureKey, { fps: +modeRate.toFixed(2) }), problem: PROBLEM_KEYS.has(exposureKey), title: tooltipOfKey(exposureKey) }
+        : control ? { text: t(control.key), problem: true, title: labelText(control.text, cameras) }
+        : selectionKey ? { text: t(selectionKey), problem: false }
+        : note ? { text: t(note), problem: false }
+        : null;
+    function tooltipOfKey(key: string): string | undefined {
         const item = warnings.find(warning => warning.kind === warningOf[key]);
         return item?.text ? labelText(item.text, cameras) : undefined;
-    };
+    }
 
     return (
         <div className="camera-item-row flex flex-col gap-1 p-1">
@@ -118,7 +129,7 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
 
                 {/* Right group — camera info and settings; greyed for a virtual camera */}
                 <div
-                    className={clsx("camera-settings-button button sm br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", isVirtual && "camera-virtual", settingsOpen && "selected-camera-settings")}
+                    className={clsx("camera-settings-button br-1 flex flex-col gap-1 flex-1 min-w-0 p-1", !isVirtual && "cursor-pointer", isVirtual && "camera-virtual", settingsOpen && "selected-camera-settings")}
                     onClick={handleOpenSettings}
                     onMouseDown={e => e.stopPropagation()}
                     title={isVirtual ? undefined : t('cameraSettings')}
@@ -156,50 +167,36 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                 title={t('cameraSettings')}
                             />
                         )}
-                        {host.rowEnd && (
-                            // the slot of the host sits by the gear, in a box of the gear's height; a click in it is
-                            // the host's, so it does not open the settings (shared-packages.md 5.3)
-                            <div className="camera-row-end" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
-                                {host.rowEnd(camera.id)}
+                    </div>
+
+                    {/* The settings line: the host's slot first (FreeMoCap's real-time switch, as upstream), then the
+                        settings, which wrap under the name, so none covers the settings button (1.8, Q1089) */}
+                    <div className="camera-settings-line flex flex-row items-center gap-1">
+                        {host.beforeSettings && (
+                            // a click in the slot is the host's, so it does not open the settings (shared-packages.md 5.3)
+                            <div className="camera-row-slot" onClick={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
+                                {host.beforeSettings(camera.id)}
+                            </div>
+                        )}
+                        {configSummary.length > 0 && (
+                            <div className="camera-settings-row flex flex-wrap">
+                                {configSummary.map(item => (
+                                    <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
+                                ))}
                             </div>
                         )}
                     </div>
 
-                    {/* Config chips: they wrap under the name, so none covers the settings button (1.8, Q1089) */}
-                    {configSummary.length > 0 && (
-                        <div className="camera-settings-row flex flex-wrap">
-                            {configSummary.map(item => (
-                                <span key={item} className="camera-config-chip text sm text-gray">{item}</span>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* The chips of the warnings of focus and gain, with the text as the tooltip (1.8, step 3c) */}
-                    {controlChips(warnings).map(({ key, text }, i) => (
-                        <span key={`${key}-${i}`} className="camera-config-chip text-warning text-nowrap" title={labelText(text, cameras)}>{t(key)}</span>
-                    ))}
-
-                    {/* One message per camera, in a live region that stays mounted and keeps its line, so the list does not
-                        jump (ADR-8Y9N): the exposure message of 1.8 (a slow camera is not a failure: it keeps streaming,
-                        G3), else the selection text. A failure or a note below takes the line of an empty message. */}
-                    <p role="status" className={clsx("camera-message text sm text-gray text-wrap", !message && (failed || note) && "live-region-empty")}
-                       title={exposureKey ? tooltipOf(exposureKey) : undefined}>
-                        {message}
+                    {/* One message line per camera, in a live region that stays mounted and keeps its line (ADR-8Y9N): a
+                        failure (with the retry hint), else the exposure message of 1.8 (a slow camera is not a failure: it
+                        keeps streaming, G3), a focus or gain warning, the selection text or the device note. */}
+                    <p role="status" title={failed ? undefined : message?.title}
+                       className={clsx("camera-message text sm text-wrap", failed || message?.problem ? "text-warning" : "text-gray")}>
+                        {failed ? <>
+                            <span id={`${rowId}-failure`} role="alert">{failureLine}</span>
+                            {showRetryHint && <span id={`${rowId}-hint`} className="text-gray"> {t('clickUpdateCamerasToRetry')}</span>}
+                        </> : message?.text}
                     </p>
-
-                    {failed && (
-                        <p id={`${rowId}-failure`} role="alert" className="text sm text-warning text-wrap">
-                            {failureLine}
-                        </p>
-                    )}
-
-                    {note && (  // windows-capture.md 7.6 items 13, 14, 16 (camera-requests.md 1.8)
-                        <p className="text sm text-gray">{t(note)}</p>
-                    )}
-
-                    {showRetryHint && (
-                        <p id={`${rowId}-hint`} className="text sm text-gray">{t('clickUpdateCamerasToRetry')}</p>
-                    )}
                 </div>
             </div>
 

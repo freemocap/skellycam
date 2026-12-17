@@ -63,9 +63,10 @@ export interface CamerasHost {
     /** The slot at the bottom left of the image of a preview tile, as a layer over it; none: no layer. Called in the
      * render of the tile, so a hook belongs in a component that it returns. */
     bottomLeft?(cameraId: string): ReactNode;
-    /** The slot on the first line of a camera row, directly after the gear and of its height; a click in it does not
-     * open the settings. None: nothing. Called in the render of the row, as bottomLeft. */
-    rowEnd?(cameraId: string): ReactNode;
+    /** The slot at the start of the settings line of a camera row, before the settings (FreeMoCap: its real-time
+     * switch, as upstream); a click in it does not open the settings. None: nothing. Called in the render of the row,
+     * as bottomLeft. */
+    beforeSettings?(cameraId: string): ReactNode;
 }
 
 /** The state of the module: the host mounts its reducer under the key `cameras`. */

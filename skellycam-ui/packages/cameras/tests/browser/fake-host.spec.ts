@@ -88,8 +88,8 @@ for (const [key, other] of [['skellycam-camera-settings', 'freemocap-camera-sett
     });
 }
 
-test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row; the rowEnd slot is by the gear on the first line of the row, and its click opens no settings', async () => {
-    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, gridIds: ['cam0', 'cam1', 'ghost'], slot: true, rowEnd: true}, async page => {
+test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the bottom left, and not on a camera with no row; the beforeSettings slot is first on the settings line of the row, and its click opens no settings', async () => {
+    await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2, gridIds: ['cam0', 'cam1', 'ghost'], slot: true, beforeSettings: true}, async page => {
         await page.evaluate(() => window['fake-host'].detect());
         await idle(page);
         for (const id of ['cam0', 'cam1']) {
@@ -111,22 +111,22 @@ test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the b
         expect(await page.evaluate(() => window['fake-host'].slotCalls)).not.toContain('ghost');
 
         for (const [i, id] of ['cam0', 'cam1'].entries()) {
-            // the first line of the row, by the gear (Dom, the retest of 2026-12-16: it lines up with the gear)
+            // first on the settings line, before the settings, as upstream (Dom, 2026-12-17; ADR-8Y9N)
             const row = page.locator('.camera-item-row').nth(i);
-            const box = row.locator('.camera-row-end');
-            await expect(box.locator(':scope > *'), `${id}: the slot of the host`).toHaveAttribute('data-testid', `row-end-${id}`);
-            await expect(row.locator('.camera-row-gear + .camera-row-end'), `${id}: directly after the gear`).toHaveCount(1);
-            const end = (await box.boundingBox())!;
-            const gear = (await row.locator('.camera-row-gear').boundingBox())!;
-            expect(end.x, `${id}: right of the gear`).toBeGreaterThanOrEqual(gear.x + gear.width - 1);
-            expect(Math.abs(end.height - gear.height), `${id}: the height of the gear`).toBeLessThan(1);
-            expect(Math.abs(end.y + end.height / 2 - (gear.y + gear.height / 2)), `${id}: centred on the gear`).toBeLessThan(1);
+            const line = row.locator('.camera-settings-line');
+            await expect(line.locator(':scope > .camera-row-slot > *'), `${id}: the slot of the host`).toHaveAttribute('data-testid', `row-end-${id}`);
+            await expect(line.locator(':scope > :first-child'), `${id}: the first item of the line`).toHaveClass(/camera-row-slot/);
+            const slotBox = (await line.locator('.camera-row-slot').boundingBox())!;
+            const settings = (await line.locator('.camera-settings-row').boundingBox())!;
+            const name = (await row.locator('.camera-row-label').boundingBox())!;
+            expect(slotBox.x + slotBox.width, `${id}: left of the settings`).toBeLessThanOrEqual(settings.x + 1);
+            expect(slotBox.y, `${id}: under the name line`).toBeGreaterThanOrEqual(name.y + name.height - 1);
             await row.getByTestId(`row-end-${id}`).click();
             await expect(row.locator('.selected-camera-settings'), `${id}: a click in the slot opens no settings`).toHaveCount(0);
         }
         expect(await page.evaluate(() => window['fake-host'].rowEndClicks), 'the slot got each click').toEqual(['cam0', 'cam1']);
     });
-    // a host with no bottomLeft and no rowEnd (SkellyCam): no layer, and the first line of a row ends with its camera button
+    // a host with no bottomLeft and no beforeSettings (SkellyCam): no layer, and the first line of a row ends with its camera button
     await withPage({settingsKey: 'freemocap-camera-settings', cameras: 2}, async page => {
         await page.evaluate(() => window['fake-host'].detect());
         await idle(page);
@@ -134,6 +134,7 @@ test('T-PKG-9 the bottomLeft slot of the host is a layer over the image at the b
         await expect(page.locator('.camera-tile-bottom-left')).toHaveCount(0);
         await expect(page.locator('.camera-item-row').first().locator('.camera-row-group > :last-child')).toHaveClass(/camera-settings-button/);
         await expect(page.locator('[data-testid^="row-end-"]')).toHaveCount(0);
+        await expect(page.locator('.camera-row-slot'), 'no slot box with no beforeSettings').toHaveCount(0);
     });
 });
 
