@@ -47,6 +47,7 @@ const pages: Record<string, string> = {
     preview: path.join(here, '..', 'renderer', 'src', 'components', 'camera-views', 'tests', 'harness', 'preview', 'index.html'),
     'camera-list': path.join(here, '..', 'renderer', 'src', 'components', 'camera-config-tree-view', 'tests', 'harness', 'camera-list', 'index.html'),
     'fake-host': path.join(here, '..', 'renderer', 'packages', 'cameras', 'tests', 'harness', 'fake-host', 'index.html'),
+    certify: path.join(here, '..', 'renderer', 'src', 'components', 'certification', 'tests', 'harness', 'certify', 'index.html'),
 };
 
 interface WindowOptions {

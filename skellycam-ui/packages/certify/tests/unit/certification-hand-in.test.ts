@@ -12,7 +12,7 @@ import {readFileSync} from 'node:fs';
 const {footerActionText, pendingSummary, sendAndOpenLabel} = certifyTexts('FreeMoCap');
 
 const ISSUE = 'https://github.com/domisjustanumber/skellycertify/issues/42';
-const BASE: Certification = {host: {name: 'lab-machine', os: 'Windows 11'}, items: [], gpu_held_by: [], pending_reports: []};
+const BASE: Certification = {host: {name: 'lab-machine', os: 'Windows 11'}, items: [], gpu_held_by: [], pending_reports: [], reporting_enabled: true};
 const pending = (...failures: boolean[]) => failures.map((has_failure, index) => ({report_id: `r${index}`, has_failure}));
 const report = (report_id: string, state: 'pending' | 'opened' | 'covered', reference: string | null = null) =>
     ({report_id, package: 'freemocap', kind: 'quick', created_utc: `2026-11-19T12:0${report_id.slice(1)}:00Z`, has_failure: false, evidence_valid: true,
@@ -34,6 +34,21 @@ test('the button suffix follows the server state: progress, then failures, then 
     assert.equal(certificationButtonSuffix({...BASE, pending_reports: pending(false)}, true), '· 1 to file @ lab-machine');
     assert.equal(certificationButtonSuffix(BASE, true), '@ lab-machine');
     assert.deepEqual(['localhost', '127.0.0.1', '::1', 'LOCALHOST', '203.0.113.5', 'lab'].map(isLocalHost), [true, true, true, true, false, false]);
+});
+
+// T-PKG-13 (specs/shared-packages.md 5.4 "The reporting switch", ADR-H30H): a count of reports to file is a part of the
+// hand-in; the progress, the camera mark and the host are not.
+test('T-PKG-13 with reporting not on, the button suffix has no count of reports to file and keeps the progress, the camera mark and the host', () => {
+    const run = {level: 'quick', items: [], state: 'running', done: 1, total: 3};
+    const camera = {device: '046d:085c', name: 'Logitech C922', label: 'cam.x.0', camera_ids: ['a'], not_now: false};
+    for (const reporting_enabled of [false, undefined]) {
+        const state = {...BASE, reporting_enabled, pending_reports: pending(true, false)};
+        assert.equal(certificationButtonSuffix(state, false), '', String(reporting_enabled));
+        assert.equal(certificationButtonSuffix(state, true), '@ lab-machine');
+        assert.equal(certificationButtonSuffix({...state, run}, false), '· quick check 1 of 3');
+        assert.equal(certificationButtonSuffix({...state, unchecked_cameras: [camera]}, false), '· camera not checked');
+    }
+    assert.equal(certificationButtonSuffix({...BASE, pending_reports: pending(true, false)}, false), '· 1 failure to file', 'on: as before');
 });
 
 test('the pending reports are summed up and listed failures first, with the list facts (package first) when known', () => {

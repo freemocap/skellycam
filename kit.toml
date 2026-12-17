@@ -130,6 +130,7 @@ exclude = [
     "skellycam-ui/packages/player/tests",
     "skellycam-ui/packages/cameras/tests",
     "skellycam-ui/src/components/camera-config-tree-view/tests",
+    "skellycam-ui/src/components/certification/tests",
     "skellycam-ui/src/components/camera-views/tests",
     "skellycam-ui/src/components/playback/tests",
     "skellycam-ui/src/components/ui-components/tests",

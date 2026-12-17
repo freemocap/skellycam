@@ -46,6 +46,23 @@ test('with reports to send the footer has two buttons, and View reports is under
     assert.ok(html.indexOf('The note becomes part of the report') < html.indexOf('Letters, numbers and basic punctuation'), 'privacy first');
 });
 
+// T-PKG-13 (specs/shared-packages.md 5.4 "The reporting switch", ADR-H30H), for each app.
+test('T-PKG-13 with reporting not on, the dialog has no reports section, no full benchmark and only Continue; the start check stays', () => {
+    for (const app of [freemocapApp, skellycamApp]) {
+        for (const reporting_enabled of [false, undefined]) {
+            const html = render({pending_reports: PENDING, reporting_enabled, start_results: [{package: 'skellycam', result: 'pass'}]}, false, app);
+            // The buttons of the start check, then the footer.
+            assert.deepEqual(buttons(html).map(item => item.text), ['Run quick checks', 'Check all cameras again', 'Cancel checks', 'Continue'],
+                String(reporting_enabled));
+            for (const text of ['sharing your (anonymous) results', 'Share 2 reports', 'Anything you&#x27;d like to tell us', 'Run a full benchmark',
+                'we&#x27;d really appreciate', 'Nothing to share', 'Your results appear here']) assert.ok(!html.includes(text), text);
+        }
+    }
+    const on = render({pending_reports: PENDING, start_results: [{package: 'skellycam', result: 'pass'}]});
+    for (const text of ['View reports', 'Do not send + Continue', 'Send reports + Continue', 'Run a full benchmark']) assert.ok(button(on, text), `on: ${text}`);
+    assert.ok(on.includes('sharing your (anonymous) results'), 'on: the reports section');
+});
+
 test('a second app\'s dialog names that app and none other', () => {
     const html = render({start_required: true, pending_reports: PENDING}, true, skellycamApp);
     assert.match(html, /Certify SkellyCam on this system/);

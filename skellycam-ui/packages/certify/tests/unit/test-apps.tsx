@@ -6,8 +6,9 @@ import type {CertifyState} from '../../types.ts';
 import type {Certification} from './freemocap-values.ts';
 import {pairLabel} from './freemocap-values.ts';
 
+// Reporting is on unless a test says otherwise: the tests from FreeMoCap test the parts that it shows.
 export const certification = (fields: object = {}): CertifyState =>
-    ({host: {name: 'h', os: 'o'}, items: [], gpu_held_by: [], pending_reports: [], ...fields}) as CertifyState;
+    ({host: {name: 'h', os: 'o'}, items: [], gpu_held_by: [], pending_reports: [], reporting_enabled: true, ...fields}) as CertifyState;
 
 export const freemocapApp = (state: CertifyState | null): CertifyAppValues => ({
     appName: 'FreeMoCap', packages: ['skellycam', 'freemocap', 'skellytracker'], httpBase: 'http://server.invalid/freemocap',
