@@ -95,7 +95,7 @@ def test_the_manager_adds_one_start_failure_warning(monkeypatch):
     manager.detected_cameras = {camera.camera_id: camera for camera in detected(**{"1b2b": "USB 3", "891e": "USB 2"})}
     failures = failure("891e", "first frame", "no frame for 2 s")
     group = Mock(spec=CameraGroup, configs=requested)
-    monkeypatch.setattr(manager, "_check_request", lambda camera_configs, camera_group: ([], True))
+    monkeypatch.setattr(manager, "_check_request", lambda *_: ([], True))
     monkeypatch.setattr(manager, "_create_and_start", AsyncMock(return_value=(group, failures)))
     requests = []
 

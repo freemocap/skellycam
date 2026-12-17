@@ -1255,7 +1255,9 @@ What the OpenCV source can do:
     camera failed while the group lives (`removed_failed`, `camera_not_retried`), so the row shows the failure
     again; only "Update Cameras" opens it (8.3 [cap]) [U Q1078]. After Close All and Connect it is a plain new open
     ([cap 11.3], [ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)). The rescan does not
-    read its modes [cap 7.6 item 13]. A `failed` camera that stays plugged in keeps its stored modes at a rescan,
+    read its modes [cap 7.6 item 13]. While the server holds the camera, it keeps its stored modes, so a replug on the
+    same USB link copies them, with no activation and no `needs_detect` [cap 7.6 item 13]
+    [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md). A `failed` camera that stays plugged in keeps its stored modes at a rescan,
     so a group at 60 fps stays at 60 fps [cap 7.6 item 13].
   - The reopen after an unplug [U Q1705, Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). The pure functions `keptAfterDetect`, `reopenAfterDetect`
     and `reopenStep` of `camera-reopen.ts` decide it; the camera list runs them while it is shown, as the rescan.
@@ -1293,6 +1295,10 @@ What the OpenCV source can do:
        set: `dead`, then `starting`, then streaming. No close and no second open goes with it.
     10. Linux and macOS have no device notifications, so no rescan runs [cap 7.6 item 9]: the tile stays `dead`
         until Retry, "Update Cameras" or a Detect that lists the camera again [NV].
+    11. A replug so quick that no detection misses the camera, or a camera that a detection lists again before its
+        tile has failed, gets no automatic reopen: no detection kept its row, so item 2 does not apply. The tile keeps
+        its error, and Retry or "Update Cameras" opens it
+        [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md).
   - A camera with `needs_detect` (the rescan did not read its modes: a held camera with no stored modes, a camera
     whose read hung, or a read that failed twice) shows the line "Click Detect new cameras to read its modes." (`modesNotRead`, English only, Q948 of
     ADR-318R) [13D4 13, 14].
@@ -2390,6 +2396,8 @@ No spec and no test now.
 | T-REQ-220 | ui-unit | Added on 2026-12-16 (lane `camera-live-findings`), 1.8, the reopen after an unplug, items 4 to 7 [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). `reopenStep` with a due reopen: blocked (a recording) at 1000 ms, then not blocked; an untick before 1000 ms; the camera streams before 1000 ms; the camera is not listed by a detection before 1000 ms. After an automatic reopen: the camera streams and is lost at 30 s, then listed again; lost at 60 s; a reopen that never streams; a Retry of the user (`reopenAfterUserRetry`) after a loss at 30 s; an untick and a tick. | Blocked: nothing goes, and the camera goes one time at the first step that is not blocked. The untick, the stream and the missing detection end the reopen: nothing goes. A loss at 30 s and a reopen that never streams give no second reopen; a loss at 60 s gives one; after a Retry of the user, and after an untick and a tick, a later return gives one. |
 | T-REQ-221 | ui-browser | Added on 2026-12-16 (lane `camera-live-findings`), 1.8, the reopen after an unplug, item 4 [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). The page `camera-list` as T-REQ-145 (A); the live state shows a recording before the second rescan ends; the recording ends 2 s later. | No request during the recording; exactly one "Update Cameras" of camera 2 after it ends. |
 | T-REQ-222 | ui-browser | Added on 2026-12-16 (lane `camera-live-findings`), 1.8, the reopen after an unplug, items 1, 2 and 9 [U Q1705, Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). The page `fake-host` of [`shared-packages.md`](shared-packages.md) 9, three cameras in a group; camera 1 is unplugged: the live state shows it `dead` with the reason "device removed" and a new `device_changes`; it is plugged in again with a new `device_changes`; the live states then show it `starting` and `ready`. | After the unplug: the tile of camera 1 stays, with the reason and Retry and Close, its row stays ticked, and no apply goes. After the plug-in: one apply only, "Update Cameras" of camera 1 alone with `retry_camera_ids` `[cam1]`; the tile shows the start box, then the stream. Over the whole run the camera set of the host changes one time: the apply calls hold no close and no other open. |
+| T-REQ-223 | fake | Added on 2026-12-16 (lane `camera-live-findings`), 8.1 [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md): two fakes, A with the number 0 and B with 1; B is removed after frame 120 and goes `dead`. An apply that gives A the number 1; then a retry of B with 1; then a retry of B with 0. | 200, and A holds 1; then 422 that names the number 1; then no 422. |
+| T-REQ-224 | fake | Added on 2026-12-16 (lane `camera-live-findings`), 8.1 [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md): as T-REQ-223, but the user closes B (`use_this_camera` false) while it is `dead`; then an apply that gives A the number 1; then a tick of B with 1 and no retry. | Each apply gets 200; B comes back `dead` (8.3). |
 | T-REQ-102 | ui-browser | The harness page `camera-list` of T-REQ-101, at 1280 x 800, with an `add_light` warning on one camera. | In each row, the font size of the name is larger, and the name is brighter (relative luminance), than the number and each chip that is not a warning chip; the number and each chip that is not a warning chip have a contrast of at least 4.5:1 against the row background and against the hover background; the warning chip has the warning colour (3.6). |
 | T-REQ-56 | hardware | Windows. The Kiyo Pro in a USB 3 port, then the same Kiyo Pro in a USB 2 port (or behind a USB 2 hub); the C922 and the C930e. Compare with the output of the research script. | `USB 3`, then `USB 2`; `USB 2` for the C922 and the C930e; each value agrees with the speed of the research script. |
 | T-REQ-57 | hardware | Linux and macOS (phase 0, the user): the same cameras and ports as T-REQ-56. Compare with `lsusb -t` (Linux) or `system_profiler SPUSBDataType` (macOS). | Each value agrees with the speed that the system tool gives. |
@@ -2661,7 +2669,12 @@ them, or cites the entry that holds them. This spec agrees with them:
   sets `camera_index` and `camera_name` of each config from the current detection result. A stored
   desired config can hold the values of an earlier detection. The request never sends them [H6].
 - The server keeps the `camera_index` of the request. It does not replace it with a value of its
-  own detection or of the source [H6]. `camera_index` stays unique in a group, as today.
+  own detection or of the source [H6]. `camera_index` stays unique among the cameras of a group that can stream
+  after the request. A `failed` or `dead` camera that the request does not retry (`retry_camera_ids`) is not counted,
+  and nor is a camera that a carry keeps failed (11.3 of `windows-capture.md`). On Windows an unplug moves the numbers
+  of the cameras after it in the device list, so the rescan can give another camera the number of the `dead` camera
+  that the reopen after an unplug keeps (1.8). A retry of the `dead` camera with a number that another camera holds
+  still gets 422 (T-REQ-223, T-REQ-224) [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md).
 - The recorder writes the number of the request [G7]: `group_position` follows the order of the
   `camera_index` of the request (item 19 of section 16 of [`recorder.md`](recorder.md), a choice of
   its agent). No new

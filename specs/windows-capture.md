@@ -936,8 +936,11 @@ Rules of this spec:
     camera with no such modes is listed with `modes_read` false and `needs_detect` true. Its modes are read only
     by a Detect or by "Update Cameras", and never while it is in `hung_camera_ids` (items 17, 19). The
     detection of an apply request uses the same hold (item 19) [U Q1158]. Thus a wedged Kiyo Pro that drops off
-    USB and comes back (its row and its stored modes went at the rescan that closed it) is not activated with no
-    action of the user [13D4 13]. Items 16 to 19 keep this sentence true for a camera whose mode read hung: a
+    USB and comes back is not activated with no action of the user [13D4 13]. A held camera with read modes that a
+    detection no longer lists keeps its stored row in `absent_held` of the manager while it is held, and each later
+    detection takes that row into its `known` (item 6). Thus a `dead` camera that is unplugged and plugged in again on
+    the same USB link gets its stored modes by a copy, with no `needs_detect` and no activation (the retest of
+    2026-12-16, T-CAP-344) [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md). Items 16 to 19 keep this sentence true for a camera whose mode read hung: a
     replug or a drop-off by itself only moves it into the hold of this item, and only an act of the user (a
     Detect or a tick) reads it [U Q1161].
 14. A new camera whose mode read fails in a `new_only` rescan: the same request reads it one more time after
@@ -2783,6 +2786,7 @@ T-CAP-36) are [agent 41]. They can be changed when the tests are written.
 | T-CAP-341 | 3a | fake | Fake sources, PROCESS and THREAD workers. (a) An apply that makes a group is cancelled in the start loop of its group (its worker start is slowed), and no close follows. (b) The same, cancelled in `_await_settled`, after the rings are open. (c) THREAD workers: an apply is cancelled in the start loop, then a close of all groups runs at once, with no wait for the request (the order of the server end); the teardown close and that close overlap, in both orders of their ends. | (a), (b): the caller gets `CancelledError`; no group, framerate subscription, live worker or ring that a reader can attach is left (in (b) the group had rings); `creating` and `opening_camera_ids` are clear; the next apply gets 200 and its cameras are `ready`. (c): the close of all groups raises nothing, the teardown logs no close error, and no group or worker is left (camera-requests.md 2.4a item 7) [ADR-5XBK]. |
 | T-CAP-342 | 3a | fake | `_create_and_start` with a stand-in group whose `start` waits on an event, on one event loop. (a) The task is cancelled; the close raises `CamerasNotClosed`. (b) The task is cancelled, and cancelled again while the close waits on an event; then the close ends. (c) As (b), and the close raises. (d) One cancel; the close waits on an event. (e) As (b), and the teardown task is cancelled. (f) `start` raises `RuntimeError`; the close raises. | (a) The caller gets `CancelledError`; the group stays listed with `request_runs`, and `held_camera_ids()` holds its camera. (b) The caller gets `CancelledError` while the group is still listed; after the close the group and its subscription are gone. (c) The group stays listed; one close error is logged. (d) The caller is not done until the close ends. (e) The group stays listed; one close error is logged, and no other error. (f) The caller gets the `RuntimeError`, not the close error. The manager holds each teardown task until it ends (2.4a item 7) [ADR-5XBK]. |
 | T-CAP-343 | 3a | fake | A log capture. `_ControlThread` with a stand-in loop whose source reads through `bounded.call` at once, and a wait of 0.02 s; then, inside `quiet_below(100)`, a read of 120 ms; outside it, a quick control call and a quick `ActivateObject`; inside it, a control call that raises; then a quick control call. | No line for three or more reads of the thread; one DEBUG line with its time for the slow read; one line each for the quick control call (a start-up set or a live change) and the open; one WARNING line for the call that raises; one line for the last call (the block ended) (6.6) [U Q1707] [ADR-4XKF]. |
+| T-CAP-344 | 3a | fake | Added on 2026-12-16 (lane `camera-live-findings`), 7.6 item 13 [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md), through the router, the real detection and its child with a fake backend: a Detect reads four cameras; camera 0 is held as `dead`; a rescan with cameras 0 and 1 unplugged; then a rescan with both back on the same links. | The first rescan lists neither, and the manager keeps the row of camera 0 only (camera 1 is not held). The second reads only camera 1; camera 0 has its stored modes, `modes_read` true and no `needs_detect`; the kept row goes. |
 
 T-CAP-92 to T-CAP-104 come from the answers U21 and U23 of the user; their step is 3a. T-CAP-92 to
 T-CAP-98 are retired on 2026-11-20 (item 10 of ADR-22EJ); their rows stay for the record.
@@ -2944,10 +2948,10 @@ By step and kind. A cell gives the tests on Windows / Linux / macOS (16.1, 16.7)
 
 | Step | fake | fake child | child | process | unit | UI unit | windows | hardware | CI | local | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3a | 198 (198 / 170 / 170) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 213 (213 / 171 / 171) |
+| 3a | 199 (199 / 170 / 170) | 0 | 0 | 0 | 0 | 0 | 0 | 11 (11 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 214 (214 / 171 / 171) |
 | 3b | 21 (20 / 21 / 21) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 0 | 1 (1 / 1 / 1) | 0 | 2 (2 / 0 / 0) | 0 | 0 | 34 (33 / 32 / 32) |
 | 3c | 39 (39 / 38 / 38) | 0 | 0 | 0 | 1 (1 / 1 / 1) | 0 | 1 (1 / 0 / 0) | 5 (5 / 0 / 0) | 0 | 0 | 46 (46 / 39 / 39) |
-| All | 258 (257 / 229 / 229) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 293 (292 / 242 / 242) |
+| All | 259 (258 / 229 / 229) | 7 (7 / 7 / 7) | 2 (2 / 2 / 2) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 1 / 1) | 1 (1 / 0 / 0) | 18 (18 / 0 / 0) | 2 (2 / 1 / 1) | 2 (2 / 0 / 0) | 294 (293 / 242 / 242) |
 
 The counts come from the rows of 16.2, 16.8, 21.10, 22.3, 22.7 and 16.7 (2026-12-08). A test counts on a system when its
 cell of 16.7 starts with "runs". The tests of 16.2 from T-CAP-80 are at the end of its table. T-CAP-269 to T-CAP-301, T-CAP-303 and T-CAP-304 are
@@ -3309,9 +3313,10 @@ Reasons:
 | T-CAP-341 | runs | runs | runs |
 | T-CAP-342 | runs | runs | runs |
 | T-CAP-343 | runs | runs | runs |
+| T-CAP-344 | runs | not applicable (h) | not applicable (h) |
 
-Short form: Windows runs 292 tests, Linux 242 and macOS 242 (16.6). 7 Windows hardware tests have a counterpart
-on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 11 tests
+Short form: Windows runs 293 tests, Linux 242 and macOS 242 (16.6). 7 Windows hardware tests have a counterpart
+on Linux and macOS. 33 tests have no counterpart there until phase 7 (reasons a, b, d, e, i), and 12 tests
 are not applicable there (reasons c, f, g, h). 1 test, T-CAP-151, runs on Linux and macOS only.
 
 ### 16.8 Tests of step 3c items 1 and 2 (focus and gain)

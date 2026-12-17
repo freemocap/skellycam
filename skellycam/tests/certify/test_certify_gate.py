@@ -298,7 +298,7 @@ def test_t_cert_361_the_router_answers_the_detail_as_json(real_router, record, m
         raise AssertionError("a group was made")
 
     monkeypatch.setattr(manager, "_create_and_start", no_start)
-    monkeypatch.setattr(manager, "_check_request", lambda configs, group: ([], True))
+    monkeypatch.setattr(manager, "_check_request", lambda *_: ([], True))
     module = __import__("sys").modules[CameraGroupManager.__module__]
     monkeypatch.setattr(module, "detect_available_cameras", Mock(side_effect=AssertionError("a detection")))
     b = cam("b", product_id=2)
