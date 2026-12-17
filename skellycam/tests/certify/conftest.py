@@ -146,3 +146,22 @@ def no_usb_place_of_the_machine(monkeypatch):
     usb = importlib.import_module("skellycam.core.device_detection.usb_connection")
     monkeypatch.setattr(usb, "usb_place", lambda path: usb.UsbPlace())
     return usb
+
+
+@pytest.fixture
+def camapp(tmp_path, monkeypatch):
+    """The fake second app "CamApp" of `camapp_values.py` (specs/certify.md 22.1 item 4), in this process and in each
+    spawn child (`SKELLYCAM_CERTIFY_VALUES`). Its data folder is `tmp_path`. `replace(**changes)` changes a value in
+    this process only."""
+    import dataclasses
+    from skellycam.certify_app import app as shared
+    from skellycam.tests.certify import camapp_values
+    cameras = {"detected": True}
+    manager = camapp_values.stand_in_manager()
+    monkeypatch.setenv("SKELLYCAM_CERTIFY_VALUES", camapp_values.__name__)
+    monkeypatch.setenv("CAMAPP_DATA_FOLDER", str(tmp_path))
+    monkeypatch.delenv("CAMAPP_CERTIFY_RELAY_URL", raising=False)
+    monkeypatch.setattr(shared, "_app", camapp_values.certify_app(lambda: tmp_path, manager, cameras))
+    return SimpleNamespace(values=shared._app, cameras=cameras, manager=manager, folder=tmp_path,
+                           replace=lambda **changes: monkeypatch.setattr(shared, "_app",
+                                                                         dataclasses.replace(shared._app, **changes)))
