@@ -168,6 +168,12 @@ const NameDropdownSelector: React.FC<NameDropdownSelectorProps> = ({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
+          // The focus stays on the button, so a click does not blur it. The list is outside its dialog in the DOM, so
+          // the stop keeps a dialog's click-outside handler (a document listener) from closing the dialog on a pick, and
+          // a React ancestor's pointer handler (the settings modal's drag) from taking the press: portal events bubble
+          // through the React tree.
+          onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onPointerDown={(e) => e.stopPropagation()}
           style={{ left: box.left, top: box.top, bottom: box.bottom, minWidth: box.width, maxHeight: box.maxHeight }}
           className={`name-dropdown-list ${fitWidest ? "fit-widest" : ""} border-1 border-black elevated-sharp flex flex-col p-1 bg-dark br-2 ${DropdownclassName}`}
         >
@@ -179,8 +185,6 @@ const NameDropdownSelector: React.FC<NameDropdownSelectorProps> = ({
                 data-index={index}
                 role="option"
                 aria-selected={item.value === selected}
-                // The focus stays on the button, so a click does not blur it.
-                onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(index)}
                 onClick={() => handleSelect(item.value)}
                 className={`w-full gap-1 br-1 button sm fit-content flex-inline text-left items-center full-width ${item.value === selected ? "selected" : ""} ${index === active ? "active" : ""}`}

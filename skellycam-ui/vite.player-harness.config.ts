@@ -70,6 +70,7 @@ export default defineConfig({
                 'camera-list': path.join(SRC, 'components', 'camera-config-tree-view', 'tests', 'harness', 'camera-list', 'index.html'),
                 'fake-host': path.join(UI, 'packages', 'cameras', 'tests', 'harness', 'fake-host', 'index.html'),
                 certify: path.join(SRC, 'components', 'certification', 'tests', 'harness', 'certify', 'index.html'),
+                dropdown: path.join(SRC, 'components', 'ui-components', 'tests', 'harness', 'dropdown', 'index.html'),
             },
         },
     },

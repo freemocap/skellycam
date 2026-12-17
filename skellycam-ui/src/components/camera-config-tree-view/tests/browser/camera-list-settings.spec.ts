@@ -120,7 +120,8 @@ test('T-REQ-194 (B) a resolution pick reopens one camera; no second pick until i
         await page.evaluate(() => window['camera-list'].group(['cam0', 'cam1']));
         await openBox(page, 0);
         await listButton(page, 'Resolution').click();
-        await modal(page).getByRole('button', {name: '640 × 480', exact: true}).click();
+        // The list is a portal at the body (NameDropdownSelector), so it is not inside the modal element.
+        await page.getByRole('option', {name: '640 × 480', exact: true}).click();
         await expect.poll(async () => (await sent(page)).length).toBe(1);
         const body = (await sent(page))[0];
         expect(Object.keys(body.camera_configs)).toEqual(['cam0']);
@@ -189,7 +190,8 @@ test('T-REQ-195 (B) a refused resolution pick shows the applied size again; no r
         const before = await shown.innerText();
         expect(before, 'the pick is not the applied size').not.toBe('640 × 480');
         await listButton(page, 'Resolution').click();
-        await modal(page).getByRole('button', {name: '640 × 480', exact: true}).click();
+        // The list is a portal at the body (NameDropdownSelector), so it is not inside the modal element.
+        await page.getByRole('option', {name: '640 × 480', exact: true}).click();
         await expect.poll(async () => (await sent(page)).length).toBe(1);
         expect((await sent(page))[0].camera_configs.cam0.resolution, 'the request carries the pick').toEqual({width: 640, height: 480});
         await expect(shown, 'the pick shows while the request is held').toHaveText('640 × 480');

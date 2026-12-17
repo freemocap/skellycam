@@ -48,6 +48,7 @@ const pages: Record<string, string> = {
     'camera-list': path.join(here, '..', 'renderer', 'src', 'components', 'camera-config-tree-view', 'tests', 'harness', 'camera-list', 'index.html'),
     'fake-host': path.join(here, '..', 'renderer', 'packages', 'cameras', 'tests', 'harness', 'fake-host', 'index.html'),
     certify: path.join(here, '..', 'renderer', 'src', 'components', 'certification', 'tests', 'harness', 'certify', 'index.html'),
+    dropdown: path.join(here, '..', 'renderer', 'src', 'components', 'ui-components', 'tests', 'harness', 'dropdown', 'index.html'),
 };
 
 interface WindowOptions {
