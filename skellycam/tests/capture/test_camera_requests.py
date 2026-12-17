@@ -469,6 +469,162 @@ def test_t_req_217_an_apply_that_carries_a_dead_camera_absent_from_the_detection
         assert app.group.configs[alive].exposure == -8
 
 
+def _dead_and_closed(app):
+    """Two cameras streaming; the second goes `dead` (its device stops), and the user closes its tile (an untick)."""
+    ready_app_steps(app)
+    alive, dying = app.factory.camera_ids
+    app.factory.sources[dying].stop_now()
+    app.wait_state(dying, "dead")
+    assert app.apply([app.config(dying, use_this_camera=False)]).status_code == 200
+    return alive, dying
+
+
+def _unplug(app, monkeypatch, camera_id):
+    """The detection no longer lists the camera; give back the function that lists it again (the replug)."""
+    present = app.factory.device_infos
+    monkeypatch.setattr(app.factory, "device_infos", lambda: [i for i in present() if i.camera_id != camera_id])
+    return lambda: monkeypatch.setattr(app.factory, "device_infos", present)
+
+
+def _not_retried(response):
+    return [item["camera_ids"] for item in response.json()["warnings"] if item["kind"] == "camera_not_retried"]
+
+
+def test_t_req_225_a_tick_after_a_replug_opens_a_dead_camera_that_the_user_closed(monkeypatch):
+    """T-REQ-225, 1.8 [U Q1711]: a `dead` camera that the user closed, then a detection that does not list it and one
+    that lists it again (a replug). A tick (an apply with no retry) opens it: no `camera_not_retried`, one more open,
+    and the camera streams."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        _, dying = _dead_and_closed(app)
+        replug = _unplug(app, monkeypatch, dying)
+        app.detect()
+        replug()
+        app.detect()
+        opens = app.factory.logs[dying].opens.value
+        response = app.apply([app.config(dying)])
+        assert response.status_code == 200, response.text
+        assert _not_retried(response) == [], response.text
+        app.wait_state(dying, "ready")
+        assert app.factory.logs[dying].opens.value == opens + 1
+
+
+def test_t_req_226_a_removal_notice_before_the_failure_and_a_detection_count_as_a_replug(monkeypatch):
+    """T-REQ-226, 1.8 [U Q1711]: the other order of T-REQ-225. While the camera streams, the device notice of its
+    removal names its link; then it goes `dead`, the user closes it, and a detection lists it. A tick opens it: the
+    mark means that the device left and came back since the last open attempt, whatever the order of the failure."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        ready_app_steps(app)
+        _, dying = app.factory.camera_ids
+        link = next(i.path for i in app.factory.device_infos() if i.camera_id == dying)
+        app.manager.device_changed(removed=frozenset({link.lower()}))
+        app.factory.sources[dying].stop_now()
+        app.wait_state(dying, "dead")
+        assert app.apply([app.config(dying, use_this_camera=False)]).status_code == 200
+        app.detect()
+        response = app.apply([app.config(dying)])
+        assert response.status_code == 200, response.text
+        assert _not_retried(response) == [], response.text
+        app.wait_state(dying, "ready")
+
+
+def test_t_req_227_with_no_replug_a_tick_keeps_a_dead_camera_dead(monkeypatch):
+    """T-REQ-227, 1.8 [U Q1078, Q1711], the wedge rule: a `dead` camera that the user closed and that no detection
+    and no notice saw leave. A detection that lists it, then a tick: it stays `dead`, with `camera_not_retried` and no
+    open."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        _, dying = _dead_and_closed(app)
+        app.detect()
+        opens = app.factory.logs[dying].opens.value
+        response = app.apply([app.config(dying)])
+        assert response.status_code == 200, response.text
+        assert _not_retried(response) == [[dying]]
+        assert app.state(dying) == "dead" and app.factory.logs[dying].opens.value == opens
+
+
+def test_t_req_228_a_replug_opens_on_one_tick_only(monkeypatch):
+    """T-REQ-228, 1.8 [U Q1711]: after T-REQ-225 the camera streams and goes `dead` again, with no new replug. An untick
+    and a tick keep it `dead`: the replug served one open."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        _, dying = _dead_and_closed(app)
+        replug = _unplug(app, monkeypatch, dying)
+        app.detect()
+        replug()
+        app.detect()
+        assert app.apply([app.config(dying)]).status_code == 200
+        app.wait_state(dying, "ready")
+        app.factory.sources[dying].stop_now()
+        app.wait_state(dying, "dead")
+        assert app.apply([app.config(dying, use_this_camera=False)]).status_code == 200
+        app.detect()
+        opens = app.factory.logs[dying].opens.value
+        response = app.apply([app.config(dying)])
+        assert _not_retried(response) == [[dying]], response.text
+        assert app.state(dying) == "dead" and app.factory.logs[dying].opens.value == opens
+
+
+def test_t_req_229_an_apply_for_another_camera_does_not_open_a_ticked_dead_camera_after_a_replug(monkeypatch):
+    """T-REQ-229, 1.8 [U Q1708, Q1711]: a `dead` camera that stays ticked (in the group) is unplugged and plugged in
+    again. An apply for the other camera that carries its config, with no retry, leaves it `dead`: only the reopen
+    after an unplug (a retry) or the user opens it, and a tick is the select of a camera that is not in the group."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        ready_app_steps(app)
+        alive, dying = app.factory.camera_ids
+        app.factory.sources[dying].stop_now()
+        app.wait_state(dying, "dead")
+        replug = _unplug(app, monkeypatch, dying)
+        app.detect()
+        replug()
+        app.detect()
+        opens = app.factory.logs[dying].opens.value
+        response = app.apply([app.config(alive, exposure=-8), app.config(dying)])
+        assert response.status_code == 200, response.text
+        assert _not_retried(response) == [[dying]]
+        assert app.state(dying) == "dead" and app.factory.logs[dying].opens.value == opens
+
+
+def test_t_req_230_an_open_after_a_replug_ends_the_mark(monkeypatch):
+    """T-REQ-230, 1.8 [U Q1711]: a closed healthy camera is unplugged and plugged in again, then a tick opens it (a plain
+    open). It streams, then goes `dead` with no new replug. An untick and a tick keep it `dead`: each open attempt ends
+    the mark."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        ready_app_steps(app)
+        _, cam = app.factory.camera_ids
+        assert app.apply([app.config(cam, use_this_camera=False)]).status_code == 200
+        replug = _unplug(app, monkeypatch, cam)
+        app.detect()
+        replug()
+        app.detect()
+        assert app.apply([app.config(cam)]).status_code == 200
+        app.wait_state(cam, "ready")
+        app.factory.sources[cam].stop_now()
+        app.wait_state(cam, "dead")
+        assert app.apply([app.config(cam, use_this_camera=False)]).status_code == 200
+        opens = app.factory.logs[cam].opens.value
+        response = app.apply([app.config(cam)])
+        assert _not_retried(response) == [[cam]], response.text
+        assert app.state(cam) == "dead" and app.factory.logs[cam].opens.value == opens
+
+
+def test_t_req_231_a_detection_that_fails_marks_no_camera_gone(monkeypatch):
+    """T-REQ-231, 1.8 [U Q1711]: a `dead` camera that the user closed; a detection that raises (it lists no camera),
+    then a detection that lists each camera. A tick keeps the camera `dead`: only a detection that completed and did
+    not list the device, or a removal notice, tells that the device left."""
+    with capture_app(monkeypatch, [FakeScript(), FakeScript()]) as app:
+        _, dying = _dead_and_closed(app)
+        present = app.factory.device_infos
+
+        def broken():
+            raise RuntimeError("the device list failed")
+        monkeypatch.setattr(app.factory, "device_infos", broken)
+        assert app.client.post("/skellycam/camera/detect").status_code == 500
+        monkeypatch.setattr(app.factory, "device_infos", present)
+        app.detect()
+        opens = app.factory.logs[dying].opens.value
+        response = app.apply([app.config(dying)])
+        assert _not_retried(response) == [[dying]], response.text
+        assert app.state(dying) == "dead" and app.factory.logs[dying].opens.value == opens
+
+
 def test_t_req_45_manual_never_searches(monkeypatch):
     """T-REQ-45, 1.3b [G1]: one fake in `MANUAL -6`: a connect and a reopen by a rate change. No search; one set
     of -6 at each open; the start-up rate check judges each open; `waiting`, then `ready`."""

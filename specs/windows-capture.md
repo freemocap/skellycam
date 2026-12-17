@@ -900,9 +900,8 @@ Rules of this spec:
     plugged in again with the same link while its row is still ticked opens again by one "Update Cameras" of the
     UI (`retry_camera_ids`) [U Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). A `dead` camera that the user unticked first is the case of 8.3: its
     row went at a later detection, so it
-    comes back as a new row, unticked while cameras are open; a tick does not open it while the group lives,
-    because the group holds it in `removed_failed` (the answer names it in `camera_not_retried`); only "Update
-    Cameras" (`retry_camera_ids`) opens it [U Q1078]; after Close All and Connect it is a plain new open (11.3,
+    comes back as a new row, unticked while cameras are open. A tick opens it, because its device left and came
+    back since its last open attempt: the server adds it to the retry list (8.3) [U Q1711] [ADR-7JZK](../decisions/entries/7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md). After Close All and Connect it is a plain new open (11.3,
     [ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)) (T-CAP-183, T-REQ-145).
 12. One detection at a time: the endpoint takes `detect_lock` of the manager for each detection. A
     `new_only` request that finds `detected_changes` equal to `device_changes` (another client started a
@@ -1213,7 +1212,9 @@ A camera that dies while no recording runs is treated as a `failed` camera [U6].
   when it was unselected comes back to the group in that state, with its failure and no new process,
   when a request selects it again without it in `retry_camera_ids`. The answer names it as a camera left
   alone (`camera_failures` and `camera_not_retried`). Thus an unselect and a select never reopen a
-  wedged camera (8.2) [U Q1078] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). A camera that was never in the group joins through a spare place (11.3).
+  wedged camera (8.2) [U Q1078]. The one exception: the server adds to `retry_camera_ids` each camera that the
+  request selects, that is not in the running group, and that is a camera whose device left and came back since the last open attempt of the camera: a detection that completed did not list its device, or a device notice named its removal, and a later detection lists it again (`replugged_ids`, `camera-requests.md` 1.8)
+  [U Q1711] ([ADR-0YV1](../decisions/entries/0YV1-decisions-of-the-user-on-the-tick-to-open-choices.md)). A camera that was never in the group joins through a spare place (11.3).
 - For a camera in `ready`, `checking` or `too_slow`, a changed config is a live change or a reopen of
   that camera (11.2) [D31].
 - "Unselect" is `use_this_camera: false` for the camera in a request to `/camera/group/apply`. The

@@ -28,7 +28,7 @@ coordinator session gave four findings. This entry holds the choices of the lane
    automatic reopen.
 
 Finding 1 (a tick of a camera that the server holds as failed) is not built. It changes the rule of Q1078 and the
-Kiyo Pro wedge rule (`device-removed` is a wedge code), so it waits for the user (Q1711).
+Kiyo Pro wedge rule (`device-removed` is a wedge code), so the user decided it (Q1711, [ADR-7JZK](7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md)).
 
 ## Reason
 

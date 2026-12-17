@@ -63,6 +63,10 @@ class CameraGroupManager:
     detected_cameras: dict[CameraIdString, CameraDeviceInfo] = field(default_factory=dict)  # U17 (c)
     # windows-capture.md 7.6 item 13 [ADR-9SG6]: the stored row of each held camera that the last detection did not list
     absent_held: dict[CameraIdString, CameraDeviceInfo] = field(default_factory=dict)
+    # camera-requests.md 1.8 [U Q1711]: the cameras whose device left (`gone_ids`), and left and came back
+    # (`replugged_ids`), since the last open attempt of the camera; a tick opens a replugged failed camera
+    gone_ids: set = field(default_factory=set)
+    replugged_ids: set = field(default_factory=set)
     closing: int = 0  # the closes of all groups that run (recorder.md 9.1 item 7)
     closed_diagnostics: dict = field(default_factory=dict)  # the last dicts of each camera of a closed group (F4)
     searching: bool = False  # an exposure search of the endpoint runs (camera-requests.md 1.5)
@@ -252,8 +256,18 @@ class CameraGroupManager:
         hung, camera_configs = _hung(camera_configs, self.hung_camera_ids)
         if camera_group is not None:
             camera_group.adopt_search_results()
+            # 1.8 [U Q1711]: a tick (the select of a camera that is not in the group) of a replugged camera retries it
+            retry = (*retry, *sorted(camera_id for camera_id, config in camera_configs.items()
+                                     if config.use_this_camera and camera_id in self.replugged_ids
+                                     and camera_id not in camera_group.configs and camera_id not in retry))
         warnings, rates_known = self._check_request(camera_configs, camera_group, retry, carry)
         self._gate(camera_configs, camera_group, unchecked, not_now_models)  # certify.md 2.5.1 item 2: before any open
+        # 1.8 [U Q1711]: each open attempt ends both marks: a retry, a select, a create (not a carried camera)
+        attempts = set(retry) | {camera_id for camera_id, config in camera_configs.items() if config.use_this_camera
+                                 and (camera_group.configs if camera_group is not None else
+                                      (self.closed_failures if carry else {})).get(camera_id) is None}
+        self.gone_ids -= attempts
+        self.replugged_ids -= attempts
         # 7.6 item 18: an attempt to open a released camera is the act of the user that reads it
         self.released_camera_ids -= {camera_id for camera_id, config in camera_configs.items() if config.use_this_camera}
         before, counts = {}, {}  # camera-requests.md 2.4a [ADR-1T0S]: for the fall back to 30 fps
@@ -650,7 +664,9 @@ class CameraGroupManager:
         """A camera was plugged in or out (windows-capture.md 7.6 item 5): only the count changes, no camera opens.
         `removed`: the lower-case links of the removals; a hung camera among them becomes eligible (item 18)."""
         self.device_changes += 1
-        self._release({CameraDeviceInfo(index=0, name="", path=link).camera_id for link in removed})
+        camera_ids = {CameraDeviceInfo(index=0, name="", path=link).camera_id for link in removed}
+        self._release(camera_ids)
+        self.gone_ids |= camera_ids  # [U Q1711]: the OS reported the removal
 
     def _release(self, camera_ids: set) -> None:
         """7.6 item 18: a hung camera that was unplugged moves to `released_camera_ids`; it stays held."""
@@ -690,12 +706,23 @@ class CameraGroupManager:
                 continue
             break
         self._release(self.hung_camera_ids - {camera.camera_id for camera in cameras})
+        self._note_replugs(cameras)
         if not hold_all:  # a Detect read it: an act of the user (item 18)
             self.released_camera_ids -= {camera.camera_id for camera in cameras if camera.modes_read}
         for camera in cameras:
             camera.hung = camera.camera_id in self.hung_camera_ids
             camera.needs_detect = camera.needs_detect and hold_all  # item 17: a Detect cannot read an open camera
         return cameras
+
+    def _note_replugs(self, cameras: list) -> None:
+        """camera-requests.md 1.8 [U Q1711]: after a detection that completed, a real camera of the last result that it
+        does not list is gone; a gone camera that it lists is replugged. A held camera is listed, so a camera that never
+        left USB gets no mark; a detection that raised marks nothing."""
+        listed = {camera.camera_id for camera in cameras}
+        self.gone_ids |= {camera_id for camera_id, camera in self.detected_cameras.items()
+                          if camera_id not in listed and not camera.virtual}
+        self.replugged_ids |= self.gone_ids & listed
+        self.gone_ids -= listed
 
     def _hold_hung(self, error) -> str | None:
         """7.6 item 16: the camera of a hang goes into `hung_camera_ids` (also out of the released set)."""
