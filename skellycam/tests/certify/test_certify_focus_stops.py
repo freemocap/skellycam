@@ -240,7 +240,8 @@ class Seen:
         for process in processes:
             with contextlib.suppress(psutil.Error):
                 process.kill()
-        psutil.wait_procs(processes, timeout=5)
+        # Not the session child: it is our own child, and on POSIX psutil would reap it, so its exit code is lost.
+        psutil.wait_procs(processes[:-1], timeout=5)
 
 
 def assert_held_until_the_end(seen):

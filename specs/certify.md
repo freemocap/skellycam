@@ -808,8 +808,10 @@ A **failure row** is a camera row (`<label>:...`) from a step whose reason is a 
 product [ux 4.6.3] (also `rate-low`, `rate-high`, `not-ready`, `first-frame-timeout`, `hung`), or
 `crashed` that comes from `process-ended` (10.5), or `not-run` with `camera-in-use`. The B1 row of 3.6.1 is a
 failure row too. A failure row has each key of this table that has a value [U Q594]. No other row has these keys,
-with one exception: each row with the reason `crashed` has `exit_code`, also `null` when it is not known [C 2.5]
-[U Q627, MEE1 11]. The values come from the newest diagnostics dict of the camera (`CameraGroupManager.diagnostics()`, live or
+with one exception: each row with the reason `crashed` has `exit_code` when the exit code is known [C 2.5]
+[U Q627, MEE1 11]. The run collects these keys in `numbers`; `facts.with_facts` then moves them into `facts`, and it
+leaves out a key with no value, because a fact of format 1.13.0 has the type of its fact and is never `null`
+(report-format 3.4 and 5.9; item 7 of 3.10). The values come from the newest diagnostics dict of the camera (`CameraGroupManager.diagnostics()`, live or
 closed), read after the failure, and from the failure object of the camera status (cap 12).
 
 | Key | Place | Type and values | Present (else absent) | Example | Source | Privacy |
@@ -819,7 +821,7 @@ closed), read after the failure, and from the failure object of the camera statu
 | `call` | `numbers` | a call name of [ux 4.6.3], with `reader-release`, `control-release` and `set-controls` (3.5.15 P1) | a failure row where a bounded call failed or hung | `"reader-release"` | run time: D-5 `call`; small code for the three new names | closed name |
 | `stage` | `numbers` | a stage of cap 12 with `-` for each space: `detection`, `open`, `set-mode`, `start-stream`, `first-frame`, `set-controls`, `warm-up`, `rate-check`, `streaming`, `close`, `recording` | a failure row whose failure object has a stage; never on a `pass` row | `"first-frame"` | run time: `stage` of the failure object of the status | closed name |
 | `first_fail_code` | `numbers` | a failure code of [ux 4.6.3] | a failure row whose first failure code differs from its reason | `"first-frame-timeout"` | small code: new D-5 key (3.5.15 P2) | closed name |
-| `exit_code` | `numbers` | integer: the exit code of the camera process, of the session child or of the detection child (on Windows unsigned 32 bit, for example `3221225477` for 0xC0000005); `null` only on a `crashed` row | each row with the reason `crashed` [C 2.5]; a failure row with the reason `hung` when the hard end gave a code | `1` | small code: the main process puts the exit code of a camera process that ended into the kept diagnostics (D-5 `exit_code`, 3.5.15 P4); the session child and the detection child: the exit code of `multiprocessing` (run time) | number |
+| `exit_code` | `numbers` | integer: the exit code of the camera process, of the session child or of the detection child (on Windows unsigned 32 bit, for example `3221225477` for 0xC0000005); never `null`: an unknown code is left out | each row with the reason `crashed` whose exit code is known [C 2.5]; a failure row with the reason `hung` when the hard end gave a code | `1` | small code: the main process puts the exit code of a camera process that ended into the kept diagnostics (D-5 `exit_code`, 3.5.15 P4); the session child and the detection child: the exit code of `multiprocessing` (run time) | number |
 
 - `failed_calls` is dropped [U Q594].
 - A failure row of a `rate` check has the failure keys only when they have a value. Usually it has none: its
