@@ -32,3 +32,9 @@ release
 *.exe
 pyapp-*
 *.zip
+
+# player test harness build (vite.player-harness.config.ts)
+dist-player-harness
+
+# component tests of @skellycam/certify, bundled for node --test (vite.certify-tests.config.ts)
+dist-certify-tests

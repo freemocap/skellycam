@@ -1,0 +1,78 @@
+name: Ring on arm64
+
+on:
+  push:
+    branches: [dom/native-jpeg]
+    paths:
+      - "skellycam/core/ipc/frame_ring/**"
+      - "skellycam/tests/frame_ring/**"
+      - "specs/frame-ring.md"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/ring-arm64.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ring-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ring-portable:
+    name: Portable frame ring tests (Python 3.13.18, ubuntu-24.04-arm)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Set up Python 3.13.18
+        run: uv python install 3.13.18
+
+      # The tests' conftest imports sounddevice. Its Linux wheel does not hold PortAudio.
+      - name: Install PortAudio
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libportaudio2=19.6.0-1.2build3
+
+      - name: Install dependencies
+        run: uv sync --group dev --python 3.13.18
+
+      # Q1606 [ADR-766Q, ADR-QEB4]: phase 1 on 4 workers, then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the portable ring tests (phase 1)
+        env:
+          SKELLYCAM_RING_FULL: "1"
+        run: uv run pytest skellycam/tests/frame_ring -n 4 --dist loadgroup -m "ring_portable and not pace and not capture_timing and not capture_local and not camera_hardware and not recorder_bench and not alone" -q
+
+      # No portable ring test has a phase-2 marker today: exit code 5 (no test selected) passes.
+      - name: Run the portable ring tests (phase 2)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SKELLYCAM_RING_FULL: "1"
+        run: uv run pytest skellycam/tests/frame_ring -m "ring_portable and not pace and (capture_timing or capture_local or camera_hardware or recorder_bench or alone)" -q || [ $? -eq 5 ]
+
+      # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
+      # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
+      - name: Run the pace tests of the ring
+        if: ${{ !cancelled() && github.event_name != 'push' }}  # ADR-JV30
+        continue-on-error: true
+        shell: bash
+        env:
+          SKELLYCAM_PACE_MARGIN: "3"
+          SKELLYCAM_RING_FULL: "1"
+        run: |
+          status=0
+          uv run pytest skellycam/tests/frame_ring -m "ring_portable and pace" -rfE > pace.log 2>&1 || status=$?
+          cat pace.log
+          if [ "$status" -eq 5 ]; then status=0; fi
+          { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
+          exit "$status"

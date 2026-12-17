@@ -5,6 +5,7 @@ import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import { PlaybackControls } from './PlaybackControls';
 import { useTranslation } from 'react-i18next';
+import { autoLayout, computeTiling, dropTile, GRID_COLS, rowHeightFor } from '@skellycam/cameras';
 
 interface VideoEntry {
     videoId: string;
@@ -129,7 +130,6 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
     const allReady = videosReady >= videos.length && videos.length > 0;
     const currentTime = fpsRef.current > 0 ? currentFrameRef.current / fpsRef.current : 0;
 
-    const GRID_COLS = 12;
     const GRID_MARGIN: [number, number] = [2, 2];
 
     const gridContainerRef = useRef<HTMLDivElement>(null);
@@ -150,45 +150,16 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
         return () => observer.disconnect();
     }, []);
 
-    const computeTiling = (n: number, w: number, h: number) => {
-        if (n <= 1) return { cols: 1, rows: 1 };
-        let bestCols = 1;
-        let bestArea = 0;
-        for (let cols = 1; cols <= n; cols++) {
-            const rows = Math.ceil(n / cols);
-            const cellW = (w - GRID_MARGIN[0] * (cols - 1)) / cols;
-            const cellH = (h - GRID_MARGIN[1] * (rows - 1)) / rows;
-            if (cellW < 80 || cellH < 60) continue;
-            const area = n * cellW * cellH;
-            if (area > bestArea) { bestArea = area; bestCols = cols; }
-        }
-        return { cols: bestCols, rows: Math.ceil(n / bestCols) };
-    };
-
     const prevTilingRef = useRef({ cols: 1, rows: 1 });
     const tiling = useMemo(() => {
-        const candidate = manualColumns !== null
-            ? { cols: Math.max(1, Math.min(manualColumns, videos.length || 1)), rows: Math.ceil((videos.length || 1) / Math.max(1, Math.min(manualColumns, videos.length || 1))) }
-            : computeTiling(videos.length, gridWidth, gridHeight);
+        const candidate = computeTiling(videos.length, gridWidth, gridHeight, GRID_MARGIN, manualColumns);
         const prev = prevTilingRef.current;
         if (candidate.cols === prev.cols && candidate.rows === prev.rows) return prev;
         prevTilingRef.current = candidate;
         return candidate;
     }, [videos.length, gridWidth, gridHeight, manualColumns]);
 
-    const buildVideoLayout = (vids: VideoEntry[]): LayoutItem[] => {
-        if (vids.length === 0) return [];
-        const colSpan = Math.floor(GRID_COLS / tiling.cols);
-        return vids.map((v, i) => ({
-            i: v.videoId,
-            x: (i % tiling.cols) * colSpan,
-            y: Math.floor(i / tiling.cols),
-            w: colSpan,
-            h: 1,
-            minW: 1,
-            minH: 1,
-        }));
-    };
+    const buildVideoLayout = (vids: VideoEntry[]): LayoutItem[] => autoLayout(vids.map(v => v.videoId), tiling);
 
     const [gridLayout, setGridLayout] = useState<LayoutItem[]>(() => buildVideoLayout(videos));
 
@@ -203,42 +174,14 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
     }, [gridLayout]);
 
     const handleGridDragStop = useCallback((_newLayout: Layout, _oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-        if (!newItem) return;
-        const preDrag = gridLayoutBeforeDragRef.current;
-        const draggedBefore = preDrag.find((l) => l.i === newItem.i);
-        if (!draggedBefore) return;
-
-        const swapTarget = preDrag.find((l) => {
-            if (l.i === newItem.i) return false;
-            return newItem.x < l.x + l.w && newItem.x + newItem.w > l.x
-                && newItem.y < l.y + l.h && newItem.y + newItem.h > l.y;
-        });
-
-        if (swapTarget) {
-            setGridLayout(preDrag.map((l) => {
-                if (l.i === newItem.i) return { ...l, x: swapTarget.x, y: swapTarget.y };
-                if (l.i === swapTarget.i) return { ...l, x: draggedBefore.x, y: draggedBefore.y };
-                return l;
-            }));
-        } else {
-            const maxX = GRID_COLS - newItem.w;
-            const maxY = tiling.rows - newItem.h;
-            setGridLayout(preDrag.map((l) => {
-                if (l.i === newItem.i) {
-                    return { ...l, x: Math.max(0, Math.min(newItem.x, maxX)), y: Math.max(0, Math.min(newItem.y, maxY)) };
-                }
-                return l;
-            }));
-        }
+        const dropped = newItem && dropTile(gridLayoutBeforeDragRef.current, newItem, tiling.rows);
+        if (dropped) setGridLayout(dropped);
     }, [tiling.rows]);
 
     const handleGridLayoutChange = useCallback((_: Layout) => {}, []);
     const handleGridResizeStop = useCallback((newLayout: Layout) => { setGridLayout([...newLayout]); }, []);
 
-    const gridRowHeight = useMemo(() => {
-        const totalMargin = (tiling.rows - 1) * GRID_MARGIN[1];
-        return Math.max(30, (gridHeight - totalMargin) / tiling.rows);
-    }, [gridHeight, tiling.rows]);
+    const gridRowHeight = rowHeightFor(gridHeight, tiling.rows, GRID_MARGIN);
 
     // Keep refs in sync with props/state
     useEffect(() => { settingsRef.current = settings; }, [settings]);
@@ -584,8 +527,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
             {/* Video grid */}
             <div
                 ref={gridContainerRef}
-                className="flex-1 pos-rel overflow-hidden"
-                style={{ backgroundColor: '#0a0a0a', minHeight: 0 }}
+                className="take-grid flex-1 pos-rel overflow-hidden"
             >
                 <ReactGridLayout
                     width={gridWidth}
@@ -605,23 +547,14 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                     onResizeStop={handleGridResizeStop}
                 >
                     {videos.map((video) => (
-                        <div
-                            key={video.videoId}
-                            style={{
-                                position: 'relative',
-                                overflow: 'hidden',
-                                backgroundColor: '#000',
-                                borderRadius: '4px',
-                                border: '1px solid rgba(255,255,255,0.15)',
-                            }}
-                        >
+                        <div key={video.videoId} className="take-tile">
                             <video
                                 ref={(el) => setVideoRef(video.videoId, el)}
                                 src={video.streamUrl}
                                 preload="auto"
                                 muted
                                 playsInline
-                                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                className="take-tile-video"
                                 onLoadedMetadata={handleLoadedMetadata}
                             />
 
@@ -630,32 +563,13 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                                     {/* FRAME NUMBER — DOM ref, updated directly */}
                                     <div
                                         ref={(el) => setFrameOverlayRef(video.videoId, el)}
-                                        style={{
-                                            position: 'absolute', top: 6, right: 6,
-                                            backgroundColor: 'rgba(0, 0, 0, 0.88)',
-                                            color: '#00ff88',
-                                            padding: '3px 10px', borderRadius: '4px',
-                                            fontSize: '14px', fontWeight: 700,
-                                            fontFamily: '"JetBrains Mono", "Fira Code", "SF Mono", "Cascadia Code", monospace',
-                                            letterSpacing: '0.5px', lineHeight: 1,
-                                            border: '1px solid rgba(0, 255, 136, 0.3)',
-                                            textShadow: '0 0 6px rgba(0, 255, 136, 0.4)',
-                                            minWidth: 60, textAlign: 'center',
-                                            userSelect: 'none', pointerEvents: 'none', zIndex: 10,
-                                        }}
+                                        className="take-tile-text take-tile-frame"
                                     >
                                         {initialFrameText}
                                     </div>
 
                                     {/* CAMERA ID — static */}
-                                    <div style={{
-                                        position: 'absolute', bottom: 6, left: 6,
-                                        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                                        color: '#ccc', padding: '2px 8px', borderRadius: '3px',
-                                        fontSize: '11px',
-                                        fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-                                        userSelect: 'none', pointerEvents: 'none', zIndex: 10,
-                                    }}>
+                                    <div className="take-tile-text take-tile-camera">
                                         {video.videoId}
                                     </div>
 
@@ -663,14 +577,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
                                     <div
                                         ref={(el) => setTimeOverlayRef(video.videoId, el)}
                                         title={timestampsAreReal ? t('timestampFromRecording') : t('estimatedFromFrameNumber')}
-                                        style={{
-                                            position: 'absolute', bottom: 6, right: 6,
-                                            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                                            color: '#aaa', padding: '2px 6px', borderRadius: '3px',
-                                            fontSize: '10px',
-                                            fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-                                            userSelect: 'none', zIndex: 10,
-                                        }}
+                                        className="take-tile-text take-tile-time"
                                     >
                                         {initialTimeText}
                                     </div>
@@ -682,7 +589,7 @@ export const SyncedVideoPlayer: React.FC<SyncedVideoPlayerProps> = ({ videos, re
             </div>
 
             {!allReady && videos.length > 0 && (
-                <div className="text-center p-1" style={{ backgroundColor: 'var(--color-warning)', color: '#fff' }}>
+                <div className="text-center p-1 bg-warning text-white">
                     <p className="text sm">{t('loadingVideos', { ready: videosReady, total: videos.length })}</p>
                 </div>
             )}

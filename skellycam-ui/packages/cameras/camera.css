@@ -1,0 +1,493 @@
+/* ============================================================
+   Camera Page & Grid
+   ============================================================ */
+
+.camera-grid-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ============================================================
+   Camera Cell
+   ============================================================ */
+
+.camera-cell {
+  overflow: hidden;
+  border-radius: 4px;
+  border: 1px solid var(--color-border-muted);
+  transition: border 0.3s ease, box-shadow 0.3s ease;
+}
+
+.camera-cell.recording {
+  border: 2px solid var(--color-danger);
+  animation: recording-pulse 3s infinite ease-in-out;
+}
+
+@keyframes recording-pulse {
+  0% {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-danger) 40%, transparent);
+  }
+
+  50% {
+    border-color: var(--color-danger-strong);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color-danger) 15%, transparent);
+  }
+
+  100% {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--color-danger) 40%, transparent);
+  }
+}
+
+/* ============================================================
+   React Grid Layout Overrides
+   ============================================================ */
+
+.camera-grid-container .react-grid-placeholder {
+  background-color: var(--color-info-muted);
+  opacity: 0.15;
+  border-radius: 4px;
+}
+
+/* Q895: no grow-and-slide animation of the camera tiles (the 0.2 s transition of react-grid-layout) */
+.camera-grid-container .react-grid-layout,
+.camera-grid-container .react-grid-layout .react-grid-item {
+    transition: none;
+}
+
+.camera-grid-container .react-grid-item > .react-resizable-handle {
+  z-index: var(--z-float);
+  opacity: 0.4;
+  transition: opacity 0.2s ease;
+}
+
+.camera-grid-container .react-grid-item:hover > .react-resizable-handle {
+  opacity: 1;
+}
+
+.camera-grid-container .react-grid-item > .react-resizable-handle::after {
+  width: 10px;
+  height: 10px;
+  right: 4px;
+  bottom: 4px;
+  border-right: 2px solid var(--color-white-alpha-50);
+  border-bottom: 2px solid var(--color-white-alpha-50);
+}
+
+/* ============================================================
+   View Settings Overlay
+   ============================================================ */
+
+.settings-overlay-trigger {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: var(--z-sticky);
+}
+
+.settings-overlay-panel {
+  position: absolute;
+  top: 30px;
+  right: 8px;
+  z-index: calc(var(--z-sticky) - 1);  /* under its trigger */
+  min-width: 220px;
+}
+
+/* ============================================================
+   Range Input
+   ============================================================ */
+
+.range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--color-border-secondary);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.range-input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-info-muted);
+  cursor: pointer;
+  transition: background var(--speed-1);
+}
+
+.range-input:disabled::-webkit-slider-thumb {
+  background: var(--color-text-disabled);
+}
+
+.range-input::-webkit-slider-thumb:hover {
+  background: var(--metric-stddev);
+}
+
+.range-input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-info-muted);
+  cursor: pointer;
+  border: none;
+}
+
+/* ============================================================
+   Camera Config Tree
+   ============================================================ */
+
+.camera-item-row {
+  background-color: var(--color-bg-secondary);
+  transition: background-color var(--speed-1);
+}
+
+/* a thin line between two cameras marks what belongs to each (ADR-8Y9N) */
+.camera-item-row + .camera-item-row {
+  border-top: 1px solid var(--color-border-secondary);
+}
+
+.camera-item-row.expanded {
+  background-color: var(--color-bg-tertiary);
+}
+
+/* the checkbox stays at the top of the row, so a message that wraps or a failure line does not move it; -4px takes
+   back the padding of the row, so the 36 px label is centred on the line of the name and stays inside the row */
+.camera-row-check {
+  align-self: flex-start;
+  margin-top: -4px;
+}
+
+/* The settings of a camera: one shaded strip of plain values, as wide as its values. The facts beside the name keep
+   their outlined chip, so a setting and a fact differ (ADR-8Y9N). */
+.camera-settings-row {
+  align-self: flex-start;
+  gap: 0 12px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: var(--color-bg-primary);
+}
+
+.camera-settings-row .camera-config-chip {
+  padding: 0;
+  border: 0;
+}
+
+/* The message of a camera always takes one line; a longer message wraps and keeps its advice. */
+.camera-message {
+  min-height: 1lh;
+}
+
+/* The message of the list: one line and the padding (`.p-1`) of its texts, also when it is empty. */
+.camera-list-message {
+  min-height: calc(1lh + 8px);
+}
+
+/* ============================================================
+   Config Chips
+   ============================================================ */
+
+.camera-config-chip {
+  padding: 0 4px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Camera Grid Cell Overlay
+   ============================================================ */
+
+.camera-cell-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  background: linear-gradient(
+    to bottom,
+    var(--color-surface-overlay) 0%,
+    transparent 100%
+  );
+
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: var(--z-float);
+}
+
+.camera-cell:hover .camera-cell-overlay,
+.camera-cell-overlay:has(:focus-visible) {   /* keyboard focus shows the X and the settings button (preview-4b.md 5.6) */
+  opacity: 1;
+}
+
+/* no hover on a touch screen: the buttons always show, so a tap never hits a hidden X */
+@media (hover: none) {
+  .camera-cell-overlay {
+    opacity: 1;
+  }
+}
+
+/* The tile controls (preview-4b.md 5.6, the requests of the owner of 2026-12-08). The X is an IconButton as the
+   settings button of the tile, in the hover header with it. */
+/* paused: the pause icon in the middle, with no dimming of the image (G46F) */
+.camera-tile-paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* the UI face of freemocap-ui, which the tile canvas also names (player.md 8.4) */
+.camera-tile-search,
+.camera-tile-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: calc(var(--z-float) + 1);  /* over the hover header of the tile */
+  width: max-content;  /* left: 50% leaves half of the tile to a box that shrinks to fit */
+  max-width: min(90%, 100% - 8px);   /* at least the 4 px inset of the buttons from each side (player.md 8.4) */
+  text-align: center;
+  color: var(--color-video-text);
+  font-family: var(--font-sans);
+}
+
+/* a text box only, white on black 75 % as the overlay text of the tile: the image keeps its full brightness */
+.camera-tile-search {
+  padding: 4px 8px;
+  background-color: var(--color-video-text-box);  /* pure black (T-PRV-64 of preview-4b.md); --color-scrim-strong is rgba(6, 6, 6, 0.75) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* #fff on --color-danger is 5.1:1 (--color-text-primary is 4.0:1); one blank line (18 px) above the buttons */
+.camera-tile-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background-color: var(--color-danger);
+  line-height: 18px;
+  max-height: calc(100% - 8px);   /* a short tile scrolls the box, so Retry and Close stay reachable */
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.camera-tile-error-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.camera-tile-error-buttons > .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The bottomLeft slot of the host (shared-packages.md 7): under the hover header, the search text and the error box */
+.camera-tile-bottom-left {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: var(--z-float);
+}
+
+/* ============================================================
+   REQUIRED MISSING TOKENS
+   ADD THESE TO color.css
+   ============================================================ */
+
+/*
+
+--color-white-alpha-40: rgba(255,255,255,0.4);
+--color-white-alpha-45: rgba(255,255,255,0.45);
+--color-white-alpha-50: rgba(255,255,255,0.5);
+--color-white-alpha-60: rgba(255,255,255,0.6);
+
+--overlay-50: rgba(0,0,0,0.5);
+--overlay-65: rgba(0,0,0,0.65);
+--overlay-75: rgba(0,0,0,0.75);
+
+--red-500-alpha-15: rgba(215,24,75,0.15);
+--red-500-alpha-40: rgba(215,24,75,0.4);
+
+--color-success-alpha-08: rgba(22,221,18,0.08);
+--color-success-alpha-10: rgba(22,221,18,0.1);
+--color-success-alpha-20: rgba(22,221,18,0.2);
+
+--color-warning-alpha-06: rgba(230,73,0,0.06);
+--color-warning-alpha-08: rgba(230,73,0,0.08);
+--color-warning-alpha-15: rgba(230,73,0,0.15);
+--color-warning-alpha-20: rgba(230,73,0,0.2);
+
+--color-warning-soft: #ffcc80;
+
+*/
+/* ============================================================
+   Camera settings box (CameraGridSettingsModal.tsx)
+   ============================================================ */
+
+/* over the camera grid and the side bar; the place (top, left) is set where the box opens */
+.camera-settings-container.camera-settings-modal {
+  top: var(--settings-box-top);
+  left: var(--settings-box-left);
+  z-index: var(--z-drawer);
+}
+
+.settings-row-label {
+  min-width: 80px;
+}
+
+/* a fieldset that only disables its rows: no frame of its own */
+.settings-lockable {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+/* the frame of one camera image (CameraView.tsx): the bars around the image are black, as the tile canvas draws them
+   (player.md 8.2) */
+.camera-view-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-video-letterbox);
+  --zoom: 1;   /* the values at rest; the inline style of useZoomTransform sets them on this element */
+  --pan-x: 0px;
+  --pan-y: 0px;
+}
+
+/* zoom and pan of the image (useZoomTransform.ts): only the canvas is in the zoomed element, so the controls of the
+   tile keep their place and size (specs/shared-packages.md 7) */
+.camera-zoom-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* only while zoomed: a transform, also scale(1), makes a containing block that can break percentage heights in flex */
+.camera-zoom-content.zoomed {
+  transform: translate(var(--pan-x), var(--pan-y)) scale(var(--zoom));
+  transform-origin: 0 0;
+}
+
+.camera-zoom-grab {
+  cursor: grab;
+}
+
+.camera-zoom-grabbing {
+  cursor: grabbing;
+}
+
+/* ============================================================
+   Camera list rows (CameraTreeItem.tsx, CameraConfigSidebarPanel.tsx)
+   ============================================================ */
+
+/* a virtual camera cannot be used: its row is greyed (G9 of ADR-JK79) */
+.camera-settings-button.camera-virtual {
+  opacity: 0.5;
+}
+
+/* One line: "Cam <n>" always shows (at least 40 px, so the names line up); the name takes the room left, with an
+   ellipsis, and below 40 px it wraps to the hidden second line (1.8) [ADR-YK71, ADR-60YZ] */
+.camera-row-label {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.camera-row-index {
+  flex: none;
+  min-width: 40px;
+  margin-right: 4px;
+}
+
+/* the name and its link chip take the room left; the chip wraps to the hidden second line first, so the name is cut only
+   when it alone has no room (3.5, T-REQ-129) */
+.camera-row-name-group {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 0;
+  min-width: 40px;
+  max-width: max-content;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.camera-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* `.text.sm.` beats the line height of `.text.sm` of the host font file (0,2,0); calc(1lh - 2px) is the line of the
+   group less the two 1 px borders, so the chip fills the one line and no border is cut */
+.text.sm.camera-row-chip {
+  margin-left: 4px;
+  line-height: calc(1lh - 2px);
+}
+
+/* at the right end; the first line, and so the row, keeps its old height [ADR-60YZ] */
+.camera-row-gear {
+  margin: -2px 0 -2px auto;
+}
+
+/* the host's slot at the start of the settings line: a box of the line's height, so it moves nothing */
+.camera-row-slot {
+  display: flex;
+  align-items: center;
+  margin: -2px 0;
+}
+
+/* the buttons of the header wrap inside the side bar (camera-requests.md 1.8) */
+.camera-header-buttons {
+  max-width: 100%;
+}
+
+/* an empty live region: it stays mounted, out of the layout (1.8) */
+.live-region-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* a focus or gain slider of the camera settings box (CameraConfigControl.tsx) */
+.camera-control {
+  min-width: 160px;
+}

@@ -1,0 +1,4 @@
+{"format": 1,
+ "cameras": {"046d:085c": {"name": "Logitech C922", "usb3_capable": false},
+             "046d:0843": {"name": "Logitech C930e", "usb3_capable": false},
+             "1532:0e05": {"name": "Razer Kiyo Pro", "usb3_capable": true}}}

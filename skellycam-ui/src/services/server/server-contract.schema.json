@@ -1,0 +1,1600 @@
+{
+  "$defs": {
+    "AppState": {
+      "additionalProperties": false,
+      "description": "The body of `GET /camera/group/state` (`to_state_dict`).",
+      "properties": {
+        "camera_groups": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraGroupState"
+          },
+          "type": "object"
+        },
+        "device_changes": {
+          "type": "integer"
+        },
+        "detected_changes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "camera_groups",
+        "device_changes",
+        "detected_changes"
+      ],
+      "title": "AppState",
+      "type": "object"
+    },
+    "AppStateMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "message_type": {
+          "const": "app_state",
+          "type": "string"
+        },
+        "server_pid": {
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/WebsocketAppState"
+        }
+      },
+      "required": [
+        "message_type",
+        "server_pid",
+        "state"
+      ],
+      "title": "AppStateMessage",
+      "type": "object"
+    },
+    "CameraConfig": {
+      "properties": {
+        "camera_id": {
+          "default": "000",
+          "description": "The ID of the camera. May be used for display purposes, must be unique.",
+          "type": "string"
+        },
+        "camera_index": {
+          "default": 0,
+          "description": "The index of the camera in the system. This is used to create the `cv2.VideoCapture` object. ",
+          "type": "integer"
+        },
+        "camera_name": {
+          "default": "Default Camera",
+          "description": "The name of the camera, if known. May be used for display purposes, does not need to be unique.",
+          "type": "string"
+        },
+        "use_this_camera": {
+          "default": true,
+          "description": "Whether to use this camera in the camera group. If False, the be removed from the camera group when convient within the frame loop. ",
+          "type": "boolean"
+        },
+        "resolution": {
+          "$ref": "#/$defs/ImageResolution"
+        },
+        "color_channels": {
+          "default": 3,
+          "description": "The number of color channels in the image (3 for RGB, 1 for monochrome)",
+          "type": "integer"
+        },
+        "pixel_format": {
+          "default": "RGB",
+          "description": "How to interpret the color channels",
+          "type": "string"
+        },
+        "exposure_mode": {
+          "default": "AUTO",
+          "description": "MANUAL sets `exposure`. AUTO: skellycam finds a manual value with its exposure search at each open, at a rate change and on request, and holds it in `exposure` (specs/camera-requests.md 1.1). The camera's own auto exposure is never a mode. RECOMMEND is read as AUTO.",
+          "type": "string"
+        },
+        "exposure": {
+          "default": -7,
+          "description": "The exposure of the camera using the opencv convention (the number is the exposure time in ms, raised to the power of -2). https://www.kurokesu.com/main/2020/05/22/uvc-camera-exposure-timing-in-opencv/  (Hint! Set this as low as possible to avoid blur. Mocap likes BRIGHT environments and FAST/LOW exposure settings!)",
+          "type": "integer"
+        },
+        "exposure_found_at_fps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The mode rate at which an exposure search found the held value of AUTO; None: no search found a value yet (specs/camera-requests.md 1.3a)."
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "const": "auto",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The manual focus that the user or a host set. None: SkellyCam does not touch the focus, and the camera keeps its own state. \"auto\": a request value only; the camera turns its own auto focus on, and the config then holds None (specs/windows-capture.md 11.5.2, 11.5.4, ADR-GXE9)."
+        },
+        "gain": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "MANUAL: the gain to set; None leaves the gain as the camera reads it. AUTO: the held gain of the exposure search (specs/windows-capture.md 11.5.5). The config stores the read-back of each open."
+        },
+        "framerate": {
+          "default": -1.0,
+          "description": "The frame rate of the camera (in frames per second), default to `0` to use camera's default framerate and run frame loop as quick as it'll go. ",
+          "type": "number"
+        },
+        "rotation": {
+          "description": "The rotation to apply to the images of this camera (after they are captured)",
+          "type": "integer"
+        },
+        "capture_fourcc": {
+          "default": "MJPG",
+          "description": "The fourcc code to use for the video codec in the `cv2.VideoCapture` object",
+          "type": "string"
+        },
+        "writer_fourcc": {
+          "default": "X264",
+          "description": "The fourcc code to use for the video codec in the `cv2.VideoWriter` object",
+          "type": "string"
+        },
+        "bgr_ring": {
+          "default": false,
+          "description": "Whether this camera also gets a BGR frame ring (specs/frame-ring.md, section 8.1)",
+          "type": "boolean"
+        },
+        "input_range": {
+          "default": "auto",
+          "description": "The input range of a YUY2 or NV12 mode (specs/windows-capture.md, section 13.3)",
+          "enum": [
+            "auto",
+            "limited",
+            "full"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "camera_id",
+        "camera_index",
+        "camera_name",
+        "use_this_camera",
+        "resolution",
+        "color_channels",
+        "pixel_format",
+        "exposure_mode",
+        "exposure",
+        "exposure_found_at_fps",
+        "focus",
+        "gain",
+        "framerate",
+        "rotation",
+        "capture_fourcc",
+        "writer_fourcc",
+        "bgr_ring",
+        "input_range"
+      ],
+      "title": "CameraConfig",
+      "type": "object"
+    },
+    "CameraDeviceInfo": {
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "vendor_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "product_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "backend_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "backend_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "supported_modes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CaptureMode"
+          },
+          "type": "array"
+        },
+        "capture_modes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CaptureModeEntry"
+          },
+          "type": "array"
+        },
+        "virtual": {
+          "default": false,
+          "type": "boolean"
+        },
+        "modes_read": {
+          "default": false,
+          "type": "boolean"
+        },
+        "needs_detect": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hung": {
+          "default": false,
+          "type": "boolean"
+        },
+        "usb_link": {
+          "default": "unknown",
+          "type": "string"
+        },
+        "backend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "has_serial": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence": {
+          "default": "unknown",
+          "type": "string"
+        },
+        "checked": {
+          "default": false,
+          "type": "boolean"
+        },
+        "camera_id": {
+          "readOnly": true,
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "name",
+        "vendor_id",
+        "product_id",
+        "path",
+        "backend_id",
+        "backend_name",
+        "supported_modes",
+        "capture_modes",
+        "virtual",
+        "modes_read",
+        "needs_detect",
+        "hung",
+        "usb_link",
+        "backend",
+        "id_source",
+        "has_serial",
+        "evidence",
+        "checked",
+        "camera_id"
+      ],
+      "title": "CameraDeviceInfo",
+      "type": "object"
+    },
+    "CameraFailure": {
+      "additionalProperties": false,
+      "description": "The failure object of windows-capture.md 12; only `rate-low` has the two rates.",
+      "properties": {
+        "camera_id": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_fps": {
+          "type": "number"
+        },
+        "measured_fps": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "stage",
+        "reason"
+      ],
+      "title": "CameraFailure",
+      "type": "object"
+    },
+    "CameraGroupState": {
+      "additionalProperties": false,
+      "description": "`CameraGroupState` of camera_group.py.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "configs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraConfig"
+          },
+          "type": "object"
+        },
+        "cameras": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraProcessState"
+          },
+          "type": "object"
+        },
+        "alive": {
+          "type": "boolean"
+        },
+        "recording_in_progress": {
+          "type": "boolean"
+        },
+        "take_state": {
+          "$ref": "#/$defs/TakeStateName"
+        },
+        "ended_take_summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndedTakeSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ring_generation": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "configs",
+        "cameras",
+        "alive",
+        "recording_in_progress",
+        "take_state",
+        "ended_take_summary",
+        "ring_generation"
+      ],
+      "title": "CameraGroupState",
+      "type": "object"
+    },
+    "CameraProcessState": {
+      "additionalProperties": false,
+      "description": "One camera of a group (`CameraState` of camera_worker.py).",
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "alive": {
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/CameraStatusReport"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "pid",
+        "name",
+        "alive",
+        "status",
+        "error"
+      ],
+      "title": "CameraProcessState",
+      "type": "object"
+    },
+    "CameraStateName": {
+      "enum": [
+        "starting",
+        "waiting",
+        "failed",
+        "checking",
+        "too_slow",
+        "ready",
+        "recording",
+        "dead",
+        "adjusting"
+      ],
+      "type": "string"
+    },
+    "CameraStatusReport": {
+      "additionalProperties": false,
+      "description": "`CameraStatus.serialize()` (windows-capture.md 8.4). The flags are 0 or 1: shared `b` values.",
+      "properties": {
+        "connected": {
+          "type": "integer"
+        },
+        "closed": {
+          "type": "integer"
+        },
+        "recording_in_progress": {
+          "type": "integer"
+        },
+        "is_paused": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "integer"
+        },
+        "replaced_count": {
+          "type": "integer"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraStateName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModeReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measured_fps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jpeg_encoder": {
+          "anyOf": [
+            {
+              "const": "cv2",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/GroupWarning"
+          },
+          "type": "array"
+        },
+        "exposure_search": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExposureSearchReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "controls": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ControlReport"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diagnostics": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "connected",
+        "closed",
+        "recording_in_progress",
+        "is_paused",
+        "error",
+        "replaced_count",
+        "state",
+        "failure",
+        "mode",
+        "measured_fps",
+        "jpeg_encoder",
+        "warnings",
+        "exposure_search",
+        "controls",
+        "diagnostics"
+      ],
+      "title": "CameraStatusReport",
+      "type": "object"
+    },
+    "CaptureMode": {
+      "description": "One item of `CameraDeviceInfo.supported_modes` (7.3): one MJPG size and its rates.\n\n`detect_cameras_devices.py` imports it from here (ADR-HP7D item 3).",
+      "properties": {
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "framerates": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "framerates"
+      ],
+      "title": "CaptureMode",
+      "type": "object"
+    },
+    "CaptureModeEntry": {
+      "description": "One item of `CameraDeviceInfo.capture_modes` (7.4, 22.2 [V1, 3WCA 1]), with the fields in the order of its JSON.",
+      "properties": {
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "fps_num": {
+          "type": "integer"
+        },
+        "fps_den": {
+          "type": "integer"
+        },
+        "framerate": {
+          "type": "number"
+        },
+        "format": {
+          "type": "string"
+        },
+        "uncompressed": {
+          "type": "boolean"
+        },
+        "selectable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "fps_num",
+        "fps_den",
+        "framerate",
+        "format",
+        "uncompressed",
+        "selectable",
+        "reason"
+      ],
+      "title": "CaptureModeEntry",
+      "type": "object"
+    },
+    "CaptureTimingsMessage": {
+      "additionalProperties": false,
+      "description": "capture-timings.md 6.4.",
+      "properties": {
+        "message_type": {
+          "const": "capture_timings",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "log_capture_times": {
+          "type": "boolean"
+        },
+        "summaries": {
+          "items": {
+            "$ref": "#/$defs/TimingSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "message_type",
+        "version",
+        "log_capture_times",
+        "summaries"
+      ],
+      "title": "CaptureTimingsMessage",
+      "type": "object"
+    },
+    "CaptureTimingsSwitch": {
+      "properties": {
+        "log_capture_times": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "log_capture_times"
+      ],
+      "title": "CaptureTimingsSwitch",
+      "type": "object"
+    },
+    "ControlReport": {
+      "additionalProperties": false,
+      "description": "One control of `controls` (windows-capture.md 8.4, 11.5.4).",
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "auto": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "default": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settable": {
+          "type": "boolean"
+        },
+        "auto_supported": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "present",
+        "auto",
+        "value",
+        "min",
+        "max",
+        "step",
+        "default"
+      ],
+      "title": "ControlReport",
+      "type": "object"
+    },
+    "CreateCameraGroupResponse": {
+      "additionalProperties": false,
+      "description": "`POST /camera/group/apply` (`CreateCameraGroupResponse` of the router, with typed items).",
+      "properties": {
+        "group_id": {
+          "type": "string"
+        },
+        "camera_configs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraConfig"
+          },
+          "type": "object"
+        },
+        "camera_failures": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraFailure"
+          },
+          "type": "object"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/GroupWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "group_id",
+        "camera_configs",
+        "camera_failures",
+        "warnings"
+      ],
+      "title": "CreateCameraGroupResponse",
+      "type": "object"
+    },
+    "DelaySummary": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "where": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "n",
+        "p50_ms",
+        "p95_ms",
+        "max_ms",
+        "where"
+      ],
+      "title": "DelaySummary",
+      "type": "object"
+    },
+    "DetectedCamerasResponse": {
+      "properties": {
+        "cameras": {
+          "items": {
+            "$ref": "#/$defs/CameraDeviceInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cameras"
+      ],
+      "title": "DetectedCamerasResponse",
+      "type": "object"
+    },
+    "EndedTakeSummary": {
+      "additionalProperties": false,
+      "description": "recorder.md 8.4. `summary` is the stop response as JSON, so a NaN statistic is null in it.",
+      "properties": {
+        "take_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "take_error",
+        "camera_id",
+        "summary"
+      ],
+      "title": "EndedTakeSummary",
+      "type": "object"
+    },
+    "ExposureSearchReport": {
+      "additionalProperties": false,
+      "description": "`exposure_search` of the status (camera-requests.md 1.5): the result of the search and its count.",
+      "properties": {
+        "state": {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "chosen": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "add_light": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trials": {
+          "items": {},
+          "type": "array"
+        },
+        "skipped": {
+          "items": {},
+          "type": "array"
+        },
+        "gain": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gain_trials": {
+          "items": {},
+          "type": "array"
+        },
+        "gain_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state",
+        "chosen",
+        "add_light",
+        "reason",
+        "trials",
+        "skipped"
+      ],
+      "title": "ExposureSearchReport",
+      "type": "object"
+    },
+    "ExposureSearchResponse": {
+      "additionalProperties": false,
+      "description": "`POST /camera/group/exposure/auto` (camera-requests.md 1.5).",
+      "properties": {
+        "camera_configs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraConfig"
+          },
+          "type": "object"
+        },
+        "results": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExposureSearchReport"
+          },
+          "type": "object"
+        },
+        "camera_failures": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraFailure"
+          },
+          "type": "object"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/GroupWarning"
+          },
+          "type": "array"
+        },
+        "not_streaming": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "camera_configs",
+        "results",
+        "camera_failures",
+        "warnings",
+        "not_streaming"
+      ],
+      "title": "ExposureSearchResponse",
+      "type": "object"
+    },
+    "GroupWarning": {
+      "additionalProperties": false,
+      "description": "A warning item (windows-capture.md 11.3, camera-requests.md 1.5).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/WarningKind"
+        },
+        "camera_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "control": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "camera_ids",
+        "text"
+      ],
+      "title": "GroupWarning",
+      "type": "object"
+    },
+    "ImageResolution": {
+      "properties": {
+        "height": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "height",
+        "width"
+      ],
+      "title": "ImageResolution",
+      "type": "object"
+    },
+    "ModeReport": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "fps_num": {
+          "type": "integer"
+        },
+        "fps_den": {
+          "type": "integer"
+        },
+        "format": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "fps_num",
+        "fps_den",
+        "format"
+      ],
+      "title": "ModeReport",
+      "type": "object"
+    },
+    "StartRecordingResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "started": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/GroupWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "started",
+        "warnings"
+      ],
+      "title": "StartRecordingResponse",
+      "type": "object"
+    },
+    "StatsSummary": {
+      "additionalProperties": false,
+      "description": "A statistic with no data is NaN in the router model, which JSON gives as null (preview-4b.md 5.10).",
+      "properties": {
+        "median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "median",
+        "mean",
+        "std",
+        "min",
+        "max"
+      ],
+      "title": "StatsSummary",
+      "type": "object"
+    },
+    "StepSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "p50_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "work",
+            "wait"
+          ],
+          "type": "string"
+        },
+        "cadence": {
+          "enum": [
+            "frame",
+            "second",
+            "event"
+          ],
+          "type": "string"
+        },
+        "where": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "n",
+        "p50_ms",
+        "p95_ms",
+        "max_ms",
+        "kind",
+        "cadence",
+        "where"
+      ],
+      "title": "StepSummary",
+      "type": "object"
+    },
+    "StopRecordingResponse": {
+      "additionalProperties": false,
+      "description": "`StopRecordingResponse` of the router (recorder.md 8.2), with null for a statistic with no data.",
+      "properties": {
+        "recording_name": {
+          "type": "string"
+        },
+        "recording_path": {
+          "type": "string"
+        },
+        "number_of_cameras": {
+          "type": "integer"
+        },
+        "number_of_frames": {
+          "type": "integer"
+        },
+        "total_duration_sec": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mean_framerate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The frame rate of the take: frames divided by the elapsed time (sum of the frames of the cameras over the sum of their times)"
+        },
+        "mean_inter_camera_sync_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "framerate_stats": {
+          "$ref": "#/$defs/StatsSummary"
+        },
+        "frame_duration_stats": {
+          "$ref": "#/$defs/StatsSummary"
+        },
+        "inter_camera_grab_range_ms_stats": {
+          "$ref": "#/$defs/StatsSummary"
+        }
+      },
+      "required": [
+        "recording_name",
+        "recording_path",
+        "number_of_cameras",
+        "number_of_frames",
+        "total_duration_sec",
+        "mean_framerate",
+        "mean_inter_camera_sync_ms",
+        "framerate_stats",
+        "frame_duration_stats",
+        "inter_camera_grab_range_ms_stats"
+      ],
+      "title": "StopRecordingResponse",
+      "type": "object"
+    },
+    "TakeStateName": {
+      "enum": [
+        "none",
+        "recording",
+        "ended_with_error"
+      ],
+      "type": "string"
+    },
+    "TimingSummary": {
+      "additionalProperties": false,
+      "description": "capture-timings.md 6.1.",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "camera_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clock": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "window_end_ns": {
+          "type": "integer"
+        },
+        "window_s": {
+          "type": "number"
+        },
+        "steps": {
+          "additionalProperties": {
+            "$ref": "#/$defs/StepSummary"
+          },
+          "type": "object"
+        },
+        "delays": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DelaySummary"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "source",
+        "camera_group_id",
+        "camera_id",
+        "clock",
+        "seq",
+        "window_end_ns",
+        "window_s",
+        "steps",
+        "delays"
+      ],
+      "title": "TimingSummary",
+      "type": "object"
+    },
+    "WarningKind": {
+      "enum": [
+        "add_light",
+        "auto_control",
+        "camera_hung",
+        "camera_not_retried",
+        "cameras_left_out",
+        "control_change_failed",
+        "control_value_clamped",
+        "exposure_clamped",
+        "exposure_search_failed",
+        "gain_search_failed",
+        "mixed_rate",
+        "no_manual_exposure",
+        "rate_fallback",
+        "ring_not_closed",
+        "start_failure"
+      ],
+      "type": "string"
+    },
+    "WebsocketAppState": {
+      "additionalProperties": false,
+      "description": "`state` of `app_state`: `to_state_dict` and the certify state (websocket_server.py, certify.md 22.3 item 6).\nThe certify copy of FreeMoCap owns the shape of `certification`.",
+      "properties": {
+        "camera_groups": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CameraGroupState"
+          },
+          "type": "object"
+        },
+        "device_changes": {
+          "type": "integer"
+        },
+        "detected_changes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "certification": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "camera_groups",
+        "device_changes",
+        "detected_changes",
+        "certification"
+      ],
+      "title": "WebsocketAppState",
+      "type": "object"
+    }
+  },
+  "description": "Each shape of the contract: the export makes one schema of it, and each field type becomes a named type.",
+  "properties": {
+    "camera_state_name": {
+      "$ref": "#/$defs/CameraStateName"
+    },
+    "warning_kind": {
+      "$ref": "#/$defs/WarningKind"
+    },
+    "app_state_message": {
+      "$ref": "#/$defs/AppStateMessage"
+    },
+    "group_state_response": {
+      "$ref": "#/$defs/AppState"
+    },
+    "capture_timings_message": {
+      "$ref": "#/$defs/CaptureTimingsMessage"
+    },
+    "detect_response": {
+      "$ref": "#/$defs/DetectedCamerasResponse"
+    },
+    "create_camera_group_response": {
+      "$ref": "#/$defs/CreateCameraGroupResponse"
+    },
+    "exposure_search_response": {
+      "$ref": "#/$defs/ExposureSearchResponse"
+    },
+    "capture_timings_switch": {
+      "$ref": "#/$defs/CaptureTimingsSwitch"
+    },
+    "start_recording_response": {
+      "$ref": "#/$defs/StartRecordingResponse"
+    },
+    "stop_recording_response": {
+      "$ref": "#/$defs/StopRecordingResponse"
+    }
+  },
+  "required": [
+    "camera_state_name",
+    "warning_kind",
+    "app_state_message",
+    "group_state_response",
+    "capture_timings_message",
+    "detect_response",
+    "create_camera_group_response",
+    "exposure_search_response",
+    "capture_timings_switch",
+    "start_recording_response",
+    "stop_recording_response"
+  ],
+  "title": "ServerContract",
+  "type": "object"
+}

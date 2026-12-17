@@ -1,0 +1,12 @@
+{
+  "columns": "Стовпці",
+  "auto": "Авто",
+  "resumeStreaming": "Відновити потік",
+  "pauseStreaming": "Призупинити потік",
+  "closeAllCameras": "Закрити всі камери",
+  "gridColumns": "Стовпці сітки",
+  "closeSettings": "Закрити налаштування",
+  "gridSettings": "Налаштування сітки",
+  "noCamerasDetected": "Камери не виявлені",
+  "clickRefreshToScan": "Натисніть оновити для пошуку доступних камер"
+}

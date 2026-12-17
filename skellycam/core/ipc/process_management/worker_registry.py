@@ -2,13 +2,13 @@ import atexit
 import logging
 import multiprocessing
 import multiprocessing.queues
-from multiprocessing.sharedctypes import Synchronized
 import signal
 import threading
 import time
 from typing import Callable
 
 from skellycam.core.ipc.process_management.managed_worker import (
+    SharedValue,
     ManagedWorker,
     ManagedProcess,
     ManagedThread,
@@ -30,12 +30,14 @@ class WorkerRegistry:
     def __init__(
         self,
         *,
-        global_kill_flag: Synchronized,
+        global_kill_flag: SharedValue,
         worker_mode: WorkerMode,
     ) -> None:
         self._global_kill_flag = global_kill_flag
         self._worker_mode = worker_mode
-        self._heartbeat_timestamp = multiprocessing.Value("d", time.perf_counter())
+        # No lock: the heartbeat thread is its one writer, and each camera reads it at each loop pass; a camera
+        # killed inside a locked read kept the lock, and the heartbeat stopped for each camera (unix 4.10).
+        self._heartbeat_timestamp = multiprocessing.Value("d", time.perf_counter(), lock=False)
         self._workers: list[ManagedWorker] = []
         self._heartbeat_thread: threading.Thread | None = None
         self._monitor_thread: threading.Thread | None = None
@@ -48,22 +50,16 @@ class WorkerRegistry:
         return self._worker_mode
 
     @property
-    def heartbeat_timestamp(self) -> Synchronized:
+    def heartbeat_timestamp(self) -> SharedValue:
         """The shared heartbeat value. Pass to CameraGroupIPC so children can monitor parent liveness."""
         return self._heartbeat_timestamp
 
     def start_heartbeat(self) -> None:
         """Start the heartbeat writer and child monitor threads. Call once after construction."""
-        if self._heartbeat_thread is not None:
+        if self._monitor_thread is not None:
             raise RuntimeError("Heartbeat already started")
         self._heartbeat_stop.clear()
-        self._heartbeat_thread = threading.Thread(
-            target=self._heartbeat_loop,
-            name="WorkerRegistry-Heartbeat",
-            daemon=True,
-        )
-        self._heartbeat_thread.start()
-        logger.debug("Heartbeat thread started")
+        self._start_heartbeat_writer()
 
         self._monitor_thread = threading.Thread(
             target=self._child_monitor_loop,
@@ -73,10 +69,22 @@ class WorkerRegistry:
         self._monitor_thread.start()
         logger.debug("Child monitor thread started")
 
+    def _start_heartbeat_writer(self) -> None:
+        """The heartbeat writer runs from the first worker on: a camera process ends 10 s after the last beat
+        (HEARTBEAT_TIMEOUT_SECONDS), also in a program that does not call start_heartbeat."""
+        if self._heartbeat_thread is not None or self._heartbeat_stop.is_set():
+            return
+        self._heartbeat_thread = threading.Thread(
+            target=self._heartbeat_loop,
+            name="WorkerRegistry-Heartbeat",
+            daemon=True,
+        )
+        self._heartbeat_thread.start()
+        logger.debug("Heartbeat thread started")
+
     def _heartbeat_loop(self) -> None:
         while not self._heartbeat_stop.is_set():
-            with self._heartbeat_timestamp.get_lock():
-                self._heartbeat_timestamp.value = time.perf_counter()
+            self._heartbeat_timestamp.value = time.perf_counter()
             self._heartbeat_stop.wait(timeout=1.0)
 
     def _child_monitor_loop(self) -> None:
@@ -133,7 +141,7 @@ class WorkerRegistry:
     def create_worker(
         self,
         *,
-        shutdown_flag: Synchronized,
+        shutdown_flag: SharedValue,
         worker_mode: WorkerMode,
         target: Callable[..., None],
         name: str,
@@ -162,6 +170,7 @@ class WorkerRegistry:
             )
         else:
             raise ValueError(f"Unknown worker mode: {worker_mode}")
+        self._start_heartbeat_writer()
         self._workers.append(worker)
         return worker
 

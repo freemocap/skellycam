@@ -1,0 +1,12 @@
+{
+  "columns": "Coloane",
+  "auto": "Auto",
+  "resumeStreaming": "Reia transmisia",
+  "pauseStreaming": "Pune pauză la transmisie",
+  "closeAllCameras": "Închide toate camerele",
+  "gridColumns": "Coloane Grid",
+  "closeSettings": "Închide setările",
+  "gridSettings": "Setări grid",
+  "noCamerasDetected": "Nicio cameră detectată",
+  "clickRefreshToScan": "Click pe reîmprospătare pentru a scana camerele disponibile"
+}

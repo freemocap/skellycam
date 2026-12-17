@@ -1,0 +1,267 @@
+name: Player
+
+# specs/player.md section 12.6: the unit, component and electron tests of the step 6a player on Windows,
+# Linux and macOS (Y7). The benchmarks do not run here. Each job also runs the unit tests of the cameras slice
+# (`npm run test:cameras`) and the tests of the certify package (`npm run test:certify`) in steps of their own.
+# The step 4b preview component tests start a Python server with uv, so each job installs uv, Python and the dev
+# group as capture.yml does (specs/preview-4b.md 7.8, ADR-S1DJ).
+# The ui-browser tests of the camera list run in the same step (specs/camera-requests.md 0, ADR-66VD).
+# A pull request into main, development or dom/native-jpeg runs it with no path filter, so that the check "Player
+# gate" always reports; a pull request into dom/native-jpeg (the quick tier) leaves out macOS [ADR-FM2D].
+on:
+  push:
+    branches: [dom/native-jpeg]
+    paths:
+      - "skellycam-ui/src/components/playback/**"
+      - "skellycam-ui/src/store/slices/**"
+      - "skellycam-ui/src/services/server/**"
+      - "skellycam-ui/src/components/camera-views/**"
+      - "skellycam-ui/src/components/camera-config-tree-view/**"
+      - "skellycam-ui/src/components/ui-components/**"
+      - "skellycam-ui/src/components/recording-info-panel/**"
+      - "skellycam-ui/src/components/framerate-viewer/**"
+      - "skellycam-ui/src/components/certification/**"
+      - "skellycam-ui/packages/**"
+      - "skellycam-ui/src/styles/**"
+      - "specs/camera-requests.md"
+      - "skellycam/tests/preview/**"
+      - "specs/preview-4b.md"
+      - "skellycam-ui/electron/**"
+      - "skellycam-ui/src/i18n/**"
+      - "skellycam-ui/src/hooks/**"
+      - "skellycam-ui/src/layout/**"
+      - "skellycam-ui/package.json"
+      - "skellycam-ui/package-lock.json"
+      - "skellycam-ui/tsconfig.json"
+      - "skellycam-ui/vite.player-harness.config.ts"
+      - "skellycam-ui/vite.certify-tests.config.ts"
+      - "skellycam-ui/playwright.player.config.ts"
+      - "skellycam-ui/playwright.global-setup.ts"
+      - "specs/player.md"
+      - "specs/player-legacy.md"
+      - ".github/workflows/player.yml"
+      - "skellycam/__init__.py"
+      - "skellycam/api/**"
+      - "skellycam/core/**"
+      - "skellycam/utilities/**"
+      - "pyproject.toml"
+      - "uv.lock"
+  pull_request:
+    branches: [main, development, dom/native-jpeg]
+  workflow_dispatch:
+
+concurrency:
+  group: player-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  player-windows:
+    name: Player tests (Node 26.13.1, windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: skellycam-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.1'
+          cache: npm
+          cache-dependency-path: skellycam-ui/package-lock.json
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Set up Python 3.13.18
+        run: uv python install 3.13.18
+
+      - name: Install the Python dependencies
+        run: uv sync --group dev --python 3.13.18
+
+      - name: Install dependencies
+        id: deps
+        run: npm ci
+
+      - name: Run the unit tests
+        run: npm run test:player:unit
+
+      - name: Run the unit tests of the cameras slice
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:cameras
+
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
+
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
+
+      - name: Run the component and electron tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:player:browser
+
+  player-linux:
+    name: Player tests (Node 26.13.1, ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: skellycam-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.1'
+          cache: npm
+          cache-dependency-path: skellycam-ui/package-lock.json
+
+      # Electron needs a display on Linux (spec 12.5). The runner image has xvfb, and the image label
+      # ubuntu-24.04 is the pin: an apt pin in noble-updates goes away at the next update (ADR-5FBS).
+      - name: Check xvfb
+        run: |
+          echo "xvfb $(dpkg-query -W -f='${Version}' xvfb)"
+          command -v xvfb-run
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Set up Python 3.13.18
+        run: uv python install 3.13.18
+
+      # The preview server imports sounddevice. Its Linux wheel does not hold PortAudio.
+      - name: Install PortAudio
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libportaudio2=19.6.0-1.2build3
+
+      - name: Install the Python dependencies
+        run: uv sync --group dev --python 3.13.18
+
+      - name: Install dependencies
+        id: deps
+        run: npm ci
+
+      - name: Run the unit tests
+        run: npm run test:player:unit
+
+      - name: Run the unit tests of the cameras slice
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:cameras
+
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
+
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
+
+      - name: Run the component and electron tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: xvfb-run --auto-servernum npm run test:player:browser
+
+  # GitHub has few macOS runners, and a newer push cancels this job. On a pull request into main or development
+  # the job "Player gate" waits for it, so a slow macOS queue delays that gate [ADR-FM2D].
+  # On a push to dom/native-jpeg it runs only by hand, as the macOS jobs of capture.yml and recorder.yml (ADR-N14T,
+  # ADR-C47T); it runs on a pull request into main or development, not into dom/native-jpeg [ADR-FM2D].
+  player-macos:
+    name: Player tests (Node 26.13.1, macos-15 arm64)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref != 'dom/native-jpeg')
+    runs-on: macos-15
+    timeout-minutes: 40
+    concurrency:
+      group: player-macos-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: skellycam-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 26.13.1
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.1'
+          cache: npm
+          cache-dependency-path: skellycam-ui/package-lock.json
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Set up Python 3.13.18
+        run: uv python install 3.13.18
+
+      - name: Install the Python dependencies
+        run: uv sync --group dev --python 3.13.18
+
+      - name: Install dependencies
+        id: deps
+        run: npm ci
+
+      - name: Run the unit tests
+        run: npm run test:player:unit
+
+      - name: Run the unit tests of the cameras slice
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:cameras
+
+      - name: Run the unit and component tests of the certify package
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:certify
+
+      - name: Run the unit tests of the recording shutdown
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:recording-shutdown
+
+      - name: Run the component and electron tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run test:player:browser
+
+  # The one check that a branch rule requires [ADR-FM2D]. `always()`: a job that a failed `needs` skips counts as
+  # passed for a required check, so the gate must run and fail by itself. A skipped macOS job does not fail it.
+  # When a newer push cancels a run, the gate of the old commit is red. This is expected and does not block the
+  # new head. Not `!cancelled()`: a run cancelled by hand would then skip the gate, and a skipped check passes.
+  gate:
+    name: Player gate
+    if: ${{ always() }}
+    needs: [player-windows, player-linux, player-macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      # Each gate run logs the results. The results of the legs come from the API, because GitHub does not document
+      # how the legs of a matrix job give one result: a leg that no runner took did not fail the old gate [ADR-CCQ2].
+      - name: Show each result, and fail when a leg did not succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$NEEDS"
+          legs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
+            --jq '.jobs[] | select(.name != "Player gate") | "\(.conclusion) \(.name)"')
+          echo "$legs"
+          if grep -v -E '^(success|skipped) ' <<< "$legs"; then exit 1; fi
+
+      # List the good results, not the bad ones [ADR-CCQ2]; only a job with a job condition can be skipped.
+      - name: Fail unless each player job succeeded
+        if: ${{ needs.player-windows.result != 'success' || needs.player-linux.result != 'success' || (needs.player-macos.result != 'success' && needs.player-macos.result != 'skipped') }}
+        run: exit 1

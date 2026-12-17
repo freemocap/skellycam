@@ -17,18 +17,31 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "baseUrl": "./",
+    "preserveSymlinks": true,
     "paths": {
       "@/*": [
-        "src/*"
+        "./src/*"
       ]
     }
   },
   "include": [
     "src",
-    "src/lib/**/*"
+    "src/lib/**/*",
+    "packages"
+  ],
+  "exclude": [
+    "packages/player/tests",
+    "packages/cameras/tests/browser",
+    "src/components/playback/tests",
+    "src/components/camera-views/tests",
+    "src/components/camera-config-tree-view/tests",
+    "src/components/certification/tests",
+    "src/components/ui-components/tests",
+    "src/services/server/preview/tests",
+    "packages/tests"
   ],
   "references": [
     {

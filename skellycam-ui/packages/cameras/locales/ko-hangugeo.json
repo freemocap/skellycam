@@ -1,0 +1,12 @@
+{
+  "columns": "열",
+  "auto": "자동",
+  "resumeStreaming": "스트리밍 재개",
+  "pauseStreaming": "스트리밍 일시 중지",
+  "closeAllCameras": "모든 카메라 닫기",
+  "gridColumns": "그리드 열",
+  "closeSettings": "설정 닫기",
+  "gridSettings": "그리드 설정",
+  "noCamerasDetected": "카메라가 감지되지 않았습니다",
+  "clickRefreshToScan": "새로고침을 클릭하여 사용 가능한 카메라 검색"
+}

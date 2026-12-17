@@ -1,0 +1,121 @@
+/* The certification dialog's sections: the start check table, the full benchmark tables and the report read as Markdown.
+   The tables use the shared .data-table; these rules keep their fixed columns and steady row heights. */
+
+/* Fixed columns: a long status or plan line wraps in its cell, the columns do not move. */
+.certify-fixed {
+  table-layout: fixed;
+}
+
+.data-table.certify-fixed td {
+  vertical-align: middle;
+}
+
+/* The start check rows keep their height whatever the state (the turning icon or a line of text), so the dialog does not jump. */
+.start-check-table td {
+  height: 36px;
+}
+
+.start-check-col-package {
+  width: 24%;
+}
+
+.start-check-col-time {
+  width: 38%;
+}
+
+.download-col-name {
+  width: 45%;
+}
+
+.download-col-size {
+  width: 20%;
+}
+
+.full-row-name {
+  width: 62%;
+}
+
+/* The one line beside the buttons: truncated, its full text in its title. */
+.certify-message-line {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+
+/* Cancel is hidden while nothing runs; its space is kept. */
+.keep-space-hidden {
+  visibility: hidden;
+}
+
+/* The report read as Markdown. */
+.report-heading-1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.report-heading-2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.report-list {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.report-quote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--color-border-control);
+}
+
+.data-table.report-table {
+  width: auto;
+}
+
+.report-tone-warning {
+  color: var(--color-warning-text);
+}
+
+.report-code {
+  max-height: 35vh;
+  overflow: auto;
+}
+
+/* A kept file or a hand-in already made: a muted line (the look of the settings notes). */
+.certify-note {
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The note field: the box of the settings text inputs. */
+.certify-note-input {
+  box-sizing: border-box;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  background: var(--color-surface-control);
+  border: 1px solid var(--color-border-control);
+  border-radius: 6px;
+  box-shadow: var(--shadow-raised-lip);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.certify-note-input::placeholder {
+  color: var(--color-text-help);
+}
+
+.certify-note-input:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-disabled);
+}
+
+.certify-note-input:not(:disabled):hover {
+  border-color: var(--color-text-disabled);
+}

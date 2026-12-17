@@ -6,16 +6,7 @@ import os
 
 datas = []
 binaries = []
-hiddenimports = ["encodings.idna", "_skellycam_rust"]
-
-# Both camera implementations ship in every installer. The Rust extension
-# statically links OpenPNP; collect its Python module and native dependencies.
-# PortAudio retains sounddevice's package layout so UI device indices match.
-for package in ('imageio_ffmpeg', '_sounddevice_data'):
-    package_datas, package_binaries, package_hidden = collect_all(package)
-    datas.extend(package_datas)
-    binaries.extend(package_binaries)
-    hiddenimports.extend(package_hidden)
+hiddenimports = ["encodings.idna", "skellycam.certify_values"]  # the certify copy imports it by name
 
 # ── OpenCV ──
 # Only collect what we need from cv2 instead of collect_all which grabs
@@ -38,6 +29,22 @@ jaraco_text_path = os.path.join(
 )
 if os.path.isdir(jaraco_text_path):
     datas.append((os.path.join(jaraco_text_path, '*.txt'), 'setuptools/_vendor/jaraco/text/'))
+
+# ── The build file of the certify report (specs/certify.md 3.5.2, P7): the installer build of CI writes it ──
+build_file = os.path.join('skellycam', 'build_info.json')
+if os.path.isfile(build_file):
+    datas.append((build_file, 'skellycam'))
+
+# ── The certify relay address (specs/certify.md 22.7): only when the build wrote it; with no file, reporting is off ──
+relay_file = os.path.join('skellycam', 'certify_relay_url.txt')
+if os.path.isfile(relay_file):
+    datas.append((relay_file, 'skellycam'))
+
+# ── The list of the reason codes and their texts for a host (specs/certify.md 3.8 item 2) ──
+datas.append((os.path.join('skellycam', 'REASON_CODES.md'), 'skellycam'))
+
+# ── The list of known cameras of the camera names (specs/certify.md 9.4) ──
+datas.append((os.path.join('skellycam', 'core', 'camera', 'known_cameras.json'), os.path.join('skellycam', 'core', 'camera')))
 
 a = Analysis(
     ['skellycam/__main__.py'],

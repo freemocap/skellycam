@@ -1,0 +1,12 @@
+{
+  "columns": "কলাম",
+  "auto": "স্বয়ংক্রিয়",
+  "resumeStreaming": "স্ট্রিমিং পুনরায় শুরু করুন",
+  "pauseStreaming": "স্ট্রিমিং বিরতি",
+  "closeAllCameras": "সব ক্যামেরা বন্ধ করুন",
+  "gridColumns": "গ্রিড কলাম",
+  "closeSettings": "সেটিংস বন্ধ করুন",
+  "gridSettings": "গ্রিড সেটিংস",
+  "noCamerasDetected": "কোনো ক্যামেরা সনাক্ত হয়নি",
+  "clickRefreshToScan": "উপলব্ধ ক্যামেরা খুঁজতে রিফ্রেশ ক্লিক করুন"
+}

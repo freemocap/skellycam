@@ -1,8 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import { Footer } from "@/components/ui-components/Footer";
-import { CameraViewsGrid } from "@/components/camera-views/CameraViewsGrid";
-import { CamerasViewSettingsOverlay } from "@/components/camera-view-settings-overlay/CamerasViewSettingsOverlay";
+import { CameraViewsGrid, CamerasViewSettingsOverlay } from "@skellycam/cameras";
 
 export const CamerasPage = () => {
     const [manualColumns, setManualColumns] = useState<number | null>(null);

@@ -1,7 +1,6 @@
 import React from 'react';
 import { RecordingControlsSection } from "@/components/recording-info-panel/RecordingControlsTreeSection";
-import SubactionHeader from "@/components/ui-components/SubactionHeader";
-import TextSelector from "@/components/ui-components/TextSelector";
+import {SubactionHeader, TextSelector, IconButton, ButtonSm} from '@skellycam/style';
 import { useAppDispatch } from '@/store';
 import { recordingDirectoryChanged } from '@/store/slices/recording/recording-slice';
 import { useElectronIPC } from '@/services';
@@ -60,29 +59,27 @@ export const RecordingPathTreeItem: React.FC<RecordingPathTreeItemProps> = ({
 
         {/* Base folder row */}
         <div className="flex items-center gap-1">
-            <button
-                className="select-path button sm bg-middark br-1 border-1 border-black flex items-center gap-1 text-left flex-1"
+            <ButtonSm
+                iconClass="subfolder-icon"
+                text={recordingDirectory}
                 onClick={handleSelectDirectory}
                 title="Click to select recording folder"
                 disabled={!isElectron}
-            >
-                <span className="icon subfolder-icon icon-size-20" />
-                <p className="recording-path-preview text-wrap flex-1 text md">
-                    {recordingDirectory}
-                </p>
-            </button>
+                className="select-path bg-middark border-1 border-black flex-1 min-w-0"
+                textColor=""
+                textClass="recording-path-preview text-wrap flex-1 md"
+            />
 
             {/* Add Subfolder Button */}
-            <button
-                className={`button icon-button ${createSubfolder ? 'invisible' : ''}`}
+            <IconButton
+                icon="addsubfolder-icon"
+                className={`icon-size-25 ${createSubfolder ? 'invisible' : ''}`}
                 onClick={() => {
                     onCreateSubfolderChange(true);
                     onCustomSubfolderNameChange('NewSubfolder');
                 }}
                 title="Add subfolder"
-            >
-                <span className="icon addsubfolder-icon icon-size-20" />
-            </button>
+            />
         </div>
 
         {/* Subfolder row */}
@@ -97,16 +94,14 @@ export const RecordingPathTreeItem: React.FC<RecordingPathTreeItemProps> = ({
                     popupClassName="directory-input-popup"
                 />
 
-                <button
-                    className="button icon-button"
+                <IconButton
+                    icon="minus-icon"
                     onClick={() => {
                         onCreateSubfolderChange(false);
                         onCustomSubfolderNameChange('');
                     }}
                     title="Remove subfolder"
-                >
-                    <span className="icon minus-icon icon-size-20" />
-                </button>
+                />
             </div>
         )}
 

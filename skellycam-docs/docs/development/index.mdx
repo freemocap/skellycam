@@ -19,9 +19,9 @@ This section is for developers and contributors who want to run SkellyCam from t
 
 ### Prerequisites
 
-- **Python 3.11+** (3.12 recommended) — [python.org/downloads](https://www.python.org/downloads/)
+- **Python 3.13.18** (pinned exactly) — [python.org/downloads](https://www.python.org/downloads/)
 - **uv** — Fast Python package manager: [astral.sh/uv](https://github.com/astral-sh/uv)
-- **Node.js 18+** — Required for the React/Electron UI: [nodejs.org](https://nodejs.org/)
+- **Node.js 26.13.1** (the version CI uses) — Required for the React/Electron UI: [nodejs.org](https://nodejs.org/)
 - **USB cameras or built-in webcams**
 
 ### Clone and Install
@@ -90,6 +90,8 @@ All tests should pass without requiring physical cameras — the test suite uses
 
 **Audio not working on Linux** — Make sure you've installed the system packages: `sudo apt install clang portaudio19-dev`.
 
+**A camera stops with "no loop pass for 2.5 s"** — A blocked console can block the logging of a camera process: for example a console window with selected text on Windows, or an output pipe that nothing reads. Clear the selection, or send the output to a file.
+
 ## Setting Up the Development Environment
 
 If you've already followed the "Install from Source" steps above, your development environment is ready. The `uv sync --group dev` command installs all development tools.
@@ -103,7 +105,7 @@ If you've already followed the "Install from Source" steps above, your developme
 uv run pytest skellycam/tests/ -v
 
 # Run a specific test file
-uv run pytest skellycam/tests/test_health.py -v
+uv run pytest skellycam/tests/server/test_health.py -v
 
 # Run with short tracebacks
 uv run pytest skellycam/tests/ -v --tb=short
@@ -123,21 +125,30 @@ skellycam/tests/
 ├── mocks/
 │   ├── camera_mock.py                     # MockVideoCapture (simulates cv2.VideoCapture)
 │   └── test_camera_mock.py                # Tests for the mock itself
-├── test_camera_config.py                  # CameraConfig model logic
-├── test_camera_config_extended.py         # Extended config tests
-├── test_camera_group_manager.py           # CameraGroupManager creation and singleton
-├── test_camera_orchestrator.py            # Orchestrator synchronization tests
-├── test_camera_router.py                  # Camera REST endpoint tests
-├── test_frontend_payload_and_recording.py # Binary payload creation and recording tests
-├── test_health.py                         # Health and root endpoint tests
-├── test_playback.py                       # Playback endpoint tests
-├── test_pubsub.py                         # IPC publish/subscribe tests
-├── test_shared_memory.py                  # Shared memory ring buffer tests
-├── test_shutdown.py                       # Shutdown endpoint tests
-├── test_timestamps_and_framerate.py       # Timestamp and framerate tracking tests
-├── test_websocket.py                      # WebSocket connection and protocol tests
-├── test_websocket_internals.py            # WebSocket server internal logic tests
-└── test_worker_lifecycle.py               # Worker process lifecycle tests
+├── camera_group/
+│   ├── test_camera_group_manager.py       # CameraGroupManager creation and singleton
+│   ├── test_camera_orchestrator.py        # Orchestrator synchronization tests
+│   ├── test_pubsub.py                     # IPC publish/subscribe tests
+│   └── test_worker_lifecycle.py           # Worker process lifecycle tests
+├── capture/
+│   ├── test_camera_config.py              # CameraConfig model logic
+│   ├── test_camera_config_extended.py     # Extended config tests
+│   ├── test_camera_router.py              # Camera REST endpoint tests
+│   └── test_timestamps_and_framerate.py   # Timestamp and framerate tracking tests
+├── capture_timings/
+├── certify/
+├── frame_ring/
+│   └── test_frontend_payload_and_recording.py # Binary payload creation and recording tests
+├── playback/
+│   └── test_playback.py                   # Playback endpoint tests
+├── preview/
+│   ├── test_websocket.py                  # WebSocket connection and protocol tests
+│   └── test_websocket_internals.py        # WebSocket server internal logic tests
+├── reference_recordings/
+├── server/
+│   ├── test_health.py                     # Health and root endpoint tests
+│   └── test_shutdown.py                   # Shutdown endpoint tests
+└── take_recorder/
 ```
 
 ### Key Test Fixtures (conftest.py)
@@ -153,9 +164,6 @@ cd skellycam-ui
 
 # Type checking
 npx tsc --noEmit
-
-# End-to-end tests (requires Electron)
-npm run e2e
 ```
 
 ## Linting
@@ -197,7 +205,7 @@ uv run poe tc          # Apply imports + run tests to verify
 
 GitHub Actions runs on every push and pull request (`.github/workflows/test.yml`):
 
-- **Backend tests** — Python 3.11 and 3.12 on Ubuntu, Windows, and macOS
+- **Backend tests** — Python 3.13.18 on Ubuntu, Windows, and macOS
 - **Linting** — Ruff check on all platforms
 - **Frontend typecheck** — TypeScript `tsc --noEmit` on Ubuntu
 
@@ -217,7 +225,7 @@ GitHub Actions runs on every push and pull request (`.github/workflows/test.yml`
 - **React 19** functional components with hooks
 - **Redux Toolkit** for state management with typed hooks
 - **Material UI** for component styling
-- **OffscreenCanvas workers** for live camera frame rendering
+- **The shared tile** of `packages/player/` for live camera frames: `ImageDecoder` and a canvas on the main thread
 - **Frame-locked playback** — recorded videos use a leader-based synchronization strategy: the first video drives canonical time via its native `.play()`, a `requestAnimationFrame` loop reads `leader.currentTime` to derive the frame number, and follower videos are drift-corrected when they diverge beyond 2 frames. Overlays are updated via direct DOM refs to avoid React re-renders during playback.
 
 ## Adding a New API Endpoint
@@ -229,11 +237,11 @@ GitHub Actions runs on every push and pull request (`.github/workflows/test.yml`
    from skellycam.api.http.your_module.your_router import your_router
    SKELLYCAM_ROUTERS = [..., your_router]
    ```
-4. Write tests in `skellycam/tests/test_your_router.py` using the `client` fixture from `conftest.py`.
+4. Write tests in `skellycam/tests/<subject>/test_your_router.py` using the `client` fixture from `conftest.py`.
 
 ## Adding a New Test
 
-1. Create a test file in `skellycam/tests/test_*.py`.
+1. Create a test file in `skellycam/tests/<subject>/test_*.py`.
 2. Use the `client` fixture for HTTP/WebSocket endpoint tests.
 3. Use `mock_camera_group_manager` for tests that need to interact with camera management.
 4. Async test functions work automatically — no decorator needed (`asyncio_mode = "auto"`).

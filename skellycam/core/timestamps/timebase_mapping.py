@@ -72,9 +72,9 @@ class TimebaseMapping:
                 raise ValueError(f"Expected a scalar record or one-row array, got shape {rec_array.shape}")
             rec_array = rec_array.reshape(())[()]
         return cls(
-            utc_time_ns=int(rec_array["utc_time_ns"]),
-            perf_counter_ns=int(rec_array["perf_counter_ns"]),
-            local_time_utc_offset=int(rec_array["local_time_utc_offset"]),
+            utc_time_ns=int(rec_array["utc_time_ns"].item()),
+            perf_counter_ns=int(rec_array["perf_counter_ns"].item()),
+            local_time_utc_offset=int(rec_array["local_time_utc_offset"].item()),
         )
 
     def __eq__(self, other):

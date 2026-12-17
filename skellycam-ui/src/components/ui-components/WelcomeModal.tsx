@@ -6,12 +6,9 @@ import { useServer } from '@/services/server/ServerContextProvider';
 import { LanguageSwitcher } from '@/components/languages/LanguageSwitcher';
 import { VersionChip } from '@/components/ui-components/VersionChip';
 import { useAppDispatch } from '@/store';
-import { camerasConnectOrUpdate } from '@/store/slices/cameras/cameras-thunks';
+import { camerasConnectOrUpdate } from '@skellycam/cameras';
 import { EXTERNAL_URLS } from '@/constants/external-urls';
-import DesignerCheckbox from '@/components/ui-components/Checkbox';
-import ButtonSm from '@/components/ui-components/ButtonSm';
-import ButtonCard from '@/components/ui-components/ButtonCard';
-import IconButton from '@/components/ui-components/IconButton';
+import {Checkbox as DesignerCheckbox, ButtonSm, ButtonCard, Modal} from '@skellycam/style';
 
 interface WelcomeModalProps {
     open: boolean;
@@ -53,15 +50,6 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
         loadTelemetryPref();
     }, [isElectron, api]);
 
-    useEffect(() => {
-        if (!open) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [open, onClose]);
-
     const handleTelemetryToggle = useCallback(async (checked: boolean) => {
         setTelemetryEnabled(checked);
         try {
@@ -84,108 +72,62 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ open, onClose }) => 
         onClose();
     }, [navigate, onClose]);
 
-    if (!open) return null;
-
     return (
-      <div
-        className="splash-overlay inset-0 reveal fadeIn"
-        style={{ position: "fixed", zIndex: 100 }}
-        onClick={onClose}
-      >
-        <div
-          className="pos-rel splash-modal fade reveal main-container br-2 flex flex-col p-1 bg-dark border-1 border-black"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="overflow-hidden flex-1 bg-middark br-1 flex flex-row gap-3 p-2">
-            <div className="icon-button-holder flex flex-row pos-abs top-4 right-4 z-2">
-              {/* Close button */}
-              <IconButton
-                icon="icon close-icon icon-size-20"
-                onClick={onClose}
-                className="pos-abs top-0 right-0 tertiary"
-              />
+        <Modal open={open} onClose={onClose} title={t('welcomeTitle')} bodyClassName="welcome-dialog-body pos-rel">
+            {/* Left column: the art, with the language at the top and the version at the bottom */}
+            <div className="splash-image-container flex-1"/>
+            <div className="pos-abs top-0 left-0 fit-content">
+                <LanguageSwitcher/>
             </div>
-            {/* <button
-                        onClick={onClose}
-                        className="button icon-button close-button pos-abs top-0 right-0 m-1"
-                    >
-                        <span className="icon close-icon icon-size-20" />
-                    </button> */}
-
-            {/* Left column — skeleton art */}
-            <div className="splash-image-container flex flex-1">
+            <div className="pos-abs bottom-0 left-0 fit-content">
+                <VersionChip variant="compact"/>
             </div>
 
-            {/* Right column — content */}
-            <div className="splash-action-group flex-1 flex flex-col gap-1 p-1 justify-content-space-between">
-              {/* Top actions */}
-              <div className="flex flex-col pl-2 pr-2 pt-2 pb-0 mb-0">
-                <h1 className="title flex flex-col gap-1">
-                  <span className="text-white">{t("welcomeTitle")}</span>
-                  <span className="text-gray">{t("welcomeSubtitle")}</span>
-                </h1>
-
-                {/* Primary navigation cards */}
-                <div className="flex gap-2 mt-3">
-                  <ButtonCard
-                    text={t("connectToCameras")}
-                    iconClass="live-icon icon-size-42"
-                    onClick={handleGoToCameras}
-                  />
-                  <ButtonCard
-                    text={t("videoPlayback")}
-                    iconClass="importVideos-icon icon-size-42"
-                    onClick={handleGoToPlayback}
-                  />
+            {/* Right column: the actions at the top, the links at the bottom */}
+            <div className="flex-1 flex flex-col gap-1 p-1 justify-content-space-between">
+                <div className="flex flex-col gap-1">
+                    <p className="title text-gray">{t('welcomeSubtitle')}</p>
+                    <div className="flex gap-2">
+                        <ButtonCard
+                            text={t('connectToCameras')}
+                            iconClass="live-icon icon-size-42"
+                            onClick={handleGoToCameras}
+                        />
+                        <ButtonCard
+                            text={t('videoPlayback')}
+                            iconClass="importVideos-icon icon-size-42"
+                            onClick={handleGoToPlayback}
+                        />
+                    </div>
+                    {telemetryLoaded && (
+                        <DesignerCheckbox
+                            label={t('sendAnonymousPings')}
+                            checked={telemetryEnabled}
+                            onChange={(e) => handleTelemetryToggle(e.target.checked)}
+                            className="pl-0"
+                        />
+                    )}
                 </div>
-
-                {/* Telemetry checkbox */}
-                {telemetryLoaded && (
-                  <DesignerCheckbox
-                    label={t("sendAnonymousPings")}
-                    checked={telemetryEnabled}
-                    onChange={(e) => handleTelemetryToggle(e.target.checked)}
-                    className="pl-0"
-                  />
-                )}
-
-                <div className="pos-abs top-10 left-10 fit-content">
-                  <LanguageSwitcher />
+                <div className="flex flex-col gap-1">
+                    <ButtonSm
+                        iconClass="learn-icon"
+                        text={t('documentation')}
+                        rightSideIcon="externallink"
+                        onClick={() => window.open(EXTERNAL_URLS.DOCS_INTRO, '_blank')}
+                    />
+                    <ButtonSm
+                        iconClass="discord-icon"
+                        text="Join community"
+                        rightSideIcon="externallink"
+                        onClick={() => window.open(EXTERNAL_URLS.DISCORD, '_blank')}
+                    />
+                    <ButtonSm
+                        text={t('roadmap')}
+                        rightSideIcon="externallink"
+                        onClick={() => window.open(EXTERNAL_URLS.ROADMAP, '_blank')}
+                    />
                 </div>
-                <div className="splashmodal-mini-menu-container flex flex-col flex-start pol-rel items-center gap-1 bottom-2 pos-abs bottom-10 left-12 fit-content">
-                  <VersionChip variant="compact" />
-                </div>
-              </div>
-
-              {/* Bottom links */}
-              <div className="splash-bottom-links flex flex-col gap-1 pl-1">
-                <ButtonSm
-                  iconClass="learn-icon"
-                  text={t("documentation")}
-                  rightSideIcon="externallink"
-                  textColor="text-gray"
-                  onClick={() =>
-                    window.open(EXTERNAL_URLS.DOCS_INTRO, "_blank")
-                  }
-                />
-                <ButtonSm
-                  iconClass="discord-icon"
-                  text="Join community"
-                  rightSideIcon="externallink"
-                  textColor="text-gray"
-                  onClick={() => window.open(EXTERNAL_URLS.DISCORD, "_blank")}
-                />
-                <ButtonSm
-                                iconClass=""
-                                text={t('roadmap')}
-                                rightSideIcon="externallink"
-                                textColor="text-gray"
-                                onClick={() => window.open(EXTERNAL_URLS.ROADMAP, '_blank')}
-                            />
-              </div>
             </div>
-          </div>
-        </div>
-      </div>
+        </Modal>
     );
 };

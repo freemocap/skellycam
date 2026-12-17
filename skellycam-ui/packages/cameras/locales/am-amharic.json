@@ -1,0 +1,12 @@
+{
+  "columns": "ዓምዶች",
+  "auto": "ራስ-ሰር",
+  "resumeStreaming": "ዥረት ቀጥል",
+  "pauseStreaming": "ዥረት አቁም",
+  "closeAllCameras": "ሁሉንም ካሜራዎች ዝጋ",
+  "gridColumns": "የፍርግርግ ዓምዶች",
+  "closeSettings": "ቅንብሮችን ዝጋ",
+  "gridSettings": "የፍርግርግ ቅንብሮች",
+  "noCamerasDetected": "ምንም ካሜራ አልተገኘም",
+  "clickRefreshToScan": "ያሉ ካሜራዎችን ለመቃኘት አድስ ን ጠቅ ያድርጉ"
+}

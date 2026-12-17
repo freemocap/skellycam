@@ -1,0 +1,12 @@
+{
+  "columns": "Spalten",
+  "auto": "Auto",
+  "resumeStreaming": "Stream fortsetzen",
+  "pauseStreaming": "Stream pausieren",
+  "closeAllCameras": "Alle Kameras schließen",
+  "gridColumns": "Rasterspalten",
+  "closeSettings": "Einstellungen schließen",
+  "gridSettings": "Rastereinstellungen",
+  "noCamerasDetected": "Keine Kameras erkannt",
+  "clickRefreshToScan": "Klicken Sie auf Aktualisieren, um nach Kameras zu suchen"
+}

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import {ButtonSm, Tooltip} from '@skellycam/style';
+
 
 interface StartStopButtonProps {
     isRecording: boolean;
@@ -43,14 +45,14 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
     const isDisabled = disabled || isPending || countdown !== null;
 
     const buttonEl = (
-        <button
+        <ButtonSm
+            fitContent={false}
             className={clsx(
                 "accent text-nowrap flex flex-row flex-1 gap-1 br-1 button sm min-w-fit-content flex-inline text-left items-center full-width primary justify-center",
                 isRecording ? "record-button-active" : isPending ? "record-button-pending" : "accent",
             )}
             onClick={onClick}
             disabled={isDisabled}
-            style={isDisabled && tooltipText ? { pointerEvents: "none" } : undefined}
         >
             {countdown !== null && countdown > 0 ? (
                 <div className="flex items-center gap-1">
@@ -76,18 +78,14 @@ export const StartStopRecordingButton: React.FC<StartStopButtonProps> = ({
                     <p className="text bg text-white">{t('startRecordingButton')}</p>
                 </div>
             )}
-        </button>
+        </ButtonSm>
     );
 
     if (isDisabled && tooltipText) {
         return (
-            <div className="tooltip-wrapper pos-rel flex flex-1 w-full" style={{ opacity: 0.5, cursor: "not-allowed" }}>
+            <div className="tooltip-wrapper pos-rel flex flex-1 w-full record-button-wrapper-disabled">
                 {buttonEl}
-                <div className={clsx("tooltip-container elevated-sharp pos-top p-01 br-2 bg-dark")}>
-                    <div className="tooltip-inner br-1 pl-2 pr-2 pt-1 pb-1 border-1 border-mid-black border-solid">
-                        <p className="text-white text md">{tooltipText}</p>
-                    </div>
-                </div>
+                <Tooltip position="pos-top" text={tooltipText} />
             </div>
         );
     }

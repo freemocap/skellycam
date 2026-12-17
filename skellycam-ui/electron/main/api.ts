@@ -13,6 +13,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import { APP_PATHS } from './app-paths';
+import type { TakeHandler } from '@skellycam/player/main';
+
+// The take handler of the player remembers each folder that the user picks in the dialog (specs/player.md 5.3)
+let takeHandler: TakeHandler | null = null;
+export function setTakeHandler(handler: TakeHandler): void {
+    takeHandler = handler;
+}
 
 // Configure auto-updater (user triggers download manually)
 autoUpdater.autoDownload = false;
@@ -81,12 +88,18 @@ export const api = t.router({
 
     // File System Operations
     fileSystem: t.router({
+        // `player`: the folder dialog of the player opens at the folder of player.md 5.10 (the top recent entry)
         selectDirectory: t.procedure
-            .mutation(async () => {
+            .input(z.object({ player: z.boolean() }).optional())
+            .mutation(async ({ input }) => {
+                const player = input?.player === true;
                 const result = await dialog.showOpenDialog({
                     properties: ['openDirectory'],
+                    defaultPath: player ? await takeHandler?.dialogFolder() : undefined,
                 });
-                return result.canceled ? null : result.filePaths[0];
+                if (result.canceled) return null;
+                await takeHandler?.recordPick(result.filePaths[0], { recent: player });
+                return result.filePaths[0];
             }),
 
         openFolder: t.procedure

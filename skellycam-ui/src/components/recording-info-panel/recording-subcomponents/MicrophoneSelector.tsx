@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
-import NameDropdownSelector from "@/components/ui-components/NameDropdownSelector";
-import ButtonSm from "@/components/ui-components/ButtonSm";
+import {NameDropdownSelector, ButtonSm} from '@skellycam/style';
 import { serverUrls } from "@/services";
 import { backendFetch } from '@/services/electron-ipc/backend-fetch';
 
@@ -85,7 +84,7 @@ export const MicrophoneSelector: React.FC<MicrophoneSelectorProps> = ({
                 />
             </div>
             {error && (
-                <p className="error-message text sm text-error text-nowrap overflow-hidden" style={{ textOverflow: 'ellipsis' }} title={error}>
+                <p className="error-message text sm text-error text-nowrap overflow-hidden" title={error}>
                     {error}
                 </p>
             )}

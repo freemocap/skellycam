@@ -1,10 +1,9 @@
 import enum
-import math
-from typing import Tuple, Self, Any
+from typing import Tuple, Self, Any, Literal
 
 import cv2
 import numpy as np
-from pydantic import BaseModel, Field, model_validator, field_serializer
+from pydantic import BaseModel, Field, model_validator, field_serializer, field_validator
 
 from skellycam.core.camera.config.image_resolution import ImageResolution
 from skellycam.core.camera.config.image_rotation_types import RotationTypes
@@ -22,9 +21,9 @@ DEFAULT_CAMERA_INDEX: CameraIndexInt = CameraIndexInt(0)
 DEFAULT_CAMERA_ID: CameraIdString = "000"
 DEFAULT_CAMERA_NAME: CameraNameString = "Default Camera"
 DEFAULT_RESOLUTION: ImageResolution = ImageResolution(height=DEFAULT_IMAGE_HEIGHT, width=DEFAULT_IMAGE_WIDTH)
-DEFAULT_EXPOSURE_MODE: str = ExposureModes.MANUAL.name
+DEFAULT_EXPOSURE_MODE: str = ExposureModes.AUTO.name  # camera-requests.md 1.5 [G1, H7]
 DEFAULT_EXPOSURE: int = -7
-MAX_MANUAL_EXPOSURE: int = -5
+MAX_MANUAL_EXPOSURE: int = -5  # a MANUAL request above it is clamped (sfn26 43e2b968a); -4 gives about 16 fps
 DEFAULT_FRAMERATE: float = -1.0  # Use camera default framerate
 DEFAULT_ROTATION: RotationTypes = RotationTypes.NO_ROTATION
 DEFAULT_CAPTURE_FOURCC: str = "MJPG"  # skellycam/system/diagnostics/run_cv2_video_capture_diagnostics.py
@@ -94,17 +93,35 @@ class CameraConfig(BaseModel):
                               description="How to interpret the color channels")
 
     exposure_mode: str = Field(default=DEFAULT_EXPOSURE_MODE,
-                               description="The exposure mode to use for the camera, "
-                                           "AUTO for device automatic exposure, "
-                                           "MANUAL to set the exposure manually, "
-                                           "or RECOMMENDED to use the find the setting "
-                                           "that puts mean pixel intensity at 128 (255/2).")
+                               description="MANUAL sets `exposure`. AUTO: skellycam finds a manual value with its "
+                                           "exposure search at each open, at a rate change and on request, and "
+                                           "holds it in `exposure` (specs/camera-requests.md 1.1). The camera's own "
+                                           "auto exposure is never a mode. RECOMMEND is read as AUTO.")
     exposure: int = Field(
         default=DEFAULT_EXPOSURE,
         description="The exposure of the camera using the opencv convention (the number is the exposure time in ms, raised to the power of -2). "
                     "https://www.kurokesu.com/main/2020/05/22/uvc-camera-exposure-timing-in-opencv/ "
                     " (Hint! Set this as low as possible to avoid blur."
                     " Mocap likes BRIGHT environments and FAST/LOW exposure settings!)",
+    )
+
+    exposure_found_at_fps: float | None = Field(
+        default=None,
+        description="The mode rate at which an exposure search found the held value of AUTO; None: no search found "
+                    "a value yet (specs/camera-requests.md 1.3a).",
+    )
+
+    focus: int | Literal["auto"] | None = Field(
+        default=None,
+        description="The manual focus that the user or a host set. None: SkellyCam does not touch the focus, and the "
+                    "camera keeps its own state. \"auto\": a request value only; the camera turns its own auto focus "
+                    "on, and the config then holds None (specs/windows-capture.md 11.5.2, 11.5.4, ADR-GXE9).",
+    )
+
+    gain: int | None = Field(
+        default=None,
+        description="MANUAL: the gain to set; None leaves the gain as the camera reads it. AUTO: the held gain of the "
+                    "exposure search (specs/windows-capture.md 11.5.5). The config stores the read-back of each open.",
     )
 
     framerate: float = Field(default=DEFAULT_FRAMERATE,
@@ -123,6 +140,25 @@ class CameraConfig(BaseModel):
         default=DEFAULT_WRITER_FOURCC,
         description="The fourcc code to use for the video codec in the `cv2.VideoWriter` object",
     )
+
+    bgr_ring: bool = Field(
+        default=False,
+        description="Whether this camera also gets a BGR frame ring (specs/frame-ring.md, section 8.1)",
+    )
+
+    input_range: Literal["auto", "limited", "full"] = Field(
+        default="auto",
+        description="The input range of a YUY2 or NV12 mode (specs/windows-capture.md, section 13.3)",
+    )
+
+    @field_validator("exposure_mode", mode="before")
+    @classmethod
+    def read_exposure_mode(cls, value):
+        """camera-requests.md 1.5 [G6]: an old RECOMMEND is AUTO; each other value than MANUAL and AUTO is refused."""
+        value = "AUTO" if value == "RECOMMEND" else value
+        if value not in ("MANUAL", "AUTO"):
+            raise ValueError(f"exposure_mode must be MANUAL or AUTO, not {value!r}")
+        return value
 
     @model_validator(mode="after")
     def validate(self) -> Self:
@@ -372,21 +408,6 @@ def default_camera_configs_factory():
 
 
 CameraConfigs = dict[CameraIdString, CameraConfig]
-
-
-class MixedCameraFrameRates(ValueError):
-    """Selected cameras request different rates for one synchronized group."""
-
-def frame_rates_equal(first: float, second: float) -> bool:
-    """Allow driver frame-interval quantization using SkellyCam's existing 1e-4 tolerance."""
-    return math.isclose(first, second, rel_tol=1e-4)
-
-
-def validate_group_frame_rate(camera_configs: CameraConfigs) -> None:
-    rates = {key: config.framerate for key, config in camera_configs.items() if config.use_this_camera}
-    if rates and not frame_rates_equal(min(rates.values()), max(rates.values())):
-        requested = ", ".join(f"{key}: {rate:g} fps" for key, rate in rates.items())
-        raise MixedCameraFrameRates(f"Select the same frame rate for every camera in the group ({requested}).")
 
 
 def validate_camera_configs(camera_configs: CameraConfigs) -> None:

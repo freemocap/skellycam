@@ -8,7 +8,8 @@ threading.Thread backends. Both provide:
   - Common interface for pid, exitcode, is_alive, join, start, etc.
 
 ManagedProcess additionally:
-  - Installs SIGTERM/SIGINT handlers in child → sets shutdown_flag
+  - Installs a SIGTERM handler in child → sets shutdown_flag; the child ignores SIGINT (Ctrl-C): the main
+    process drives the shutdown, and a running take ends through the take level (ADR-P5VE)
   - Auto child-process logging config (including ws log forwarding)
   - atexit safety net (only fires on unclean exit)
   - Queue feeder thread cancellation so processes exit promptly
@@ -23,17 +24,24 @@ import atexit
 import logging
 import multiprocessing
 import multiprocessing.queues
-from multiprocessing.sharedctypes import Synchronized
 import os
 import signal
 import threading
+import time
 from enum import Enum
 from typing import Callable
 
 from skellycam import LOG_LEVEL
+from skellycam.utilities.utf8_console import utf8_console
 from skellylogs import configure_logging
 
+from skellycam.core.types.type_overloads import SharedValue
+
 logger = logging.getLogger(__name__)
+
+# The stall limit of a take (10 s) plus the margin of recorder.md 5.3 item 4 (5 s): a writer with no progress
+# for that time is stuck by that rule.
+RECORDING_SAVE_LIMIT_S = 15.0
 
 
 class WorkerMode(Enum):
@@ -51,26 +59,35 @@ class ManagedWorker(abc.ABC):
         self,
         *,
         name: str,
-        shutdown_flag: Synchronized,
+        shutdown_flag: SharedValue,
     ) -> None:
         self._name = name
         self._shutdown_flag = shutdown_flag
         self._intentionally_terminated: bool = False
         self._failure_exitcode: int | None = None
-        self._recording_in_progress: Synchronized | None = None
+        self._recording_in_progress: SharedValue | None = None
+        self._writer_progress_at: SharedValue | None = None
 
-    def protect_recording(self, recording_in_progress: Synchronized) -> None:
-        """Prevent automatic force termination while a camera owns an open writer."""
+    def protect_recording(self, recording_in_progress: SharedValue, writer_progress_at: SharedValue | None = None) -> None:
+        """Prevent automatic force termination while a camera owns an open writer. `writer_progress_at` is the
+        `time.monotonic()` of the last progress of that writer (recorder.md 5.3 item 4)."""
         self._recording_in_progress = recording_in_progress
+        self._writer_progress_at = writer_progress_at
 
     def wait_for_recording_save(self) -> None:
         if self._recording_in_progress is None or not self._recording_in_progress.value:
             return
         self.signal_owner_shutdown()
         logger.warning(f"Waiting for {self.name} to finish saving video; force termination is deferred")
-        # Deliberately no timeout: corrupting an active recording is worse than
-        # a slow shutdown. An already-dead process cannot finish saving.
+        # An already-dead process cannot finish saving. A process stuck on its disk must not hang the exit of
+        # the app: the wait ends after the limit with no writer progress; a writer that still makes progress is
+        # left to finish (C6DE D1, ADR-P5VE).
+        started = time.monotonic()
         while self.is_alive() and self._recording_in_progress.value:
+            progress = self._writer_progress_at.value if self._writer_progress_at is not None else 0.0
+            if time.monotonic() - max(started, progress) >= RECORDING_SAVE_LIMIT_S:
+                logger.error(f"{self.name} made no save progress for {RECORDING_SAVE_LIMIT_S:g} s; its end goes on")
+                return
             self.join(timeout=0.1)
 
     @property
@@ -193,7 +210,7 @@ def _process_entry_point(
     *,
     target_fn: Callable[..., None],
     name: str,
-    shutdown_flag: Synchronized,
+    shutdown_flag: SharedValue,
     log_queue: multiprocessing.queues.Queue | None,
     worker_kwargs: dict,
 ) -> None:
@@ -213,9 +230,13 @@ def _process_entry_point(
         shutdown_flag.value = True
 
     signal.signal(signal.SIGTERM, _on_signal)
-    signal.signal(signal.SIGINT, _on_signal)
+    # Ctrl-C reaches each process of the console. The main process stops a running take, then ends the children.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if hasattr(signal, "SIGBREAK"):  # Ctrl-Break (Windows) reaches each process of the group too (recorder.md 9.1)
+        signal.signal(signal.SIGBREAK, signal.SIG_IGN)
 
     if log_queue is not None:
+        utf8_console()
         configure_logging(LOG_LEVEL, ws_queue=log_queue)
 
     clean_exit = False
@@ -264,7 +285,7 @@ class ManagedProcess(ManagedWorker):
         *,
         target: Callable[..., None],
         name: str,
-        shutdown_flag: Synchronized,
+        shutdown_flag: SharedValue,
         log_queue: multiprocessing.queues.Queue | None,
         daemon: bool = True,
         kwargs: dict | None = None,
@@ -291,6 +312,8 @@ class ManagedProcess(ManagedWorker):
         return self._process.is_alive()
 
     def join(self, timeout: float | None = None) -> None:
+        if self._process.pid is None:  # never started (a refused start, unix-capture.md 4.12): nothing to join
+            return
         self._process.join(timeout=timeout)
 
     @property
@@ -327,7 +350,7 @@ class ManagedThread(ManagedWorker):
         *,
         target: Callable[..., None],
         name: str,
-        shutdown_flag: Synchronized,
+        shutdown_flag: SharedValue,
         log_queue: multiprocessing.queues.Queue | None,
         daemon: bool = True,
         kwargs: dict | None = None,
@@ -364,6 +387,8 @@ class ManagedThread(ManagedWorker):
         return self._thread.is_alive()
 
     def join(self, timeout: float | None = None) -> None:
+        if self._thread.ident is None:  # never started (Q972, recorder.md 9.1 item 8): nothing to join
+            return
         self._thread.join(timeout=timeout)
 
     @property

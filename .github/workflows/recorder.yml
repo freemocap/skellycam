@@ -1,0 +1,88 @@
+name: Recorder
+
+# specs/recorder.md section 12.1 [C4, agent 34]: the unit and process tests of step 5a, the short pass
+# parts of T-REC-STALL and T-REC-KILL, and T-REC-37 on macOS, by hand (ADR-N14T). test.yml runs the same tests on
+# Windows and Linux (ADR-JV30). The benchmarks (marker recorder_bench) run only on the machines of the user. A
+# skipped connection test fails the run (SKELLYCAM_NO_SKIP, unix-capture.md 4.11). The tests with the marker `pace`
+# run in their own step (Q619).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: recorder-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # unix-capture.md 4.11 [ADR-HQE5]: a skipped connection test fails the run (a module skip hid them on Linux).
+  SKELLYCAM_NO_SKIP: skellycam/tests/take_recorder/test_connection.py
+  # T-REC-37 exports the conformance tests of this commit (specs/recorder.md section 12.3).
+  SKELLYSPECS_DIR: ${{ github.workspace }}/.skellyspecs
+  SKELLYSPECS_COMMIT: cf6dcc23b87952e7bdb1ed3be785b93f7b8dd8bd
+
+jobs:
+  # Apple Silicon. opencv-contrib-python 5.1.0.95 has macOS wheels for macOS 15 and later only. The
+  # sounddevice wheel for macOS holds PortAudio, so no install step is necessary.
+  # It runs only by hand (ADR-N14T): on a push, often no hosted macos-15 runner took the job.
+  recorder-macos:
+    name: Recorder tests (Python 3.13.18, macos-15 arm64)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # When this checkout fails, T-REC-37 is skipped with its reason; the other tests still run.
+      - name: Check out skellyspecs for T-REC-37
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Set up Python 3.13.18
+        run: uv python install 3.13.18
+
+      - name: Install dependencies
+        run: uv sync --group dev --python 3.13.18
+
+      # Q1606, Q1613 [ADR-766Q, ADR-QEB4]: phase 1 on one worker for each CPU (`-n auto`), then the tests with a phase-2 marker in one process, also when phase 1 fails.
+      - name: Run the recorder tests (phase 1)
+        run: uv run pytest skellycam/tests/take_recorder -n auto --dist loadgroup -m "not recorder_bench and not capture_timing and not pace and not capture_local and not camera_hardware and not alone"
+
+      - name: Run the recorder tests (phase 2)
+        if: ${{ !cancelled() }}
+        run: uv run pytest skellycam/tests/take_recorder -m "not recorder_bench and not capture_timing and not pace and (capture_local or camera_hardware or alone)"
+
+      # The tests of real-time gaps of 100 ms in their own step, as in capture.yml: this runner can be slow
+      # (ADR-BM73). T-REC-44 is one of them.
+      - name: Run the real-time gap tests
+        if: ${{ !cancelled() }}
+        run: uv run pytest skellycam/tests/take_recorder -m "capture_timing and not recorder_bench and not pace"
+
+      # Q619 of the user ("A red workflow should mean a real fault"): the tests with the marker `pace` run here with
+      # wide margins. A failure shows as a failed step, a warning and lines in the job summary; the job stays green.
+      - name: Run the pace tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        env:
+          SKELLYCAM_PACE_MARGIN: "3"
+        run: |
+          status=0
+          uv run pytest skellycam/tests/take_recorder -m "pace and not recorder_bench" -rfE > pace.log 2>&1 || status=$?
+          cat pace.log
+          if [ "$status" -eq 5 ]; then status=0; fi
+          { echo "### Pace tests (reported, not blocking: Q619)"; echo '```'; grep -E '^(FAILED|ERROR)|(passed|failed|error)' pace.log | tail -n 20 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then echo "::warning title=Pace tests::pace tests failed on this runner (reported, not blocking: Q619)"; fi
+          exit "$status"

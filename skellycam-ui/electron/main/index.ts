@@ -6,6 +6,11 @@ import { PythonServer } from './services/python-server';
 import { UpdateHandler } from './services/update-handler';
 import { LifecycleLogger } from './services/logger';
 import { buildApplicationMenu } from './services/menu-builder';
+import { installTakeHandler, registerTakeScheme } from '@skellycam/player/main';
+import { setTakeHandler } from './api';
+import { SAVING_NOTICE_DELAY_MS, noticeWhileWaiting } from './services/server-messages.ts';
+import { showSavingNotice } from './services/server-dialogs';
+import path from 'node:path';
 
 // Export environment configuration
 export const APP_ENVIRONMENT = {
@@ -17,6 +22,17 @@ export const APP_ENVIRONMENT = {
 // Platform config
 // if (os.release().startsWith('6.1')) app.disableHardwareAcceleration();
 if (process.platform === 'win32') app.setAppUserModelId(app.getName());
+
+// A quit waits for the exit of the server with no bound (Q925); after 10 s it shows the "saving" box (recorder.md 9.2)
+let quitWait: Promise<void> | null = null;
+function waitForServerExit(): Promise<void> {
+    quitWait ??= noticeWhileWaiting(PythonServer.shutdown(), SAVING_NOTICE_DELAY_MS, showSavingNotice)
+        .finally(() => { quitWait = null; });
+    return quitWait;
+}
+
+// The scheme of the take handler must be registered before `app` is ready (specs/player.md 4.3)
+registerTakeScheme();
 
 // Prevent multiple instances
 const gotTheLock = app.requestSingleInstanceLock();
@@ -47,6 +63,12 @@ if (!gotTheLock) {
             await systemPreferences.askForMediaAccess('microphone');
         }
 
+        // The take handler of the player: the recordings folder of the backend; dialog picks last for this run only, and
+        // the folders of the player dialog are remembered in recent-take-folders.json (player.md 5.10)
+        setTakeHandler(await installTakeHandler({
+            recordingsFolder: path.join(app.getPath('home'), 'skellycam_data', 'recordings'),
+        }));
+
         // Setup IPC
         setupIPC();
 
@@ -66,7 +88,7 @@ if (!gotTheLock) {
     app.on('window-all-closed', async () => {
         console.log('All windows closed, shutting down...');
         try {
-            await PythonServer.shutdown();
+            await waitForServerExit();
             app.quit();
         } catch (error) {
             console.error('Leaving backend running to protect video saves:', error);
@@ -84,7 +106,7 @@ if (!gotTheLock) {
         console.log('App is quitting, cleaning up...');
         UpdateHandler.shutdown();
         try {
-            await PythonServer.shutdown();
+            await waitForServerExit();
             app.exit(0);
         } catch (error) {
             console.error('Quit deferred to protect video saves:', error);

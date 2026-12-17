@@ -134,7 +134,7 @@ SkellyCam 服务器提供用于摄像头管理的 REST API 和用于实时流传
 
 **响应：** `true` (200 OK)
 
-### `GET /skellycam/camera/group/all/record/stop`
+### `POST /skellycam/camera/group/all/record/stop`
 
 停止所有活动摄像头组的录制。触发时间戳处理和统计信息生成。
 
@@ -143,12 +143,6 @@ SkellyCam 服务器提供用于摄像头管理的 REST API 和用于实时流传
 ### `DELETE /skellycam/camera/group/close/all`
 
 关闭所有摄像头组，释放所有摄像头资源并停止所有工作进程。
-
-**响应：** `true` (200 OK)
-
-### `GET /skellycam/camera/group/all/pause_unpause`
-
-切换所有摄像头组的暂停/恢复状态。暂停时，摄像头停止捕获帧但保持打开状态。
 
 **响应：** `true` (200 OK)
 

@@ -1,0 +1,59 @@
+name: Frontend Typecheck
+
+# The typecheck of the UI, in a workflow of its own so that test.yml can ignore a push that changes only skellycam-ui/**.
+# It runs on each pull request into main, development or dom/native-jpeg (no path filter, so the required check never
+# stays pending [ADR-FM2D]) and on each push to dom/native-jpeg that changes skellycam-ui/**.
+on:
+  pull_request:
+    branches: [main, development, dom/native-jpeg]
+  push:
+    branches: [dom/native-jpeg]
+    paths:
+      - "skellycam-ui/**"
+      - ".github/workflows/frontend-typecheck.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-typecheck-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-typecheck:
+    name: Frontend Typecheck
+    runs-on: ubuntu-24.04
+
+    defaults:
+      run:
+        working-directory: skellycam-ui
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.13.1'
+          cache: npm
+          cache-dependency-path: skellycam-ui/package-lock.json
+
+      - name: Install dependencies
+        id: deps
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Q897 [ADR-S1DJ]: the root tsconfig.json leaves out the test folders; this config adds them.
+      - name: Typecheck the test code
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npx tsc -p tsconfig.tests.json --noEmit
+
+      # The UI style system: no file has more findings than skellycam-ui/ui-style-baseline.json.
+      # Python standard library and git only.
+      - name: UI style check
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: python3 tools/check_ui_style.py --all

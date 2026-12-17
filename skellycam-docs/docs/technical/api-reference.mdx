@@ -61,6 +61,7 @@ Detects available camera devices on the system.
 |-----------|------|---------|-------------|
 | `filter_virtual` | `bool` | `true` | Exclude virtual cameras from results |
 | `backend_id` | `int \| null` | `null` | OpenCV backend ID to use for detection |
+| `user_act` | `bool` | `false` | Send `true` only when a click of the user started the Detect: it then reads each camera that is not hung and not open. A plain call is the automatic form for every client: it activates no camera that the server holds, and each held camera keeps its stored modes. |
 
 **Response:**
 ```json
@@ -151,21 +152,15 @@ All fields have defaults. `mic_device_index: -1` disables audio recording. `mic_
 
 **Response:** `true` (200 OK)
 
-### `GET /skellycam/camera/group/all/record/stop`
+### `POST /skellycam/camera/group/all/record/stop`
 
-Stops recording for all active camera groups. Triggers timestamp processing and statistics generation.
+Stops recording for all active camera groups. A `GET` gives 405.
 
-**Response:** `true` (200 OK)
+**Response:** a list with one summary of the take for each camera group (200 OK)
 
 ### `DELETE /skellycam/camera/group/close/all`
 
 Closes all camera groups, releasing all camera resources and stopping all worker processes.
-
-**Response:** `true` (200 OK)
-
-### `GET /skellycam/camera/group/all/pause_unpause`
-
-Toggles pause/unpause on all camera groups. When paused, cameras stop capturing frames but remain open.
 
 **Response:** `true` (200 OK)
 

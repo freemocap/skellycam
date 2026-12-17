@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { ButtonSm } from '@skellycam/style';
 import { useAutoUpdate } from '@/hooks/useAutoUpdate';
 
 export const UpdateBanner: React.FC = () => {
@@ -23,7 +24,7 @@ export const UpdateBanner: React.FC = () => {
             <div className="update-banner update-banner-info">
                 <span className="text sm">{t('downloading')} {version && `v${version}`}</span>
                 <div className="update-progress-track">
-                    <div className="update-progress-fill" style={{ width: `${progress}%` }} />
+                    <div className="update-progress-fill" style={{"--update-progress": `${progress}%`} as React.CSSProperties} />
                 </div>
             </div>
         );
@@ -33,9 +34,7 @@ export const UpdateBanner: React.FC = () => {
         return (
             <div className="update-banner update-banner-success">
                 <span className="text sm">{t('downloadComplete')} — v{version}</span>
-                <button className="button sm" onClick={installUpdate}>
-                    {t('restartToUpdate')}
-                </button>
+                <ButtonSm text={t('restartToUpdate')} onClick={installUpdate} />
             </div>
         );
     }

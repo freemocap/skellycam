@@ -1,0 +1,12 @@
+{
+  "columns": "სვეტები",
+  "auto": "ავტომატური",
+  "resumeStreaming": "სტრიმინგის განახლება",
+  "pauseStreaming": "სტრიმინგის შეჩერება",
+  "closeAllCameras": "ყველა კამერის დახურვა",
+  "gridColumns": "ბადის სვეტები",
+  "closeSettings": "პარამეტრების დახურვა",
+  "gridSettings": "ბადის პარამეტრები",
+  "noCamerasDetected": "კამერები ვერ მოიძებნა",
+  "clickRefreshToScan": "ხელმისაწვდომი კამერების სკანირებისთვის დააწკაპუნეთ განახლება"
+}

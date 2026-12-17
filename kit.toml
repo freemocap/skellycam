@@ -1,0 +1,159 @@
+# The values of this repository for the kit tools (decision 0001). This repository owns this file.
+# tools/kit_sync.py fills each placeholder of the kit text with a value of [values]. The check tools
+# read their tables. Each commented line gives the default.
+
+[sync]
+# adopt = ["AGENTS.md#writing-rules"]  # Only these unit IDs of the kit manifest. Default: all units.
+# skip = [".github/workflows/doc-checks.yml"]  # The unit IDs that this repository does not take.
+# kit = "../project"  # The path of the freemocap/project checkout.
+
+[values]
+DEFAULT_BRANCH_TEXT = "upstream `development`"  # The branch that PRs target, as Markdown text (decisions EQY4, X1T8 Q655).
+AREAS = "the code, the CI"  # What an agent must not change before it reads the decision log.
+NORMATIVE_DOCS = "the specs in `specs/`"  # The binding documents (decision 2S1P, item 4).
+SIBLING_PATH = "../skellyfileformat/spec/"  # A path relative to the repository, as an example in AGENTS.md.
+PYTHON_VERSION = "3.13.18"  # The Python of the doc checks in CI. The same as pyproject.toml.
+RULES_ENTRY_LINK = "[ADR-0001](decisions/entries/0001-decision-log-agents-md-and-private-data.md)"  # The entry that holds the rules of the decision log, as a Markdown link.
+# For the other-systems rule, before it goes into the kit (decision 3SRX): the block AGENTS.md#other-systems
+# and the skill verify-on-other-systems. No kit unit uses them yet.
+SELF_TEST = "skellycam.certify"  # The self-test of the project, as AGENTS.md and the skills name it.
+CERTIFY_SPEC = "specs/certify-checks.yaml"  # The list of the certify check names (format 5.7; decision TGD0).
+CERTIFY_REPO = "skellycertify"  # The repository of the certify contract report-format.md.
+
+[check_decision_log]
+# module_logs = ["server/decisions"]  # The folder of each module log.
+# old_log_dirs = []  # A folder where a log was before a move.
+target_branch = "development"  # The PR branch: upstream `development` (decision EQY4).
+index_limit = 24_000  # Was 14_000 (decisions N2NH and XT31). A PR that raises a limit must add an entry.
+# read_path_limit = 220_000
+# last_unlimited_entry = 0
+
+[check_private_data]
+allowed_emails = ["info@freemocap.org"]  # The public contact address of the project.
+
+# Decision I of JMS0 (2026-11-20): a reviewed line, by its path, its line number and the SHA-256 of its text.
+[[check_private_data.allowed_lines]]
+path = "skellycam-ui/src/hooks/floatingOnboarding.tsx"
+line = 1
+sha256 = "70d514cd447c3acfa67678f424813f7219a6820a0d1bb02bd319800e482e93b0"
+reason = "upstream author credit"
+
+[[check_private_data.allowed_lines]]
+path = "skellycam-ui/src/hooks/useDraggableTooltips.tsx"
+line = 1
+sha256 = "2b9a3455ee945850201dde0ba48d187a94f492d5fdf3964dfe818d1b3252ee4e"
+reason = "upstream author credit"
+
+[check_links]
+doc_paths = ["specs/", "notes/"]  # The docs that the link check covers. The same as the kit default.
+skipped_folders = []  # No folder of frozen copies.
+
+[check_references]
+skipped_folders = ["plans", "research"]  # Local folders that git ignores or that hold no decided source.
+
+[check_camera_media]
+golden_paths = []  # skellycam has no golden reference files yet, so nothing is allowed.
+
+# tools/check_other_systems.py (decisions VV4Q, K3BX, C307, K9B7; values moved here by decision 3SRX).
+[check_other_systems]
+exempt_paths = ["skellycam/", "skellycam-ui/", "skellycam-docs/", ".github/"]  # The product folders and CI.
+certify_spec = "specs/certify-checks.yaml"  # The list of the check names, in the YAML form of format 5.7 (decision TGD0).
+self_test = "skellycam.certify"  # The self-test, in the advice of a refusal line.
+certify_contract = "report-format.md of the skellycertify repository"  # In the refusal line for a new check.
+
+# The table [kit] is written by tools/kit_sync.py pull and propose. Do not edit it.
+[kit]
+commit = "29cd542fca92b24e999928a78b130470b0dff902"
+values = "d4462bcb0588567649f6f58a9f356e01dff9aa18465d732b86cd258d5bde3bf0"
+
+[kit.hashes]
+".claude/skills/change-decision-log/SKILL.md#log-change-rules" = "82ad96410ed3a9fa172f8f0384bf47ad01ba02b65ae27b9cde26c4fb621deb30"
+".claude/skills/change-decision-log/SKILL.md#log-change-steps" = "434a452001eb0602ba754a6b4a1d2e34ba671938d6c9ba9bc8c590ae6644ea78"
+".claude/skills/commit-files/SKILL.md" = "e30cd83155ed46be265dff34cd26c76ce5b2a53dcb8597c6f0d75bb09c52a920"
+".claude/skills/kit-or-local/SKILL.md" = "67ffb004f5ca633ffcacce206b26858c362575e64982816793d7808f795636a8"
+".claude/skills/lanes-and-worktrees/SKILL.md" = "87a27c1af4c2599440b42a5bf522fde709d0e2aa0a43466ed3a388c1c0bfc25c"
+".claude/skills/verify-on-other-systems/SKILL.md" = "989246cf547b3899623e45bcd22b7aec389f1a5f31edbc184144c4c8fe588119"
+".gitattributes#line-ends" = "5ff3ed9bd1a535220169721be60a4fd39e4625386cfc880d8416a465ed5e931e"
+".github/workflows/doc-checks.yml" = "5a61563cba4cba4c8659c07fa678735301a456be244ba9deee49d87afd030527"
+".github/workflows/secrets.yml" = "d900f1bf090f805d44da00f88a545099115960d0ddd4f281a18a575248fb8d11"
+".gitignore#ignores" = "811e062ad60ff16c09ca32a9d316fb8f96e6a8adca8c7253fe6e2dd2346df033"
+".gitleaks.toml#gitleaks-config" = "b68c7b85f94590da2631cc3bf62b667163aa0d943460e0c19010b58b08b6637e"
+".pre-commit-config.yaml#gitleaks-hook" = "66032979eaa023970680af93b12e7e1fafb08aa41e0eda660b56fac9213e789f"
+".pre-commit-config.yaml#local-hooks" = "000d530c2ec851d36e6f00f25f8966b4d6b81fde8a550cef416e1db902e9eebf"
+".pre-commit-config.yaml#other-systems-hook" = "2d94aa51754db9ef383f32e8a274c3aeb1ee3764dd6758e93fde12402b8ef223"
+"AGENTS.md#decision-log" = "a4647e4f444d4c3fb524b3368b914094763d6d3869cdef16bd5903267570c099"
+"AGENTS.md#kit-text" = "14778b6220fe852d0ebfacc07030544f2c47c937f96a98f0c7cdaf09cade77ac"
+"AGENTS.md#line-ends" = "efd65fe70060456f6329529f4f48bb8aa9e216fe54e1bf33d07d963918c80a48"
+"AGENTS.md#other-systems" = "82d0ddf73ab54bb5b54df9bc597c92eb188c257cc86d879b32621a269700d519"
+"AGENTS.md#plans-folder" = "0ae7834c5720729a5ceffae6a84a204815ded4c27ec7b63d1b46e6472e50f741"
+"AGENTS.md#private-data" = "f4705d19bf5de2a858db19cbfceb3d728f4e2bde019020b051e02a6e1063edaf"
+"AGENTS.md#push-and-attribution" = "4b558027814228f23ca2e368faaf6f6adee0ca65830559477062c24effe2ecab"
+"AGENTS.md#skills" = "335384096aeb7c85b3ff96277e9f652787fae6db7953b631dc4429f0092adbe1"
+"AGENTS.md#sources" = "565e1c8f620098c2d15a503fdec5b7f47382211c7355bcedee8f724f4558426e"
+"AGENTS.md#tests" = "700c0ea5893ad8c4ec58c0db1f1affab051bcd8179de542357670f32652ea538"
+"AGENTS.md#tool-calls" = "9952d10d703cd9e1c93a8ac57809adb428db46e7afd85c3ef486f04ac79186a3"
+"AGENTS.md#writing-rules" = "abbd8c642d92191178e2305ba75a462de3b001a53365e5b5316aa004284cf879"
+"CITATIONS.md" = "4ef598059d4ac52fe52b411f8057ff546fd81d86973608174c334033ed0d202b"
+"certify-tree-rule-cases.toml" = "55a7353aa8f0ce2c3bdf2ece4543a57f510f3cc601f8cbf626372a69c8474644"
+"certify-tree-rule.toml#certify-tree-rule" = "2ff7cf6f1a2c20c02ff9eb958433ddfe00476b1f6dedd9fb70fa76cf32fec6d5"
+"decisions/README.md#reading-rules" = "e3626a0190ff72885a529700b7166dc301f9cc336940c002a02fadc23b790fc4"
+"decisions/evidence.md#evidence-intro" = "b59149330913b70baf3ef90ed1702dfc262f0766bf2850b84d2e608f266c7cdd"
+"decisions/historical.md#historical-intro" = "01d42a29ca311bb750f0bf614b79de414cf96cd039dc1349bab394db7040e2d1"
+"decisions/template.md" = "da48ff55fca85d1fc12f7c21b65ce6e38efef877d46da8f28519f91b024c7c36"
+"tools/check_ai_attribution.py" = "84f333261878045d7060e6bed5d530ba95ec561b0063a1a55cf48d85523b6253"
+"tools/check_camera_media.py" = "56a00c42fcc6edd277bc5cdc67165e170b356eeb5d28d78b9abf0bf37dc4c170"
+"tools/check_decision_log.py" = "de5e316c5ce67a744add75db6494fffea9671cc9c2cecbcf0d2ef72af11dc737"
+"tools/check_line_ends.py" = "5154177ac022069d05b392eee4f92dde466c0b8c464cfc88b966f33bdd96c11a"
+"tools/check_links.py" = "cb32fa8513010058711ecee52ac5b0ddd1688878393cddda31eeb44223b53969"
+"tools/check_other_systems.py" = "30d4664d057840dc6af3b90ec555c8ca7e8396f05b74ffddb7a408faf8c10d8b"
+"tools/check_private_data.py" = "efb2f18b02f6cca2df80ab304e531c9d9dd6760536dbfe0962fbb21baa5a43a5"
+"tools/check_references.py" = "49b5181996b986d89450973c86f71feefe43f1fbb63b2ff3a08e132a5bd89636"
+"tools/kit_config.py" = "d030e5614f1ae4209438b7ca8581defa952b7fc9b018638c5e065228455746c7"
+"tools/kit_sync.py" = "8a0a20f2117be973663c0ca07f8c47c2da749712a9d44f87583ce77109922f08"
+"tools/test_references.py" = "696cb3a7d9774a411183ee19e9ba51698c4e2bf33aa8b38a53ed41a2645959e6"
+"tools/tests/conftest.py" = "c75d4f61e97a6b96e3ce9b67641621459e51ff29ddaf0095282ce0d77d2d11ee"
+"tools/tests/test_camera_media.py" = "f5296c9f74bd054eb9799313315d1c2517cf21a836348b8406418df641ef711b"
+"tools/tests/test_check_ai_attribution.py" = "f197963b5b68005e7949d5e553a098e3f23ce7bbf2944a19f7b178bbdece45da"
+"tools/tests/test_decision_log.py" = "b4b485035407d07052b8859d8e7242eab6f4664fbc0576e32ada8e490d381b3a"
+"tools/tests/test_kit_sync.py" = "be8657f108adddc118d5e733120d9998a07f3a733bf4de803d24e1e2f9946e9c"
+"tools/tests/test_line_ends.py" = "da6929899ad275bfb756c37afa39e5c0e8ce7fd82af4ff493bff1ecd6373dbce"
+"tools/tests/test_links.py" = "3261f5ea4f46120a0fc0e111836f9e72cd2fcc7d5e9b8d0f207569015a1a3bce"
+"tools/tests/test_other_systems.py" = "dd487a3678bedcdc6dc69e8e4b79728224a275938ec9e623d31a8c40e8aae056"
+"tools/tests/test_private_data.py" = "554941bd3fdab2507cb03d1bb2089e2e43769950f0a783d753527067f28ffd82"
+"tools/tests/test_references_repo.py" = "093d8c6b33de4e24a57aa87713efa6569b96285e9345412c5b45ad53e413f754"
+"tools/tests/test_tools_import_no_product.py" = "3358386e689cc71f6e82796ede8bdc968aca342df289038d3afc4c9e1ea4434f"
+
+[check_ui_style]
+ui_roots = ["skellycam-ui/src", "skellycam-ui/packages"]
+# The test harness pages and the player benches stand in for a host app and draw test pictures.
+exclude = [
+    "skellycam-ui/packages/player/tests",
+    "skellycam-ui/packages/cameras/tests",
+    "skellycam-ui/src/components/camera-config-tree-view/tests",
+    "skellycam-ui/src/components/certification/tests",
+    "skellycam-ui/src/components/camera-views/tests",
+    "skellycam-ui/src/components/playback/tests",
+    "skellycam-ui/src/components/ui-components/tests",
+    "skellycam-ui/packages/tests",
+]
+# Tests and benches hold colours, raw elements and inline styles as data.
+exclude_patterns = ["*.test.ts", "*.test.tsx", "*.spec.ts"]
+token_files = ["skellycam-ui/packages/style/styles/color.css"]
+component_dir = "skellycam-ui/packages/style/components"
+# The canvas tile reads the tokens from CSS. Its fallback values must stay literal (decision Q20).
+literal_paths = [
+    "skellycam-ui/packages/player/tile/tile.ts",
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+]
+# Flags and charts draw SVG.
+element_paths = [
+    "skellycam-ui/src/components/languages/custom-flag-icons",
+    "skellycam-ui/src/components/framerate-viewer/BaseD3ChartView.tsx",
+]
+runtime_tokens = []
+ramp_prefixes = ["--gray-", "--red-", "--green-", "--blue-", "--warning-", "--overlay-"]
+raw_elements = ["button", "checkbox", "dialog", "select", "svg", "switch"]
+font_sizes_px = ["11", "12", "13", "14", "16", "20"]
+# Pooya's corner utilities, the pill, and the 1 and 2 of his checkbox mark, for marks of 12px or less.
+radii_px = ["1", "2", "4", "6", "8", "12", "999"]
+baseline = "skellycam-ui/ui-style-baseline.json"

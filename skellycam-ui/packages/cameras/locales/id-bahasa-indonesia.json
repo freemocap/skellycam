@@ -1,0 +1,12 @@
+{
+  "columns": "Kolom",
+  "auto": "Otomatis",
+  "resumeStreaming": "Lanjutkan streaming",
+  "pauseStreaming": "Jeda streaming",
+  "closeAllCameras": "Tutup semua kamera",
+  "gridColumns": "Kolom grid",
+  "closeSettings": "Tutup pengaturan",
+  "gridSettings": "Pengaturan grid",
+  "noCamerasDetected": "Tidak ada kamera terdeteksi",
+  "clickRefreshToScan": "Klik segarkan untuk memindai kamera yang tersedia"
+}

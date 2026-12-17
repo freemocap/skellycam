@@ -1,0 +1,12 @@
+{
+  "columns": "තීරු",
+  "auto": "ස්වයංක්‍රීය",
+  "resumeStreaming": "ප්‍රවාහය නැවත ආරම්භ කරන්න",
+  "pauseStreaming": "ප්‍රවාහය විරාම කරන්න",
+  "closeAllCameras": "සියලු කැමරා වසන්න",
+  "gridColumns": "ජාලක තීරු",
+  "closeSettings": "සැකසීම් වසන්න",
+  "gridSettings": "ජාලක සැකසීම්",
+  "noCamerasDetected": "කැමරා හඳුනාගෙන නැත",
+  "clickRefreshToScan": "ලබා ගත හැකි කැමරා පරිලෝකනය කිරීමට නැවුම් කරන්න ක්ලික් කරන්න"
+}

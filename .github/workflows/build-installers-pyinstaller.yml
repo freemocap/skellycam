@@ -63,7 +63,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # ── Windows code-signing prereqs ──
       - name: Validate code signing prerequisites
@@ -160,31 +160,26 @@ jobs:
 
       # ── Common setup ──
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '26.13.1'
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
 
       - name: Install uv and enable cache
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
+          version: "0.13.7"
           enable-cache: false
 
       - name: Create venv
         run: uv venv
 
-      - name: Set up Rust for the bundled camera backend
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Install the project dependencies
         run: uv sync --locked --group dev
-
-      - name: Verify bundled native capture and encoder
-        run: uv run python -c "from _skellycam_rust import AudioRecorder, configure_ffmpeg; import imageio_ffmpeg, sounddevice; print(imageio_ffmpeg.get_ffmpeg_exe()); print(sounddevice._libname)"
 
       - name: Verify installation 1/3
         run: uv pip show skellycam
@@ -192,6 +187,11 @@ jobs:
         run: uv pip show pyinstaller
       - name: Verify installation 3/3
         run: uv pip show opencv-contrib-python
+
+      # ── The build file of the certify report (specs/certify.md 3.5.2, P7), before a step changes the tree ──
+      - name: Write the certify build file
+        shell: bash
+        run: uv run --no-project python tools/build_info.py --require
 
       # ── Write build metadata and secrets into the Python package ──
       - name: Write build info
@@ -214,10 +214,24 @@ jobs:
           echo "--- build_info.py (secret redacted) ---"
           sed 's/SKELLYPINGS_SECRET:.*/SKELLYPINGS_SECRET: str = "***"/' skellycam/build_info.py
 
+      # The certify relay address is a repository variable, not a secret: it ships in each installer (specs/certify.md 22.7).
+      - name: Write the certify relay address
+        shell: bash
+        env:
+          CERTIFY_RELAY_URL: ${{ vars.CERTIFY_RELAY_URL }}
+        run: |
+          if [ -n "$CERTIFY_RELAY_URL" ]; then
+            printf '%s\n' "$CERTIFY_RELAY_URL" > skellycam/certify_relay_url.txt
+            echo "Certify relay: $CERTIFY_RELAY_URL"
+          else
+            echo "Certify reporting is off in this build: the repository variable CERTIFY_RELAY_URL is not set."
+          fi
+
       # ── PyInstaller build ──
       - name: Build with PyInstaller
         run: |
-          uv run --locked pyinstaller ./skellycam.spec --clean
+          uv pip install pyinstaller==6.22.3
+          uv run pyinstaller ./skellycam.spec --clean
 
       # ── Move server directory into skellycam-ui/ ──
       # PyInstaller onedir produces dist/<server-dir>/ with the executable at
@@ -236,7 +250,7 @@ jobs:
       # ── Windows code signing (server binary) ──
       - name: Sign ${{ matrix.server-exe }} with Trusted Signing
         if: matrix.platform == 'windows'
-        uses: azure/trusted-signing-action@v0
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -258,9 +272,6 @@ jobs:
           find "./skellycam-ui/${{ matrix.server-dir }}/_internal" \( -name "*.dylib" -o -name "*.so" \) | while read f; do
             codesign --force --options runtime --sign "Developer ID Application" --timestamp "$f"
           done
-          find "./skellycam-ui/${{ matrix.server-dir }}/_internal/imageio_ffmpeg/binaries" -type f -name 'ffmpeg-*' | while read f; do
-            codesign --force --options runtime --sign "Developer ID Application" --timestamp "$f"
-          done
           codesign --force --options runtime --sign "Developer ID Application" \
             --timestamp \
             "./skellycam-ui/${{ matrix.server-dir }}/${{ matrix.server-exe }}"
@@ -268,7 +279,7 @@ jobs:
           echo "Server binary signed and verified successfully"
       # ── Upload server-only artifact ──
       - name: Upload server binary artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-${{ matrix.label }}
           path: |
@@ -279,7 +290,7 @@ jobs:
       - name: Install UI dependencies
         run: |
           cd skellycam-ui
-          npm install
+          npm ci
 
       - name: Build UI (Windows)
         if: matrix.platform == 'windows'
@@ -316,7 +327,7 @@ jobs:
       # ── Windows installer signing ──
       - name: Sign Electron installer with Trusted Signing
         if: matrix.platform == 'windows'
-        uses: azure/trusted-signing-action@v0
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -334,7 +345,7 @@ jobs:
       # ── Upload final installer artifacts (uses label for human-readable names) ──
       - name: Upload installer artifacts (Windows)
         if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.label }}
           path: |
@@ -343,7 +354,7 @@ jobs:
 
       - name: Upload installer artifacts (macOS)
         if: matrix.platform == 'macos'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.label }}
           path: |
@@ -353,7 +364,7 @@ jobs:
 
       - name: Upload installer artifacts (Linux)
         if: matrix.platform == 'linux'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.label }}
           path: |
@@ -364,7 +375,7 @@ jobs:
       # ── Upload auto-update metadata (latest*.yml) ──
       - name: Upload auto-update metadata (Windows)
         if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-metadata-${{ matrix.label }}
           path: |
@@ -373,7 +384,7 @@ jobs:
 
       - name: Upload auto-update metadata (macOS)
         if: matrix.platform == 'macos' && matrix.arch == 'x64'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-metadata-${{ matrix.label }}
           path: |
@@ -382,7 +393,7 @@ jobs:
 
       - name: Upload auto-update metadata (macOS ARM)
         if: matrix.platform == 'macos' && matrix.arch == 'arm64'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-metadata-${{ matrix.label }}
           path: |
@@ -391,7 +402,7 @@ jobs:
 
       - name: Upload auto-update metadata (Linux)
         if: matrix.platform == 'linux' && matrix.arch == 'x64'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-metadata-${{ matrix.label }}
           path: |
@@ -423,10 +434,10 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
 

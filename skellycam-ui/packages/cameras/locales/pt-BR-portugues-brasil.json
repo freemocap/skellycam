@@ -1,0 +1,12 @@
+{
+  "columns": "Colunas",
+  "auto": "Automático",
+  "resumeStreaming": "Retomar streaming",
+  "pauseStreaming": "Pausar streaming",
+  "closeAllCameras": "Fechar todas as câmeras",
+  "gridColumns": "Colunas da grade",
+  "closeSettings": "Fechar configurações",
+  "gridSettings": "Configurações da grade",
+  "noCamerasDetected": "Nenhuma câmera detectada",
+  "clickRefreshToScan": "Clique em atualizar para buscar câmeras disponíveis"
+}

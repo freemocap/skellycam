@@ -1,0 +1,13 @@
+{
+  "columns": "الأعمدة",
+  "auto": "تلقائي",
+  "resumeStreaming": "استئناف البث",
+  "pauseStreaming": "إيقاف البث مؤقتاً",
+  "closeAllCameras": "إغلاق جميع الكاميرات",
+  "gridColumns": "أعمدة الشبكة",
+  "closeSettings": "إغلاق الإعدادات",
+  "gridSettings": "إعدادات الشبكة",
+  "noCamerasDetected": "لم يتم اكتشاف كاميرات",
+  "clickRefreshToScan": "انقر تحديث للبحث عن الكاميرات المتاحة",
+  "trackingLimitedByResolution": "سيكون تتبع اليدين والوجه محدودًا بهذه الدقة. تعطي دقة ⁦1280 × 720⁩ أو أعلى أفضل تتبع."
+}

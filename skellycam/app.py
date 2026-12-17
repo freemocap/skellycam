@@ -1,9 +1,9 @@
 """
 Consolidated FastAPI app factory with proper lifecycle management.
 """
+import asyncio
 import logging
 import multiprocessing
-from multiprocessing.sharedctypes import Synchronized
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncGenerator
@@ -12,14 +12,20 @@ import skellycam
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import RedirectResponse
+from skellycam.api import certify_checks
 from skellycam.api.http.app.health import health_router
 from skellycam.api.http.app.shutdown import shutdown_router
+from skellycam.api.http.cameras.camera_router import camera_router
 from skellycam.api.middleware.add_middleware import add_middleware
 from skellycam.api.middleware.cors import cors
 from skellycam.api.routers import SKELLYCAM_ROUTERS
 from skellycam.api.server_constants import APP_URL
+from skellycam.certify_app.quick_check_router import camera_starts_admitted
+from skellycam.core.camera_group.camera_group_manager import (close_camera_groups_before_exit,
+                                                            get_or_create_camera_group_manager)
+from skellycam.core.device_detection.device_notifications import DeviceNotifier
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
-from skellycam.core.camera_group.camera_group_manager import close_camera_groups
+from skellycam.core.types.type_overloads import SharedValue
 from skellycam.system.default_paths import (
     SKELLYCAM_FAVICON_ICO_PATH,
     get_default_skellycam_base_folder_path,
@@ -56,24 +62,43 @@ async def app_lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         f"||\n"
     )
 
-    yield
+    # windows-capture.md 7.6: a rescan when a camera is plugged in or out (Q1064); off Windows nothing registers
+    device_notifier = DeviceNotifier(lambda removed: get_or_create_camera_group_manager(app).device_changed(removed))
+    device_notifier.start()
 
-    # ===== SHUTDOWN =====
-    logger.api("SkellyCam API shutting down...")
+    checks_task = None
+    if hasattr(app.state, "worker_registry"):  # specs/certify.md 22.3 item 5: an app with no registry has no checks
+        certify_checks.start(app)
+        checks_task = asyncio.create_task(certify_checks.refresh_loop(app.state.global_kill_flag))
 
-    await close_camera_groups()
+    try:
+        yield
+    finally:  # 7.6 item 7: also when the lifespan ends with an exception
+        # ===== SHUTDOWN =====
+        logger.api("SkellyCam API shutting down...")
+        device_notifier.stop()  # 7.6 item 7: first, so that no rescan starts during the close
 
-    shutdown_telemetry()
+        shutdown_telemetry()
 
-    # Just set the flag — __main__ owns the WorkerRegistry and calls shutdown_all()
-    app.state.global_kill_flag.value = True
+        # A running take ends through the take level before the kill flag (recorder.md 8.1). Ctrl-C comes here
+        # too: uvicorn ends the server, and __main__ sets the flag after it. A close of `/shutdown` that runs ends
+        # first: two closes at the same time race. The second call then closes only a group whose close raised.
+        shutdown_task = getattr(app.state, "shutdown_task", None)
+        if shutdown_task is not None:
+            await shutdown_task
+        # 22.3 item 7: a check that runs ends first, so certify puts back the camera controls before the close
+        await certify_checks.stop(checks_task)
+        await close_camera_groups_before_exit()
 
-    logger.success("SkellyCam API shutdown complete - Goodbye! 👋")
+        # Then set the flag — __main__ owns the WorkerRegistry and calls shutdown_all()
+        app.state.global_kill_flag.value = True
+
+        logger.success("SkellyCam API shutdown complete - Goodbye! 👋")
 
 
 def create_fastapi_app(
         *,
-        global_kill_flag: Synchronized,
+        global_kill_flag: SharedValue,
         worker_registry: WorkerRegistry,
 ) -> FastAPI:
     """
@@ -110,7 +135,9 @@ def _register_routes(app: FastAPI) -> None:
 
     prefix = f"/{skellycam.__package_name__}"
     for router in SKELLYCAM_ROUTERS:
-        app.include_router(router, prefix=prefix)
+        # 22.3 item 2: on this mount only, so FreeMoCap's mount of camera_router does not change
+        dependencies = [camera_starts_admitted] if router is camera_router else None
+        app.include_router(router, prefix=prefix, dependencies=dependencies)
         for route in router.routes:
             logger.api(f"Registered: {prefix}{route.path}")
 

@@ -1,0 +1,29 @@
+{
+  "name": "@skellycam/cameras",
+  "version": "2.0.0-alpha.6",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./camera.css": "./camera.css",
+    "./labels": "./store/camera-labels.ts",
+    "./locales": "./locales.ts",
+    "./locales/en-english.json": "./locales/en-english.json"
+  },
+  "dependencies": {
+    "@skellycam/style": "file:../style",
+    "@skellycam/player": "file:../player"
+  },
+  "peerDependencies": {
+    "@reduxjs/toolkit": "2.14.0",
+    "clsx": "2.1.1",
+    "i18next": "27.1.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-grid-layout": "2.3.0",
+    "react-i18next": "18.0.2",
+    "react-redux": "9.3.1",
+    "react-resizable": "3.2.0",
+    "zod": "4.6.7"
+  }
+}

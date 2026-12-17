@@ -134,7 +134,7 @@ import { AiGeneratedBanner } from '@freemocap/skellydocs';
 
 **الاستجابة:** `true` (200 OK)
 
-### `GET /skellycam/camera/group/all/record/stop`
+### `POST /skellycam/camera/group/all/record/stop`
 
 يوقف التسجيل لجميع مجموعات الكاميرات النشطة. يُفعّل معالجة الطوابع الزمنية وتوليد الإحصائيات.
 
@@ -143,12 +143,6 @@ import { AiGeneratedBanner } from '@freemocap/skellydocs';
 ### `DELETE /skellycam/camera/group/close/all`
 
 يغلق جميع مجموعات الكاميرات، ويحرر جميع موارد الكاميرا ويوقف جميع عمليات العمال.
-
-**الاستجابة:** `true` (200 OK)
-
-### `GET /skellycam/camera/group/all/pause_unpause`
-
-يُبدّل الإيقاف المؤقت/الاستئناف على جميع مجموعات الكاميرات. عند الإيقاف المؤقت، تتوقف الكاميرات عن التقاط الإطارات لكنها تبقى مفتوحة.
 
 **الاستجابة:** `true` (200 OK)
 

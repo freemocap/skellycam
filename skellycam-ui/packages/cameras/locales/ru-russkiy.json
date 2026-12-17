@@ -1,0 +1,12 @@
+{
+  "columns": "Столбцы",
+  "auto": "Авто",
+  "resumeStreaming": "Возобновить поток",
+  "pauseStreaming": "Приостановить поток",
+  "closeAllCameras": "Закрыть все камеры",
+  "gridColumns": "Столбцы сетки",
+  "closeSettings": "Закрыть настройки",
+  "gridSettings": "Настройки сетки",
+  "noCamerasDetected": "Камеры не обнаружены",
+  "clickRefreshToScan": "Нажмите обновить для поиска доступных камер"
+}

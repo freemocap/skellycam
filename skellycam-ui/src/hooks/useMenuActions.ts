@@ -4,13 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { themeModeToggled } from '@/store/slices/theme';
-import { detectCameras, camerasConnectOrUpdate, closeCameras, pauseUnpauseCameras } from '@/store/slices/cameras';
+import { detectCameras, camerasConnectOrUpdate, closeCameras, displayPauseToggled, USER_DETECT } from '@skellycam/cameras';
 import { stopRecording } from '@/store/slices/recording';
 import { selectVideoLoadFolder } from '@/store/slices/videos';
 import { localeChanged, selectLocale, localeToggled } from '@/store/slices/settings';
 import { isElectron } from '@/services/electron-ipc/electron-ipc';
 import { SUPPORTED_LOCALES } from '@/i18n';
 import { useRecordingGuard } from '@/components/RecordingGuardProvider';
+import { DEFAULT_PORT } from '@/services/server/server-helpers/server-urls';
 
 import type { SupportedLocale } from '@/i18n';
 import type { MenuAction } from '../../electron/main/services/menu-builder';
@@ -44,6 +45,11 @@ const MENU_LABEL_KEYS = [
     'startRecording',
     'stopRecording',
     'language',
+    // The messages of the main process about the server (specs/recorder.md 9.2)
+    'savingRecordingsMessage',
+    'savingRecordingsDetail',
+    'portInUseMessage',
+    'portInUseDetail',
 ] as const;
 
 // Build the locale entries array from the SUPPORTED_LOCALES config (once)
@@ -71,7 +77,7 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
 
         const labels: Record<string, string> = {};
         for (const key of MENU_LABEL_KEYS) {
-            labels[key] = t(key);
+            labels[key] = t(key, { port: DEFAULT_PORT });
         }
         window.electronAPI.sendMenuLabels({
             labels,
@@ -129,7 +135,7 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
 
                 // Camera actions
                 case 'detect-cameras':
-                    dispatch(detectCameras());
+                    dispatch(detectCameras(USER_DETECT));
                     break;
                 case 'connect-cameras':
                     requestGuardedAction('Stop Recording & Update Camera Config', () => dispatch(camerasConnectOrUpdate()));
@@ -138,7 +144,7 @@ export function useMenuActions({ onToggleSidebar }: UseMenuActionsParams): void 
                     requestGuardedAction('Stop Recording & Close Cameras', () => dispatch(closeCameras()));
                     break;
                 case 'pause-unpause-cameras':
-                    requestGuardedAction('Stop Recording & Pause Cameras', () => dispatch(pauseUnpauseCameras()));
+                    dispatch(displayPauseToggled());
                     break;
 
                 // Locale toggle

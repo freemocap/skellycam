@@ -70,23 +70,23 @@ src/
 │   │   └── index.ts               # Barrel exports
 │   │
 │   ├── camera-views/            # CameraView, CameraViewsGrid
-│   ├── camera-config-panel/     # Resolution, framerate, exposure controls
+│   ├── camera-config-panel/     # Focus and gain control and the tracking note
 │   ├── camera-config-tree-view/ # Sidebar camera tree
-│   ├── camera-view-settings-overlay/  # Image scale slider
+│   ├── camera-view-settings-overlay/  # Settings overlay of the camera grid
 │   ├── framerate-viewer/        # Real-time FPS D3 charts
 │   ├── recording-info-panel/    # Recording path, start/stop, settings
 │   ├── video-folder-panel/      # Legacy folder picker (Electron IPC)
-│   ├── ui-components/           # Header, Footer, LeftPanel, ThemeToggle
+│   ├── ui-components/           # Footer, LeftPanel
 │   └── common/                  # ErrorBoundary
 │
 ├── services/
 │   ├── server/
 │   │   ├── ServerContextProvider.tsx   # WebSocket lifecycle
+│   │   ├── preview/                    # Camera message parser, PreviewTiles (flow control for each camera)
 │   │   └── server-helpers/
 │   │       ├── server-urls.ts          # API endpoint URLs
 │   │       ├── websocket-connection.ts # WebSocket manager
-│   │       ├── canvas-manager.ts       # Canvas rendering
-│   │       └── frame-processor/        # Binary frame parsing
+│   │       └── framerate-store.ts      # Captured and Displayed rates of each camera
 │   └── electron-ipc/                   # Electron main ↔ renderer IPC
 │
 ├── store/
@@ -144,7 +144,7 @@ The UI talks to the Python server over two channels:
 - `GET /skellycam/playback/video/{video_id}` — stream a video file (supports HTTP range requests for seeking)
 - `GET /skellycam/playback/timestamps/{video_id}` — get timestamp CSV info
 
-**WebSocket** — real-time binary frame streaming at `ws://localhost:53117/skellycam/websocket/connect`. Delivers synchronized multi-frame payloads (one JPEG per camera per frame event) plus JSON log messages.
+**WebSocket** — real-time binary frame streaming at `ws://localhost:53117/skellycam/websocket/connect`. Delivers one binary camera message for each frame of each camera (the ring JPEG, untouched), and the client answers each draw with a `camera_ready` message; plus JSON log, state and frame rate messages.
 
 ---
 

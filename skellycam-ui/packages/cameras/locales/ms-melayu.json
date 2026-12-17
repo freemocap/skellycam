@@ -1,0 +1,12 @@
+{
+  "columns": "Lajur",
+  "auto": "Auto",
+  "resumeStreaming": "Sambung semula penstriman",
+  "pauseStreaming": "Jeda penstriman",
+  "closeAllCameras": "Tutup semua kamera",
+  "gridColumns": "Lajur Grid",
+  "closeSettings": "Tutup tetapan",
+  "gridSettings": "Tetapan grid",
+  "noCamerasDetected": "Tiada kamera dikesan",
+  "clickRefreshToScan": "Klik muat semula untuk mengimbas kamera tersedia"
+}

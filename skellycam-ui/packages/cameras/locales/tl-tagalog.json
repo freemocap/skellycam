@@ -1,0 +1,12 @@
+{
+  "columns": "Mga Kolum",
+  "auto": "Awtomatiko",
+  "resumeStreaming": "Ipagpatuloy ang streaming",
+  "pauseStreaming": "I-pause ang streaming",
+  "closeAllCameras": "Isara ang lahat ng camera",
+  "gridColumns": "Mga Grid Column",
+  "closeSettings": "Isara ang mga setting",
+  "gridSettings": "Mga grid setting",
+  "noCamerasDetected": "Walang nakitang camera",
+  "clickRefreshToScan": "I-click ang refresh para mag-scan ng mga available na camera"
+}

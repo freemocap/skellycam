@@ -1,0 +1,12 @@
+{
+  "columns": "Kolumner",
+  "auto": "Auto",
+  "resumeStreaming": "Återuppta strömning",
+  "pauseStreaming": "Pausa strömning",
+  "closeAllCameras": "Stäng alla kameror",
+  "gridColumns": "Rutnätskolumner",
+  "closeSettings": "Stäng inställningar",
+  "gridSettings": "Rutnätsinställningar",
+  "noCamerasDetected": "Inga kameror upptäckta",
+  "clickRefreshToScan": "Klicka på uppdatera för att söka efter kameror"
+}

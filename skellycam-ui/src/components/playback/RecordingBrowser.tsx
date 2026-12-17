@@ -4,14 +4,16 @@
  *
  * Standalone component: only depends on CSS utility classes + server URL helper.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { serverUrls } from "@/services/server/server-helpers/server-urls";
 import { backendFetch } from "@/services/electron-ipc/backend-fetch";
 import { useElectronIPC } from "@/services";
+import { folderNameOf, recentOpenMessage, routeTake, trimFolder } from "./take-route";
+import { clearRecentTakeFolders, openRecentTakeFolder, recentTakeFolders, takeFolderPlayed } from "@skellycam/player";
 import { useTranslation } from "react-i18next";
-import ButtonSm from "../ui-components/ButtonSm";
-import SubactionHeader from "../ui-components/SubactionHeader";
+import {ButtonSm, SubactionHeader, NameDropdownSelector} from '@skellycam/style';
+import { fpsText } from "@/components/playback/fps-text";
 
 /** Shape returned by GET /skellycam/playback/recordings */
 interface RecordingEntry {
@@ -167,10 +169,23 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isLoadingRecording, setIsLoadingRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsPick, setNeedsPick] = useState(false);
   const [loadingPath, setLoadingPath] = useState<string | null>(null);
 
   // Manual path input
   const [manualPath, setManualPath] = useState("");
+  // The recently opened folders of the player dialog (player.md 5.10)
+  const [recent, setRecent] = useState<string[]>([]);
+  const readRecent = useCallback(
+    () => (isElectron ? recentTakeFolders().then(setRecent, () => setRecent([])) : Promise.resolve()),
+    [isElectron],
+  );
+  useEffect(() => {
+    void readRecent();
+  }, [readRecent]);
+  // focus goes to the folder button when the clicked entry or the whole section goes away
+  const folderRowRef = useRef<HTMLDivElement>(null);
+  const focusFolderButton = () => folderRowRef.current?.querySelector("button")?.focus();
 
   // Filter / sort
   const [filterText, setFilterText] = useState("");
@@ -213,13 +228,41 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         return [...result].sort((a, b) => compareRecordings(a, b, sortField, sortDir));
     }, [recordings, filterText, sortField, sortDir]);
 
+  // The open of a pick of the player dialog ended: the main process saves the pick when a take opened, and ends it
+  // when the open failed (5.10, Q988)
+  const reportPlayed = useCallback((folder: string, opened: boolean) => {
+    if (isElectron && folder) takeFolderPlayed(folder, opened).then((saved) => { if (saved) void readRecent(); }, () => undefined);
+  }, [isElectron, readRecent]);
+
   const loadRecording = useCallback(
-    async (recording: RecordingEntry) => {
+    // fromPick: the folder comes from the player dialog; only such an open is reported to the main process (5.10)
+    async (recording: RecordingEntry, fromPick = false) => {
+      let opened = false;
       setIsLoadingRecording(true);
       setLoadingPath(recording.path);
       setError(null);
 
+      setNeedsPick(false);
       try {
+        // L1: a take folder of the new format opens in the canvas player, before any backend video call
+        const route = recording.path ? await routeTake(recording.path) : "video";
+        if (route === "canvas") {
+          onRecordingLoaded([], recording.name, recording.path, recording.fps ?? undefined);
+          opened = true;
+          return;
+        }
+        // L7: the player opens only a folder that the user picked in the dialog; today's player cannot play a new take
+        if (route === "not_allowed" && api) {
+          const media = await api.fileSystem.getFolderContents
+            .query({ path: `${recording.path}/synchronized_videos` })
+            .catch(() => []);
+          const names = new Set(media.map((m: { name: string }) => m.name));
+          if ([...names].some((n) => n.endsWith(".mkv") && names.has(n.slice(0, -4) + ".csv"))) {
+            setError(t("takeFolderNotPicked", "This take is in the new format. Open its folder with the folder dialog to play it."));
+            setNeedsPick(true);
+            return;
+          }
+        }
         // If the recording has a full path, derive the parent directory
         // to pass as recording_parent_directory query param for non-standard locations
         let parentParam = "";
@@ -265,14 +308,16 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
         const recFps = recording.fps ?? undefined;
 
         onRecordingLoaded(videos, recording.name, recording.path, recFps);
+        opened = true;
       } catch (e) {
         setError(e instanceof Error ? e.message : "Load failed");
       } finally {
+        if (fromPick) reportPlayed(recording.path, opened);
         setIsLoadingRecording(false);
         setLoadingPath(null);
       }
     },
-    [onRecordingLoaded],
+    [onRecordingLoaded, api, t, reportPlayed],
   );
 
   // Auto-load a recording if initialLoadPath is provided
@@ -292,22 +337,46 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     }
   }, [initialLoadPath, didAutoLoad, loadRecording]);
 
+  const openPicked = useCallback((result: string, fromPick = false) => {
+    const trimmed = trimFolder(result);
+    setManualPath(trimmed);
+    loadRecording({ name: folderNameOf(trimmed), path: trimmed, video_count: 0 }, fromPick);
+  }, [loadRecording]);
+
   const handleBrowseDirectory = useCallback(async () => {
     if (!isElectron || !api) return;
-    const result: string | null = await api.fileSystem.selectDirectory.mutate();
+    const result: string | null = await api.fileSystem.selectDirectory.mutate({ player: true });
     if (!result) return;
-    const trimmed = result.trim().replace(/[\\/]+$/, "");
-    setManualPath(trimmed);
-    const lastSep = Math.max(
-      trimmed.lastIndexOf("/"),
-      trimmed.lastIndexOf("\\"),
-    );
-    const recName = lastSep >= 0 ? trimmed.slice(lastSep + 1) : trimmed;
-    loadRecording({ name: recName, path: trimmed, video_count: 0 });
-  }, [api, isElectron, loadRecording]);
+    openPicked(result, true);
+  }, [api, isElectron, openPicked]);
 
-  const handleSortFieldChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSortField(e.target.value as SortField);
+  // A click on a recently opened folder opens it with no dialog, after the check of the main process (5.10)
+  const handleOpenRecent = useCallback(async (folder: string) => {
+    try {
+      openPicked(await openRecentTakeFolder(folder));
+      void readRecent();
+    } catch (e) {
+      // "drive not connected" (Q987), "drive cannot be read" (Q1007) and "folder cannot be opened" (Q1001): a message,
+      // the entry stays and keeps the focus; "folder gone": a message, the entry goes; "folder not allowed" (a stale
+      // list): no message
+      const message = recentOpenMessage(e);
+      if (message) setError(t(message.key, message.text));
+      if (message?.keep) return;
+      await readRecent();
+      focusFolderButton();
+    }
+  }, [openPicked, readRecent, t]);
+
+  const handleClearRecent = useCallback(async () => {
+    await clearRecentTakeFolders().catch(() => undefined);
+    await readRecent();
+    focusFolderButton();
+  }, [readRecent]);
+
+  // the drop-down gives the label of the choice; the field is the option with that label
+  const handleSortFieldChange = (label: string) => {
+    const option = SORT_OPTIONS.find((opt) => t(opt.labelKey) === label);
+    if (option) setSortField(option.value);
   };
 
   const toggleSortDir = () => {
@@ -318,11 +387,11 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
     <div className="flex playback-page-content pos-rel has-videos flex flex-col gap-1 h-full overflow-hidden">
       {/* Manual path row */}
       <div className="load-group bg-middark br-1 p-1 flex flex-start flex-wrap gap-1 items-center pb-2">
-        <div className="flex flex-col flex-start gap-1 items-center">
+        <div ref={folderRowRef} className="flex flex-col flex-start gap-1 items-center">
           <SubactionHeader text="Folder Directory" />
           <ButtonSm
             iconClass="subfolder-icon"
-            text={manualPath || "Select recording folder"}
+            text={manualPath ? `⁨${manualPath}⁩` : "Select recording folder"}
             onClick={handleBrowseDirectory}
             title="Click to select recording folder"
             disabled={!isElectron}
@@ -330,10 +399,34 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
             textClass="text-wrap flex-1"
           />
         </div>
+        {recent.length > 0 && (
+          <div role="group" aria-label={t("recentlyOpened", "Recently Opened")} className="flex flex-col flex-start gap-1 min-w-full">
+            <SubactionHeader text={t("recentlyOpened", "Recently Opened")} />
+            {recent.map((folder) => (
+              // U+2068 and U+2069 isolate the name and the path from the direction of the text around them (ar); the
+              // full path is in the accessible name, so two folders with one name differ
+              <ButtonSm
+                key={folder}
+                iconClass="subfolder-icon"
+                text={`\u2068${folderNameOf(folder)}\u2069`}
+                title={`\u2068${folder}\u2069`}
+                ariaLabel={`\u2068${folderNameOf(folder)}\u2069, \u2068${folder}\u2069`}
+                onClick={() => handleOpenRecent(folder)}
+                disabled={isLoadingRecording}
+                className="select-path bg-middark"
+                textClass="md text-wrap flex-1"
+              />
+            ))}
+            <ButtonSm text={t("clearList", "Clear list")} onClick={handleClearRecent} className="fit-content" />
+          </div>
+        )}
       </div>
 
       {/* Error */}
-      {error && <p className="pl-2 flex flex-row text sm text-error">{error}</p>}
+      <p role="status" className="pl-2 flex flex-row text sm text-error">{error}</p>
+      {needsPick && (
+        <ButtonSm text={t("openFolderDialog", "Open the folder dialog")} onClick={handleBrowseDirectory} className="ml-2 fit-content" />
+      )}
 
       {/* Header bar + List wrapper */}
       <div className="flex flex-col flex-1 overflow-hidden bg-middark br-1 p-1 gap-2  ">
@@ -359,17 +452,13 @@ export const RecordingBrowser: React.FC<RecordingBrowserProps> = ({
               onChange={(e) => setFilterText(e.target.value)}
             />
           </div>
-          <select
-            className="sort-select input-field"
-            value={sortField}
+          <NameDropdownSelector
+            className="sort-select-dropdown"
+            fitWidest
+            options={SORT_OPTIONS.map((opt) => t(opt.labelKey))}
+            initialValue={t(SORT_OPTIONS.find((opt) => opt.value === sortField)?.labelKey ?? sortField)}
             onChange={handleSortFieldChange}
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {t(opt.labelKey)}
-              </option>
-            ))}
-          </select>
+          />
           <ButtonSm
             text={sortDir === "desc" ? "↓" : "↑"}
             onClick={toggleSortDir}
@@ -476,13 +565,12 @@ const RecordingRow: React.FC<RecordingRowProps> = React.memo(
               className="camera-config-chip text-gray"
               title={t("recordingCaptureFps")}
             >
-              {rec.fps} fps
+              {fpsText(rec.fps)}
             </span>
           )}
           {parsedDate && (
             <span
-              className="text md text-gray"
-              style={{ fontStyle: "italic" }}
+              className="recording-relative-date text md text-gray"
               title={parsedDate.toLocaleString()}
             >
               {formatRelativeTime(parsedDate)}

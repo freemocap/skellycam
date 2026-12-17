@@ -1,6 +1,7 @@
 import React from 'react';
 import {Provider} from 'react-redux';
-import {store} from '@/store';
+import {camerasHost, store} from '@/store';
+import {CamerasHostProvider} from '@skellycam/cameras';
 import {ServerContextProvider} from "@/services/server/ServerContextProvider";
 import {AppContent} from "@/layout/AppContent";
 
@@ -9,7 +10,9 @@ function App() {
     return (
         <Provider store={store}>
             <ServerContextProvider>
-                <AppContent/>
+                <CamerasHostProvider host={camerasHost}>
+                    <AppContent/>
+                </CamerasHostProvider>
             </ServerContextProvider>
         </Provider>
     );

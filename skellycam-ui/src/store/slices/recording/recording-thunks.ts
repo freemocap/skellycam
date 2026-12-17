@@ -4,6 +4,7 @@ import { RootState } from '@/store/types';
 import {serverUrls} from "@/services";
 import { backendFetch } from '@/services/electron-ipc/backend-fetch';
 import { RecordingCompletionData, StopRecordingResponseSchema } from './recording-types';
+import { errorDetail } from '@skellycam/cameras';
 
 const RecordStartRequestSchema = z.object({
     recording_name: z.string(),
@@ -39,7 +40,8 @@ export const startRecording = createAsyncThunk<
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to start recording: ${response.statusText}`);
+            // the server gives the reason in `detail` (for example the 422 for a microphone)
+            throw new Error(`Failed to start recording: ${errorDetail(await response.json().catch(() => null), response.statusText)}`);
         }
     }
 );

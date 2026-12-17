@@ -8,10 +8,9 @@ import {useServer} from "@/services/server/ServerContextProvider";
 import {RecordingInfoPanel} from "@/components/recording-info-panel/RecordingInfoPanel";
 import {getTimestampString} from "@/components/recording-info-panel/getTimestampString";
 import {ServerConnectionStatus} from "@/components/ServerConnectionStatus";
-import {CameraConfigSidebarPanel} from "@/components/camera-config-tree-view/CameraConfigSidebarPanel";
+import {anyAdjusting, CameraConfigSidebarPanel, filterVirtualCamerasToggled, selectFilterVirtualCameras} from "@skellycam/cameras";
 import {PlaybackSidebarPanel} from "@/components/playback-sidebar/PlaybackSidebarPanel";
-import ButtonSm from "@/components/ui-components/ButtonSm";
-import IconButton from "@/components/ui-components/IconButton";
+import {ButtonSm, IconButton, ToggleComponent} from '@skellycam/style';
 
 interface LeftSidePanelContentProps {
     isCollapsed: boolean;
@@ -19,7 +18,7 @@ interface LeftSidePanelContentProps {
     onOpenWelcome?: () => void;
 }
 
-const CollapsedToolbar: React.FC<{
+export const CollapsedToolbar: React.FC<{
     onToggleCollapse: () => void;
     isRecording: boolean;
     noCameras: boolean;
@@ -27,6 +26,8 @@ const CollapsedToolbar: React.FC<{
     onOpenWelcome?: () => void;
 }> = ({onToggleCollapse, isRecording, noCameras, onRecordClick, onOpenWelcome}) => {
     const {t} = useTranslation();
+    // as the record button of RecordingInfoPanel: no start while a camera searches its exposure (camera-requests.md 1.8)
+    const adjusting = useAppSelector((state) => anyAdjusting(state.connection.cameraGroups));
 
     return (
         <div className="collapsed-sidebar items-center flex flex-col items-center w-full h-full pt-1 gap-1"       >
@@ -53,9 +54,9 @@ const CollapsedToolbar: React.FC<{
             <ButtonSm
                 className={`collapsed-start-recording-btn record-button-sm ${isRecording ? 'record-button-active' : 'record-button-idle'}`}
                 onClick={onRecordClick}
-                disabled={noCameras && !isRecording}
+                disabled={(noCameras || adjusting) && !isRecording}
                 tooltip={true}
-                tooltipText={isRecording ? t('stopRecording') : t('startRecording')}
+                tooltipText={isRecording ? t('stopRecording') : adjusting ? t('settingExposure', { ns: 'cameras' }) : t('startRecording')}
                 tooltipPosition="pos-right"
                 iconClass={isRecording ? 'close-icon' : 'record-icon'}
                 text=""
@@ -72,6 +73,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
 
     const recordingInfo = useAppSelector((state) => state.recording);
     const isRecording = recordingInfo.isRecording;
+    const filterVirtualCameras = useAppSelector(selectFilterVirtualCameras);
     const {connectedCameraIds} = useServer();
     const noCameras = connectedCameraIds.length === 0;
     const [micDeviceIndex] = useState<number>(-1);
@@ -103,8 +105,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
 
             {/* Always mounted — display:none preserves component state when collapsed */}
             <div
-                className="inner flex gap-1 flex-col bg-darkgray br-2 w-full h-full"
-                style={{ display: isCollapsed ? 'none' : 'flex' }}
+                className={`inner flex gap-1 flex-col bg-darkgray br-2 w-full h-full${isCollapsed ? ' hidden' : ''}`}
             >
                 {/* Header row */}
                 <div
@@ -126,7 +127,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
                     )}
                     <div
                     data-warning="service-unavailable"
-                    className="flex-1 overflow-hidden" style={{minWidth: 0}}>
+                    className="flex-1 overflow-hidden min-w-0">
                         <ServerConnectionStatus />
                     </div>
                     <IconButton
@@ -135,7 +136,7 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
                         tooltip={true}
                         tooltipText={t('collapseSidebar')}
                         tooltipPosition="pos-left"
-                        className="icon-size-28"
+                        className="icon-size-25"
                     />
                 </div>
 
@@ -148,6 +149,11 @@ export const LeftSidePanelContent: React.FC<LeftSidePanelContentProps> = ({isCol
                             <div className="flex-1 min-h-0 overflow-hidden">
                                 <CameraConfigSidebarPanel/>
                             </div>
+                            <ToggleComponent
+                                text={t('showVirtualCameras')}
+                                isToggled={!filterVirtualCameras}
+                                onToggle={() => dispatch(filterVirtualCamerasToggled())}
+                            />
                             <RecordingInfoPanel/>
                         </>
                     )}

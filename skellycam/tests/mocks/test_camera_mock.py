@@ -16,6 +16,7 @@ class TestMockVideoCapture:
         cap.release()
         assert not cap.isOpened()
 
+    @pytest.mark.alone  # Q1620: a bound of 0.25 s of real time
     def test_blocking_behavior(self):
         """Verify the read() method blocks to maintain FPS."""
         # Using a higher FPS for faster test, but low enough to notice blocking
@@ -39,6 +40,35 @@ class TestMockVideoCapture:
         # Also shouldn't take too much longer (e.g., 20% overhead max)
         assert elapsed <= expected_duration * 1.5
 
+        cap.release()
+
+    def test_rate_holds_under_late_wakes(self, monkeypatch):
+        """ADR-4H48: with a fake clock whose each sleep wakes 10 ms late, a 1 s gap from the open to the
+        first read, and one 0.2 s stall between two reads, the first read still waits one interval and 60 reads
+        keep the set rate within 1 %. The stall is longer than one interval: a late read does not sleep, and the
+        next due time does not move."""
+        from types import SimpleNamespace
+
+        from skellycam.tests.mocks import camera_mock
+
+        clock = [100.0]
+
+        def late_sleep(seconds):
+            clock[0] += seconds + 0.010
+
+        monkeypatch.setattr(camera_mock, "time", SimpleNamespace(
+            time=lambda: clock[0], perf_counter=lambda: clock[0], sleep=late_sleep))
+        fps = 30.0
+        cap = MockVideoCapture()
+        clock[0] += 1.0
+        start = clock[0]
+        assert cap.read()[0]
+        assert clock[0] - start >= 1 / fps, "the first read did not wait one interval"
+        for index in range(59):
+            if index == 30:
+                clock[0] += 0.2
+            assert cap.read()[0]
+        assert abs(60 / (clock[0] - start) - fps) <= 0.01 * fps, 60 / (clock[0] - start)
         cap.release()
 
     def test_frame_content(self):

@@ -47,8 +47,8 @@ class ServerUrls {
             detectCameras: `${baseUrl}/skellycam/camera/detect`,
             camerasConnectOrUpdate: `${baseUrl}/skellycam/camera/group/apply`,
             closeAll: `${baseUrl}/skellycam/camera/group/close/all`,
+            exposureAuto: `${baseUrl}/skellycam/camera/group/exposure/auto`,  // camera-requests.md 1.5
             updateConfigs: `${baseUrl}/skellycam/camera/update`,
-            pauseUnpauseCameras: `${baseUrl}/skellycam/camera/group/all/pause`,
             detectMicrophones: `${baseUrl}/skellycam/camera/microphone/detect`,
 
             // Recording endpoints

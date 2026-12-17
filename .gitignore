@@ -1,4 +1,8 @@
 # Local build and capture validation outputs
+# The build file of the certify report: each build writes it (specs/certify.md 3.5.2)
+/skellycam/build_info.json
+# The certify relay address: a developer or the installer build writes it (specs/certify.md 22.7).
+/skellycam/certify_relay_url.txt
 /.test-artifacts/
 !/skellycam-ui/src/**/index.ts
 
@@ -243,7 +247,37 @@ pyapp-v*
 CLAUDE.md
 skellycam-ui/skellycam_server
 test_timestamps.json
-/skellycam-rust/src/camera_group/.claude/settings.local.json
-/skellycam-rust/.claude/settings.local.json
+skellycam-ui/package-lock.json
+skellycam-ui/package-lock.json
+skellycam-ui/package-lock.json
+skellycam-ui/package-lock.json
+uv.lock
+tsconfig.json
+package.json
+index.ts
+bun.lock
+package-lock.json
+# The shared packages (specs/shared-packages.md 2): their package files are source.
+!/skellycam-ui/packages/**/package.json
+!/skellycam-ui/packages/**/index.ts
+!/skellycam-ui/packages/**/tsconfig.json
+
+# Agents and ADR kit (decision 0001). tools/kit_sync.py syncs the lines between the kit markers.
+# kit:ignores
+# Local working notes (decision 0001)
+plans/
+
+# Claude Code: track only the skills. Local settings and worktrees stay out of git.
+.claude/*
+!.claude/skills/
+
+# Secrets and private data (decision 0001). Never commit them.
+.env*
+*.pem
+*.key
+.private-terms
+# /kit
+# After the .claude/* line of the kit block: the shared Claude Code config stays tracked.
+!.claude/settings.json
 .remember/
 .superpowers/

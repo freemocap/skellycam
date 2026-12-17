@@ -1,0 +1,12 @@
+{
+  "columns": "Στήλες",
+  "auto": "Αυτόματο",
+  "resumeStreaming": "Συνέχιση ροής",
+  "pauseStreaming": "Παύση ροής",
+  "closeAllCameras": "Κλείσιμο όλων των καμερών",
+  "gridColumns": "Στήλες Πλέγματος",
+  "closeSettings": "Κλείσιμο ρυθμίσεων",
+  "gridSettings": "Ρυθμίσεις πλέγματος",
+  "noCamerasDetected": "Δεν εντοπίστηκαν κάμερες",
+  "clickRefreshToScan": "Κλικ στην ανανέωση για σάρωση διαθέσιμων καμερών"
+}

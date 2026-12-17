@@ -1,9 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import ToggleComponent from '@/components/ui-components/ToggleComponent';
-import SubactionHeader from '@/components/ui-components/SubactionHeader';
-import TextSelector from '@/components/ui-components/TextSelector';
-import ValueSelector from '@/components/ui-components/ValueSelector';
+import {ToggleComponent, SubactionHeader, TextSelector, ValueSelector} from '@skellycam/style';
 
 interface RecordingSettingsProps {
     useTimestamp: boolean;

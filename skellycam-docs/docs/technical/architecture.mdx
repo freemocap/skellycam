@@ -32,21 +32,21 @@ Learn more: [Client-server model (Wikipedia)](https://en.wikipedia.org/wiki/Clie
 graph TB
     subgraph UI ["React / Electron UI"]
         subgraph Rendering ["Rendering"]
-            Canvas["OffscreenCanvas Workers\n(per camera)"]
+            Canvas["Tile of each camera\n(ImageDecoder, main thread)"]
             Views["Camera Views\n& Playback"]
         end
 
         subgraph State ["State Management"]
             Redux["Redux Store\n(cameras, recording, settings)"]
             SCP["ServerContextProvider\n(WebSocket, real-time frames)"]
-            FP["FrameProcessor\n(Web Worker — JPEG decode)"]
+            FP["PreviewTiles + Tile\n(ImageDecoder, main thread)"]
         end
     end
 
     Redux -- "HTTP REST\n(Redux thunks)" --> HTTP_target["→ FastAPI HTTP Router"]
     SCP -- "WebSocket\n(binary frames + JSON)" --> WS_target["→ WebSocket Server"]
     SCP --> FP
-    FP -- "ImageBitmap" --> Canvas
+    FP -- "draw" --> Canvas
 ```
 
 ### Server Layer
@@ -66,7 +66,7 @@ graph TB
             Orch["CameraOrchestrator\n(sync logic)"]
             CW1["CameraWorker Process 1\n+ VideoRecorder"]
             CW2["CameraWorker Process 2\n+ VideoRecorder"]
-            SHM["SharedMemory\nRing Buffers"]
+            SHM["JPEG Frame Rings\n(one per camera)"]
             USB1["USB Camera 0"] --> CW1
             USB2["USB Camera 1"] --> CW2
             CW1 --> SHM
@@ -134,16 +134,17 @@ The main process runs the FastAPI/Uvicorn server and manages:
 
 - **WorkerRegistry** — Tracks all spawned worker processes and provides a heartbeat mechanism for health monitoring.
 - **CameraGroupManager** — Singleton that creates/destroys camera groups and routes API calls to the correct group.
-- **WebSocket Server** — Reads synchronized multi-frame data from shared memory, JPEG-compresses each camera's image, and sends binary payloads to connected clients. JSON messages (logs, state updates, framerate statistics) are encoded with [msgspec](https://jcristharif.com/msgspec/) for fast serialization.
+- **WebSocket Server** — Sends one binary camera message for each frame of each camera that it sends: the JPEG of the frame ring, untouched (no resize, no encode, no rotation), after a header of 48 bytes. For each connection, `PreviewRelay` sends a camera its next frame when the client has drawn the last one, with a safety net of 1 s. JSON messages (logs, state updates, framerate statistics) are encoded with [msgspec](https://jcristharif.com/msgspec/) for fast serialization.
 
 ### Camera Worker Processes
 
 Each camera gets its own `CameraWorker` running in a separate `multiprocessing.Process`:
 
 1. **OpenCV Capture Loop** — Calls `cv2.VideoCapture.grab()` and `.retrieve()` in a coordinated two-phase protocol, with synchronization gating between cameras.
-2. **Frame Metadata** — Each frame is annotated with slim camera identification (camera ID, index, rotation, color channels) and high-resolution `perf_counter_ns` timestamps at multiple lifecycle stages (pre-grab, post-grab, pre-retrieve, post-retrieve, pre/post shared memory copy, pre/post record). The full camera configuration lives in the `CameraGroup`'s config dictionary — only the fields needed per-frame are embedded in the metadata to minimize shared memory footprint.
-3. **Shared Memory Write** — The raw frame data is written to a shared memory ring buffer, making it available to the main process without copying.
-4. **Video Recording** — When recording is active, frames are written to `cv2.VideoWriter` directly in the camera process, gated by the orchestrator's recording frame boundaries.
+2. **Frame Metadata** — Each frame is annotated with slim camera identification (camera ID, index, rotation, color channels) and high-resolution `perf_counter_ns` timestamps at multiple lifecycle stages (pre-grab, post-grab, pre-retrieve, post-retrieve, pre/post JPEG encode, pre/post record). The full camera configuration lives in the `CameraGroup`'s config dictionary — only the fields needed per-frame are embedded in the metadata.
+3. **JPEG Encode and Capture Check** — The loop encodes each frame with `cv2.imencode` at quality 90. The capture check (`check_jpeg`) then sets the error flags of a cut-off frame.
+4. **Video Recording** — When recording is active, frames are written to `cv2.VideoWriter` directly in the camera process, gated by the orchestrator's recording frame boundaries. The recorder gets each frame before the ring write.
+5. **Frame Ring Write** — The loop writes the JPEG to the frame ring of the camera (`FrameRingWriter`). A ring write never blocks or waits. A failed ring write does not stop capture or recording.
 
 For the full capture loop internals, see the [Frame Synchronization](./frame-synchronization.mdx) reference.
 
@@ -152,18 +153,18 @@ For the full capture loop internals, see the [Frame Synchronization](./frame-syn
 ```mermaid
 graph TB
     A["USB Camera Sensor"] --> B["CameraWorker\ngrab() + retrieve()"]
-    B --> C["Per-Camera SharedMemory\nRing Buffer"]
-    C --> D["CameraGroup\nMulti-Frame Assembly"]
-    D --> E["WebSocket Server\nJPEG compress + pack"]
-    E --> F["Frontend\nBinary parse"]
-    F --> G["FrameProcessor\nWeb Worker → ImageBitmap"]
-    G --> H["OffscreenCanvas\nWeb Workers"]
+    B --> C["Per-Camera JPEG\nFrame Ring"]
+    C --> D["CameraGroup\nRing readers"]
+    D --> E["WebSocket Server\nOne camera message each"]
+    E --> F["PreviewTiles\nNewest pending, one ready each"]
+    F --> G["Tile\nImageDecoder, main thread"]
+    G --> H["Canvas of each camera"]
 ```
 
-1. **Camera → SharedMemory** — Each camera worker writes its frame into a per-camera shared memory ring buffer.
-2. **SharedMemory → MultiFrame buffer** — The camera group reads frames from all cameras and writes a synchronized multi-frame to a second shared memory buffer.
-3. **MultiFrame → WebSocket** — The WebSocket server reads the latest multi-frame, JPEG-compresses each camera's image (quality 80, resized to match client display dimensions or 50% of native resolution), and packs them into a binary payload.
-4. **WebSocket → Frontend** — The binary payload is sent over WebSocket. The frontend's `FrameProcessor` Web Worker parses the binary protocol and creates `ImageBitmap` objects. These are transferred to per-camera `OffscreenCanvas` workers for GPU-accelerated rendering.
+1. **Camera → Frame ring** — Each camera worker writes the JPEG of its frame into the frame ring of the camera.
+2. **Frame rings → PreviewRelay** — For each connection, `PreviewRelay` reads the newest frame of each ring on its own, so a camera that reopens does not hold back the other cameras.
+3. **PreviewRelay → WebSocket** — The JPEG of each frame goes into its camera message unchanged. The frames are full size. The header carries the rotation, and the tile turns the image.
+4. **WebSocket → Frontend** — The server sends one camera message for each frame of each camera that it sends, and waits for the ready message of that camera, with a safety net of 1 s. `PreviewTiles` gives the newest message of each camera to its tile; the tile decodes the JPEG with `ImageDecoder` and draws it on the main thread.
 
 ## Data Flow: Recording
 
@@ -175,18 +176,20 @@ When recording is active:
 
 ## IPC Mechanisms
 
-### Shared Memory Ring Buffers
+### Frame Rings
 
-[//]: # (NOTE - Should Move this to its own page and add more detail about the implementation. Specifically noting the use of numpy.recarrays and dto create/recreate methodsto handle the shared memory. Using built in Python shared memory stuff still touches the pickle layer sometimes, so we made this whole thing to encure max performance. Note that we might move the SHM stuff to its own utility repo called 'skellyshm' like skellydocs, skellylogs, etc )
+Frame data goes between processes in frame rings. A frame ring is one `multiprocessing.shared_memory.SharedMemory` block for each camera. It holds a ring header, a table of 64-byte slot headers and fixed slots. The file `specs/frame-ring.md` of the repository gives the layout and the rules.
 
-Frame data is transferred between processes using `multiprocessing.shared_memory.SharedMemory`. Ring buffers allow the producer (camera worker) and consumer (main process) to operate independently. Critically, the ring buffer supports **overwrite semantics**: if the consumer (streaming to the frontend) falls behind, old frames are silently overwritten rather than blocking the producer (camera capture). This is what protects the hot loop from soft loop latency.
-
-The shared memory infrastructure (`SharedMemoryElement`, `SharedMemoryRingBuffer`, and their DTOs) is implemented using Python dataclasses for minimal construction overhead — these objects hold numpy recarrays and multiprocessing primitives, so Pydantic validation would add cost with no benefit. Cross-process reconstruction is handled via lightweight DTO dataclasses that carry shared memory names and dtype information.
+- The main process creates each ring when the cameras report their opened configs. It logs the size of each ring and the total. It unlinks each ring at the end of the session.
+- A change of resolution or frame rate makes a new ring with a new name. Frame numbers start at 0 in each new ring.
+- The `SetShmMessage` topic gives a `CameraRingInfo` for each camera to the camera processes. `CameraGroup.ring_infos` holds the same information.
+- The camera process is the one writer of its ring. The writer overwrites the oldest slot. It never waits for a reader. This protects the hot loop from soft loop latency.
+- A reader (`FrameRingReader`) copies the slot header and the JPEG out of the block. Then it checks two CRC-32 values on its copy. A reader never writes to the block.
 
 <details>
 <summary>What is shared memory?</summary>
 
-Shared memory is a region of memory that multiple processes can access directly, without copying data between them. This is much faster than sending data through pipes or queues. In SkellyCam, camera frames (which can be several megabytes each) are written to shared memory by the camera process and read by the main process for streaming — all without any data copying.
+Shared memory is a region of memory that multiple processes can access directly. This is much faster than sending data through pipes or queues. In SkellyCam, the camera process writes each JPEG frame to shared memory one time. A reader copies the frame out one time and checks it.
 
 Learn more: [Shared memory (Wikipedia)](https://en.wikipedia.org/wiki/Shared_memory)
 </details>
@@ -223,8 +226,8 @@ The React UI separates real-time streaming data from user-driven state:
 
 - **Redux Toolkit** — Manages user-driven state: camera configurations, recording status, settings, and theme. HTTP API calls to the server are dispatched as Redux async thunks.
 - **ServerContextProvider** (React Context) — Manages the WebSocket connection and real-time frame data. This is deliberately kept outside Redux to avoid triggering React renders on every frame.
-- **FrameProcessor** (Web Worker) — Parses the binary multi-frame protocol and decodes JPEG blobs into `ImageBitmap` objects, all off the main thread.
-- **CanvasManager** — Manages `OffscreenCanvas` + `Worker` pairs for each camera, enabling GPU-accelerated rendering without blocking the main thread.
+- **PreviewTiles** — Reads each camera message (`parseCameraMessage`), keeps the newest pending message of each camera, gives each tile one update at a time on `requestAnimationFrame`, and sends one `camera_ready` for each draw.
+- **Tile** (`skellycam-ui/packages/player/`) — The shared tile of the player and the preview: it decodes the JPEG with `ImageDecoder` and draws it with its overlay (camera list label, rate, state) on the main thread.
 - **Non-Redux stores** — `FramerateStore` and `LogStore` are ref-based mutable stores for high-frequency data that doesn't need to trigger React renders.
 - **Material UI** — Component library for the control panels, tree views, and layout.
 - **i18next** — Internationalization with community-maintained translation files.

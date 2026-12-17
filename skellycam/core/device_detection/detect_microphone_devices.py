@@ -38,7 +38,7 @@ def get_available_microphones() -> dict[int, str]:
     WASAPI), we keep only the first occurrence of each device name.
     Virtual/system devices like "Stereo Mix" or "Microsoft Sound Mapper" are excluded.
     """
-    import sounddevice as sd
+    import sounddevice as sd  # here, not at the top: the server starts without PortAudio (recorder.md 9.4, Q1099)
 
     devices = sd.query_devices()
     seen_names: set[str] = set()

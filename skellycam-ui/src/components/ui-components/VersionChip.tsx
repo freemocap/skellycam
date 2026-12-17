@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppVersion } from '@/hooks/useAppVersion';
 import { useAutoUpdate } from '@/hooks/useAutoUpdate';
 import { EXTERNAL_URLS } from '@/constants/external-urls';
-import ButtonSm from '@/components/ui-components/ButtonSm';
+import {ButtonSm} from '@skellycam/style';
 
 interface VersionChipProps {
     variant?: 'compact' | 'full';

@@ -1,0 +1,75 @@
+name: Certify templates
+
+# failure-text.md of skellyspecs: the checker of skellyspecs checks the template file
+# certify-templates.toml of skellycam. The job gives the checker each reason code and each notice
+# code of skellycam/REASON_CODES.md. skellyspecs is a reference only: the job checks it out at a
+# pinned commit. It is not a dependency of skellycam.
+on:
+  push:
+    paths:
+      - "certify-templates.toml"
+      - "skellycam/REASON_CODES.md"
+      - ".github/workflows/certify-templates.yml"
+  pull_request:
+    paths:
+      - "certify-templates.toml"
+      - "skellycam/REASON_CODES.md"
+      - ".github/workflows/certify-templates.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: certify-templates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SKELLYSPECS_COMMIT: 1e971bf9a5eb1920d55557f20016cc67285690be
+
+jobs:
+  certify-templates:
+    name: Certify templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out skellyspecs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: domisjustanumber/skellyspecs
+          ref: ${{ env.SKELLYSPECS_COMMIT }}
+          path: .skellyspecs
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          python-version: "3.13.18"
+
+      # The codes file: the first cell of each row of "Codes of skellycam" and of "Notice codes".
+      # A code in "<" and ">" is the name of a class, not one code, so the step skips it.
+      - name: Write the codes file
+        run: |
+          uv run --no-project python - <<'PY'
+          from pathlib import Path
+          codes, heading = [], ""
+          for line in Path("skellycam/REASON_CODES.md").read_text(encoding="utf-8").splitlines():
+              if line.startswith("## "):
+                  heading = line[3:].strip()
+              elif line.startswith("|") and heading in ("Codes of skellycam", "Notice codes"):
+                  code = line.strip()[1:-1].split("|")[0].strip().strip("`")
+                  if code not in ("Code", "") and not set(code) <= set("-:") and not code.startswith("<"):
+                      codes.append(code)
+          assert codes, "no code found in skellycam/REASON_CODES.md"
+          codes = list(dict.fromkeys(codes))
+          Path(".certify-codes.txt").write_text("\n".join(codes) + "\n", encoding="utf-8")
+          print(f"{len(codes)} codes")
+          PY
+
+      - name: Run the checker of skellyspecs
+        run: >-
+          uv run --no-project python .skellyspecs/tools/check_certify_templates.py certify-templates.toml
+          --codes-file .certify-codes.txt

@@ -7,6 +7,7 @@ import { localeChanged, selectLocale, selectShowTranslationIndicator } from "@/s
 import { SUPPORTED_LOCALES, getTranslationSource } from "@/i18n";
 import type { SupportedLocale } from "@/i18n";
 import * as Flags from "country-flag-icons/react/3x2";
+import {ButtonSm} from '@skellycam/style';
 import { CherokeeFlag } from "@/components/languages/custom-flag-icons/CherokeeFlag";
 import { YiddishFlag } from "@/components/languages/custom-flag-icons/YiddishFlag";
 
@@ -15,7 +16,7 @@ const FlagIcon: React.FC<{ countryCode: string }> = ({ countryCode }) => {
     if (countryCode === "YIDDISH") return <YiddishFlag />;
     const Flag = Flags[countryCode as keyof typeof Flags];
     if (!Flag) return null;
-    return <Flag style={{ width: 20, height: 14, borderRadius: 2, flexShrink: 0 }} />;
+    return <Flag className="flag-icon" />;
 };
 
 export const LanguageSwitcher: React.FC = () => {
@@ -58,24 +59,22 @@ export const LanguageSwitcher: React.FC = () => {
         <div className="flex items-center gap-1 flex-wrap">
             <div ref={containerRef} className="language-dropdown-container">
                 {/* Trigger */}
-                <button
-                    className="gap-1 br-1 button sm fit-content flex-inline items-center dropdown"
-                    onClick={() => setOpen((prev) => !prev)}
-                >
+                <ButtonSm className="dropdown" onClick={() => setOpen((prev) => !prev)}>
                     <FlagIcon countryCode={currentLocaleData?.flag ?? ""} />
                     <p className="text-gray text md text-align-left text-nowrap">
                         {currentLocaleData?.label ?? currentLocale}
                     </p>
-                </button>
+                </ButtonSm>
 
                 {/* Dropdown */}
                 {open && (
                     <div className="language-dropdown-panel dropdown-container border-1 border-black elevated-sharp bg-dark br-2 reveal slide-down">
                         <div className="flex flex-col p-1 gap-1 bg-middark br-1">
                             {Object.entries(SUPPORTED_LOCALES).map(([code, { label, englishName, flag }]) => (
-                                <button
+                                <ButtonSm
                                     key={code}
-                                    className={clsx("language-option button sm br-1", code === currentLocale && "selected")}
+                                    fitContent={false}
+                                    className={clsx("language-option gap-2", code === currentLocale && "selected")}
                                     onClick={() => handleSelect(code as SupportedLocale)}
                                 >
                                     <FlagIcon countryCode={flag} />
@@ -83,8 +82,8 @@ export const LanguageSwitcher: React.FC = () => {
                                     {label !== englishName && (
                                         <p className="text-darkgray text sm text-nowrap">{englishName}</p>
                                     )}
-                                    <p className="text-darkgray text sm" style={{ fontFamily: "monospace" }}>{code}</p>
-                                </button>
+                                    <p className="text-darkgray text sm font-mono">{code}</p>
+                                </ButtonSm>
                             ))}
                         </div>
                     </div>

@@ -12,9 +12,10 @@ import {useServer} from "@/services/server/ServerContextProvider";
 import {getTimestampString} from "@/components/recording-info-panel/getTimestampString";
 import {RecordingCompleteDialog} from "@/components/recording-info-panel/RecordingCompleteDialog";
 import {RecordingPathModal} from "@/components/recording-info-panel/RecordingPathModal";
-import ButtonSm from "@/components/ui-components/ButtonSm";
-import TextSelector from "@/components/ui-components/TextSelector";
+import {ButtonSm, TextSelector} from '@skellycam/style';
 import { useTranslation } from "react-i18next";
+import { anyAdjusting, labelText, selectCameras } from "@skellycam/cameras";
+import { takeErrorText } from "@/store/slices/recording/ended-take";
 
 interface RecordingOperation {
     type: 'start' | 'stop';
@@ -24,6 +25,9 @@ interface RecordingOperation {
 export const RecordingInfoPanel: React.FC = () => {
     const dispatch = useAppDispatch();
     const recordingInfo = useAppSelector((state) => state.recording);
+    const cameras = useAppSelector(selectCameras);
+    // No recording can start while a camera runs its exposure search (camera-requests.md 1.3b) [G2, B14]
+    const adjusting = useAppSelector((state) => anyAdjusting(state.connection.cameraGroups));
     const { t } = useTranslation();
 
     const [createSubfolder, setCreateSubfolder] = useState<boolean>(false);
@@ -40,6 +44,7 @@ export const RecordingInfoPanel: React.FC = () => {
     const [recordingTag, setRecordingTag] = useState<string>("");
     const [micDeviceIndex, setMicDeviceIndex] = useState<number>(-1);
     const [micFetchTrigger, setMicFetchTrigger] = useState<number>(0);
+    const [startError, setStartError] = useState<string | null>(null);
     const [pathModalOpen, setPathModalOpen] = useState<boolean>(false);
 
     const {isElectron, api} = useElectronIPC();
@@ -53,6 +58,9 @@ export const RecordingInfoPanel: React.FC = () => {
         }
         prevCameraCount.current = connectedCameraIds.length;
     }, [connectedCameraIds]);
+
+    // A failed start is about the cameras it was sent to: a start or a change of the streaming cameras clears it
+    useEffect(() => setStartError(null), [recordingInfo.isRecording, connectedCameraIds]);
 
     useEffect(() => {
         if (pendingOperation) {
@@ -112,10 +120,13 @@ export const RecordingInfoPanel: React.FC = () => {
             : recordingInfo.recordingDirectory;
         if (useIncrement) setCurrentIncrement((prev) => prev + 1);
         setPendingOperation({ type: 'start', timestamp: Date.now() });
+        setStartError(null);
         try {
             await dispatch(startRecording({ recordingName, recordingDirectory: recordingPath, micDeviceIndex })).unwrap();
         } catch (error) {
             console.error("Failed to start recording:", error);
+            // unwrap() rejects with a serialized error, not an Error instance
+            setStartError((error as { message?: string })?.message ?? String(error));
             setPendingOperation(null);
             throw error;
         }
@@ -149,7 +160,7 @@ export const RecordingInfoPanel: React.FC = () => {
     <div className="main-side-actions flex flex-col gap-1 z-3">
         <div className="file-directory-group bg-middark br-2 p-1 flex flex-col gap-1 br-1 p-1 pb-2">
             <p className="text-nowrap text-left bg-md text-darkgray p-1">File directory</p>
-                <div className="button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black full-width" style={{pointerEvents: "none"}}>
+                <div className="recording-path-display button-sm-group gap-1 br-1 button items-center sm fit-content flex-inline text-left items-center text-black full-width">
                     <span className="icon icon-size-20 subfolder-icon" />
                     <p className="text-gray text-nowrap text md text-align-left flex flex-end">
                         {displayPath || "Set recording path"}
@@ -213,19 +224,27 @@ export const RecordingInfoPanel: React.FC = () => {
                     isPending={pendingOperation !== null}
                     countdown={countdown}
                     recordingStartTime={recordingStartTime}
-                    disabled={noCamerasConnected && !recordingInfo.isRecording}
-                    tooltipText={noCamerasConnected && !recordingInfo.isRecording ? t('connectCamerasToRecord') : undefined}
+                    disabled={(noCamerasConnected || adjusting) && !recordingInfo.isRecording}
+                    tooltipText={recordingInfo.isRecording ? undefined : noCamerasConnected ? t('connectCamerasToRecord')
+                        : adjusting ? t('settingExposure', { ns: 'cameras' }) : undefined}
                     onClick={handleRecordButtonClick}
                 />
             </div>
-                    
-            {/* Microphone */}
+            {startError && <p role="alert" className="text sm text-error">{labelText(startError, cameras)}</p>}
+            {recordingInfo.endedTake && (
+                <p role="alert" className="text sm text-error text-wrap">
+                    {t('takeEndedWithError', { error: takeErrorText(recordingInfo.endedTake, cameras) })}
+                </p>
+            )}
+
+            {/* Microphone: the new recorder refuses a microphone until step 5b */}
             <MicrophoneSelector
                 selectedMicIndex={micDeviceIndex}
                 onMicSelected={setMicDeviceIndex}
-                disabled={recordingInfo.isRecording}
+                disabled={true}
                 fetchTrigger={micFetchTrigger}
             />
+            <p className="text sm text-gray">{t('audioNotAvailableYet')}</p>
         </div>
         
      </div>

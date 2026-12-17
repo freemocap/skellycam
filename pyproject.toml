@@ -2,7 +2,7 @@
 name = "skellycam"
 readme = "README.md"
 version = "2.0.0a6"
-requires-python = ">=3.11"
+requires-python = "==3.13.18"
 
 
 authors = [
@@ -22,8 +22,7 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Utilities",
     "Topic :: Multimedia :: Video",
@@ -51,35 +50,33 @@ keywords = [
 ]
 
 dependencies = [
-    "numpy", #==1.26.2",
-    "opencv-contrib-python==4.12.*",
-    "pydantic==2.*",
-    "Pillow",
-    "psutil>=7.0.0",
-    "setproctitle==1.3.3",
-    "scipy>=1.11.4",
-    "polars",
-    "uvicorn>=0.30.6",
-    "fastapi>=0.115.0",
-    "tzlocal>=5.2",
-    "httpx>=0.27.2",
-    "websockets>=13.1",
-    "sounddevice>=0.4.6",
-    "av>=18.1.0",
-    "tabulate>=0.9.0",
-    "numpydantic>=1.6.9",
-    "cv2-enumerate-cameras>=1.2.2",
+    "numpy==2.5.5",
+    "opencv-contrib-python==5.1.0.95",
+    "pydantic==2.14.3",
+    "Pillow==13.0.0",
+    "psutil==7.2.2",
+    "setproctitle==1.3.8",
+    "scipy==1.18.1",
+    "polars==2.1.0",
+    "uvicorn==0.54.0",
+    "fastapi==0.163.2",
+    "tzlocal==5.4.5",
+    "httpx==0.28.1",
+    "websockets==17.4",
+    "sounddevice==0.5.6",
+    "av==19.0.2",
+    "tabulate==0.10.0",
+    "numpydantic==2.0.0",
+    "cv2-enumerate-cameras==1.4.0",
     "skellylogs",
     "skellypings",
-    "beartype>=0.19",
-    "msgspec>=0.19",
-    "skellycam-rust", # Required native backend, bundled with the application.
-    "imageio-ffmpeg>=0.6,<0.8", # Ships the encoder used by native recording.
+    "beartype==0.23.1",
+    "msgspec==0.22.0",
+    "comtypes==1.5.0; sys_platform == \"win32\"",
 ]
 [tool.uv.sources]
-skellylogs = { git = "https://github.com/freemocap/skellylogs", rev = "33a3611932ce3d43e54cefb2051171d565137445" }
-skellypings = { git = "https://github.com/freemocap/skellypings", rev = "2fedf21356758569ccab069967f127a804f5241d" }
-skellycam-rust = { path = "skellycam-rust" }
+skellylogs = { git = "https://github.com/freemocap/skellylogs", rev = "eeea4fa3710d789790bbc2f49c7599d13e58fa72" }
+skellypings = { git = "https://github.com/freemocap/skellypings", rev = "dbaa4b2f01fdd2c74e4ae4e4143f35ede537455f" }
 
 [tool.uv]
 package = true
@@ -92,12 +89,22 @@ Homepage = "https://github.com/freemocap/skellycam"
 skellycam = "skellycam.__main__:entry_point"
 
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-exclude = ["skellycam-rust*", "skellycam-rust-old*", "skellycam-ui*"]
+exclude = ["skellycam-ui*"]
+
+# specs/certify.md 9.4: the list of known cameras; 3.8 item 2: the list of the reason codes and their texts
+[tool.setuptools.package-data]
+"skellycam" = ["REASON_CODES.md"]
+"skellycam.core.camera" = ["known_cameras.json"]
+
+# specs/certify.md 3.5.2 (P7): each build carries skellycam/build_info.json (tools/build_info.py)
+[tool.setuptools.cmdclass]
+build_py = "tools.build_info.BuildPy"
+sdist = "tools.build_info.Sdist"
 
 # ---- Version Bumping (bumpver) ----
 # Run with: uv run bumpver update <flag>
@@ -107,6 +114,9 @@ exclude = ["skellycam-rust*", "skellycam-rust-old*", "skellycam-ui*"]
 #   - pyproject.toml `version`        PEP 440,  e.g. 2.0.0a1        (required by pip/uv)
 #   - skellycam/__init__.py           display,  e.g. v2.0.0-alpha.1
 #   - skellycam-ui/package.json       npm semver, e.g. 2.0.0-alpha.1 (required by Electron)
+# and in the same npm form to each shared package (one version for all, ADR-8YD2). A pattern matches any version of
+# its form, so package-lock.json has none: after a bump, run `npm install --package-lock-only` in skellycam-ui/.
+# T-PKG-2 fails until the lock has the new version.
 #
 # Common commands (--ignore-vcs-tag bypasses old CalVer git tags from before the v2 rewrite):
 #   bumpver update --tag=alpha --tag-num --ignore-vcs-tag   # v2.0.0-alpha.1 -> v2.0.0-alpha.2
@@ -129,6 +139,10 @@ push = true
 "pyproject.toml" = ['version = "{pep440_version}"']
 "skellycam/__init__.py" = ['__version__ = "{version}"']
 "skellycam-ui/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/style/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/player/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/cameras/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
+"skellycam-ui/packages/certify/package.json" = ['"version": "MAJOR.MINOR.PATCH[-TAG.NUM]"']
 "skellycam-docs/src/components/download/data/downloads.ts" = ["DEFAULT_VERSION = 'MAJOR.MINOR.PATCH[-TAG.NUM]'"]
 
 
@@ -140,14 +154,16 @@ push = true
 
 [dependency-groups]
 dev = [
-    "maturin>=1.9,<2",
-    "bumpver",
-    "pip-tools",
-    "pytest>=8.4.0",
-    "pytest-asyncio>=0.24.0",
-    "pyinstaller>=6.15.0",
-    "ruff>=0.9.0",
-    "poethepoet>=0.32.0",
+    "bumpver==2026.1132",
+    "pip-tools==7.7.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-xdist==3.9.0",
+    "execnet==2.1.2",
+    "pyinstaller==6.22.3",
+    "ruff==0.17.5",
+    "poethepoet==0.49.0",
+    "pre-commit==4.6.2",
 ]
 
 
@@ -193,23 +209,37 @@ dev = [
 # =============================================================================
 
 [tool.poe.tasks]
-rebuild  = { cmd = "uv sync -v --reinstall-package skellycam-rust --reinstall-package skellycam", help = "Rebuild Rust engine with full cargo output" }
 tc-check = { cmd = "ruff check --select TC skellycam/", help = "Preview type-only imports that can move behind TYPE_CHECKING" }
 tc-fix   = { cmd = "ruff check --select TC --fix skellycam/", help = "Move type-only imports behind TYPE_CHECKING" }
 tc       = { sequence = ["tc-fix", "test"], help = "Move type-only imports + run tests to verify" }
 lint     = { cmd = "ruff check skellycam/", help = "Run all ruff lint rules" }
 lint-fix = { cmd = "ruff check --fix skellycam/", help = "Auto-fix all ruff lint violations" }
-test     = { cmd = "pytest", help = "Run test suite" }
+test = { cmd = "pytest", help = "Run test suite" }
+test-reference = { cmd = "python -B -m pytest skellycam/tests/reference_recordings -v -m 'not sample_data'", executor = { type = "virtualenv", location = ".venv" }, help = "Run real capture reads on the 222-frame reference recording" }
+test-reference-sample = { cmd = "python -B -m pytest skellycam/tests/reference_recordings -v -m sample_data", executor = { type = "virtualenv", location = ".venv" }, help = "Run capture reads on the 1108-frame sample recording" }
+test-reference-concurrent = { cmd = "python -B -m pytest skellycam/tests/reference_recordings/test_concurrent_camera_replay.py -v", executor = { type = "virtualenv", location = ".venv" }, help = "Replay three test cameras concurrently through the shared loop and verify group synchronization and pause" }
+test-camera-lifecycle = { cmd = "python -B -m pytest skellycam/tests/capture/test_camera_shutdown.py skellycam/tests/camera_group/test_worker_isolation.py skellycam/tests/camera_group/test_camera_orchestrator.py skellycam/tests/camera_group/test_camera_group_manager.py skellycam/tests/camera_group/test_worker_lifecycle.py -v", executor = { type = "virtualenv", location = ".venv" }, help = "Test camera group failure, bounded shutdown, and worker lifecycle without hardware or downloads" }
 
 
 # =============================================================================
 # Pytest config
 # =============================================================================
 [tool.pytest.ini_options]
-testpaths = ["skellycam/tests"]
+testpaths = ["skellycam/tests", "tools/tests"]
 asyncio_mode = "auto"
 markers = [
-    "hardware: tests that require physical USB cameras (skipped in CI)",
+    "real_data: reads reference videos, downloading missing recordings",
+    "sample_data: full 1108-frame sample recording capture reads",
+    "ring_portable: frame ring tests that T-RING-34 (Apple Silicon) and T-RING-35 (arm64 CI) run again",
+    "ring_slow: frame ring tests that measure time, kill processes or run long; SKELLYCAM_RING_FULL=1 gives the spec durations",
+    "camera_hardware: capture tests that need the cameras; they run only with SKELLYCAM_HARDWARE=1 (specs/windows-capture.md 16.1)",
+    "capture_local: capture tests for the Windows development machine only; CI leaves them out (specs/windows-capture.md 16.1)",
+    "capture_timing: capture tests that measure real-time gaps; the macOS job runs them in their own step (ADR-BM73)",
+    "recorder_slow: recorder tests that run longer than 10 s (specs/recorder.md 12.1)",
+    "certify_slow: certify tests that send a real console interrupt or run longer than 10 s (specs/certify.md 9.3.1)",
+    "pace: tests whose result depends on the pace of the machine or a wall-clock limit (Q619); strict on a real machine, a non-blocking step with SKELLYCAM_PACE_MARGIN on CI (specs/windows-capture.md 16.1)",
+    "recorder_bench: recorder benchmarks of section 11; they run only with SKELLYCAM_BENCH=1 (specs/recorder.md 12.1)",
+    "alone: tests that measure real time with a tight bound, hold a no-trip window, share one run with a `pace` test, or need a stale ring in /dev/shm that no other sweep removes (ADR-2RTC); the quick set keeps them, and a two-phase run runs them in phase 2 with no other test (Q1584)",
 ]
 
 # =============================================================================

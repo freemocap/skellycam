@@ -47,12 +47,6 @@ The installer bundles everything you need — no Python or Node.js required.
 
 ### Run from Source
 
-`uv sync` builds the native `skellycam-rust` package from source. With rustup,
-the pinned Rust toolchain installs automatically on the first build; other Rust
-installations must be 1.88 or newer. On Windows, the build also needs Visual
-Studio 2022 Build Tools 17.14 with the "Desktop development with C++" workload.
-See the [native build prerequisites](RUST-BACKEND-DEVELOPMENT.md#native-build-prerequisites).
-
 For developers who want to run from the source code:
 
 ```bash
@@ -124,9 +118,8 @@ For the full architecture (process model, IPC, data flow, playback sync), see th
 | `GET`    | `/skellycam/camera/microphone/detect`       | Detect available microphones       |
 | `POST`   | `/skellycam/camera/group/apply`             | Create or update camera group      |
 | `POST`   | `/skellycam/camera/group/all/record/start`  | Start recording                    |
-| `GET`    | `/skellycam/camera/group/all/record/stop`   | Stop recording                     |
+| `POST`   | `/skellycam/camera/group/all/record/stop`   | Stop recording                     |
 | `DELETE` | `/skellycam/camera/group/close/all`         | Close all camera groups            |
-| `GET`    | `/skellycam/camera/group/all/pause_unpause` | Toggle pause                       |
 | `GET`    | `/skellycam/playback/recordings`            | List recordings with stats         |
 | `POST`   | `/skellycam/playback/load`                  | Load a recording for playback      |
 | `GET`    | `/skellycam/playback/videos`                | List loaded videos                 |

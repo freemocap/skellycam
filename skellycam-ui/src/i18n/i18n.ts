@@ -4,6 +4,8 @@ import LanguageDetector from "i18next-browser-languagedetector";
 
 // Only eagerly load the fallback locale — all others are lazy-loaded on demand
 import en from "./locales/en-english.json";
+import camerasEn from "@skellycam/cameras/locales/en-english.json";
+import { CAMERAS_LOCALES } from "@skellycam/cameras/locales";
 
 export const SUPPORTED_LOCALES = {
   en: { label: "English", englishName: "English", dir: "ltr" as const, flag: "US" },
@@ -126,9 +128,10 @@ export async function loadLocale(locale: string): Promise<void> {
     throw new Error(`No locale loader registered for "${locale}". Supported: ${Object.keys(LOCALE_LOADERS).join(", ")}`);
   }
 
-  const module = await loader();
+  const [module, cameras] = await Promise.all([loader(), CAMERAS_LOCALES[locale]?.()]);
   const translations = module.default;
   i18n.addResourceBundle(locale, "translation", translations, true, true);
+  if (cameras) i18n.addResourceBundle(locale, "cameras", cameras.default, true, true);
   loadedLocales.add(locale);
 
   // Re-trigger changeLanguage after the bundle is loaded so react-i18next
@@ -162,7 +165,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: en },
+      en: { translation: en, cameras: camerasEn },
     },
     lng: FALLBACK_LOCALE,
     fallbackLng: FALLBACK_LOCALE,

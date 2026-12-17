@@ -70,7 +70,7 @@
   text-align: center;
   font-weight: bold;
   cursor: help;
-  font-family: monospace;
+  font-family: var(--font-mono);
   position: relative;
 }
 
@@ -82,7 +82,7 @@
   padding: 2px 4px;
   text-align: center;
   border-bottom: none;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 /* Source column header */
@@ -149,6 +149,24 @@
   color: var(--color-text-muted);
 }
 
+/* the text of one camera in the colour of its series; the component sets --camera-colour */
+.camera-series-text {
+  color: var(--camera-colour);
+}
+
+/* a legend line (FrameRateViewer.tsx): 18 x 6 px with a 2 px line in the middle, as the chart draws the series;
+   the dash is DISPLAYED_DASH "4 3" of viewer-cameras.ts */
+.framerate-legend-line {
+  flex: none;
+  width: 18px;
+  height: 6px;
+  background: linear-gradient(var(--camera-colour), var(--camera-colour)) 0 2px / 100% 2px no-repeat;
+}
+
+.framerate-legend-line.dashed {
+  background-image: repeating-linear-gradient(to right, var(--camera-colour) 0 4px, transparent 4px 7px);
+}
+
 /* Divider row */
 .stats-divider > td {
   padding: 0;
@@ -172,14 +190,14 @@
   left: 8px;
   
   opacity: 0.9;
-  z-index: 5;
+  z-index: var(--z-raised);
   background-color: var(--color-bg-secondary);
   padding: 0 4px;
   border-radius: 2px;
   line-height: 1.4;
   color: var(--color-text-muted);
   margin: 0;
-  font-family: monospace;
+  font-family: var(--font-mono);
   pointer-events: none;
 }
 
@@ -188,7 +206,7 @@
   top: 50%;
   right: 5px;
   transform: translateY(-50%);
-  z-index: 10;
+  z-index: var(--z-float);
   background-color: var(--color-text-muted);
   border-radius: 4px;
   display: flex;

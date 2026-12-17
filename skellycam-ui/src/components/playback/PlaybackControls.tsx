@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import SegmentedControl from "@/components/ui-components/SegmentedControl";
-import DesignerCheckbox from "@/components/ui-components/Checkbox";
+import {SegmentedControl, Checkbox as DesignerCheckbox, ButtonSm, IconButton, PromptTooltip, SubactionHeader, ToggleComponent} from '@skellycam/style';
 import type { PlaybackSettings } from "./SyncedVideoPlayer";
 import { useTranslation } from "react-i18next";
-import IconButton from "@/components/ui-components/IconButton";
-import PromptTooltip from "@/components/ui-components/promptTooltip";
-import SubactionHeader from "@/components/ui-components/SubactionHeader";
-import ToggleComponent from "@/components/ui-components/ToggleComponent";
 import { useDismissibleTooltip } from "@/hooks/useDismissibleTooltip";
+import { fpsText } from "@/components/playback/fps-text";
 
 interface PlaybackControlsProps {
   isPlaying: boolean;
@@ -30,6 +26,8 @@ interface PlaybackControlsProps {
   onSeekToEnd: () => void;
   isLooping: boolean;
   onToggleLoop: () => void;
+  /** Hides the sync information button (F16); the canvas player gives it [U3]. */
+  hideSyncInfo?: boolean;
 }
 
 const PLAYBACK_RATES = [0.1, 0.25, 0.5, 1, 1.5, 2, 4, 8];
@@ -79,6 +77,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
   onSeekToEnd,
   isLooping,
   onToggleLoop,
+  hideSyncInfo = false,
 }) => {
   const { t } = useTranslation();
 
@@ -90,8 +89,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
   // Speed dropdown
   const [speedDropdownOpen, setSpeedDropdownOpen] = useState(false);
-  const speedButtonRef = useRef<HTMLButtonElement>(null);
-  const speedPopupRef = useRef<HTMLDivElement>(null);
+  const speedRef = useRef<HTMLDivElement>(null);  // the button and its popup
 
   // Sync info panel — persists dismissal across reloads
   const [syncInfoOpen, openSyncInfo, dismissSyncInfo] = useDismissibleTooltip(
@@ -116,7 +114,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
         position: "fixed",
         bottom: window.innerHeight - rect.top + 4,
         right: window.innerWidth - rect.right,
-        zIndex: 200,
+        zIndex: "var(--z-dropdown)",
       });
     }
 
@@ -151,12 +149,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
       ) {
         setSettingsOpen(false);
       }
-      if (
-        speedPopupRef.current &&
-        !speedPopupRef.current.contains(e.target as Node) &&
-        speedButtonRef.current &&
-        !speedButtonRef.current.contains(e.target as Node)
-      ) {
+      if (speedRef.current && !speedRef.current.contains(e.target as Node)) {
         setSpeedDropdownOpen(false);
       }
     };
@@ -199,7 +192,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
       {recordingFps != null && recordingFps > 0 && (
         <span title={t("recordingCaptureFps")}>
-          · Rec: {recordingFps} fps
+          · Rec: {fpsText(recordingFps)}
         </span>
       )}
     </div>
@@ -234,39 +227,31 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
             tooltipPosition="pos-top"
           />
 
-          <div className="playback-speed-button-containter pos-rel">
-            <button
-              ref={speedButtonRef}
-              className="playback-speed-button icon-size-28 button sm fit-content flex-inline items-center gap-1 br-1"
+          <div ref={speedRef} className="playback-speed-button-containter pos-rel">
+            <ButtonSm
+              text={`${playbackRate}×`}
+              textClass="md"
+              className="playback-speed-button icon-size-28"
               onClick={() => setSpeedDropdownOpen((prev) => !prev)}
               title={t("playbackSpeed")}
-            >
-              <span className="text-gray text md text-nowrap">
-                {playbackRate}×
-              </span>
-            </button>
+            />
 
             {speedDropdownOpen && (
               <div
-                ref={speedPopupRef}
                 className="reveal slide-up right-0 z-10 pos-abs bottom-36 playback-speed-settings-popup border-1 border-solid bg-dark border-black br-2 elevated-sharp flex flex-col gap-2 p-1"
               >
                 <div className="bg-middark br-1 flex flex-col gap-1 p-1">
                   {PLAYBACK_RATES.map((rate) => (
-                    <button
+                    <ButtonSm
                       key={rate}
-                      className={`gap-1 br-1 button sm fit-content flex-inline text-left items-center full-width ${
-                        playbackRate === rate ? "selected" : ""
-                      }`}
+                      text={`${rate}×`}
+                      textClass="md"
+                      className={clsx("full-width", playbackRate === rate && "selected")}
                       onClick={() => {
                         onPlaybackRateChange(rate);
                         setSpeedDropdownOpen(false);
                       }}
-                    >
-                      <p className="text-gray text md text-align-left text-nowrap">
-                        {rate}×
-                      </p>
-                    </button>
+                    />
                   ))}
                 </div>
               </div>
@@ -332,7 +317,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
         {/* Info & Settings Group */}
         <div className="playback-controls-group-info-settings flex items-center gap-1 flow-row p-1 bg-middark br-2">
-          <div className="flex pos-rel items-center onclick-tooltip-wrapper">
+          {!hideSyncInfo && <div className="flex pos-rel items-center onclick-tooltip-wrapper">
             <PromptTooltip
               show={syncInfoOpen}
               title="Recording Playback Timing Issue"
@@ -351,7 +336,7 @@ export const PlaybackControls: React.FC<PlaybackControlsProps> = ({
               tooltipText={t("syncInfo")}
               tooltipPosition="pos-top"
             />
-          </div>
+          </div>}
 
           <div className="playback-settings-button-opener flex pos-rel items-center onclick-tooltip-wrapper">
             <IconButton

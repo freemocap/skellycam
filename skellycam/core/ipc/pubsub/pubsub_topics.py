@@ -1,23 +1,20 @@
 from dataclasses import dataclass
-from functools import cached_property
 from typing import Type
-
-import numpy as np
 
 from skellylogs import LogRecordModel, get_websocket_log_queue
 
 from skellycam.core.camera.config.camera_config import CameraConfig, CameraConfigs
+from skellycam.core.ipc.frame_ring import CameraRingInfo
 from skellycam.core.ipc.pubsub.pubsub_abcs import TopicMessageABC, PubSubTopicABC
-from skellycam.core.ipc.shared_memory.camera_group_shared_memory import CameraGroupSharedMemoryDTO
 from skellycam.core.recorders.framerate_tracker import CurrentFramerate
-from skellycam.core.recorders.videos.recording_info import RecordingInfo
-from skellycam.core.types.numpy_record_dtypes import FRAME_METADATA_DTYPE
+from skellycam.core.take_recorder import CameraTakeResult, CameraTakeSpec
 from skellycam.core.types.type_overloads import TopicPublicationQueue, CameraIdString
-from skellycam.core.ipc.shared_memory.ring_buffer_shared_memory import SharedMemoryRingBufferDTO
 
 @dataclass
 class DeviceExtractedConfigMessage(TopicMessageABC):
     extracted_config: CameraConfig
+    control_change_failed: str | None = None  # the text of a failed live change (11.2, U14)
+    warnings: list | None = None  # the focus and gain items of a live change, for the response (11.5.4)
 
 
 @dataclass
@@ -27,43 +24,30 @@ class UpdateCamerasSettingsMessage(TopicMessageABC):
 
 @dataclass
 class SetShmMessage(TopicMessageABC):
-    camera_group_shm_dto: CameraGroupSharedMemoryDTO
-    def get_shm_dto_by_camera_id(self, camera_id: CameraIdString) -> SharedMemoryRingBufferDTO:
-        return self.camera_group_shm_dto.camera_shm_dtos[camera_id]
+    ring_infos: dict[CameraIdString, CameraRingInfo]
 
 @dataclass
 class RecordingInfoMessage(TopicMessageABC):
-    recording_info: RecordingInfo
+    """The start of a take: the camera spec of each camera (recorder.md section 10 item 5)."""
+    take_specs: dict[CameraIdString, CameraTakeSpec]
 
 
 @dataclass
 class RecordingFinishedMessage(TopicMessageABC):
-    recording_info: RecordingInfo
-    frame_metadatas: list[np.recarray]
+    """The result of a camera writer at the end of a take, or the error that ends the take (recorder.md 5.3,
+    5.4): `result` is None and `error` holds the text."""
+    camera_id: CameraIdString
+    result: CameraTakeResult | None = None
+    error: str | None = None
 
-    def __post_init__(self) -> None:
-        if not self.frame_metadatas:
-            raise ValueError("RecordingFinishedMessage must have at least one frame_metadata.")
+@dataclass
+class DiagnosticsMessage(TopicMessageABC):
+    """The diagnostics of one camera (unix-capture.md 4.2 item 2): one time per second, at the end of the open,
+    at a failure and at the close. The main process keeps the newest of each camera."""
+    camera_id: CameraIdString
+    diagnostics: dict
+    timings: dict | None = None  # the capture timings summary of the window that ended; None when off (capture-timings.md 6.2)
 
-        if not all(isinstance(md, np.recarray) for md in self.frame_metadatas):
-            raise TypeError("All frame_metadatas must be instances of numpy.recarray.")
-
-        if not all(md.dtype == FRAME_METADATA_DTYPE for md in self.frame_metadatas):
-            raise TypeError(f"All frame_metadatas must have dtype {FRAME_METADATA_DTYPE}.")
-
-        first_camera_id = self.frame_metadatas[0].camera_info.camera_id[0]
-        if not all(md.camera_info.camera_id[0] == first_camera_id for md in self.frame_metadatas):
-            raise ValueError("All frame_metadatas must have the same camera_id.")
-
-        prev_frame_number = self.frame_metadatas[0].frame_number[0] - 1
-        for md in self.frame_metadatas:
-            if md.frame_number[0] != prev_frame_number + 1:
-                raise ValueError("Frame numbers in frame_metadatas must be sequential.")
-            prev_frame_number = md.frame_number[0]
-
-    @cached_property
-    def camera_id(self) -> CameraIdString:
-        return self.frame_metadatas[0].camera_info.camera_id[0]
 
 @dataclass
 class FramerateMessage(TopicMessageABC):
@@ -94,6 +78,11 @@ class RecordingInfoTopic(PubSubTopicABC):
 @dataclass
 class RecordingFinishedTopic(PubSubTopicABC):
     message_type: Type[RecordingFinishedMessage] = RecordingFinishedMessage
+
+
+@dataclass
+class DiagnosticsTopic(PubSubTopicABC):
+    message_type: Type[DiagnosticsMessage] = DiagnosticsMessage
 
 
 @dataclass
