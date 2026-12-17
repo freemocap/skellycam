@@ -1270,7 +1270,10 @@ What the OpenCV source can do:
     apply for another camera that carries the config of a ticked `dead` camera of the group, and a create with no
     running group, do not (T-REQ-225 to T-REQ-231). A replug that no detection and no notice saw gives no mark: the
     tick keeps the camera `failed` or `dead`, the answer names it in `camera_not_retried`, and its row shows the
-    failure and the line "Click Update Cameras to retry." while it is ticked.
+    failure and the line "Click Update Cameras to retry." while it is ticked. A weak point: the detect route takes
+    `backend_id`, and a detection with another backend lists none of the cameras of the system backend, so it marks
+    each of them gone and the next detection marks them replugged. No client of the UI sends `backend_id`, so no path
+    of the app reaches it (review of 2026-12-16).
   - The reopen after an unplug [U Q1705, Q1708] [ADR-J3FH](../decisions/entries/J3FH-decisions-of-the-user-on-the-reopen-after-an-unplug-the-sidebar-and-the-control-read-q1708-to-q1710.md). The pure functions `keptAfterDetect`, `reopenAfterDetect`
     and `reopenStep` of `camera-reopen.ts` decide it; the camera list runs them while it is shown, as the rescan.
     1. A detection (a rescan or a Detect) that no longer lists a ticked camera of the group keeps its row, its
