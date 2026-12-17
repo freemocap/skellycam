@@ -171,7 +171,18 @@
    DISABLED
    ========================================= */
 
+/* Dimmed by colour, not by opacity (skellycam-ui/AGENTS.md "Disabled"): the box, its mark and its label. */
 .checkbox input[type="checkbox"]:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+}
+.checkbox input[type="checkbox"]:disabled::after,
+.checkbox:hover input[type="checkbox"]:disabled::after {
+  border-color: var(--color-text-disabled);
+}
+.checkbox input[type="checkbox"]:disabled:checked::before,
+.checkbox input[type="checkbox"]:disabled:indeterminate::before {
+  background: var(--color-text-disabled);
+}
+.checkbox:has(input[type="checkbox"]:disabled) > p {
+  color: var(--color-text-disabled);
 }

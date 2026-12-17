@@ -56,7 +56,7 @@ const Checkbox: React.FC<CheckboxProps> = ({
         select-none
         cursor-pointer
         ${className}
-        ${disabled ? "opacity-50 cursor-not-allowed" : ""}
+        ${disabled ? "cursor-not-allowed" : ""}
       `}
     >
       <input
