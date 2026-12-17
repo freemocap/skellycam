@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {Certification} from './freemocap-values.ts';
 import {
-    appLocked, checkText, consentPlan, downloadRows, durationText, estimateLine, finishedText, FULL_BENCHMARK_TEXT, fullBenchmarkLocks, fullResultLines, fullRowName,
+    appLocked, checkText, consentPlan, downloadRows, durationText, estimateLine, finishedText, fullBenchmarkLocks, fullResultLines, fullRowName,
     fullRowStatus, invitationText, planReadKey, requestFullBenchmark, requestFullBenchmarkPlan,
 } from '../../full-benchmark.ts';
 import type {PackagePlan} from '../../start-check.ts';
+import {FULL_BENCHMARK_TEXT} from '../../text-tables.ts';
 import {certifyTexts, type PairLabel} from '../../texts.ts';
 import {pairLabel, type CertificationItem} from './freemocap-values.ts';
 

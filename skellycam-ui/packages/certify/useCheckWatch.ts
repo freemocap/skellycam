@@ -22,8 +22,11 @@ export class CheckWatch {
     private ranAtDrop = false;
     private hung = false;
     private timer?: ReturnType<typeof setTimeout>;
+    private readonly changed: () => void;
 
-    constructor(private readonly changed: () => void = () => {}) {}
+    constructor(changed: () => void = () => {}) {
+        this.changed = changed;
+    }
 
     observe(run: string | null, connected: boolean): void {
         const before = this.alarm();

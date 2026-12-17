@@ -11,8 +11,8 @@ export {appLocked, megabytes} from './full-benchmark.ts';
 export {isLocalHost} from './certification-hand-in.ts';
 export {requestQuickCheckCancel} from './http.ts';
 // The texts
-export {CERTIFICATION_TEXT} from './certification-hand-in.ts';
-export {COMMON_REASON_TEXT, certifyTexts, QUICK_CHECK_TEXT, quickCheckProgressText, quickCheckResultText, reasonText, withReason} from './texts.ts';
+export {CERTIFICATION_TEXT, COMMON_REASON_TEXT, QUICK_CHECK_TEXT} from './text-tables.ts';
+export {certifyTexts, quickCheckProgressText, quickCheckResultText, reasonText, withReason} from './texts.ts';
 // The types
 export type {NotNowModel} from './unchecked-camera.ts';
 export type {CertifyState, HandInList, PackagePlan, ReportFile, SendOutcome} from './types.ts';

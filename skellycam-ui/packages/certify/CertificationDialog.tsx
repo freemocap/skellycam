@@ -5,9 +5,10 @@ import {certifyTexts} from './texts.ts';
 import {useHandIn} from './useHandIn.ts';
 import {useCheckWatch} from './useCheckWatch.ts';
 import {
-    certificationButtonSuffix, cleanNote, leftOutLines, reportFooterAction, reportsReady, submitText, CERTIFICATION_TEXT, handedIn, ISSUE_FORM_URL, issueFormProminent, issueLabel,
+    certificationButtonSuffix, cleanNote, leftOutLines, reportFooterAction, reportsReady, submitText, handedIn, ISSUE_FORM_URL, issueFormProminent, issueLabel,
     outboxLine, pendingRows,
 } from './certification-hand-in.ts';
+import {CERTIFICATION_TEXT} from './text-tables.ts';
 import {ReportMarkdown} from './ReportMarkdown.tsx';
 import {StartCheckSection} from './StartCheckSection.tsx';
 import './certification-sections.css';

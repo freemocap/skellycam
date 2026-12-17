@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {
-    type HandInList, type HandInMessage, type SendPhase, CERTIFICATION_TEXT, ISSUE_FORM_URL, requestHandIn, requestNotSent, requestOpened,
+    type HandInList, type HandInMessage, type SendPhase, ISSUE_FORM_URL, requestHandIn, requestNotSent, requestOpened,
     requestReportFile, requestSend, type ViewedReport, viewIsCurrent,
 } from "./certification-hand-in.ts";
+import {CERTIFICATION_TEXT} from "./text-tables.ts";
 import {describeError} from "./http.ts";
 import type {CertifyState} from "./types.ts";
 

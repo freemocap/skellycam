@@ -1,21 +1,9 @@
 import {certifyRequest, describeError} from './http.ts';
-import {type CertifyTexts, QUICK_CHECK_TEXT, quickCheckResultText, reasonText, withReason} from './texts.ts';
+import {type CertifyTexts, quickCheckResultText, reasonText, withReason} from './texts.ts';
+import {plural, QUICK_CHECK_TEXT, START_CHECK_TEXT, STATUS_TEXT} from './text-tables.ts';
 import type {CertificationRun, PackagePlan, StartCheckResult} from './types.ts';
 
 export type {PackagePlan, StartCheckResult} from './types.ts';
-
-/** The texts of the start check (decisions 13 to 17) that name no app; "system" for the computer in this dialog.
- * `certifyTexts(appName)` adds the others. */
-export const START_CHECK_TEXT = {
-    heading: 'Quick system checks to run:',
-    cameras: 'The camera check opens each connected camera, records a 3-second test clip and then deletes it. Close other camera apps (for example LogiTune, Razer Synapse, Teams, browser tabs) first.',
-    loadingPlan: 'Reading what the check runs…',
-    couldNotReadPlan: 'Could not read what the check runs: ',
-    progressName: 'this system',
-    crashed: 'The check',
-} as const;
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** An estimate rounded to the nearest 30 s, at least 30 s: "30 seconds", "1 minute", "1 minute 30 seconds" (ADR-2CC2). */
 function roughDuration(seconds: number): string {
@@ -36,94 +24,7 @@ export const planLines = (plans: readonly PackagePlan[]): string[] => plans.map(
 
 export type RowStatus = {kind: 'waiting' | 'running' | 'done' | 'passed' | 'warning' | 'failed' | 'cancelled' | 'not-run'; text: string};
 
-/** A plain sentence for each reason code of skellycam (its REASON_CODES.md) that a person sees, said of one camera after
- * its name ("Logitech C922 — does not send MJPG video at 30 fps or more"; owner, Q311, Q314, ADR-3BJ7). The codes that are
- * notes for the team only (`INFO_CODES` of the server) have no text: the server never sends them. Any other code, an
- * exception class or none, shows as a check that did not pass. The two codes that name the app are in `certifyTexts`. */
-export const CAMERA_REASON_TEXT: Readonly<Record<string, string>> = {
-    'timed-out': 'its check took longer than the time limit',
-    'crashed': 'its camera process stopped unexpectedly',
-    'bad-output': 'its check gave a result that could not be read',
-    'hung-at-exit': 'its check did not close at the end',
-    'cancelled': 'the check was cancelled',
-    'no-version': 'the SkellyCam version is not known',
-    'no-commit': 'the SkellyCam build is not known',
-    'modified-tree': 'SkellyCam has local changes',
-    'tree-not-checked': 'SkellyCam was not checked for local changes',
-    'cameras-busy': 'another camera window or camera check was open',
-    'over-budget': 'the quick check ran out of time before this camera',
-    'backend-missing': 'the camera system of this computer is missing',
-    'no-camera': 'no camera was found',
-    'ring-lapped': 'frames were lost before they could be compared',
-    'no-mjpg-mode': 'does not send MJPG video at 30 fps or more',
-    'camera-in-use': 'another program is using the camera',
-    'hung': 'stopped responding',
-    'rate-low': 'sends fewer frames per second than it should; try more light',
-    'rate-high': 'sends more frames per second than it should',
-    'too-dark': 'the image was too dark to check',
-    'too-bright': 'the image was too bright to check',
-    'no-frame': 'no frames from the camera',
-    'readback-differs': 'does not keep a setting that was set',
-    'setting-reverted': 'changed a setting back by itself',
-    'no-image-effect': 'a setting did not change the image',
-    'jpeg-damaged': 'sends damaged JPEG frames',
-    'jpeg-size-differs': 'sends frames of the wrong size',
-    'mode-not-granted': 'did not give the video format that was asked for',
-    'take-not-finished': 'the test recording did not finish',
-    'take-error': 'the test recording had an error',
-    'rows-differ': 'the timing data of the test recording does not match its frames',
-    'missing-rows': 'frames are missing from the test recording',
-    'gaps-unexplained': 'the test recording has gaps that cannot be explained',
-    'group-rate-off': 'the frame rate of the test recording is wrong',
-    'too-few-frames': 'the test recording has too few frames',
-    'frame-not-decodable': 'the test recording has frames that cannot be read',
-    'fat-disk': 'the recording folder is on a FAT disk that cannot store files over 2 GB',
-    'disk-stall': 'writing the test recording stalled',
-    'write-error': 'writing the test recording failed',
-    'clock-base-differs': 'its frame times use a different clock',
-    'clock-unknown': 'the clock of its frame times is not known',
-    'sample-after-arrival': 'its frame times are later than the arrival times',
-    'sample-too-early': 'its frame times are too far from the arrival times',
-    'sequence-unreliable': 'its frame numbers do not show the dropped frames',
-    'has-sequence': 'sends frame numbers',
-    'frame-gaps': 'dropped frames during the test recording',
-    'gate-check-failed': 'a required check failed',
-    'gate-check-not-run': 'a required check did not run',
-    'no-manual-exposure': 'has no manual exposure',
-    'prior-failure': 'failed earlier in the check, so it was not opened again',
-    'prior-check-failed': 'an earlier check of this camera did not pass',
-    'camera-wedged': 'stopped responding; unplug it and plug it in again',
-    'camera-not-restored': 'a setting was not put back after the check',
-    'not-deleted': 'the test files could not be deleted',
-    'no-jpeg': 'Intel Quick Sync gave no JPEG',
-    'frames-late': 'Intel Quick Sync encoding was too slow',
-    'not-found': 'was not found when it was opened',
-    'usb-bandwidth': 'the USB port does not have enough bandwidth; try another USB port',
-    'no-mode': 'does not have the video mode that was asked for',
-    'below-floor': 'has no mode of 30 fps or more at 640 × 360 or larger',
-    'open-failed': 'could not be opened',
-    'first-frame-timeout': 'sent no image within 5 seconds',
-    'not-ready': 'was not ready within 15 seconds',
-    'control-failed': 'a camera setting could not be changed',
-    'device-removed': 'was unplugged during the check',
-    'stalled': 'stopped sending images',
-    'previous-process-alive': 'an earlier camera process still holds the camera',
-    'not-killed': 'an earlier camera process could not be stopped; restart the computer',
-    'camera-close-cut': 'the camera process could not be closed; restart the computer',
-    'start-method-fork': 'the camera process could not start',
-    'stream-error': 'the video stream gave an error',
-    'format-changed': 'the video format changed during the check',
-    'auto-not-off': 'auto focus could not be turned off',
-    'control-absent': 'does not have this control',
-    'focus-not-settable': 'focus cannot be set',
-    'no-focus-value': 'gave no focus value',
-    'too-little-detail': 'the image has too little detail to check focus',
-    'focus-step-stopped': 'the focus check stopped at an earlier camera',
-};
 export const cameraReasonText = (texts: CertifyTexts, reason?: string): string => (reason && texts.cameraReasons[reason]) || 'did not pass a check';
-
-/** The words of a check status: "Pass" (green), "Warning: <reason>" (yellow), "Fail: <reason>" (red) (owner, Q306, Q317). */
-export const STATUS_TEXT = {pass: 'Pass', warning: 'Warning', fail: 'Fail'} as const;
 
 /** The colour of a status: Pass green, Warning yellow (the warning words colour), Fail red, any other `other` (owner,
  * Q306, Q317). The props of its text span. */

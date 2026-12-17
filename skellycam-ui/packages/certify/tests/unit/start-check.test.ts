@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CERTIFICATION_TEXT} from '../../certification-hand-in.ts';
+import {CERTIFICATION_TEXT} from '../../text-tables.ts';
 import {planLines, requestStartCheck, requestStartCheckPlan, startCheckRowStatus, startResultLines, cameraReasonText} from '../../start-check.ts';
 import {CAMERA_INFO_CODES} from '../../report-markdown.ts';
 import {certifyTexts, quickCheckProgressText} from '../../texts.ts';

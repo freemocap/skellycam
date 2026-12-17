@@ -4,10 +4,10 @@ import {useCertifyApp} from './context.tsx';
 import {requestQuickCheckCancel} from './http.ts';
 import {certifyTexts} from './texts.ts';
 import {PAUSED} from './useCheckWatch.ts';
-import {CERTIFICATION_TEXT} from './certification-hand-in.ts';
+import {CERTIFICATION_TEXT, FULL_BENCHMARK_TEXT} from './text-tables.ts';
 import {type PackagePlan, statusColour} from './start-check.ts';
 import {
-    consentPlan, downloadRows, estimateLine, finishedText, FULL_BENCHMARK_TEXT, fullResultLines, fullRowName, fullRowStatus, invitationText,
+    consentPlan, downloadRows, estimateLine, finishedText, fullResultLines, fullRowName, fullRowStatus, invitationText,
     planReadKey, requestFullBenchmark, requestFullBenchmarkPlan,
 } from './full-benchmark.ts';
 import './certification-sections.css';

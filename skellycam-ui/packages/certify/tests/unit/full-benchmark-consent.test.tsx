@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FullBenchmarkConsent, FullBenchmarkSection} from '../../FullBenchmarkSection.tsx';
-import {FULL_BENCHMARK_TEXT} from '../../full-benchmark.ts';
+import {FULL_BENCHMARK_TEXT} from '../../text-tables.ts';
 import {certification as state, freemocapApp, inApp} from './test-apps.tsx';
 
 const PLAN = {package: 'skellytracker', seconds_estimate: 333, total: 38, risks: [], system_changes: [], checks: [],

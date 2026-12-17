@@ -1,23 +1,11 @@
 /**
  * The texts of the certify screens, English only. `certifyTexts(appName)` is the one object of every text, with the
- * app's name where a text names the app. The tables that name no app stay beside their code and are part of it too.
+ * app's name where a text names the app. The tables that name no app are in `text-tables.ts`.
  */
-import {CAMERA_NOT_CHECKED, CERTIFICATION_TEXT} from './certification-hand-in.ts';
-import {CAMERA_REASON_TEXT, START_CHECK_TEXT, STATUS_TEXT} from './start-check.ts';
-import {FULL_BENCHMARK_TEXT} from './full-benchmark.ts';
+import {
+    CAMERA_NOT_CHECKED, CAMERA_REASON_TEXT, CERTIFICATION_TEXT, FULL_BENCHMARK_TEXT, plural, QUICK_CHECK_TEXT, REASON_TEXT, START_CHECK_TEXT, STATUS_TEXT,
+} from './text-tables.ts';
 import type {CertificationPair, CertificationRun, PendingReport} from './types.ts';
-
-/** The six lines saying how a quick check ended (user-confirmed wording, 2026-11-19), in one place. */
-export const QUICK_CHECK_TEXT = {
-    passed: 'Quick check passed',
-    failed: 'Quick check failed: ',
-    notRun: 'Quick check did not run: ',
-    crashed: 'Quick check stopped unexpectedly',
-    couldNotStart: 'Quick check could not start: ',
-    cancelled: 'Quick check cancelled',
-} as const;
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export function certifyTexts(appName: string, startCheckOptional?: string) {
     const sendAndOpenLabel = (pendingCount: number) => `Send report${pendingCount > 1 ? 's' : ''} and open ${appName}`;
@@ -81,39 +69,6 @@ export type CertifyTexts = ReturnType<typeof certifyTexts>;
 export type PairLabel = (pair: CertificationPair) => string;
 export const keyPairLabel: PairLabel = pair => `${pair.execution_provider} on ${pair.device_key ?? 'its device'}`;
 
-/** The texts for the person of the common reason codes, word for word as `COMMON_TEXTS` of the server's
- * `report_file.py` (report format 5.3; a test compares the two). `null`: a note for the team, never shown as a reason. */
-export const COMMON_REASON_TEXT: Readonly<Record<string, string | null>> = {
-    'timed-out': 'The check took longer than its time limit.',
-    'crashed': 'The check stopped with an error.',
-    'bad-output': 'The check gave a result that cannot be read.',
-    'hung-at-exit': 'The check did not close after it finished.',
-    'cancelled': 'The run was cancelled before this check ended.',
-    'gpu-busy': 'Another task used the GPU.',
-    'cameras-busy': 'Another app used the cameras.',
-    'interrupted': 'The run stopped before it ended.',
-    'not-selected': 'This check was not selected for the run.',
-    'not-built': null,
-    'over-budget': 'The time limit of the run ended before this check.',
-    'raised': 'The check stopped with an unexpected error.',
-};
-/** The common codes, then plain sentences for the reason codes of the packages' checks (skellytracker's REASON_CODES.md
- * and freemocap's checks: a failed freemocap module names its failed check); any other code shows as sent. A code that
- * an app never gets never shows. */
-export const REASON_TEXT: Readonly<Record<string, string | null>> = {
-    ...COMMON_REASON_TEXT,
-    'models-missing': 'a model file it needs is not on this system',
-    'test-media-missing': 'its test images are missing or damaged',
-    'video-not-passed': 'the video check did not pass',
-    'cpu-reference-missing': 'the CPU reference check did not pass',
-    'posthoc-session': 'a post-hoc processing session did not start and run on this system',
-    'realtime-session': 'a real-time processing session did not start and run on this system',
-    'bad-hash': 'the sample recording is not the expected file, so it was not used',
-    'recording-missing': 'the sample recording was not ready, so it did not run',
-    'ep-not-passed': 'its GPU provider did not pass its own check in this run',
-    'not-installed': 'it is not installed on this system',
-    'reason-lost': 'its result was kept, but its reason was lost when the run stopped',
-};
 export const reasonText = (reason: string): string | null => REASON_TEXT[reason] === undefined ? reason : REASON_TEXT[reason];
 
 /** A text that ends in ": " with its reason, or without the ": " when the reason is a note for the team. */

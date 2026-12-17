@@ -69,17 +69,22 @@ export type CheckNowPhase =
  * One pop-up's flow. `observe` takes each new server state; `checkNow` and `notNow` are the person's answers. `turnOn`
  * is called at most once for each answer, and never after the server identity changed.
  */
+export interface CheckNowOptions {
+    serverKey: string;
+    models: readonly UncheckedModel[];
+    texts: CertifyTexts;
+    start: (labels: string[]) => Promise<{code?: string; text: string} | null>;
+    turnOn: (notNowModels: NotNowModel[]) => void;
+    changed?: () => void;
+}
+
 export class CheckNowFlow {
     phase: CheckNowPhase = {kind: 'ask'};
+    private readonly options: CheckNowOptions;
 
-    constructor(private readonly options: {
-        serverKey: string;
-        models: readonly UncheckedModel[];
-        texts: CertifyTexts;
-        start: (labels: string[]) => Promise<{code?: string; text: string} | null>;
-        turnOn: (notNowModels: NotNowModel[]) => void;
-        changed?: () => void;
-    }) {}
+    constructor(options: CheckNowOptions) {
+        this.options = options;
+    }
 
     private set(phase: CheckNowPhase): void {
         this.phase = phase;

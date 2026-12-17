@@ -2,7 +2,7 @@ import {type ReactNode, useEffect, useMemo, useReducer} from 'react';
 import {ButtonSm, Callout, Modal} from '@skellycam/style';
 import {useCertifyApp} from './context.tsx';
 import {requestQuickCheckCancel} from './http.ts';
-import {CERTIFICATION_TEXT} from './certification-hand-in.ts';
+import {CERTIFICATION_TEXT} from './text-tables.ts';
 import {requestStartCheck} from './start-check.ts';
 import {certifyTexts, quickCheckProgressText} from './texts.ts';
 import {CheckNowFlow, modelNames, type NotNowModel, stillUnchecked} from './unchecked-camera.ts';
