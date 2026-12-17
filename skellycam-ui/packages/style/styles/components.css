@@ -1106,6 +1106,8 @@ a.server-api-link {
   gap: 8px;
   flex-shrink: 0;
 }
+/* The title has the left edge of the body text: SubactionHeader's own p-1 would indent it by 4px. */
+.modal-header .subaction-header-container { padding-left: 0; }
 .modal-body {
   display: flex;
   flex-direction: column;

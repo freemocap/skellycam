@@ -8,7 +8,7 @@ export {UncheckedCameraDialog} from './UncheckedCameraDialog.tsx';
 export {CertifyAppProvider, type CertifyAppValues} from './context.tsx';
 // The helpers
 export {appLocked, megabytes} from './full-benchmark.ts';
-export {isLocalHost} from './certification-hand-in.ts';
+export {isLocalHost, reportingOn} from './certification-hand-in.ts';
 export {requestQuickCheckCancel} from './http.ts';
 // The texts
 export {CERTIFICATION_TEXT, COMMON_REASON_TEXT, QUICK_CHECK_TEXT} from './text-tables.ts';

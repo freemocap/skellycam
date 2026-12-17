@@ -70,6 +70,19 @@ for (const app of ['skellycam', 'freemocap'] as const) {
         });
     }
 
+    test(`T-PKG-14 ${name}: the title of the dialog has the left edge of its text`, async () => {
+        await withPage({app, reporting: true}, async page => {
+            await page.getByRole('button', {name: /^Certification/}).click();
+            const shown = dialog(page, name);
+            await expect(shown).toBeVisible();
+            const edges = await shown.evaluate(panel => {
+                const left = (element: Element | null) => element!.getBoundingClientRect().left;
+                return {title: left(panel.querySelector('.modal-header p')), body: left(panel.querySelector('.modal-body p'))};
+            });
+            expect(edges.title).toBe(edges.body);
+        });
+    });
+
     test(`T-PKG-14 ${name}, reporting on: the hand-in, the full benchmark and the count show, and a snapshot that turns it off hides them at once`, async () => {
         await withPage({app, reporting: true}, async page => {
             const button = page.getByRole('button', {name: /^Certification/});
