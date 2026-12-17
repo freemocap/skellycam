@@ -138,7 +138,7 @@ const CHIPS: Record<string, string> = {
     gain_search_failed: 'gainSearchFailed',
 };
 
-/** The chips of the camera row for the warnings of focus and gain (camera-requests.md 1.8), each with its text. */
+/** The warning messages of the camera row for focus and gain (camera-requests.md 1.8), each with its text. */
 export function controlChips(warnings: { kind: string; control?: string | null; text?: string }[]): { key: string; text: string }[] {
     return warnings.flatMap(item => {
         const key = CHIPS[`${item.kind}:${item.control ?? ''}`] ?? CHIPS[item.kind];

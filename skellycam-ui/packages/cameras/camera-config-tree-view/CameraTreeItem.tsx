@@ -86,8 +86,8 @@ export const CameraTreeItem: React.FC<CameraTreeItemProps> = ({ camera }) => {
                                         server?.measured_fps, server?.exposure_search);
     const selectionKey = selectionRowKey(camera, groups.some(group => Object.keys(group.configs).length > 0), inTransit);
     const configSummary = [...getConfigSummary(camera.desiredConfig), ...(exposureRow.chip ? [exposureRow.chip] : [])];
-    // The chips "Add light" and "Exposure search failed" show the text of their warning as the tooltip (1.8)
-    const warningOf: Record<string, string> = { addLight: 'add_light', exposureSearchFailed: 'exposure_search_failed' };
+    // The message "Add light" shows the text of its warning as the tooltip (1.8)
+    const warningOf: Record<string, string> = { addLight: 'add_light' };
     const exposureKey: string | undefined = exposureRow.keys[0];
     const control = controlChips(warnings)[0];  // a focus or gain warning, with its text as the tooltip (1.8, step 3c)
     // The one message of the row, by priority (ADR-8Y9N): a problem is orange, a state is gray. Each text shares this line,

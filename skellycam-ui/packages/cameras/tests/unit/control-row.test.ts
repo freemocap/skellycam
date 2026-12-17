@@ -193,7 +193,7 @@ test('item 2 of the review: clampControls fits a desired value to the range; an 
         'an answer with the keys (the server of step 3c) gives its values');
 });
 
-test('T-REQ-176: the chips of the warnings of focus and gain, each with its text', () => {
+test('T-REQ-176: the warning messages of focus and gain, each with its text', () => {
     const items = [
         { kind: 'control_change_failed', control: 'focus', text: 'Camera a: the focus could not be fixed: x. Auto focus can still be on.' },
         { kind: 'control_change_failed', control: 'gain', text: 'Camera a: the gain could not be set: x.' },

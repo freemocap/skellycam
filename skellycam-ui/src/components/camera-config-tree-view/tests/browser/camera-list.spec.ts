@@ -201,7 +201,7 @@ test('T-REQ-102 the camera name is the most prominent text of the row; the numbe
     });
 });
 
-test('ADR-8Y9N: a message of a camera or of the list comes and goes and no row moves; a thin line is between two rows; the settings are a shaded strip of plain values and the link chip keeps its box', async () => {
+test('T-REQ-234 (ADR-8Y9N): a message of a camera or of the list comes and goes and no row moves; a thin line is between two rows; the settings are a shaded strip of plain values and the link chip keeps its box', async () => {
     test.setTimeout(60_000);
     await withPage(async page => {
         await page.setViewportSize({width: 1280, height: 800});
