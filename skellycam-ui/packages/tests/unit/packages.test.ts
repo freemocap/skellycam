@@ -1,6 +1,6 @@
-// T-PKG-1 to T-PKG-4: the package files and the boundary rule of specs/shared-packages.md sections 3 and 6, for each
-// folder of packages/ that has a package.json. The player part of T-PKG-1 replaces T-PLAY-35; the cameras part is of
-// step 3.
+// T-PKG-1 to T-PKG-4 and T-PKG-10: the package files and the boundary rule of specs/shared-packages.md sections 3 and 6,
+// for each folder of packages/ that has a package.json. The player part of T-PKG-1 replaces T-PLAY-35; the cameras part
+// is of step 3; the certify part, of step 4, replaces T-CERT-334.
 import assert from 'node:assert/strict';
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
@@ -56,6 +56,7 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
     assert.ok(byName.has('@skellycam/style'));
     assert.ok(byName.has('@skellycam/player'));
     assert.ok(byName.has('@skellycam/cameras'));
+    assert.ok(byName.has('@skellycam/certify'));
     const problems: string[] = [];
     for (const {dir, manifest} of packages) {
         for (const file of walk(dir, /\.(ts|tsx|mts|mjs|js|css)$/)) {
@@ -93,17 +94,40 @@ test('T-PKG-1 a package file imports only its own files, an export of a dependen
     }
     assert.deepEqual(problems, []);
 
-    // Rule 4: the Node test runner loads each .ts file of the player and the .ts files of cameras. A type import without
-    // `import type` fails at the load. The files of main/ import electron, which Node cannot load; index.ts of cameras
-    // imports the .tsx screens.
+    // Rule 4: the Node test runner loads each .ts file of the player and the .ts files of cameras and certify. A type
+    // import without `import type` fails at the load. The files of main/ import electron, which Node cannot load; index.ts
+    // of cameras and of certify imports the .tsx screens.
     const player = byName.get('@skellycam/player')!;
     for (const file of walk(player.dir, /\.ts$/).filter(f => !/^(main|tests)[\\/]/.test(path.relative(player.dir, f)))) {
         await import(pathToFileURL(file).href);
     }
-    const cameras = byName.get('@skellycam/cameras')!;
-    for (const file of walk(cameras.dir, /\.ts$/).filter(f => !/^(tests[\\/]|index\.ts$)/.test(path.relative(cameras.dir, f)))) {
-        await import(pathToFileURL(file).href);
+    for (const name of ['@skellycam/cameras', '@skellycam/certify']) {
+        const {dir} = byName.get(name)!;
+        for (const file of walk(dir, /\.ts$/).filter(f => !/^(tests[\\/]|index\.ts$)/.test(path.relative(dir, f)))) {
+            await import(pathToFileURL(file).href);
+        }
     }
+});
+
+test('T-PKG-10 no import cycle among the files of a package', () => {
+    const cycles: string[] = [];
+    for (const {dir, manifest} of packages) {
+        const files = walk(dir, /\.(ts|tsx|mts)$/);
+        const edges = new Map(files.map(file => [file, specifiers(file).filter(spec => spec.startsWith('.'))
+            .map(spec => path.resolve(path.dirname(file), spec)).filter(target => files.includes(target))]));
+        const done = new Set<string>();
+        const visit = (file: string, trail: string[]) => {
+            if (trail.includes(file)) {
+                cycles.push(`${manifest.name}: ${[...trail.slice(trail.indexOf(file)), file].map(f => path.relative(dir, f).split(path.sep).join('/')).join(' -> ')}`);
+                return;
+            }
+            if (done.has(file)) return;
+            for (const target of edges.get(file) ?? []) visit(target, [...trail, file]);
+            done.add(file);
+        };
+        for (const file of files) visit(file, []);
+    }
+    assert.deepEqual(cycles, []);
 });
 
 test('T-PKG-2 one version, file: links for the packages, and exact peer versions equal to the app', () => {
