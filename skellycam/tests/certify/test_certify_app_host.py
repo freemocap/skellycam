@@ -91,6 +91,9 @@ def test_t_cert_414_git_ignores_the_address_file_and_the_build_takes_it_only_whe
     spec = (ROOT / "skellycam.spec").read_text(encoding="utf-8")
     assert '"skellycam.certify_values"' in spec
     assert "certify_relay_url.txt" in spec and "os.path.isfile(relay_file)" in spec
+    workflow = (ROOT / ".github" / "workflows" / "build-installers-pyinstaller.yml").read_text(encoding="utf-8")
+    assert "${{ vars.CERTIFY_RELAY_URL }}" in workflow and '> skellycam/certify_relay_url.txt' in workflow
+    assert workflow.index("certify_relay_url.txt") < workflow.index("pyinstaller ./skellycam.spec")
 
 
 def reporting_routes(client) -> dict:

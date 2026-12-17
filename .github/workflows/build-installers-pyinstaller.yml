@@ -214,6 +214,19 @@ jobs:
           echo "--- build_info.py (secret redacted) ---"
           sed 's/SKELLYPINGS_SECRET:.*/SKELLYPINGS_SECRET: str = "***"/' skellycam/build_info.py
 
+      # The certify relay address is a repository variable, not a secret: it ships in each installer (specs/certify.md 22.7).
+      - name: Write the certify relay address
+        shell: bash
+        env:
+          CERTIFY_RELAY_URL: ${{ vars.CERTIFY_RELAY_URL }}
+        run: |
+          if [ -n "$CERTIFY_RELAY_URL" ]; then
+            printf '%s\n' "$CERTIFY_RELAY_URL" > skellycam/certify_relay_url.txt
+            echo "Certify relay: $CERTIFY_RELAY_URL"
+          else
+            echo "Certify reporting is off in this build: the repository variable CERTIFY_RELAY_URL is not set."
+          fi
+
       # ── PyInstaller build ──
       - name: Build with PyInstaller
         run: |
