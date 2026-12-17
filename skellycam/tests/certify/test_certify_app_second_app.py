@@ -50,6 +50,7 @@ def test_t_cert_418_the_lock_is_an_option_with_a_condition_of_the_app(camapp):
 
 
 def test_t_cert_419_the_relay_values_are_the_apps(camapp, monkeypatch):
+    monkeypatch.delenv("CAMAPP_CERTIFY_RELAY_URL")
     assert relay.relay_url() == "" and relay.reporting_enabled() is False
     monkeypatch.setenv("CAMAPP_CERTIFY_RELAY_URL", "http://127.0.0.1:9/")
     assert relay.relay_url() == "http://127.0.0.1:9" and relay.reporting_enabled() is True

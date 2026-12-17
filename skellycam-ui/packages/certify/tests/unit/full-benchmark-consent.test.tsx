@@ -18,7 +18,7 @@ test('the consent step shows the plan\'s downloads, total and estimate, and the 
     const box = html.match(/<label[^>]*>.*?Remove benchmark data after a successful run.*?<\/label>/s)?.[0] ?? '';
     assert.ok(/<input[^>]*checked=""/.test(box), box);
     assert.ok(!/disabled/.test(html), 'Start, Cancel and the box are never disabled');
-    assert.match(text(html), new RegExp(`${FULL_BENCHMARK_TEXT.start} ${FULL_BENCHMARK_TEXT.cancel}`));
+    assert.match(text(html), new RegExp(`${FULL_BENCHMARK_TEXT.cancel} ${FULL_BENCHMARK_TEXT.start}`));
 });
 
 test('with nothing to download the consent step says so', () => {

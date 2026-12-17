@@ -48,13 +48,14 @@ def check_manager() -> SkellyCamCheckManager:
 def start(app: FastAPI) -> SkellyCamCheckManager:
     """Make the check manager of the server (after the base folder exists: it reads a crash record of the last
     session), turn on the gate of an unchecked model, and start the outbox retry of the relay."""
-    from skellycam.certify_app.relay import start_outbox_retry
+    from skellycam.certify_app.relay import reporting_enabled, start_outbox_retry
     manager = SkellyCamCheckManager(global_kill_flag=app.state.global_kill_flag,
                                     worker_registry=app.state.worker_registry,
                                     camera_group_manager=get_or_create_camera_group_manager(app))
     set_check_manager(manager)
     # specs/certify.md 2.5.1 item 1 [U Q1628]: on only while this manager exists, because the pop-up needs it
-    manager.camera_group_manager.ask_unchecked = True
+    # With no relay address certify is off, so the pop-up stays off too.
+    manager.camera_group_manager.ask_unchecked = reporting_enabled()
     start_outbox_retry()
     return manager
 

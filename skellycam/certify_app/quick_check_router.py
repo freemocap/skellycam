@@ -188,8 +188,8 @@ class StartCheckRequest(BaseModel):
                                "camera model: its result is `camera_results`, and it writes no start check record.")
 
 
-@quick_check_router.post("/start_check", status_code=202, responses={
-    409: {"description": "`pipelines-running` (with `gpu_held_by`: any work, not only pipelines), `quick-check-running`"
+@quick_check_router.post("/start_check", status_code=202, dependencies=[Depends(reporting_required)], responses={
+    409: {"description": "`reporting-off`, `pipelines-running` (with `gpu_held_by`: any work, not only pipelines), `quick-check-running`"
                          ", `camera-not-responding` or `camera-wedged` (with `camera_ids`)"}})
 def start_start_check(request: Request, body: StartCheckRequest | None = None) -> QuickCheckRunState:
     """Start the quick check of this machine: skellycam's camera check, freemocap's own checks, then skellytracker's

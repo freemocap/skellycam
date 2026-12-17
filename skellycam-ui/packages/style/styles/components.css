@@ -1284,3 +1284,10 @@ a.server-api-link {
 .dropdown-container.fit-widest { min-width: max-content; }
 /* dropUp: the list opens above the button. */
 .dropdown-container.drop-up { top: auto; bottom: 100%; }
+/* The list is a portal at the body with fixed coordinates, above the dialogs (stack 1 is --z-modal + 2). */
+.name-dropdown-list {
+  position: fixed;
+  overflow-y: auto;
+  z-index: calc(var(--z-modal) + 3);
+}
+.name-dropdown-list .button.active { background-color: var(--color-surface-hover); }
