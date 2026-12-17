@@ -44,7 +44,6 @@ These entries are `accepted`.
 | [766Q](entries/766Q-two-phase-test-steps-in-ci.md) | Q1606: each blocking CI pytest step in two phases (`-n 4`, macOS `-n auto`; then phase-2 markers alone, also after a failure); empty ring phase 2 passes | accepted |
 | [4H48](entries/4H48-pace-the-mock-camera-by-an-absolute-deadline.md) | Q1632, Q1646: `MockVideoCapture` paces by an absolute deadline (27.02 fps at 30 under load today, 30.00 so); no limit change; the `alone` markers stay | accepted |
 | [8YD2](entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) | SkellyCam owns four UI packages (style, player, cameras, certify) that FreeMoCap imports by path, and the certify server code; Q1648 to Q1651 | accepted |
-| [H30H](entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md) | One certify reporting switch, off by default: the relay address from `SKELLYCAM_CERTIFY_RELAY_URL` or a git-ignored file; 409 `reporting-off` | accepted |
 
 ### Proposed
 

@@ -1,7 +1,6 @@
 # H30H — Decisions of the user on the certify reporting switch
 
-**Status:** accepted, 2026-12-16 (user, in the FreeMoCap session, FreeMoCap ADR-3H7Y and ADR-F46B; brought by the
-coordinator session; the interface of items 2 and 3 agreed between the coordinator session and this lane).
+**Status:** absorbed into [`specs/certify.md#227-the-reporting-switch-u-h30h`](../../specs/certify.md#227-the-reporting-switch-u-h30h), 2026-12-16 (commit to dom/shared-ui-package; was accepted, 2026-12-16 (user, in the FreeMoCap session, FreeMoCap ADR-3H7Y and ADR-F46B; brought by the coordinator session; the interface of items 2 and 3 agreed between the coordinator session and this lane)).
 
 ## Decision
 

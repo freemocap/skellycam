@@ -28,6 +28,16 @@ the answers do not cover, FreeMoCap ADR-9KFC, Q28).
    the standard library, the test packages and `skellycam`, with a fake second app. A test of the values, checks or
    routes of FreeMoCap stays. The table of 5.5 names each file. FreeMoCap deletes its copy only after SkellyCam has
    it.
+7. An empty `SKELLYCAM_CERTIFY_VALUES` counts as no variable: `current()` then imports `<root>.certify_values`.
+8. The Python lane of step 4 keeps T-CERT-333 as the ID of `tools/tests/test_certify_app_boundary.py`. T-CERT-334
+   stays as a row that points to T-PKG-1. The rows of T-CERT-330 to T-CERT-332 and T-CERT-335 to T-CERT-337 go.
+9. The moved tests get one ID each, T-CERT-417 to T-CERT-541, and keep their FreeMoCap names after the ID. The fake
+   second app is `skellycam/tests/certify/camapp_values.py` with the fixture `camapp`, which also sets
+   `SKELLYCAM_CERTIFY_VALUES` for a spawn child. The store of another package is a stand-in.
+10. A FreeMoCap test whose subject is a FreeMoCap value, check, route, message model or package stays. 125 of the 178
+    test functions of the seven split or moved files came (the table of 5.5).
+11. The Python lane changes [ADR-VE43](VE43-the-two-certify-folders-are-a-pulled-copy-of-freemocap.md) to
+    `superseded by 8YD2`, because it removes the copy tool and renames `specs/certify.md` 22.1.
 
 ## Reason
 

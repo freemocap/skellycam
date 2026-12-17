@@ -6543,7 +6543,7 @@ same strength or makes it stronger, or is an answer of the owner in
 | T-CERT-518 | 3 OS, no camera, a spawn child [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test cancels the run while it runs. In one case `camapp` waits for the cancel. In the other case `skellycam` waits for the cancel. | The first row is the result of `skellycam`. `camapp` and `skellytracker` are `not-run` with `cancelled`. The lock stays, and no record exists. |
 | T-CERT-519 | 3 OS, no camera [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The part of `skellycam` raises `OSError`. The test calls the stand-in job in this process. | The row of `skellycam` is `error` with `OSError`. `camapp` and `skellytracker` pass. The record holds the `error` row. |
 | T-CERT-520 | 3 OS, no camera [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test gives `camera_presentation` 11 reports of `skellycam`, with failed, partial, busy, reviewed and passed cameras, codes for the team, and a failed check of no camera. | Each report gives the expected outcome (`warning`, `fail` or `pass`) and the expected cameras, or `()` when the row shows its result as before. |
-| T-CERT-521 | 3 OS, no camera [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test reads `CAMERA_INFO_CODES` from `skellycam-ui/src/certify-app/report-markdown.ts`. | The codes of the UI are equal to `start_check.INFO_CODES`. |
+| T-CERT-521 | 3 OS, no camera [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test reads `CAMERA_INFO_CODES` from `report-markdown.ts` in `skellycam-ui/packages/certify/` or, before the move of the UI half, in `skellycam-ui/src/certify-app/`. | The codes of the UI are equal to `start_check.INFO_CODES`. |
 | T-CERT-522 | 3 OS, no camera, a spawn child [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The part of `skellycam` gives one failed camera and one passed camera. The test calls the stand-in job in this process, then runs it in the check manager. | The row of `skellycam` is `fail` with the outcome `warning` and the failed camera. The manager keeps the outcome and the result `fail`. The lock opens. |
 | T-CERT-523 | 3 OS, no camera [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test keeps a report of `skellycam` with no `id`, a `cancelled` copy of it, and a report of `camapp` with an `id`. | The store has one file for the two first reports. Its name is a safe id, and its content is the report, unchanged. The report of `camapp` is read back by its `id`. |
 | T-CERT-524 | 3 OS, no camera, a spawn child [22.1 item 4] (`skellycam/tests/certify/test_certify_app_start_check.py`). The test starts the check while a camera group is open. Then it starts the check with no work and claims a `recording` start. | The start with an open group gets `pipelines-running`. The claim gets `quick-check-running`. The message starts with "The start check is running", and the run has no `execution_provider`. |
@@ -7146,7 +7146,7 @@ and of the phase G child. It is a separate camera-safety lane, and this lane mer
 
 ## 22. The certify screens of the SkellyCam app [U Q1569, P]
 
-Status: proposed. Build 1 (22.1 to 22.5), Build 2 (22.6) and the reporting switch (22.7) are built. The original of
+Status: proposed. Build 1 (22.1 to 22.5), Build 2 (22.6) and the server half of the reporting switch (22.7) are built. The original of
 the shared code (22.1) is a decision of the user
 ([ADR-8YD2](../decisions/entries/8YD2-decisions-of-the-user-on-the-shared-packages.md) item 8), and so is the
 reporting switch (22.7, [ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md)).
@@ -7323,9 +7323,12 @@ the pop-up (22.4 item 6). The choices of the lane are in [ADR-F0RK](../decisions
    `[]` as each camera. The shared code runs it in the thread of the refresh, while `run` is still set, so the admission
    refuses each apply and Detect until the hold is in place.
 
-### 22.7 The reporting switch [U [ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md)]
+### 22.7 The reporting switch [U H30H]
 
-The user decided one switch for the reports of both apps. It is off by default.
+The user decided one switch for the reports of both apps. It is off by default
+([ADR-H30H](../decisions/entries/H30H-decisions-of-the-user-on-the-certify-reporting-switch.md), FreeMoCap ADR-3H7Y).
+Items 1 to 5, 7 and 8 are built. Item 6 is the work of the UI half of step 4 of
+[`shared-packages.md`](shared-packages.md).
 
 1. **The rule.** Reporting is on when `relay.relay_url()` is not empty (`relay.reporting_enabled()`). `relay_url()`
    takes the environment variable `SKELLYCAM_CERTIFY_RELAY_URL` when it is set; an empty value is off. Else it takes
@@ -7344,7 +7347,9 @@ The user decided one switch for the reports of both apps. It is off by default.
 5. **The state.** `CertifyState.reporting_enabled` in the `certification` object of `app_state` (22.3 item 6) is
    `reporting_enabled()` at each snapshot. Its default is `false`.
 6. **The UI** shows no full benchmark, no Submit, no "save and issue form" and no offer of the pending reports while
-   `reporting_enabled` is false ([`shared-packages.md`](shared-packages.md) 5.4).
+   `reporting_enabled` is false ([`shared-packages.md`](shared-packages.md) 5.4). The SkellyCam app gives no section
+   before the start check (the app value `beforeStartCheck` of the dialog); FreeMoCap gives "Model files" there
+   (FreeMoCap ADR-F46B).
 7. **Not covered.** The command `skellycam certify` (21) and `skellycam.certify("full")` do not read the switch. A
    report has no field for it.
 8. **The tests.** `skellycam/tests/conftest.py` sets `SKELLYCAM_CERTIFY_RELAY_URL` to empty for each test, so that no
