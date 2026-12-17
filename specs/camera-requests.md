@@ -490,7 +490,8 @@ that searches (1.7) [cap 10.6].
 - After the search, the check of [cap 10.2] gives no verdict: the camera goes from `checking` to `ready`
   [cap 10.6].
 - The row of the camera (1.8) shows the chip `E:<value> auto`. It never shows "Add light" or the text of 1.5a on
-  this source. It can show "Exposure search failed" for a failure above.
+  this source. It can show `No working exposure found at <mode rate>fps - Try adding more light` for a failure above
+  [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md).
 - A value at which the camera is really slow can be chosen, for example the Kiyo Pro at -6 (28.7 fps in
   [cap 10.5]). No text tells it on this source. The Captured rate of the frame rate viewer shows the rate of
   the group. This follows from Q1043 (no exposure rejected for rate). The user accepted this consequence on
@@ -806,7 +807,12 @@ warnings, not failures, so they have no failure code.
 
 ### 1.5a The texts of a slow camera
 
-In every case, the text of a slow camera is exactly `Camera is slow. Try adding more light` [G3].
+The text of a slow camera is exactly `Camera is slow. Try adding more light` [G3]. One case is
+different, since 2026-12-17: the row of a slow camera whose exposure search failed (the warning
+`exposure_search_failed`, or `exposure_search.state` `failed`) shows only
+`No working exposure found at <mode rate>fps - Try adding more light`, and not the text of [G3]. The row shows one
+message (1.8). The server reason does not change
+[ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md).
 A slow camera is one whose rate is below the limit (code `rate-low`). A camera whose rate is above
 the limit (code `rate-high`) is not slow. It keeps its own text: the server reason
 `declared 30.00 fps, measured 31.42 fps. The camera delivers more frames than its mode rate`, and in
@@ -821,7 +827,7 @@ then search again".
 | Where | `MANUAL` and `AUTO` |
 |---|---|
 | Reason of a camera that fails the start-up rate check ([cap 10.4], server) | `declared 30.00 fps, measured 25.76 fps. Camera is slow. Try adding more light` [H5] |
-| Row of a `too_slow` camera (UI) | `Camera is slow. Try adding more light` [G3] |
+| Row of a `too_slow` camera (UI) | `Camera is slow. Try adding more light` [G3]; after a failed search, only `No working exposure found at 30fps - Try adding more light` [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md) |
 
 - The server reason keeps the declared and the measured rates of D25 before the text. The text
   replaces the hints of D25.
@@ -942,11 +948,13 @@ What the OpenCV source can do:
   - A change goes into the desired config and goes at once, as each setting (1.8a) [U Q1433]. After a gain
     change the camera goes to `checking`, and its row shows the state as today. After a focus change the camera
     keeps its state: no `checking` ([cap 11.5.4], [AP5N 3]).
-  - The row of the camera list (`CameraTreeItem.tsx`) shows the chip "Focus not set" (`focusNotSet`) or "Gain not
+  - The row of the camera list (`CameraTreeItem.tsx`) shows the message "Focus not set" (`focusNotSet`) or "Gain not
     set" (`gainNotSet`) in the warning colour for a `control_change_failed` item of that control (for focus, since
     2026-12-09, only after a failed focus write of the product: an open with a focus value, a live change or the
     button "Auto" [T34V 8]), and "Gain search
-    failed" (`gainSearchFailed`) for `gain_search_failed`, each with its text as the tooltip (`labelText`).
+    failed" (`gainSearchFailed`) for `gain_search_failed`, each with its text as the tooltip (`labelText`). The row
+    shows only the first warning of focus or gain, in its one message line (the camera row below)
+    [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md).
   - The box gets the two sliders through one new
     component `CameraConfigControl.tsx` (a range input with the min, the max and the step of the camera). The panel
     `CameraConfigPanel.tsx` is deleted (1.8a) [SW0V 1].
@@ -978,8 +986,8 @@ What the OpenCV source can do:
       "Auto" (the state that the request asks for).
     - `keepControls` takes the focus of the answer (null after "auto"); it keeps the desired `'auto'` only for an
       answer with no `focus` key (an older server).
-  - The warning `control_value_clamped` shows as the chip "Focus changed" (`focusClamped`) or "Gain changed"
-    (`gainClamped`), with its text as the tooltip.
+  - The warning `control_value_clamped` shows as the message "Focus changed" (`focusClamped`) or "Gain changed"
+    (`gainClamped`), in the warning colour, with its text as the tooltip.
   - The English texts go into `en-english.json`. The other locale files fall back to English (Q948 of
     ADR-318R), as for `cameraSettings`.
   - No auto focus of the app: it is a later item (ADR-4RBJ rule 3). A button "focus once" (the camera's own
@@ -1041,6 +1049,12 @@ What the OpenCV source can do:
   warning line, the error line) also stay fixed. Only `.camera-list-container` scrolls. A row that gets the
   keyboard focus scrolls into view. The panel `.camera-config-sidebar-panel` (`h-full`) fills the height of the
   sidebar; this makes the list scroll [[ADR-60YZ](../decisions/entries/60YZ-choices-of-the-boxes-and-camera-list-lane.md)].
+- The message line of the list [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md). The texts under
+  the header share one slot (`.camera-list-message`): the warning line of a group with no spare place and of
+  `ring_not_closed` (below), the reason of the rate selector, and the note of the selector or "Checking 60 fps…"
+  (2.8). The slot always takes one line, also when it is empty, so no row moves when a text comes or goes. It shows
+  one text, by priority: the no-spare-place or ring-not-closed warning, then the rate reason, then the rate note (or
+  "Checking 60 fps…"). The other texts are its tooltip. The error line is not in the slot.
 - The settings button of a camera row always stays visible at the right of the row. The chips wrap to a second
   line [U Q1089]. The button stays inside the sidebar at each window width, and no chip covers it. It is at the
   right end of the first line, after the name. The USB chip is on the first line, after the name (3.5) [U Q1706]; the
@@ -1072,25 +1086,53 @@ What the OpenCV source can do:
   executable, the resolution list of the box) is not widened to its widest option, so a long device name does not widen its panel; its
   trigger wraps its text in an inline-grid span, and in a narrow parent the text ends in an ellipsis
   [ADR-B4CD items 9, 17].
-- Each camera row (`CameraTreeItem.tsx`):
-  - the chip `E:-8` for `MANUAL` as today, and `E:-8 auto` for `AUTO`;
-  - "Auto: no value found yet" for `AUTO` with no held value [B9], only when the camera is in the group
-    and its `exposure_search.state` is `failed` or its `exposure_search.count` is 1 or more. Else the
-    chip `E: auto`, with no warning (Q1056 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)). The text "Auto: no value found yet" of the settings
-    box does not change;
-  - "Opening…" for a ticked camera that is `starting` or `waiting`, or that is not in the group while
-    its tick waits to be sent or its request runs; "Closing…" for an unticked camera that is still in
-    the group while its untick waits to be sent or its request runs [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)];
-  - the chip "Add light" in the warning colour for an `add_light` warning, and "Exposure search
-    failed" for `exposure_search_failed`, each with its text as the tooltip;
-  - the text of 1.5a for a `too_slow` camera, in each mode [G3];
-  - "Setting exposure…" for a camera in `adjusting`.
-  - the line "The longest manual exposure is -5. The camera uses -5." for an `exposure_clamped`
-    warning of a camera in `MANUAL` [ADR-NYT6](../decisions/entries/NYT6-choices-of-fix-lane-2.md).
-  - the `rate-high` text of 1.5a for a `too_slow` camera whose `measured_fps` is above its mode rate.
+- Each camera row (`CameraTreeItem.tsx`) [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md):
+  - The lines of the row. The first line holds the checkbox, the label `Cam <n> · <name>` with the link chip of 3.5,
+    and the settings button. The checkbox stays on the line of the name: a message that wraps or a failure line does
+    not move it. The second line is the settings line: first the slot `beforeSettings` of the host
+    ([`shared-packages.md`](shared-packages.md) 5.3), then the settings. The third line is the message line.
+  - The settings are plain values with no box, in one strip with its own shade (`.camera-settings-row`). The strip is
+    as wide as its values. The values are the resolution, the rotation, the format and the exposure chip: `E:-8` for
+    `MANUAL` as today, `E:-8 auto` for `AUTO`, and `E: auto` for `AUTO` with no held value. The link chip of 3.5 keeps
+    its box and its place by the name.
+  - A row has no box. A thin line is between two camera rows. The first row has no line above it.
+  - The message line shows at most one message, as plain text with no box. It is a polite live region
+    (`role="status"`) that stays mounted and always takes one line. A longer message wraps. No row moves when a
+    message of one line comes or goes, and a tick or an untick moves no row.
+  - The message is the first of these, by priority:
+    1. The failure of the camera, in one line (`preview-4b.md` 5.6), with the hint "Click Update Cameras to retry." while the camera
+       is ticked and no recording runs.
+    2. The exposure message, the first of:
+       - "No manual exposure on this camera" for a `no_manual_exposure` warning (1.9);
+       - `No working exposure found at <mode rate>fps - Try adding more light` when the search failed (the warning
+         `exposure_search_failed`, or `exposure_search.state` `failed`) and the camera does not deliver more frames
+         than its mode rate (1.5a);
+       - for a `too_slow` camera, the text of 1.5a, in each mode [G3], or the `rate-high` text of 1.5a when its
+         `measured_fps` is above its mode rate;
+       - "Setting exposure…" for a camera in `adjusting`;
+       - "Auto: no value found yet" for `AUTO` with no held value [B9], only when the camera is in the group and its
+         `exposure_search.state` is `failed` or its `exposure_search.count` is 1 or more. Else the chip `E: auto`,
+         with no message (Q1056 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)).
+         The text "Auto: no value found yet" of the settings box does not change;
+       - "Add light" for an `add_light` warning;
+       - the line "The longest manual exposure is -5. The camera uses -5." for an `exposure_clamped` warning of a
+         camera in `MANUAL` [ADR-NYT6](../decisions/entries/NYT6-choices-of-fix-lane-2.md).
+    3. The first warning of focus or gain (the focus and gain item above).
+    4. "Opening…" for a ticked camera that is `starting` or `waiting`, or that is not in the group while its tick
+       waits to be sent or its request runs; "Closing…" for an unticked camera that is still in the group while its
+       untick waits to be sent or its request runs [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)].
+    5. The device note: the line of a hung camera or of `needs_detect` (`deviceRowNote`, below).
+  - A message that tells of a problem is in the warning colour: a failure, the no-working-exposure text, the slow
+    text, the `rate-high` text, "Add light", and a focus or gain warning (Dom, 2026-12-17). Each other message, for
+    example "Setting exposure…", is gray. The retry hint is gray.
+  - "Add light" and a focus or gain warning have the text of their warning as the tooltip, in the label form.
+  - A hover highlights only the button under the pointer: the settings button, or a button in the slot of the host.
+    The settings target of the row has no hover highlight and does not move when it is pressed. A click on the row
+    still opens the settings (Dom, 2026-12-17).
   A pure function `exposureRowText(config, modeRate, state, warnings, measuredFps, search)` in
-  `skellycam-ui/src/store/slices/cameras/exposure-row.ts` gives the exposure texts; `search` is
-  `exposure_search` of the live status, undefined for a camera that no group has. A pure function
+  `skellycam-ui/packages/cameras/store/exposure-row.ts` gives the exposure chip and the key of the first exposure
+  message; `search` is `exposure_search` of the live status, undefined for a camera that no group has. The mode rate
+  is `serverModeRate` (below). A pure function
   `selectionRowKey(camera, hasGroup, inTransit)` in `camera-updates.ts` gives "Opening…" and "Closing…"
   [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)]. The row text "Found at
   30 fps: search again" of the earlier draft goes, because each change of the rate searches again
@@ -1747,7 +1789,7 @@ the text of a slow camera.
 | T-REQ-70 | ui-unit | `normalizeExposureMode(config)` with `RECOMMEND`, `AUTO` and `MANUAL`, as the store loads saved settings. | `AUTO`, `AUTO`, `MANUAL`; the other fields do not change [G6]. |
 | T-REQ-71 | ui-manual | The pause button while the cameras stream, while a camera is `adjusting`, and during a recording. | The tiles keep the shown frame (`setStreamPaused` of `MainTabPanel.tsx`); no request goes to the server; the camera rows still change when a new live state arrives; un-pause shows the current frame [K1]. |
 | T-REQ-72 | fake | Run `await CameraGroupManager.search_exposure(camera_ids=None)` with no HTTP server, then `POST /camera/group/exposure/auto` on a second group with the same fakes. | The two responses are equal, apart from the measured times; the states and the `count` move in the same way [B18]. |
-| T-REQ-27 | ui-unit | `exposureRowText`: `MANUAL -8`; `AUTO -8` found at 30 with mode rate 30; `AUTO` with no held value after a failed search (`exposure_search` `failed`, count 1); a camera in `adjusting`; `too_slow` in `MANUAL` and in `AUTO`; an `add_light` warning; an `exposure_clamped` warning in `MANUAL` and in `AUTO`; `MANUAL` step 2 and `AUTO` step 5 on a route with `exposure_unit` `ev`; `too_slow` with `measuredFps` 31.42 at mode rate 30. | `E:-8`; `E:-8 auto`; "Auto: no value found yet"; "Setting exposure…"; `Camera is slow. Try adding more light` for both `too_slow` cases, to the character [G3]; "Add light"; "The longest manual exposure is -5. The camera uses -5." in `MANUAL` only; `E:3/8` and "Auto: step 6 of 8", with no time label; `The camera delivers more frames than its mode rate` for the fast camera. No case gives a "Found at" text [B9]. |
+| T-REQ-27 | ui-unit | `exposureRowText`: `MANUAL -8`; `AUTO -8` found at 30 with mode rate 30; `AUTO` with no held value after a failed search (`exposure_search` `failed`, count 1); a camera in `adjusting`; `too_slow` in `MANUAL` and in `AUTO`; an `add_light` warning; an `exposure_clamped` warning in `MANUAL` and in `AUTO`; `MANUAL` step 2 and `AUTO` step 5 on a route with `exposure_unit` `ev`; `too_slow` with `measuredFps` 31.42 at mode rate 30; an `exposure_search_failed` warning in `MANUAL`; a `no_manual_exposure` warning in `AUTO`. | `E:-8`; `E:-8 auto`; `No working exposure found at {{fps}}fps - Try adding more light` (the English text before `fps` is put in) [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md); "Setting exposure…"; `Camera is slow. Try adding more light` for both `too_slow` cases, to the character [G3]; "Add light"; "The longest manual exposure is -5. The camera uses -5." in `MANUAL` only; `E:3/8` and "Auto: step 6 of 8", with no time label; `The camera delivers more frames than its mode rate` for the fast camera; `E:-8` and the no-working-exposure text; "No manual exposure on this camera" with no chip. Each case gives at most one message [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md). No case gives a "Found at" text [B9]. |
 | T-REQ-105 | ui-browser | The harness page `camera-list` with four fake cameras in a group: three `ready` and one ticked and `failed` (so "Update Cameras" shows, Q1052); then each camera `ready` (no "Update Cameras"). Windows 560, 800, 1280 and 1600 px wide, 900 px high. | Each button of the header is inside the box of the sidebar panel, and `elementFromPoint` at its centre gives that button; the right edge of the last button is within 8 px of the inner right edge of the header; the auto-set exposure button shows no text, has the icon `autoexposure-icon` and the accessible name "Auto-set exposure (all cameras)" (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-REQ-106 | ui-unit | `placeTooltip(anchor, size, viewport, position)` of `tooltip-place.ts`: each `TooltipPosition` with room; the Detect case (anchor 17 to 45 px from the left, `pos-bottom`, a tooltip 140 px wide); an anchor at the right edge with `pos-bottom-left`; `pos-top` at the top edge; `pos-bottom` at the bottom edge; `pos-left` at the left edge; a tooltip wider than the window. | The box is at least 8 px inside the window, or 8 px from the left edge when it is wider than the window; the side is the named side when it has room, else the other side; the arrow points at the centre of the anchor and is at least 12 px from each end of the box (1.8). |
 | T-REQ-107 | ui-browser | The page `camera-list` (three cameras open, one `failed`, so "Update Cameras" shows, Q1052) at 560, 800 and 1280 px wide, and the host view of the player with a take of 2 cameras at 800 and 1280 px (`skellycam-ui/src/components/playback/tests/browser/`; it hides the sync info, so it has 7 controls with a tooltip). Each button and cell with a tooltip: a pointer hover; each one that takes the focus: a focus (`focus()`). Then a `PromptTooltip` 20 px from the left edge of the page `camera-list`, on its left side. The shared walk is `src/components/ui-components/tests/harness/tooltip-walk.ts` ([ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md) item 13). | One tooltip shows, in the layer, with the text of the in-place tooltip of that host; its box is at least 8 px inside the window; `elementFromPoint` at its centre is inside it; it hides when the pointer leaves or the focus goes; no in-place copy shows; each host of the page shows its tooltip. The prompt is at least 8 px inside the window, and its close button removes it (1.8). |
@@ -1756,7 +1798,7 @@ the text of a slow camera.
 | T-REQ-110 | ui-unit | `selectionRequest(cameras, groupConfigs, pending, blocked)`: no group; `blocked`; a pending tick of a camera not in the group; a pending untick of a camera of the group; a pending tick then untick of a camera not in the group; a pending virtual camera; a pending ticked `failed` camera of the group; a pending camera of the group with a new number; a pending ID of the group with no row; a pending tick of a camera at 30 fps while the group runs at 60 fps; a camera with no pending change. | null; null; that camera with `use_this_camera` true and its desired config; that camera with false; null; null; null (no retry); its applied config with the new number, true; its group config with false; each camera of the group with its applied config at 30 fps and true, and the new camera; nothing for it (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-REQ-111 | ui-unit | `selectedAfterDetect` for a new camera with a stored tick, with and without an open group; for a camera of the list; for a virtual camera; for a camera of the group with no row before. `pendingAfterDetect` with an open camera whose number changed and an ID of the group with no row. `pendingAfterReject` with the codes `409` and `422`. | Ticked with no group, unticked with a group (Q1061); the old tick; unticked; ticked; both IDs; the sent IDs back in the pending list for `409` only (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-REQ-112 | ui-unit | `selectionRowKey` for a ticked camera `starting`, `waiting`, not in the group and in transit, not in the group and not in transit, `failed`; an unticked camera in the group in transit and not in transit; any camera with no group. | `cameraOpening` ("Opening…") for the first three; null; null; `cameraClosing` ("Closing…"); null; null (1.8). |
-| T-REQ-113 | ui-unit | `exposureRowText` for `AUTO` with no held value: no group (`search` undefined); in the group with `search` null (`starting`); `running` with count 1; `failed` with count 1; `done` with count 0. | `E: auto` with no row text; `E: auto`; "Auto: no value found yet"; "Auto: no value found yet"; `E: auto` (1.8, Q1056 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)). |
+| T-REQ-113 | ui-unit | `exposureRowText` for `AUTO` with no held value: no group (`search` undefined); in the group with `search` null (`starting`); `running` with count 1 in `adjusting`; `failed` with count 1; `done` with count 0. | `E: auto` with no row text; `E: auto`; "Setting exposure…"; the no-working-exposure text of 1.5a [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md); `E: auto` (1.8, Q1056 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md)). |
 | T-REQ-114 | ui-browser | The page `camera-list` with four fake cameras, three in a group and `ready`, the fourth unticked; the apply route answered by the test (`holdApplies` of the harness page). Tick the fourth; while its request is held, untick camera 1 and tick it again, and untick camera 2; release. Then a recording runs. Then camera 3 `failed` in the group. | The first request holds only the fourth camera with `use_this_camera` true, and its row shows "Opening…" in its `role="status"` element, which is mounted, empty, before the tick; no "Update Cameras" shows; after the release one request holds only camera 2 with false; during the recording each checkbox is disabled, a hover of it shows the tooltip "Stop the recording first" in the layer, and its `aria-describedby` names an element with that text; with camera 3 `failed`, "Update Cameras" shows, and its request holds only camera 3 in `retry_camera_ids` (1.8) [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md). |
 | T-REQ-115 | ui-browser | The page `camera-list` with a tile of camera 0 (`CameraGridCell`): open the box from the row, then from the tile, then from the row again. | One camera settings box at a time: after the tile opens it, the row button has no pressed shade and `aria-expanded="false"`, and the tile button has both; the reverse after the row opens it (1.8, Q1050 of [ADR-H6MG](../decisions/entries/H6MG-decisions-of-the-user-on-the-second-ui-review-findings.md); item 19 of [ADR-B4CD](../decisions/entries/B4CD-choices-of-the-second-ui-review-lane-a.md)). |
 | T-REQ-116 | ui-browser | The page `camera-list` with four fake cameras, three in a group; the apply route answered by the test. (A) Tick camera 3; while its open is held, untick it; release; then a live state with camera 3. (B) Untick camera 2; while its close is held, tick it; release; then a live state with no camera 2. | (A) The second request holds only camera 3 with `use_this_camera` false, and it goes after the release, before the live state. (B) The second request holds only camera 2 with true. In each case two requests in total, and the last tick wins (1.8) [[ADR-6YX0](../decisions/entries/6YX0-choices-of-the-tick-to-open-lane.md)]. |
@@ -1822,7 +1864,7 @@ the text of a slow camera.
 | T-REQ-173 | ui-unit | Step 3c, 1.8. Load stored settings that have `focus_auto: true` and `gain_auto: false`, and stored settings with no `focus` or `gain`. Added on 2026-12-09 [T34V 6]: a stored entry with `focus: 120` and no `focusRule`; a stored entry with `focus: 120` and `focusRule: 2`; persist a desired focus `'auto'`. | Both load with no error; the fields `focus_auto` and `gain_auto` are gone; a missing `focus` or `gain` is null. Added: the first loads with `focus: null`; the second keeps 120; the persisted entry has `focus: null` and `focusRule: 2`. |
 | T-REQ-174 | ui-browser | Step 3c, 1.8. The harness page `camera-list`: a fake camera in a group, streaming, with focus range 0 to 250, step 5, value 30; open its settings box; hold the right arrow key on the focus slider for 18 steps (to 120), then release it (changed on 2026-12-09, 1.8a). Added on 2026-12-09 [T34V 5]: the status gives focus `auto: true` and `auto_supported: true` first, then `auto: false` after the apply; then a new live state and a click on the button "Auto"; then a camera whose status gives `auto_supported: false`. Then a camera with focus absent; then a recording. | The slider has min 0, max 250, step 5 and shows 30 first, with the text "Auto"; one apply request goes, at the release, and it holds `focus: 120`; after it the row shows the button "Auto" and no text "Auto"; the second apply request holds `focus: "auto"`; the camera with `auto_supported: false` shows no button "Auto"; the camera with no focus shows "No focus control on this camera" and no slider; during the recording the slider is disabled, and its tooltip is "Stop the recording to change camera settings" [U Q1435]. |
 | T-REQ-175 | ui-browser | Step 3c, 1.8. As T-REQ-174 with a gain range 0 to 255: the camera in `MANUAL`, then in `AUTO` with the held gain 32. | `MANUAL`: a gain slider with the range of the camera. `AUTO`: the text "Auto: gain 32", no gain slider, and the link "Search again". |
-| T-REQ-176 | ui-browser | Step 3c, 1.8. The live status of a camera has `control_change_failed` for focus, then `gain_search_failed`. | The row shows the chip "Focus not set", then "Gain search failed", in the warning colour, each with its text in the label form as the tooltip. |
+| T-REQ-176 | ui-browser | Step 3c, 1.8. The live status of a camera has `control_change_failed` for focus, then `gain_search_failed`. | The row shows the message "Focus not set", then "Gain search failed", in the warning colour, each with its text in the label form as the tooltip. |
 | T-REQ-177 | ui-unit | Step 3c, 1.8 ([AP5N 7]). Persist and load the settings of a camera with `focus: 120` and `gain: 8`; build the connect request. | The loaded desired config holds 120 and 8, and the connect request sends them for that camera. |
 | T-REQ-178 | fake | Step 3c, 1.3d item 8. A fake with a gain range, gain read 20 before the search, `AUTO` with held exposure -8 and held gain 20; (1) each exposure value is slow (phase 1 `no-value-kept-rate`); (2) phase 1 passes the limit of 20 s (`timed-out`, a virtual clock). Prevents: a camera left dark at the gain floor. | The search sets gain 0 first; after the failure the last set holds -8 and gain 20 (`gain_before`); the warning `exposure_search_failed`; the status gives gain 20. A mutation target of the camera-safety review. |
 | T-REQ-179 | fake | Step 3c, 1.3d item 8. As T-REQ-178 with a good phase 1, but the last set of the search returns an error. | The camera gets the held exposure -8 and gain 20 again; the warning `exposure_search_failed`; the gain is not left at 0. A mutation target of the camera-safety review. |
@@ -2177,6 +2219,9 @@ The rules above do not give these points. Each item is a choice that the user ac
   `rateCheckingAtResponse(checking, autoSent, busy)` in `rate-choice.ts` give the next value. Thus a
   later search on request or a restart does not show the text, and the text does not stay on when no
   camera is busy.
+- The reason of the selector, its note and "Checking 60 fps…" share the one message line of the list with the
+  warning line (1.8). The line shows one of them, and the others are its tooltip
+  [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md).
 
 ### 2.9 Changes to windows-capture.md
 
@@ -2328,8 +2373,9 @@ each camera:
   cameras. Can we use that style tag for all connection types, which then keeps it next to the camera name? It's then
   clear it's informational only, not a setting, like the values under the camera name." Each of the five chips below
   has the style of that tag: the class `info-chip` of `@skellycam/style` (a 1 px border in `--color-border-secondary`,
-  corner 4 px, padding 0 4 px), with `text sm text-gray`. The lines under the name hold only the settings chips of
-  1.8 (resolution, rotation, format, exposure) and the warning chips. The chip gives way to the name: when the first
+  corner 4 px, padding 0 4 px), with `text sm text-gray`. The line under the name holds only the settings of 1.8
+  (resolution, rotation, format, exposure), as plain values in a shaded strip. The message of the row is on its own
+  line below them [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md). The chip gives way to the name: when the first
   line has no room for the whole name and the chip, the chip goes to the hidden second line of the label, and the name
   keeps the rules of 1.8 (T-REQ-129) [U Q1706] [ADR-4XKF](../decisions/entries/4XKF-decisions-of-the-user-on-the-live-test-findings-q1705-to-q1707.md).
 - `USB 3`, `USB 2`, `USB 1`: the value, as a chip after the name, with the tooltip "Connected at USB 3
@@ -2354,9 +2400,10 @@ each camera:
 - The camera name is the most prominent text of the row: `text md text-white` (12 px, the primary text
   colour, weight 500, not bold). The number `Cam <n>` and the chips are quieter: `text sm text-gray`
   (11 px, `--color-text-muted`). The chips are the link chip of 3.5 and the size, rotation, format and
-  exposure chips of 1.8. The warning chips of 1.8 keep the warning colour. Each quieter text keeps a
-  contrast of at least 4.5:1 against the row, also on hover
-  [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md). The one
+  exposure values of 1.8. A message of 1.8 that tells of a problem has the warning colour. Each quieter text keeps a
+  contrast of at least 4.5:1 against the row, against the settings strip and against the hover background of a
+  button [ADR-66VD](../decisions/entries/66VD-decisions-of-the-user-on-the-first-ui-review-findings.md)
+  [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md). The one
   exception is the row of a virtual camera: it is drawn at opacity 0.5 on purpose (3.5, [G9]), so its
   quieter texts have about 2.5:1 ([ADR-A716](../decisions/entries/A716-choices-of-the-first-ui-review-lane.md) item 8).
 
@@ -2421,7 +2468,7 @@ No spec and no test now.
 | T-REQ-230 | fake | Added on 2026-12-16 (lane `camera-live-findings`), 1.8, the tick after a replug [U Q1711] [ADR-7JZK](../decisions/entries/7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md): B closed while it is healthy; an unplug and a replug seen by two detections; a tick opens B (a plain open); B streams and goes `dead`; an untick and a tick. | B stays `dead`: each open attempt ends the marks. |
 | T-REQ-231 | fake | Added on 2026-12-16 (lane `camera-live-findings`), 1.8, the tick after a replug [U Q1711] [ADR-7JZK](../decisions/entries/7JZK-decision-of-the-user-on-the-tick-after-a-replug-q1711.md): B `dead` and closed; a detection whose device list raises (500); then a detection that lists each camera; a tick of B. | B stays `dead`: a detection that did not complete marks no camera gone. |
 | T-REQ-232 | ui-browser | Added on 2026-12-16 (lane `camera-live-findings`), 8.1 and 1.8 [ADR-9SG6](../decisions/entries/9SG6-choices-of-the-fixes-of-the-replug-retest.md): the page `camera-list`, whose server refuses two equal numbers among the cameras that can stream; cameras 0 to 2 in a group, camera 1 `dead`. A rescan without camera 1 that gives camera 2 the number 1; then a rescan with camera 1 back (A) at number 1 and camera 2 at 2, (B) at number 2 and camera 2 at 1. | The renumber of camera 2 to 1 is accepted. (A) The renumber of camera 2 back to 2 goes and is answered before the reopen of camera 1 at 1; (B) no renumber, the reopen of camera 1 at 2. No 422, no error line. |
-| T-REQ-102 | ui-browser | The harness page `camera-list` of T-REQ-101, at 1280 x 800, with an `add_light` warning on one camera. | In each row, the font size of the name is larger, and the name is brighter (relative luminance), than the number and each chip that is not a warning chip; the number and each chip that is not a warning chip have a contrast of at least 4.5:1 against the row background and against the hover background; the warning chip has the warning colour (3.6). |
+| T-REQ-102 | ui-browser | The harness page `camera-list` of T-REQ-101, at 1280 x 800, with an `add_light` warning on one camera. | In each row, the font size of the name is larger, and the name is brighter (relative luminance), than the number and each chip; the number and each chip have a contrast of at least 4.5:1 against the row background, against the settings strip and against the hover background of the settings button; a hover of the name gives the row no background, and a hover of the settings button gives that button its own background; the message "Add light" is plain text with no border, in the warning colour (3.6) [ADR-8Y9N](../decisions/entries/8Y9N-one-message-per-camera-row.md). |
 | T-REQ-56 | hardware | Windows. The Kiyo Pro in a USB 3 port, then the same Kiyo Pro in a USB 2 port (or behind a USB 2 hub); the C922 and the C930e. Compare with the output of the research script. | `USB 3`, then `USB 2`; `USB 2` for the C922 and the C930e; each value agrees with the speed of the research script. |
 | T-REQ-57 | hardware | Linux and macOS (phase 0, the user): the same cameras and ports as T-REQ-56. Compare with `lsusb -t` (Linux) or `system_profiler SPUSBDataType` (macOS). | Each value agrees with the speed that the system tool gives. |
 | T-REQ-58 | ui-manual | The app after a detection, and during a second detection, with a virtual camera present and an NDI camera (Windows). | The chips and tooltips of 3.5; the chip `virtual` on the virtual camera and on the NDI camera; their rows are greyed and their tick boxes are disabled [G9, B11]; old chips stay during the second detection. |
