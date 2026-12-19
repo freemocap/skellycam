@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::thread;
 use std::thread::JoinHandle;
 
+use crate::camera_group::jpeg::JpegCompressor;
 use crate::camera_group::sync_utils::BreakableBarrier;
 
 use super::ffi::*;
@@ -31,6 +32,13 @@ use super::types::{
 };
 
 const STABILIZATION_FRAMES: u32 = 30;
+const CAPTURE_JPEG_QUALITY: i32 = 90;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StreamMode {
+    RawMjpg,
+    DecodedRgb,
+}
 
 /// Spawn a camera capture thread and return the communication channels plus
 /// the join handle.
@@ -121,6 +129,7 @@ fn check_commands(command_receiver: &mpsc::Receiver<CameraCommand>) -> CommandRe
 unsafe fn apply_config(
     ctx: CapContext,
     stream: CapStream,
+    stream_mode: StreamMode,
     device_index: u32,
     label: &str,
     new_config: &CameraConfig,
@@ -128,15 +137,15 @@ unsafe fn apply_config(
     actual_width: u32,
     actual_height: u32,
     shared_config: &Arc<std::sync::Mutex<CameraConfig>>,
-    command_receiver: &mpsc::Receiver<CameraCommand>,
-) -> anyhow::Result<(CapStream, u32, u32)> { unsafe {
+    _command_receiver: &mpsc::Receiver<CameraCommand>,
+) -> anyhow::Result<(CapStream, StreamMode, u32, u32)> { unsafe {
     let exposure_mode = new_config.exposure_mode.clone();
     let exposure_value = new_config.exposure;
 
     if old_config.needs_stream_restart(new_config) {
          Cap_closeStream(ctx, stream) ;
 
-        let format_info = match find_best_mjpg(
+        let (format_id, format_info) = match find_best_format(
             ctx,
             device_index,
             new_config.width,
@@ -148,7 +157,7 @@ unsafe fn apply_config(
             Err(e) => {
                 tracing::error!("Camera {label}: failed to find format for new config: {e}");
                 // Reopen with the original format as fallback
-                match find_best_mjpg(ctx, device_index, old_config.width, old_config.height, old_config.framerate, label) {
+                match find_best_format(ctx, device_index, old_config.width, old_config.height, old_config.framerate, label) {
                     Ok(f) => f,
                     Err(_) => {
                         anyhow::bail!("Camera {label}: no format matches the new or the previous settings; the stream is closed");
@@ -157,32 +166,33 @@ unsafe fn apply_config(
             }
         };
 
-        let new_stream = match open_stream_raw(ctx, device_index, label, &format_info) {
-            Ok(s) => s,
+        let (new_stream, new_mode) = match open_stream(ctx, device_index, label, format_id, &format_info) {
+            Ok(opened) => opened,
             Err(e) => {
                 anyhow::bail!("Camera {label}: could not reopen the stream ({e}); the stream is closed");
             }
         };
 
+        let (new_width, new_height) = negotiated_resolution(ctx, new_stream, &format_info);
         configure_exposure(ctx, new_stream, label, &exposure_mode, exposure_value);
 
         // Write actual negotiated settings back to shared config
         if let Ok(mut guard) = shared_config.lock() {
             guard.framerate = format_info.fps as f64;
-            guard.width = format_info.width;
-            guard.height = format_info.height;
+            guard.width = new_width;
+            guard.height = new_height;
         }
 
         tracing::debug!(
-            "Camera {label}: stream restarted — {actual_width}x{actual_height} @{:.0}fps → {}x{} @{}fps",
+            "Camera {label}: stream restarted ({actual_width}x{actual_height} @{:.0}fps -> {new_width}x{new_height} @{}fps, mode={new_mode:?})",
             old_config.framerate,
-            format_info.width, format_info.height, format_info.fps,
+            format_info.fps,
         );
-        Ok((new_stream, format_info.width, format_info.height))
+        Ok((new_stream, new_mode, new_width, new_height))
     } else {
         configure_exposure(ctx, stream, label, &exposure_mode, exposure_value);
         tracing::debug!("Camera {label}: applied config (exposure={exposure_value} mode={exposure_mode})");
-        Ok((stream, actual_width, actual_height))
+        Ok((stream, stream_mode, actual_width, actual_height))
     }
 }}
 
@@ -227,7 +237,7 @@ fn run_camera_thread(
             );
         }
 
-        let format_info = match find_best_mjpg(
+        let (format_id, format_info) = match find_best_format(
             ctx,
             device_index,
             initial_config.width,
@@ -235,42 +245,49 @@ fn run_camera_thread(
             initial_config.framerate,
             label,
         ) {
-            Ok(info) => info,
+            Ok(selected) => selected,
             Err(error) => {
                 Cap_releaseContext(ctx);
                 return Err(error);
             }
         };
+
+        let (mut stream, mut stream_mode) = match open_stream(ctx, device_index, label, format_id, &format_info) {
+            Ok(opened) => opened,
+            Err(error) => {
+                Cap_releaseContext(ctx);
+                return Err(error);
+            }
+        };
+
+        let (mut actual_width, mut actual_height) = negotiated_resolution(ctx, stream, &format_info);
 
         // Write actual negotiated settings back to shared config so that
         // external consumers (recording path, API responses) see the real values.
         {
             let mut guard = shared_config.lock().unwrap();
             guard.framerate = format_info.fps as f64;
-            guard.width = format_info.width;
-            guard.height = format_info.height;
+            guard.width = actual_width;
+            guard.height = actual_height;
         }
 
-        let mut stream = match open_stream_raw(ctx, device_index, label, &format_info) {
-            Ok(stream) => stream,
-            Err(error) => {
-                Cap_releaseContext(ctx);
-                return Err(error);
-            }
-        };
-
         configure_exposure(ctx, stream, label, &initial_config.exposure_mode, initial_config.exposure);
-        if let Err(error) = stabilize_raw(ctx, stream, label, command_receiver) {
+        if let Err(error) = stabilize_stream(
+            ctx,
+            stream,
+            stream_mode,
+            actual_width,
+            actual_height,
+            label,
+            command_receiver,
+        ) {
             Cap_closeStream(ctx, stream);
             Cap_releaseContext(ctx);
             return Err(error);
         }
 
-        let mut actual_width = format_info.width;
-        let mut actual_height = format_info.height;
-
         tracing::info!(
-            "Camera {label}: capture loop raw-MJPEG ({actual_width}x{actual_height} @{}fps)",
+            "Camera {label}: capture loop {stream_mode:?} ({actual_width}x{actual_height} @{}fps)",
             format_info.fps,
         );
 
@@ -279,6 +296,8 @@ fn run_camera_thread(
         // The driver copies each frame once, into a pooled buffer that consumers share.
         let mut frame_pool = crate::camera::frame_pool::FramePool::default();
         let mut frame_capacity: usize = 0;
+        let mut rgb_buffer: Vec<u8> = Vec::new();
+        let mut jpeg_compressor: Option<JpegCompressor> = None;
         let shared_identity = std::sync::Arc::new(identity.clone());
         // The most recently requested config. The negotiated format lives in
         // actual_width/actual_height and the shared config.
@@ -292,8 +311,8 @@ fn run_camera_thread(
                     break;
                 }
                 CommandResult::Configure(new_config) => {
-                    (stream, actual_width, actual_height) = apply_config(
-                        ctx, stream, device_index, label, &new_config, &active_config,
+                    (stream, stream_mode, actual_width, actual_height) = apply_config(
+                        ctx, stream, stream_mode, device_index, label, &new_config, &active_config,
                         actual_width, actual_height, &shared_config, command_receiver,
                     ).map_err(|error| {
                         Cap_releaseContext(ctx); // apply_config closed the stream
@@ -317,8 +336,8 @@ fn run_camera_thread(
                         return Ok(());
                     }
                     CommandResult::Configure(new_config) => {
-                        (stream, actual_width, actual_height) = apply_config(
-                            ctx, stream, device_index, label, &new_config, &active_config,
+                        (stream, stream_mode, actual_width, actual_height) = apply_config(
+                            ctx, stream, stream_mode, device_index, label, &new_config, &active_config,
                             actual_width, actual_height, &shared_config, command_receiver,
                         ).map_err(|error| {
                             Cap_releaseContext(ctx); // apply_config closed the stream
@@ -344,8 +363,8 @@ fn run_camera_thread(
                         return Ok(());
                     }
                     CommandResult::Configure(new_config) => {
-                        (stream, actual_width, actual_height) = apply_config(
-                            ctx, stream, device_index, label, &new_config, &active_config,
+                        (stream, stream_mode, actual_width, actual_height) = apply_config(
+                            ctx, stream, stream_mode, device_index, label, &new_config, &active_config,
                             actual_width, actual_height, &shared_config, command_receiver,
                         ).map_err(|error| {
                             Cap_releaseContext(ctx); // apply_config closed the stream
@@ -372,60 +391,115 @@ fn run_camera_thread(
             }
 
             // Stamp `frame_available_ns` at the precise moment Cap_hasNewFrame
-            // returned true — the hardware-ready instant, before any capture work.
+            // returned true, before any capture work.
             let frame_available_ns =
                 crate::timestamps::performance::performance_counter_nanoseconds();
-            // ── Capture the frame: the driver copies it once, into a pooled buffer ──
-            // Cap_getFrameSize and Cap_captureFrameRaw are not atomic — the
-            // DirectShow callback thread can deliver a differently-sized
-            // MJPEG frame between the two calls. Retry on buffer-too-small.
-            let mut out_bytes: u32 = 0;
             let mut capture_ok = false;
             let slot = frame_pool.take(frame_capacity);
             let frame_bytes = std::sync::Arc::get_mut(slot).expect("a free pooled buffer has no other owner");
-            for _retry in 0..3 {
-                let mut frame_size: u32 = 0;
-                if Cap_getFrameSize(ctx, stream, &mut frame_size) != CAPRESULT_OK
-                    || frame_size == 0
-                {
-                    let msg = format!(
-                        "Camera {label}: getFrameSize failed or returned 0 at frame {}",
-                        frame_sm.frame_number()
+            match stream_mode {
+                StreamMode::RawMjpg => {
+                    // Cap_getFrameSize and Cap_captureFrameRaw are not atomic: the
+                    // DirectShow callback thread can deliver a differently-sized
+                    // MJPEG frame between the two calls. Retry on buffer-too-small.
+                    let mut out_bytes: u32 = 0;
+                    for _retry in 0..3 {
+                        let mut frame_size: u32 = 0;
+                        if Cap_getFrameSize(ctx, stream, &mut frame_size) != CAPRESULT_OK
+                            || frame_size == 0
+                        {
+                            let msg = format!(
+                                "Camera {label}: getFrameSize failed or returned 0 at frame {}",
+                                frame_sm.frame_number()
+                            );
+                            let _ = event_sender.send(CameraEvent::Error(msg));
+                            break;
+                        }
+                        let needed = frame_size as usize;
+                        if frame_bytes.capacity() < needed {
+                            frame_capacity = needed * 2;
+                            frame_bytes.reserve(frame_capacity);
+                        }
+                        // The driver writes into the buffer's spare capacity; only the bytes it reports
+                        // are made part of the frame.
+                        let result = Cap_captureFrameRaw(
+                            ctx, stream,
+                            frame_bytes.as_mut_ptr(), frame_bytes.capacity() as u32,
+                            &mut out_bytes,
+                        );
+                        if result == CAPRESULT_OK {
+                            frame_bytes.set_len(out_bytes as usize);
+                            capture_ok = true;
+                            break;
+                        }
+                        // Buffer too small: out_bytes carries the actual size, grow and retry.
+                        if out_bytes as usize > frame_bytes.capacity() {
+                            frame_capacity = out_bytes as usize * 2;
+                            frame_bytes.reserve(frame_capacity);
+                            continue;
+                        }
+                        let msg = format!(
+                            "Camera {label}: captureFrameRaw failed at frame {} ({})",
+                            frame_sm.frame_number(),
+                            result_name(result)
+                        );
+                        let _ = event_sender.send(CameraEvent::Error(msg));
+                        break;
+                    }
+                }
+                StreamMode::DecodedRgb => {
+                    let rgb_size = actual_width as usize * actual_height as usize * 3;
+                    if rgb_buffer.len() != rgb_size {
+                        rgb_buffer.resize(rgb_size, 0);
+                    }
+                    let result = Cap_captureFrame(
+                        ctx,
+                        stream,
+                        rgb_buffer.as_mut_ptr(),
+                        rgb_size as u32,
                     );
-                    let _ = event_sender.send(CameraEvent::Error(msg));
-                    break;
+                    if result != CAPRESULT_OK {
+                        let msg = format!(
+                            "Camera {label}: captureFrame failed at frame {} ({})",
+                            frame_sm.frame_number(),
+                            result_name(result)
+                        );
+                        let _ = event_sender.send(CameraEvent::Error(msg));
+                    } else {
+                        if jpeg_compressor.is_none() {
+                            match JpegCompressor::new() {
+                                Ok(compressor) => jpeg_compressor = Some(compressor),
+                                Err(error) => {
+                                    let msg = format!(
+                                        "Camera {label}: JPEG compressor init failed ({error})"
+                                    );
+                                    let _ = event_sender.send(CameraEvent::Error(msg));
+                                }
+                            }
+                        }
+                        if let Some(compressor) = jpeg_compressor.as_ref() {
+                            match compressor.encode_rgb_into(
+                                &rgb_buffer,
+                                actual_width,
+                                actual_height,
+                                CAPTURE_JPEG_QUALITY,
+                                frame_bytes,
+                            ) {
+                                Ok(()) => {
+                                    frame_capacity = frame_capacity.max(frame_bytes.len());
+                                    capture_ok = true;
+                                }
+                                Err(error) => {
+                                    let msg = format!(
+                                        "Camera {label}: JPEG encode failed at frame {} ({error})",
+                                        frame_sm.frame_number()
+                                    );
+                                    let _ = event_sender.send(CameraEvent::Error(msg));
+                                }
+                            }
+                        }
+                    }
                 }
-                let needed = frame_size as usize;
-                if frame_bytes.capacity() < needed {
-                    frame_capacity = needed * 2;
-                    frame_bytes.reserve(frame_capacity);
-                }
-                // The driver writes into the buffer's spare capacity; only the bytes it reports
-                // are made part of the frame.
-                let result = Cap_captureFrameRaw(
-                    ctx, stream,
-                    frame_bytes.as_mut_ptr(), frame_bytes.capacity() as u32,
-                    &mut out_bytes,
-                );
-                if result == CAPRESULT_OK {
-                    frame_bytes.set_len(out_bytes as usize);
-                    capture_ok = true;
-                    break;
-                }
-                // Buffer too small — out_bytes carries the actual size,
-                // grow and retry.
-                if out_bytes as usize > frame_bytes.capacity() {
-                    frame_capacity = out_bytes as usize * 2;
-                    frame_bytes.reserve(frame_capacity);
-                    continue;
-                }
-                let msg = format!(
-                    "Camera {label}: captureFrameRaw failed at frame {} ({})",
-                    frame_sm.frame_number(),
-                    result_name(result)
-                );
-                let _ = event_sender.send(CameraEvent::Error(msg));
-                break;
             }
             if !capture_ok {
                 break;
@@ -530,15 +604,150 @@ fn resolve_device_index(
         })
 }
 
-/// Find the best MJPG format matching the requested dimensions and framerate.
-unsafe fn find_best_mjpg(
+/// Select the best format matching the requested dimensions and framerate.
+///
+/// Prefers MJPG formats when the device exposes any (preserving the zero-copy
+/// raw MJPEG capture path). Falls back to non-MJPG formats (such as macOS
+/// AVFoundation YUV modes) only when no MJPG format is available.
+fn select_best_format(
+    formats: &[(CapFormatID, CapFormatInfo)],
+    requested_width: u32,
+    requested_height: u32,
+    requested_framerate: f64,
+) -> Option<(CapFormatID, CapFormatInfo)> {
+    select_format_matching(
+        formats,
+        requested_width,
+        requested_height,
+        requested_framerate,
+        |info| info.fourcc == FOURCC_MJPG,
+    )
+    .or_else(|| {
+        select_format_matching(
+            formats,
+            requested_width,
+            requested_height,
+            requested_framerate,
+            |_| true,
+        )
+    })
+}
+
+fn select_format_matching(
+    formats: &[(CapFormatID, CapFormatInfo)],
+    requested_width: u32,
+    requested_height: u32,
+    requested_framerate: f64,
+    predicate: impl Fn(&CapFormatInfo) -> bool,
+) -> Option<(CapFormatID, CapFormatInfo)> {
+    let want_fps = requested_framerate > 0.0;
+
+    if want_fps {
+        // Pass 1: exact resolution + framerate match
+        for &(fid, info) in formats {
+            if predicate(&info)
+                && info.width == requested_width
+                && info.height == requested_height
+                && info.fps as f64 == requested_framerate
+            {
+                return Some((fid, info));
+            }
+        }
+
+        // Pass 2: exact resolution, closest framerate
+        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
+        for &(fid, info) in formats {
+            if predicate(&info)
+                && info.width == requested_width
+                && info.height == requested_height
+            {
+                match best {
+                    None => best = Some((fid, info)),
+                    Some((_, ref best_info)) => {
+                        let best_fps_diff = (best_info.fps as f64 - requested_framerate).abs();
+                        let this_fps_diff = (info.fps as f64 - requested_framerate).abs();
+                        if this_fps_diff < best_fps_diff {
+                            best = Some((fid, info));
+                        }
+                    }
+                }
+            }
+        }
+        if best.is_some() {
+            return best;
+        }
+
+        // Pass 3: any matching format, closest framerate fallback
+        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
+        for &(fid, info) in formats {
+            if predicate(&info) {
+                match best {
+                    None => best = Some((fid, info)),
+                    Some((_, ref best_info)) => {
+                        let best_fps_diff = (best_info.fps as f64 - requested_framerate).abs();
+                        let this_fps_diff = (info.fps as f64 - requested_framerate).abs();
+                        if this_fps_diff < best_fps_diff {
+                            best = Some((fid, info));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    } else {
+        // No specific framerate requested: prioritize resolution match.
+        // Pass 1: exact resolution match (highest framerate).
+        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
+        for &(fid, info) in formats {
+            if predicate(&info)
+                && info.width == requested_width
+                && info.height == requested_height
+            {
+                match best {
+                    None => best = Some((fid, info)),
+                    Some((_, ref best_info)) => {
+                        if info.fps > best_info.fps {
+                            best = Some((fid, info));
+                        }
+                    }
+                }
+            }
+        }
+        if best.is_some() {
+            return best;
+        }
+
+        // Pass 2: any matching format, picking highest FPS with tie-break on pixel area.
+        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
+        for &(fid, info) in formats {
+            if predicate(&info) {
+                match best {
+                    None => best = Some((fid, info)),
+                    Some((_, ref best_info)) => {
+                        if info.fps > best_info.fps
+                            || (info.fps == best_info.fps
+                                && info.width * info.height
+                                    > best_info.width * best_info.height)
+                        {
+                            best = Some((fid, info));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
+/// Find the best format matching the requested dimensions and framerate.
+unsafe fn find_best_format(
     ctx: CapContext,
     index: u32,
     requested_width: u32,
     requested_height: u32,
     requested_framerate: f64,
     label: &str,
-) -> anyhow::Result<CapFormatInfo> {
+) -> anyhow::Result<(CapFormatID, CapFormatInfo)> {
     let device_count = unsafe { Cap_getDeviceCount(ctx) };
     if index >= device_count {
         anyhow::bail!("Camera index {index} not found (only {device_count} devices)");
@@ -549,180 +758,78 @@ unsafe fn find_best_mjpg(
         anyhow::bail!("Camera {label}: no formats available");
     }
 
-    let want_fps = requested_framerate > 0.0;
-
-    if want_fps {
-        // Pass 1: exact resolution + framerate match
-        for f in 0..num_formats {
-            let mut info = CapFormatInfo::default();
-            if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK {
-                if info.fourcc == FOURCC_MJPG
-                    && info.width == requested_width
-                    && info.height == requested_height
-                    && info.fps as f64 == requested_framerate
-                {
-                    tracing::trace!(
-                        "Camera {label}: format {f} ({}x{} @{}fps MJPG) — exact match",
-                        info.width, info.height, info.fps,
-                    );
-                    return Ok(info);
-                }
-            }
-        }
-
-        // Pass 2: exact resolution, any MJPG (pick closest framerate)
-        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
-        for f in 0..num_formats {
-            let mut info = CapFormatInfo::default();
-            if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK
-                && info.fourcc == FOURCC_MJPG
-                && info.width == requested_width
-                && info.height == requested_height
-            {
-                match best {
-                    None => best = Some((f as CapFormatID, info)),
-                    Some((_, ref best_info)) => {
-                        let best_fps_diff = (best_info.fps as f64 - requested_framerate).abs();
-                        let this_fps_diff = (info.fps as f64 - requested_framerate).abs();
-                        if this_fps_diff < best_fps_diff {
-                            best = Some((f as CapFormatID, info));
-                        }
-                    }
-                }
-            }
-        }
-        if let Some((_fid, info)) = best {
-            tracing::trace!(
-                "Camera {label}: format ({}x{} @{}fps MJPG) — resolution match",
-                info.width, info.height, info.fps,
-            );
-            return Ok(info);
-        }
-
-        // Pass 3: any MJPG format (closest framerate fallback)
-        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
-        for f in 0..num_formats {
-            let mut info = CapFormatInfo::default();
-            if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK
-                && info.fourcc == FOURCC_MJPG
-            {
-                match best {
-                    None => best = Some((f as CapFormatID, info)),
-                    Some((_, ref best_info)) => {
-                        let best_fps_diff = (best_info.fps as f64 - requested_framerate).abs();
-                        let this_fps_diff = (info.fps as f64 - requested_framerate).abs();
-                        if this_fps_diff < best_fps_diff {
-                            best = Some((f as CapFormatID, info));
-                        }
-                    }
-                }
-            }
-        }
-        if let Some((_fid, info)) = best {
-            tracing::trace!(
-                "Camera {label}: format {_fid} ({}x{} @{}fps MJPG) — best available",
-                info.width, info.height, info.fps,
-            );
-            return Ok(info);
-        }
-    } else {
-        // No specific framerate requested — prioritize resolution match.
-        // Pass 1: exact MJPG resolution match (any framerate).
-        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
-        for f in 0..num_formats {
-            let mut info = CapFormatInfo::default();
-            if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK
-                && info.fourcc == FOURCC_MJPG
-                && info.width == requested_width
-                && info.height == requested_height
-            {
-                match best {
-                    None => best = Some((f as CapFormatID, info)),
-                    Some((_, ref best_info)) => {
-                        if info.fps > best_info.fps {
-                            best = Some((f as CapFormatID, info));
-                        }
-                    }
-                }
-            }
-        }
-        if let Some((_fid, info)) = best {
-            tracing::trace!(
-                "Camera {label}: format ({}x{} @{}fps MJPG) — resolution match (no framerate target)",
-                info.width, info.height, info.fps,
-            );
-            return Ok(info);
-        }
-
-        // Pass 2: if resolution not found in MJPG, fall back to any MJPG,
-        // picking highest FPS with tie-break on pixel area.
-        let mut best: Option<(CapFormatID, CapFormatInfo)> = None;
-        for f in 0..num_formats {
-            let mut info = CapFormatInfo::default();
-            if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK
-                && info.fourcc == FOURCC_MJPG
-            {
-                match best {
-                    None => best = Some((f as CapFormatID, info)),
-                    Some((_, ref best_info)) => {
-                        if info.fps > best_info.fps
-                            || (info.fps == best_info.fps
-                                && info.width * info.height
-                                    > best_info.width * best_info.height)
-                        {
-                            best = Some((f as CapFormatID, info));
-                        }
-                    }
-                }
-            }
-        }
-        if let Some((_fid, info)) = best {
-            tracing::trace!(
-                "Camera {label}: format ({}x{} @{}fps MJPG) — resolution not matched, highest-FPS fallback",
-                info.width, info.height, info.fps,
-            );
-            return Ok(info);
+    let mut formats = Vec::with_capacity(num_formats as usize);
+    for f in 0..num_formats {
+        let mut info = CapFormatInfo::default();
+        if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut info) } == CAPRESULT_OK {
+            formats.push((f as CapFormatID, info));
         }
     }
 
-    anyhow::bail!("Camera {label}: no MJPG format found")
+    let (fid, info) = select_best_format(
+        &formats,
+        requested_width,
+        requested_height,
+        requested_framerate,
+    )
+    .ok_or_else(|| anyhow::anyhow!("Camera {label}: no usable capture format found"))?;
+
+    tracing::trace!(
+        "Camera {label}: selected format {fid} ({}x{} @{}fps fourcc=0x{:08x})",
+        info.width, info.height, info.fps, info.fourcc,
+    );
+    Ok((fid, info))
 }
 
-unsafe fn open_stream_raw(
+unsafe fn negotiated_resolution(
+    ctx: CapContext,
+    stream: CapStream,
+    info: &CapFormatInfo,
+) -> (u32, u32) {
+    let (mut width, mut height) = (0u32, 0u32);
+    if unsafe { Cap_getStreamResolution(ctx, stream, &mut width, &mut height) } == CAPRESULT_OK
+        && width > 0
+        && height > 0
+    {
+        (width, height)
+    } else {
+        (info.width, info.height)
+    }
+}
+
+unsafe fn open_stream(
     ctx: CapContext,
     index: u32,
     label: &str,
+    format_id: CapFormatID,
     info: &CapFormatInfo,
-) -> anyhow::Result<CapStream> {
-    let num_formats = unsafe { Cap_getNumFormats(ctx, index) };
-    let mut format_id: Option<CapFormatID> = None;
-    for f in 0..num_formats {
-        let mut check = CapFormatInfo::default();
-        if unsafe { Cap_getFormatInfo(ctx, index, f as CapFormatID, &mut check) } == CAPRESULT_OK
-            && check.fourcc == info.fourcc
-            && check.width == info.width
-            && check.height == info.height
-            && check.fps == info.fps
-        {
-            format_id = Some(f as CapFormatID);
-            break;
+) -> anyhow::Result<(CapStream, StreamMode)> {
+    if info.fourcc == FOURCC_MJPG {
+        let stream = unsafe { Cap_openStreamRaw(ctx, index, format_id) };
+        if stream < 0 {
+            anyhow::bail!(
+                "Camera {label}: Cap_openStreamRaw returned {stream} (camera may not support raw MJPEG)"
+            );
         }
-    }
-    let format_id = format_id.ok_or_else(|| {
-        anyhow::anyhow!("Camera {label}: could not re-find matching format_id for raw stream")
-    })?;
-
-    let stream = unsafe { Cap_openStreamRaw(ctx, index, format_id) };
-    if stream < 0 {
-        anyhow::bail!(
-            "Camera {label}: Cap_openStreamRaw returned {stream} (camera may not support raw MJPEG)"
+        tracing::info!(
+            "Camera {label}: raw MJPEG stream opened (format={format_id} stream={stream} {}x{})",
+            info.width, info.height,
         );
+        Ok((stream, StreamMode::RawMjpg))
+    } else {
+        let stream = unsafe { Cap_openStream(ctx, index, format_id) };
+        if stream < 0 {
+            anyhow::bail!(
+                "Camera {label}: Cap_openStream returned {stream} (format={format_id} {}x{} fourcc=0x{:08x})",
+                info.width, info.height, info.fourcc,
+            );
+        }
+        tracing::info!(
+            "Camera {label}: decoded RGB stream opened (format={format_id} stream={stream} {}x{} fourcc=0x{:08x})",
+            info.width, info.height, info.fourcc,
+        );
+        Ok((stream, StreamMode::DecodedRgb))
     }
-    tracing::info!(
-        "Camera {label}: raw MJPEG stream opened (format={format_id} stream={stream} {}x{})",
-        info.width, info.height,
-    );
-    Ok(stream)
 }
 
 unsafe fn configure_exposure(
@@ -774,42 +881,126 @@ fn wait_for_startup_frame(
     }
 }
 
-fn stabilize_raw(
+fn stabilize_stream(
     ctx: CapContext,
     stream: CapStream,
+    stream_mode: StreamMode,
+    width: u32,
+    height: u32,
     label: &str,
     command_receiver: &mpsc::Receiver<CameraCommand>,
 ) -> anyhow::Result<()> {
     // Bound the entire warmup below CameraGroup's 15-second readiness timeout.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut buffer: Vec<u8> = Vec::new();
+    let mut buffer: Vec<u8> = match stream_mode {
+        StreamMode::RawMjpg => Vec::new(),
+        StreamMode::DecodedRgb => vec![0u8; width as usize * height as usize * 3],
+    };
     for i in 0..STABILIZATION_FRAMES {
         wait_for_startup_frame(command_receiver, deadline, || unsafe {
             Cap_hasNewFrame(ctx, stream) != 0
         })?;
-        let mut frame_size: u32 = 0;
-        if unsafe { Cap_getFrameSize(ctx, stream, &mut frame_size) } != CAPRESULT_OK
-            || frame_size == 0
-        {
-            tracing::warn!(
-                "Camera {label}: raw stabilize frame {i} getFrameSize failed or size=0, skipping"
-            );
-            continue;
+        match stream_mode {
+            StreamMode::RawMjpg => {
+                let mut frame_size: u32 = 0;
+                if unsafe { Cap_getFrameSize(ctx, stream, &mut frame_size) } != CAPRESULT_OK
+                    || frame_size == 0
+                {
+                    tracing::warn!(
+                        "Camera {label}: raw stabilize frame {i} getFrameSize failed or size=0, skipping"
+                    );
+                    continue;
+                }
+                if buffer.len() < frame_size as usize {
+                    buffer.resize(frame_size as usize, 0);
+                }
+                let mut out_bytes: u32 = 0;
+                unsafe {
+                    Cap_captureFrameRaw(ctx, stream, buffer.as_mut_ptr(), frame_size, &mut out_bytes);
+                }
+                let first_bytes = &buffer[..(out_bytes as usize).min(16)];
+                tracing::trace!(
+                    "Camera {label}: raw stabilize frame {i}: {out_bytes}B  first_16={first_bytes:02X?}"
+                );
+            }
+            StreamMode::DecodedRgb => {
+                let result = unsafe {
+                    Cap_captureFrame(ctx, stream, buffer.as_mut_ptr(), buffer.len() as u32)
+                };
+                if result != CAPRESULT_OK {
+                    tracing::warn!(
+                        "Camera {label}: RGB stabilize frame {i} captureFrame failed ({})",
+                        result_name(result)
+                    );
+                }
+            }
         }
-        if buffer.len() < frame_size as usize {
-            buffer.resize(frame_size as usize, 0);
-        }
-        let mut out_bytes: u32 = 0;
-        unsafe {
-            Cap_captureFrameRaw(ctx, stream, buffer.as_mut_ptr(), frame_size, &mut out_bytes);
-        }
-        let first_bytes = &buffer[..(out_bytes as usize).min(16)];
-        tracing::trace!(
-            "Camera {label}: raw stabilize frame {i}: {out_bytes}B  first_16={first_bytes:02X?}"
-        );
     }
-    tracing::debug!("Camera {label}: raw stabilization complete ({STABILIZATION_FRAMES} frames)");
+    tracing::debug!("Camera {label}: {stream_mode:?} stabilization complete ({STABILIZATION_FRAMES} frames)");
     Ok(())
+}
+
+#[cfg(test)]
+mod format_selection_tests {
+    use super::*;
+
+    const FOURCC_2VUY: u32 = u32::from_le_bytes(*b"2vuy");
+    const FOURCC_420V: u32 = u32::from_le_bytes(*b"420v");
+
+    fn fmt(id: u32, width: u32, height: u32, fps: u32, fourcc: u32) -> (CapFormatID, CapFormatInfo) {
+        (id, CapFormatInfo { width, height, fourcc, fps, bpp: 24 })
+    }
+
+    #[test]
+    fn prefers_mjpg_when_device_supports_both_mjpg_and_uncompressed() {
+        let formats = [
+            fmt(0, 1280, 720, 30, FOURCC_2VUY),
+            fmt(1, 1280, 720, 30, FOURCC_MJPG),
+        ];
+        let (fid, info) = select_best_format(&formats, 1280, 720, 30.0).unwrap();
+        assert_eq!(fid, 1);
+        assert_eq!(info.fourcc, FOURCC_MJPG);
+    }
+
+    #[test]
+    fn falls_back_to_non_mjpg_when_no_mjpg_format_exists() {
+        let formats = [
+            fmt(0, 640, 480, 30, FOURCC_2VUY),
+            fmt(1, 1280, 720, 30, FOURCC_420V),
+            fmt(2, 1920, 1080, 15, FOURCC_2VUY),
+        ];
+        let (fid, info) = select_best_format(&formats, 1280, 720, 30.0).unwrap();
+        assert_eq!(fid, 1);
+        assert_eq!((info.width, info.height, info.fps, info.fourcc), (1280, 720, 30, FOURCC_420V));
+    }
+
+    #[test]
+    fn non_mjpg_fallback_matches_resolution_then_closest_fps() {
+        let formats = [
+            fmt(0, 1280, 720, 15, FOURCC_2VUY),
+            fmt(1, 1280, 720, 25, FOURCC_420V),
+            fmt(2, 640, 480, 30, FOURCC_2VUY),
+        ];
+        let (fid, info) = select_best_format(&formats, 1280, 720, 30.0).unwrap();
+        assert_eq!(fid, 1);
+        assert_eq!(info.fps, 25);
+    }
+
+    #[test]
+    fn non_mjpg_fallback_without_target_fps_picks_highest_fps_for_resolution() {
+        let formats = [
+            fmt(0, 1280, 720, 15, FOURCC_2VUY),
+            fmt(1, 1280, 720, 30, FOURCC_420V),
+        ];
+        let (fid, info) = select_best_format(&formats, 1280, 720, 0.0).unwrap();
+        assert_eq!(fid, 1);
+        assert_eq!(info.fps, 30);
+    }
+
+    #[test]
+    fn empty_format_list_returns_none() {
+        assert!(select_best_format(&[], 1280, 720, 30.0).is_none());
+    }
 }
 
 #[cfg(test)]

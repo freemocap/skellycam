@@ -422,19 +422,20 @@ pub fn run_framerate_test(args: &FramerateArgs) -> anyhow::Result<()> {
         .find(|c| c.camera_index == args.camera_index as i32)
         .ok_or_else(|| anyhow::anyhow!("Camera index {} not found", args.camera_index))?;
 
-    // Collect unique (fps, width, height) combos across ALL MJPG formats,
-    // sorted by fps then resolution
+    // Collect unique (fps, width, height) combos, preferring MJPG formats when available
+    // and falling back to all formats for devices without MJPG (such as macOS AVFoundation).
+    let has_mjpg = identity.formats.iter().any(|f| f.fourcc_str == "MJPG");
     let unique_combos: BTreeSet<(u32, u32, u32)> = identity
         .formats
         .iter()
-        .filter(|f| f.fourcc_str == "MJPG")
+        .filter(|f| !has_mjpg || f.fourcc_str == "MJPG")
         .map(|f| (f.fps, f.width, f.height))
         .collect();
 
     let mut combos: Vec<(u32, u32, u32)> = unique_combos.into_iter().collect();
 
     if combos.is_empty() {
-        anyhow::bail!("No MJPG formats found");
+        anyhow::bail!("No usable capture formats found");
     }
 
     let unique_fps: Vec<u32> = {

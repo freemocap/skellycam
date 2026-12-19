@@ -94,6 +94,20 @@ def test_supported_modes_list_mjpeg_resolutions_largest_first_with_sorted_unique
     ]
 
 
+def test_supported_modes_fall_back_to_non_mjpg_when_no_mjpg_exists():
+    formats = [
+        capture_format(640, 480, 30, "2vuy"),
+        capture_format(1280, 720, 30, "420v"),
+        capture_format(1280, 720, 15, "2vuy"),
+    ]
+    cameras = detect([opencv_camera(0, PATH_A)], native_module_returning([native_detection(0, PATH_A, formats)]))
+
+    assert [mode.model_dump() for mode in cameras[0].supported_modes] == [
+        {"width": 1280, "height": 720, "framerates": [15, 30]},
+        {"width": 640, "height": 480, "framerates": [30]},
+    ]
+
+
 def test_native_detection_failure_still_returns_cameras_without_modes():
     def failing_detection():
         raise RuntimeError("Camera detection failed: Cap_createContext returned null during detection")
