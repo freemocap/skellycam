@@ -133,12 +133,41 @@ def test_setup_closes_shared_memory_if_initial_frame_creation_fails(monkeypatch,
     with pytest.raises(setup.CameraSetupFailedException, match="frame allocation failed"):
         setup.setup_opencv_camera_loop(
             camera_shm=shm, config=config, ipc=ipc,
-            orchestrator=Mock(spec=CameraOrchestrator, all_ready=True),
+            orchestrator=Mock(spec=CameraOrchestrator, all_ready=True, all_connected=True),
             self_status=CameraStatus(), shm_subscription=Mock(spec=TopicSubscriptionQueue),
         )
     capture.release.assert_called_once()
     shm.close.assert_called_once()
     assert "creating initial frame" in ipc.failure_message
+
+
+def test_setup_completes_when_pause_is_requested_during_startup(monkeypatch, ipc):
+    config = CameraConfig(camera_id="c914", camera_index=0)
+    capture = Mock(spec=cv2.VideoCapture)
+    capture.isOpened.return_value = True
+    shm = Mock(spec=CameraSharedMemoryRingBuffer, valid=True)
+    status = CameraStatus()
+    status.should_pause.value = True
+    orchestrator = CameraOrchestrator.from_statuses({"c914": status})
+    sentinel_frame = np.recarray((1,), dtype=[("x", "i4")])
+    monkeypatch.setattr(setup, "create_cv2_video_capture", lambda *args, **kwargs: (capture, config))
+    monkeypatch.setattr(setup, "create_initial_frame_rec_array", lambda **kwargs: sentinel_frame)
+
+    result = setup.setup_opencv_camera_loop(
+        camera_shm=shm,
+        config=config,
+        ipc=ipc,
+        orchestrator=orchestrator,
+        self_status=status,
+        shm_subscription=Mock(spec=TopicSubscriptionQueue),
+    )
+
+    assert orchestrator.all_connected is True
+    assert orchestrator.all_ready is False
+    assert result[0] is shm
+    assert result[1] == config
+    assert result[2] is capture
+    assert result[3] is sentinel_frame
 
 
 async def test_successful_configs_are_returned_without_placeholders(ipc):
