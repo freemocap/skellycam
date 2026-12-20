@@ -168,8 +168,8 @@ def check_framerate_reset(config: CameraConfig,
                           frame_rec_array: np.recarray,
                           number_of_frames_outside_acceptable_range: int,
                           previous_tik: int) -> tuple[CameraConfig, cv2.VideoCapture, int]:
-    #TODO - FIGURE OUT A BETTER WAY TO GET TARGET FPS
-    target_frame_duration_ms = (30 ** -1) * 1e3  # Convert framerate to nanoseconds per frame
+    target_fps = config.framerate if config.framerate > 0 else 30.0
+    target_frame_duration_ms = 1e3 / target_fps
     max_acceptable_frame_duration_ms = target_frame_duration_ms * 2
     if frame_rec_array.frame_metadata.frame_number[0] > 100:
         frame_duration_ms = (time.perf_counter_ns() - previous_tik) / 1e6  # Convert to milliseconds
@@ -179,7 +179,8 @@ def check_framerate_reset(config: CameraConfig,
             number_of_frames_outside_acceptable_range = 0
         if number_of_frames_outside_acceptable_range > 30:
             logger.warning(
-                f"Camera {config.camera_id} has had {number_of_frames_outside_acceptable_range} consecutive frames that were longer than acceptable duration ({max_acceptable_frame_duration_ms:.2f}ms) - I'm not sure why this happens, but resetting camera will help, so let's do that. ")
+                f"Camera {config.camera_id} has had {number_of_frames_outside_acceptable_range} consecutive frames that were longer than acceptable duration ({max_acceptable_frame_duration_ms:.2f}ms) - resetting camera."
+            )
             cv2_video_capture.release()
             cv2_video_capture, config = create_cv2_video_capture(config)
             number_of_frames_outside_acceptable_range = 0
