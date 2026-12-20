@@ -49,11 +49,13 @@ class PubSubTopicABC(ABC):
             sub.put(message)
     def close(self):
         """
-        Close all subscriptions for this topic.
+        Close all subscriptions for this topic without blocking interpreter exit
+        on unread messages left in closed multiprocessing queues.
         """
         logger.debug(f"Closing PubSubTopicABC {self.__class__.__name__} with {len(self.subscriptions)} subscriptions")
         for sub in self.subscriptions:
             sub.close()
+            sub.cancel_join_thread()
         wait_100ms()
         self.subscriptions.clear()
         logger.debug(f"Closed PubSubTopicABC {self.__class__.__name__}")
