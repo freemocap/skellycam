@@ -63,11 +63,12 @@ fn make_unique_id(
     hex[hex.len() - 4..].to_string()
 }
 
-/// Detect all DirectShow cameras attached to the system.
+/// Detect all cameras attached to the system via openpnp-capture.
 ///
 /// Enumerates device names, paths, and formats. Filters out virtual cameras
-/// and devices without MJPG formats. All cameras that pass filtering are
-/// returned as available.
+/// and devices with no usable capture formats. Devices without MJPG formats
+/// (such as macOS AVFoundation UVC cameras exposing uncompressed YUV formats)
+/// are kept so the capture thread can open them via `Cap_openStream`.
 pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
     let detections = unsafe {
         let ctx = Cap_createContext();
@@ -83,7 +84,6 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
         let mut detections: Vec<CameraDetection> = Vec::new();
         let mut filtered_no_formats: u32 = 0;
         let mut filtered_virtual: u32 = 0;
-        let mut filtered_no_mjpg: u32 = 0;
 
         for index in 0..device_count {
             let display_name = cstr_to_string(Cap_getDeviceName(ctx, index))
@@ -94,7 +94,7 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
 
             if display_name.to_lowercase().contains("virtual") {
                 tracing::debug!(
-                    "    [{index}] \"{display_name}\" — VIRTUAL CAMERA, skipping"
+                    "    [{index}] \"{display_name}\" (VIRTUAL CAMERA, skipping)"
                 );
                 filtered_virtual += 1;
                 continue;
@@ -102,7 +102,7 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
 
             if num_formats <= 0 {
                 tracing::debug!(
-                    "    [{index}] \"{display_name}\" — NO FORMATS, skipping"
+                    "    [{index}] \"{display_name}\" (NO FORMATS, skipping)"
                 );
                 filtered_no_formats += 1;
                 continue;
@@ -130,20 +130,30 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
                 }
             }
 
-            if !has_mjpg {
+            if formats.is_empty() {
                 tracing::debug!(
-                    "    [{index}] \"{display_name}\" — NO MJPG FORMAT, skipping (has {} formats: {:?})",
-                    num_formats,
-                    formats.iter().map(|f| f.fourcc_str.as_str()).collect::<Vec<_>>()
+                    "    [{index}] \"{display_name}\" (NO READABLE FORMATS, skipping)"
                 );
-                filtered_no_mjpg += 1;
+                filtered_no_formats += 1;
                 continue;
             }
 
             let vid_str = vid.map_or("????".to_string(), |v| format!("{v:04x}"));
             let pid_str = pid.map_or("????".to_string(), |p| format!("{p:04x}"));
+            let format_summary = if has_mjpg {
+                "MJPG".to_string()
+            } else {
+                let mut unique_fourccs: Vec<&str> = formats
+                    .iter()
+                    .map(|f| f.fourcc_str.as_str())
+                    .collect();
+                unique_fourccs.sort_unstable();
+                unique_fourccs.dedup();
+                format!("non-MJPG [{}]", unique_fourccs.join(", "))
+            };
             tracing::info!(
-                "[{index}] {display_name} id:[{short_id}]  vid_{vid_str}  pid_{pid_str}  formats={num_formats} MJPG"
+                "[{index}] {display_name} id:[{short_id}]  vid_{vid_str}  pid_{pid_str}  formats={} {format_summary}",
+                formats.len(),
             );
 
             detections.push(CameraDetection {
@@ -158,7 +168,7 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
             });
         }
 
-        let total_filtered = filtered_virtual + filtered_no_formats + filtered_no_mjpg;
+        let total_filtered = filtered_virtual + filtered_no_formats;
         let mut summary = String::new();
         if total_filtered > 0 {
             summary.push('\n');
@@ -170,11 +180,6 @@ pub fn detect_cameras() -> anyhow::Result<Vec<CameraDetection>> {
             if filtered_no_formats > 0 {
                 summary.push_str(&format!(
                     "  -- {filtered_no_formats} camera(s) filtered (no formats) --\n"
-                ));
-            }
-            if filtered_no_mjpg > 0 {
-                summary.push_str(&format!(
-                    "  -- {filtered_no_mjpg} camera(s) filtered (no MJPG format) --\n"
                 ));
             }
         }

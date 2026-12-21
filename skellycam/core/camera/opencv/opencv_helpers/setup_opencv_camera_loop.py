@@ -67,7 +67,7 @@ def setup_opencv_camera_loop(camera_shm: CameraSharedMemoryRingBuffer | None,
             raise RuntimeError(f"cv2.VideoCapture for camera {config.camera_id} is not opened")
         self_status.connected.value = True
         logger.success(f"Camera {config.camera_id} ready!")
-        while not orchestrator.all_ready and ipc.should_continue and not self_status.should_close.value:
+        while not orchestrator.all_connected and ipc.should_continue and not self_status.should_close.value:
             _, _ = cv2_video_capture.read()  # Clear the buffer
             wait_10ms()
         if not ipc.should_continue or self_status.should_close.value:

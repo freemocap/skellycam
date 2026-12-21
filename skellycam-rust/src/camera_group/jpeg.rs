@@ -80,21 +80,64 @@ pub(crate) fn decode_scaled(jpeg: &[u8], denominator: u32) -> Result<RgbImage, S
 
 /// Encode RGB pixels as JPEG with 4:2:0 chroma subsampling.
 pub(crate) fn encode_jpeg(image: &RgbImage, quality: i32) -> Result<Vec<u8>, String> {
-    let turbo = Turbo::new(unsafe { tjInitCompress() }, "compressor")?;
-    let (mut buffer, mut size): (*mut u8, c_ulong) = (std::ptr::null_mut(), 0);
-    let status = unsafe {
-        tjCompress2(turbo.0, image.as_raw().as_ptr(), image.width() as i32, (image.width() * 3) as i32,
-                    image.height() as i32, TJPF_RGB, &mut buffer, &mut size, TJSAMP_420, quality, 0)
-    };
-    let jpeg = if status == 0 && !buffer.is_null() {
-        Ok(unsafe { std::slice::from_raw_parts(buffer, size as usize) }.to_vec())
-    } else {
-        Err(format!("JPEG encode: {}", turbo.error()))
-    };
-    if !buffer.is_null() {
-        unsafe { tjFree(buffer) };
+    let compressor = JpegCompressor::new()?;
+    let mut jpeg = Vec::new();
+    compressor.encode_rgb_into(image.as_raw(), image.width(), image.height(), quality, &mut jpeg)?;
+    Ok(jpeg)
+}
+
+/// Reusable per-thread libjpeg-turbo compressor handle.
+pub(crate) struct JpegCompressor(Turbo);
+
+impl JpegCompressor {
+    pub(crate) fn new() -> Result<Self, String> {
+        Ok(Self(Turbo::new(unsafe { tjInitCompress() }, "compressor")?))
     }
-    jpeg
+
+    /// Encode packed 24-bit RGB pixels as JPEG with 4:2:0 chroma subsampling directly into `dst`.
+    pub(crate) fn encode_rgb_into(
+        &self,
+        rgb: &[u8],
+        width: u32,
+        height: u32,
+        quality: i32,
+        dst: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        let expected_len = width as usize * height as usize * 3;
+        if width == 0 || height == 0 || rgb.len() != expected_len {
+            return Err(format!(
+                "RGB buffer size {} does not match {width}x{height} ({expected_len} bytes)",
+                rgb.len()
+            ));
+        }
+        let (mut buffer, mut size): (*mut u8, c_ulong) = (std::ptr::null_mut(), 0);
+        let status = unsafe {
+            tjCompress2(
+                self.0.0,
+                rgb.as_ptr(),
+                width as i32,
+                (width * 3) as i32,
+                height as i32,
+                TJPF_RGB,
+                &mut buffer,
+                &mut size,
+                TJSAMP_420,
+                quality,
+                0,
+            )
+        };
+        let result = if status == 0 && !buffer.is_null() {
+            dst.clear();
+            dst.extend_from_slice(unsafe { std::slice::from_raw_parts(buffer, size as usize) });
+            Ok(())
+        } else {
+            Err(format!("JPEG encode: {}", self.0.error()))
+        };
+        if !buffer.is_null() {
+            unsafe { tjFree(buffer) };
+        }
+        result
+    }
 }
 
 /// Decode a camera JPEG at full size as BGR (OpenCV's channel order) into `dst`, which must hold exactly
@@ -111,4 +154,44 @@ pub(crate) fn decode_bgr_into(jpeg: &[u8], dst: &mut [u8], width: u32, height: u
         return Err(format!("JPEG decode: {}", turbo.error()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encode_rgb_into_reuses_destination_and_preserves_color_channels() {
+        let (width, height) = (32u32, 16u32);
+        let mut rgb = vec![0u8; width as usize * height as usize * 3];
+        for y in 0..height as usize {
+            for x in 0..width as usize {
+                let offset = (y * width as usize + x) * 3;
+                if x < (width as usize) / 2 {
+                    rgb[offset] = 255; // red in RGB
+                } else {
+                    rgb[offset + 2] = 255; // blue in RGB
+                }
+            }
+        }
+        let compressor = JpegCompressor::new().unwrap();
+        let mut jpeg = Vec::new();
+        compressor.encode_rgb_into(&rgb, width, height, 90, &mut jpeg).unwrap();
+        assert!(jpeg.starts_with(&[0xFF, 0xD8]), "encoded output must be a valid JPEG");
+
+        let mut bgr = vec![0u8; rgb.len()];
+        decode_bgr_into(&jpeg, &mut bgr, width, height, 0).unwrap();
+        let left_offset = (8 * width as usize + 4) * 3;
+        let right_offset = (8 * width as usize + 24) * 3;
+        assert!(bgr[left_offset + 2] > 200 && bgr[left_offset] < 60, "left half should be red in BGR");
+        assert!(bgr[right_offset] > 200 && bgr[right_offset + 2] < 60, "right half should be blue in BGR");
+    }
+
+    #[test]
+    fn encode_rgb_into_rejects_mismatched_buffer_length() {
+        let compressor = JpegCompressor::new().unwrap();
+        let mut jpeg = Vec::new();
+        let error = compressor.encode_rgb_into(&[0u8; 10], 16, 16, 90, &mut jpeg).unwrap_err();
+        assert!(error.contains("does not match 16x16"), "{error}");
+    }
 }

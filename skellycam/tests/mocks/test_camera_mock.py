@@ -16,28 +16,40 @@ class TestMockVideoCapture:
         cap.release()
         assert not cap.isOpened()
 
-    def test_blocking_behavior(self):
+    def test_blocking_behavior(self, monkeypatch):
         """Verify the read() method blocks to maintain FPS."""
         # Using a higher FPS for faster test, but low enough to notice blocking
         fps = 60.0
         cap = MockVideoCapture()
         cap.set(cv2.CAP_PROP_FPS, fps)
-        
+
+        # Warm up once so first-call OpenCV initialization does not skew pacing.
+        ret, frame = cap.read()
+        assert ret and frame is not None
+
+        requested_sleeps: list[float] = []
+        real_sleep = time.sleep
+
+        def track_sleep(seconds: float) -> None:
+            requested_sleeps.append(seconds)
+            real_sleep(seconds)
+
+        monkeypatch.setattr("skellycam.tests.mocks.camera_mock.time.sleep", track_sleep)
+
         num_frames = 10
-        start_time = time.time()
+        start_time = time.monotonic()
         for _ in range(num_frames):
             ret, frame = cap.read()
             assert ret
             assert frame is not None
-        end_time = time.time()
-        
-        elapsed = end_time - start_time
+        elapsed = time.monotonic() - start_time
+
         expected_duration = num_frames / fps
-        
-        # Allow some small overhead, but it should be at least the expected duration
-        assert elapsed >= expected_duration * 0.95 
-        # Also shouldn't take too much longer (e.g., 20% overhead max)
-        assert elapsed <= expected_duration * 1.5
+
+        # Real elapsed time should be at least the expected frame-pacing duration.
+        assert elapsed >= expected_duration * 0.95
+        # Verify the mock itself never asks to oversleep (immune to shared CI VM jitter).
+        assert sum(requested_sleeps) <= expected_duration * 1.1
 
         cap.release()
 

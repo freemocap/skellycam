@@ -113,7 +113,10 @@ def _detect_native_cameras() -> list[dict]:
 
 
 def _capture_modes_for_path(path: CameraDevicePathString | None, native_detections: list[dict]) -> list[CaptureMode]:
-    """Group the MJPEG formats of the native detection whose device is `path`.
+    """Group the supported formats of the native detection whose device is `path`.
+
+    Prefers MJPG formats when available, falling back to all reported formats
+    for devices that only expose uncompressed formats (such as macOS AVFoundation).
 
     openpnp-capture identifies a device as "<name> <platform id>" [@openpnpCaptureDeviceIds].
     That id is the DirectShow DevicePath on Windows, which OpenCV's DirectShow enumeration
@@ -125,11 +128,12 @@ def _capture_modes_for_path(path: CameraDevicePathString | None, native_detectio
     detection = next((native for native in native_detections if native["device_path"].endswith(f" {path}")), None)
     if detection is None:
         return []
+    mjpg_formats = [f for f in detection["formats"] if f["fourcc_str"] == "MJPG"]
+    candidate_formats = mjpg_formats if mjpg_formats else detection["formats"]
     framerates: dict[tuple[int, int], set[int]] = {}
-    for capture_format in detection["formats"]:
-        if capture_format["fourcc_str"] == "MJPG":
-            resolution = (capture_format["width"], capture_format["height"])
-            framerates.setdefault(resolution, set()).add(capture_format["fps"])
+    for capture_format in candidate_formats:
+        resolution = (capture_format["width"], capture_format["height"])
+        framerates.setdefault(resolution, set()).add(capture_format["fps"])
     resolutions = sorted(framerates, key=lambda resolution: (resolution[0] * resolution[1], resolution[0]), reverse=True)
     return [CaptureMode(width=width, height=height, framerates=sorted(framerates[width, height]))
             for width, height in resolutions]

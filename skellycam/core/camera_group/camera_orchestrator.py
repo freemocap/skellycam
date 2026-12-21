@@ -33,6 +33,17 @@ class CameraOrchestrator:
                    last_recording_frame_number=multiprocessing.Value("q", -1))
 
     @property
+    def all_connected(self) -> bool:
+        return all(
+            status.connected.value
+            and not status.should_close.value
+            and not status.closing.value
+            and not status.closed.value
+            and not status.error.value
+            for status in self.camera_statuses.values()
+        )
+
+    @property
     def all_ready(self) -> bool:
         return all([status.ready for status in self.camera_statuses.values()])
 

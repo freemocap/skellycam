@@ -60,6 +60,7 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
     with ExitStack() as cleanup:
         queues = [multiprocessing.Queue() for _ in range(6)]
         for queue in queues:
+            cleanup.callback(queue.cancel_join_thread)
             cleanup.callback(queue.close)
         finished_topic = RecordingFinishedTopic()
         finished_queue = finished_topic.get_subscription()

@@ -72,6 +72,17 @@ class TestCameraOrchestratorSync:
 
         orch.camera_statuses["cam1"].connected.value = True
         assert orch.all_ready is True
+        assert orch.all_connected is True
+
+    def test_all_connected_stays_true_when_pause_requested(self) -> None:
+        orch = _make_orchestrator(["cam0", "cam1"])
+        for status in orch.camera_statuses.values():
+            status.connected.value = True
+            status.should_pause.value = True
+
+        assert orch.all_connected is True
+        assert orch.all_ready is False
+        assert orch.should_grab_by_id("cam0") is False
 
     def test_should_grab_blocks_when_not_all_ready(self) -> None:
         orch = _make_orchestrator(["cam0", "cam1"])
