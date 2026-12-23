@@ -65,6 +65,30 @@ class TestDetectCameras:
             response = client.post("/skellycam/camera/detect")
         assert response.status_code == 500
 
+    def test_detect_drains_macos_run_loop_before_enumerating(self, client):
+        """POST /skellycam/camera/detect drains the macOS main run loop before detecting."""
+        events: list[str] = []
+
+        def record_drain():
+            events.append("drain")
+            return 0
+
+        def record_detect(**kwargs):
+            events.append("detect")
+            return []
+
+        with patch(
+            "skellycam.api.http.cameras.camera_router.drain_macos_main_run_loop",
+            side_effect=record_drain,
+        ), patch(
+            "skellycam.api.http.cameras.camera_router.detect_available_cameras",
+            side_effect=record_detect,
+        ):
+            response = client.post("/skellycam/camera/detect")
+
+        assert response.status_code == 200
+        assert events == ["drain", "detect"]
+
 
 class TestCameraGroupApply:
     def test_apply_creates_group(self, client, mock_camera_group_manager):
@@ -95,6 +119,35 @@ class TestCameraGroupApply:
             json={"camera_configs": {DEFAULT_CAMERA_ID: CameraConfig().model_dump()}},
         )
         assert response.status_code == 500
+
+    def test_apply_drains_macos_run_loop_before_opening_cameras(self, client, mock_camera_group_manager):
+        """POST /skellycam/camera/group/apply drains the macOS main run loop before opening cameras."""
+        events: list[str] = []
+        mock_group = MagicMock()
+        mock_group.id = "group-0"
+        mock_group.configs = {DEFAULT_CAMERA_ID: CameraConfig()}
+
+        def record_drain():
+            events.append("drain")
+            return 0
+
+        async def record_apply(**kwargs):
+            events.append("apply")
+            return mock_group
+
+        mock_camera_group_manager.create_or_update_camera_group = AsyncMock(side_effect=record_apply)
+
+        with patch(
+            "skellycam.api.http.cameras.camera_router.drain_macos_main_run_loop",
+            side_effect=record_drain,
+        ):
+            response = client.post(
+                "/skellycam/camera/group/apply",
+                json={"camera_configs": {DEFAULT_CAMERA_ID: CameraConfig().model_dump()}},
+            )
+
+        assert response.status_code == 200
+        assert events == ["drain", "apply"]
 
 
 class TestRecording:
