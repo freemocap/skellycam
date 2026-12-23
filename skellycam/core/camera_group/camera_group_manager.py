@@ -129,6 +129,11 @@ class CameraGroupManager:
             raise
         return camera_group
 
+    async def discard_camera_group(self, camera_group_id: CameraGroupIdString) -> None:
+        await self.camera_groups[camera_group_id].close()
+        self.camera_groups.pop(camera_group_id)
+        self.camera_group_framerate_subscriptions.pop(camera_group_id, None)
+
     def get_camera_group(self, camera_group_id: CameraGroupIdString) -> CameraGroup:
         """Retrieve a camera group by its ID."""
         if camera_group_id not in self.camera_groups:

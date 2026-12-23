@@ -17,6 +17,11 @@ class CameraStatus:
     updating: Synchronized = field(default_factory=lambda: multiprocessing.Value("b", False))
     error: Synchronized = field(default_factory=lambda: multiprocessing.Value("b", False))
 
+    # A lost camera stopped delivering frames for good. Its group carries on without it.
+    lost: Synchronized = field(default_factory=lambda: multiprocessing.Value("b", False))
+    # time.perf_counter() when the current frame read began; 0 between reads.
+    reading_since: Synchronized = field(default_factory=lambda: multiprocessing.Value("d", 0.0))
+
     frame_count: Synchronized = field(default_factory=lambda: multiprocessing.Value("q", -1))
 
     @property
@@ -28,6 +33,7 @@ class CameraStatus:
                     not self.closed.value,
                     not self.updating.value,
                     not self.error.value,
+                    not self.lost.value,
                     ])
 
     def signal_error(self):
@@ -36,6 +42,14 @@ class CameraStatus:
         self.grabbing_frame.value = False
         self.is_paused.value = False
         self.should_pause.value = False
+
+    def signal_lost(self):
+        self.lost.value = True
+        self.connected.value = False
+        self.grabbing_frame.value = False
+        self.is_paused.value = False
+        self.should_pause.value = False
+        self.reading_since.value = 0.0
 
     def signal_closing(self):
         self.closing.value = True
@@ -54,4 +68,5 @@ class CameraStatus:
             "recording_in_progress": self.recording_in_progress.value,
             "is_paused": self.is_paused.value,
             "error": self.error.value,
+            "lost": bool(self.lost.value),
         }

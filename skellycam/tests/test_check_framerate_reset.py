@@ -1,12 +1,15 @@
 """Regression tests for check_framerate_reset target frame duration calculation."""
 
-from unittest.mock import patch
+from unittest.mock import ANY, Mock, patch
 
 import cv2
+import pytest
 import numpy as np
 
 from skellycam.core.camera.config.camera_config import CameraConfig
 from skellycam.core.camera.opencv import opencv_camera_loop
+from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
+from skellycam.core.camera_group.camera_status import CameraStatus
 from skellycam.core.types.frame_dtype_factories import create_frame_dtype
 
 
@@ -32,13 +35,17 @@ def test_check_framerate_reset_respects_configured_low_framerate():
             frame_rec_array=frame,
             number_of_frames_outside_acceptable_range=35,
             previous_tik=100_000_000,
+            ipc=Mock(spec=CameraGroupIPC),
+            self_status=CameraStatus(),
         )
 
     assert outside == 0
     mock_reopen.assert_not_called()
 
 
-def test_check_framerate_reset_reopens_when_exceeding_configured_framerate_budget():
+@pytest.mark.parametrize("continues", [True, False])
+def test_check_framerate_reset_reopens_when_exceeding_configured_framerate_budget(monkeypatch, continues):
+    monkeypatch.setattr(opencv_camera_loop, "continues_without_lost_cameras", lambda: continues)
     config = CameraConfig(camera_id="cam0", camera_index=0, framerate=30.0)
     capture = cv2.VideoCapture()
     replacement = cv2.VideoCapture()
@@ -59,8 +66,10 @@ def test_check_framerate_reset_reopens_when_exceeding_configured_framerate_budge
             frame_rec_array=frame,
             number_of_frames_outside_acceptable_range=30,
             previous_tik=100_000_000,
+            ipc=Mock(spec=CameraGroupIPC),
+            self_status=CameraStatus(),
         )
 
     assert outside == 0
     assert new_capture is replacement
-    mock_reopen.assert_called_once_with(config)
+    mock_reopen.assert_called_once_with(config, **({"should_continue": ANY} if continues else {}))

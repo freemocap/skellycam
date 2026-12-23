@@ -3,6 +3,7 @@ import sys
 
 import cv2
 
+from skellycam.core.camera.macos_exposure import with_macos_exposure
 from skellycam.core.camera.config.camera_config import CameraConfig, frame_rates_equal
 from skellycam.core.camera.opencv.opencv_helpers.opencv_extract_config import extract_config_from_cv2_capture
 from skellycam.core.camera.config.exposure_modes import ExposureModes
@@ -29,8 +30,8 @@ def frame_rate_changed(current: float, requested: float) -> bool:
     return requested > 0 and not frame_rates_equal(requested, current)
 
 
-def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> None:
-    """Apply exposure settings to the capture device.
+def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> CameraConfig:
+    """Apply exposure settings to the capture device and return the settings with the exposure in use.
 
     On Linux/V4L2 the exposure unit convention differs from Windows/DSHOW (absolute
     device units vs log2-seconds), and the values coming from the frontend are
@@ -43,7 +44,12 @@ def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> 
             f"(requested mode={config.exposure_mode}, value={config.exposure})"
         )
         cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, AUTO_EXPOSURE_SETTING)
-        return
+        return config
+
+    if config.exposure_mode == ExposureModes.RECOMMEND.name:
+        raise ValueError("Resolve RECOMMEND through CameraBackendManager before applying device settings")
+    if sys.platform == "darwin":
+        return with_macos_exposure(config)
 
     # DirectShow uses a boolean here, not V4L2's exposure-mode enum.
     # OpenCV 4.12.0 enables auto only when cvRound(value) == 1.
@@ -51,13 +57,12 @@ def _apply_exposure(cv2_vid_capture: cv2.VideoCapture, config: CameraConfig) -> 
     directshow = int(cv2_vid_capture.get(cv2.CAP_PROP_BACKEND)) == cv2.CAP_DSHOW
     auto_setting = 1.0 if directshow else AUTO_EXPOSURE_SETTING
     manual_setting = 0.0 if directshow else MANUAL_EXPOSURE_SETTING
-    if config.exposure_mode == ExposureModes.RECOMMEND.name:
-        raise ValueError("Resolve RECOMMEND through CameraBackendManager before applying device settings")
-    elif config.exposure_mode == ExposureModes.AUTO.name:
+    if config.exposure_mode == ExposureModes.AUTO.name:
         cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, auto_setting)
     elif config.exposure_mode == ExposureModes.MANUAL.name:
         cv2_vid_capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual_setting)
         cv2_vid_capture.set(cv2.CAP_PROP_EXPOSURE, float(config.exposure))
+    return config
 
 
 def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
@@ -106,7 +111,7 @@ def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
         # exposure to the resulting stream, including an otherwise unchanged
         # exposure value after a format change. [@opencv412DirectShowControls]
         if should_apply_exposure or should_apply_resolution or should_apply_framerate or should_apply_capture_fourcc:
-            _apply_exposure(cv2_vid_capture, config)
+            config = _apply_exposure(cv2_vid_capture, config)
 
         extracted_config = extract_config_from_cv2_capture(cv2_capture=cv2_vid_capture,
                                                            camera_index=config.camera_index,
@@ -114,6 +119,9 @@ def apply_camera_configuration(cv2_vid_capture: cv2.VideoCapture,
                                                            camera_name=config.camera_name,
                                                            exposure_mode=config.exposure_mode,
                                                            rotation=config.rotation)
+        if sys.platform == "darwin" and extracted_config is not None:
+            # OpenCV always reports 0 here.
+            extracted_config.exposure = config.exposure
         if not cv2_vid_capture.isOpened() or extracted_config is None:
             raise FailedToApplyCameraConfigurationError(
                 f"Failed to apply configuration to Camera {config.camera_index} - Camera closed when applying configuration"

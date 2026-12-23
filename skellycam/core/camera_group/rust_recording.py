@@ -25,6 +25,7 @@ async def finalize_rust_recording(*, summary, recording_info, camera_configs, ti
     if len(written) != len(camera_configs):
         raise ValueError(f"Rust wrote {len(written)} timestamp files for {len(camera_configs)} cameras")
     by_camera, rust_only_by_camera = {}, {}
+    first_blank_frames = summary.get("first_blank_frame_by_camera", {})
     for camera_id, config in camera_configs.items():
         csv_path = Path(recording_info.camera_timestamps_file_path_from_camera_id(camera_id))
         if csv_path.resolve() not in written:
@@ -59,4 +60,5 @@ async def finalize_rust_recording(*, summary, recording_info, camera_configs, ti
         camera_configs=camera_configs,
         frame_metadatas_by_camera=by_camera,
         additional_lifecycle_timestamps_by_camera=rust_only_by_camera,
+        first_blank_frame_by_camera=first_blank_frames,
     ).finalize_recording()

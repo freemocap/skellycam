@@ -40,6 +40,8 @@ class RecordingFinalizer:
     frame_metadatas_by_camera: dict[CameraIdString, list[np.recarray]]
     # Lifecycle events a capture backend has beyond the shared ones, per camera, one value per frame.
     additional_lifecycle_timestamps_by_camera: dict[CameraIdString, dict[str, np.ndarray]] | None = None
+    # Cameras lost mid-recording: the first frame number of the black frames that complete their video.
+    first_blank_frame_by_camera: dict[CameraIdString, int] | None = None
 
     @classmethod
     def create(cls,
@@ -47,16 +49,24 @@ class RecordingFinalizer:
                camera_configs: CameraConfigs,
                frame_metadatas_by_camera: dict[CameraIdString, list[np.recarray]],
                additional_lifecycle_timestamps_by_camera: dict[CameraIdString, dict[str, np.ndarray]] | None = None,
+               first_blank_frame_by_camera: dict[CameraIdString, int] | None = None,
                ):
         return cls(recording_info=recording_info,
                    frame_metadatas_by_camera=frame_metadatas_by_camera,
                    camera_configs=camera_configs,
                    additional_lifecycle_timestamps_by_camera=additional_lifecycle_timestamps_by_camera,
+                   first_blank_frame_by_camera=first_blank_frame_by_camera,
                    )
 
     async def finalize_recording(self) -> "RecordingTimestampsStats":
         logger.debug(f"Finalizing recording: `{self.recording_info.recording_name}`...")
-        self.recording_info.save_to_file(camera_configs=self.camera_configs)
+        self.recording_info.save_to_file(
+            camera_configs=self.camera_configs,
+            first_blank_video_frames={
+                camera_id: first_blank - int(self.frame_metadatas_by_camera[camera_id][0].frame_number[0])
+                for camera_id, first_blank in (self.first_blank_frame_by_camera or {}).items()
+            },
+        )
 
         timestamp_stats: RecordingTimestampsStats = await process_and_save_recording_timestamps(
             recording_info=self.recording_info,

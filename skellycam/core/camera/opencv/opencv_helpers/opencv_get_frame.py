@@ -55,7 +55,7 @@ def opencv_get_frame(cap: cv2.VideoCapture,
     frame_rec_array.frame_metadata.timestamps.post_frame_grab_ns[0] = time.perf_counter_ns()
 
     if not grab_success:
-        logger.error(f"Failed to grab frame from camera{frame_rec_array.frame_metadata.camera_info.camera_id[0]}")
+        logger.debug(f"Failed to grab frame from camera{frame_rec_array.frame_metadata.camera_info.camera_id[0]}")
         return False, frame_rec_array
 
     # Decode the raw frame data (typically MJPEG) into a BGR pixel array.

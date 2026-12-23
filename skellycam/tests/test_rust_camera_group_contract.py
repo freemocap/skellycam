@@ -6,6 +6,8 @@ import cv2
 import numpy as np
 from skellycam.core.camera.config.camera_config import CameraConfig
 
+from skellycam.core.camera_group.camera_errors import CameraStateConflict
+from skellycam.core.camera_group import rust_camera_group
 from skellycam.core.camera_group.rust_camera_group import RustCameraGroup, RustCameraGroupManager
 
 
@@ -74,6 +76,72 @@ def test_new_group_frames_are_not_hidden_by_an_older_groups_threshold():
     assert set(result) == {"new"}
     assert result["new"][2].readonly
     assert result["new"][2].tobytes() == b"new"
+
+
+class LossyNative:
+    """Native capture of cameras A and B: what it waits for, and what it was told to drop."""
+
+    def __init__(self):
+        self.awaited, self.lost, self.dropped = [], [], []
+
+    def newest_frameset(self, group_id, if_newer_than):
+        return None
+
+    def to_state_dict(self):
+        return {}
+
+    def is_group_alive(self, group_id):
+        return True
+
+    def awaited_cameras(self, group_id):
+        return self.awaited
+
+    def lost_cameras(self, group_id):
+        return self.lost
+
+    def drop_camera(self, group_id, camera_id):
+        self.dropped.append(camera_id)
+
+
+@pytest.fixture
+def macos(monkeypatch):
+    monkeypatch.setattr(rust_camera_group, "continues_without_lost_cameras", lambda: True)
+
+
+def two_camera_group():
+    configs = {key: CameraConfig(camera_id=key, camera_index=index) for index, key in enumerate("AB")}
+    native = LossyNative()
+    return RustCameraGroup("g", configs, native), native
+
+
+def test_only_the_awaited_camera_is_stalled_and_dropping_it_keeps_the_group(macos):
+    group, native = two_camera_group()
+    native.awaited = ["A"]
+    assert list(group.camera_stalls) == ["A"]
+    group.mark_camera_lost("A")
+    assert native.dropped == ["A"] and group.alive and group.has_unretired_lost_cameras
+    assert list(group.retire_lost_cameras()) == ["A"]
+    assert group.camera_ids == ["B"] and group.alive and not group.has_unretired_lost_cameras
+
+
+def test_a_camera_native_capture_gave_up_on_is_retired_and_losing_all_ends_the_group(macos):
+    group, native = two_camera_group()
+    native.lost = ["B"]
+    assert group.has_unretired_lost_cameras and group.alive
+    assert list(group.retire_lost_cameras()) == ["B"]
+    native.lost = ["B", "A"]
+    assert not group.alive
+
+
+@pytest.mark.asyncio
+async def test_camera_membership_cannot_change_during_a_recording(macos):
+    group, _ = two_camera_group()
+    group._recording_info = object()
+    manager = RustCameraGroupManager.__new__(RustCameraGroupManager)
+    manager.camera_groups = {"g": group}
+    with pytest.raises(CameraStateConflict, match="Stop recording"):
+        await manager.create_or_update_camera_group({"A": group.configs["A"]})
+    assert manager.camera_groups == {"g": group}
 
 
 @pytest.mark.asyncio

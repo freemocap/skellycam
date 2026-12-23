@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -27,6 +27,16 @@ class CameraGroupSharedMemory:
     camera_configs: CameraConfigs
     read_only: bool
     original: bool = False
+    # Lost cameras' memory: no longer part of a multiframe, released with the rest of the group.
+    retired_camera_shms: dict[CameraIdString, CameraSharedMemoryRingBuffer] = field(default_factory=dict)
+
+    def retire_camera(self, camera_id: CameraIdString) -> None:
+        # Replace rather than mutate: other threads may be iterating over the current mapping.
+        remaining = dict(self.camera_shms)
+        if camera_id in remaining:
+            self.retired_camera_shms[camera_id] = remaining.pop(camera_id)
+            self.camera_shms = remaining
+            self.camera_configs = {key: config for key, config in self.camera_configs.items() if key != camera_id}
 
     @property
     def latest_multiframe_number(self) -> int:
@@ -103,7 +113,7 @@ class CameraGroupSharedMemory:
 
     def close(self):
         # Close this process's access to the shared memory, but other processes can still access it
-        for camera_shared_memory in self.camera_shms.values():
+        for camera_shared_memory in [*self.camera_shms.values(), *self.retired_camera_shms.values()]:
             camera_shared_memory.close()
 
     def unlink(self):
@@ -112,7 +122,7 @@ class CameraGroupSharedMemory:
             raise RuntimeError(
                 "Cannot unlink a non-original shared memory instance! Close child instances and unlink from the original instance instead.")
         self.valid = False
-        for camera_shared_memory in self.camera_shms.values():
+        for camera_shared_memory in [*self.camera_shms.values(), *self.retired_camera_shms.values()]:
             camera_shared_memory.unlink()
 
     def unlink_and_close(self):
