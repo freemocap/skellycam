@@ -215,12 +215,15 @@ impl Camera {
     ) -> Self {
         let (command_sender, command_receiver) = mpsc::channel();
         let (event_sender, event_receiver) = mpsc::channel();
-        let (_frame_sender, frame_receiver) = mpsc::sync_channel(1);
+        let (frame_sender, frame_receiver) = mpsc::sync_channel(1);
         Self {
             command_sender,
             frame_receiver: Some(frame_receiver),
             event_receiver,
-            thread_handle: Some(std::thread::spawn(move || body(command_receiver, event_sender))),
+            thread_handle: Some(std::thread::spawn(move || {
+                let _open_until_the_thread_ends = frame_sender;
+                body(command_receiver, event_sender)
+            })),
             identity,
             config: Arc::new(std::sync::Mutex::new(config)),
         }

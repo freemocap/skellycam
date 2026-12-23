@@ -73,6 +73,7 @@ pub struct PerCameraStatsRow {
 
 pub struct RecordingStats {
     camera_count: usize,
+    camera_ids: Vec<String>,
     camera_labels: Vec<String>,
     camera_indices: Vec<i32>,
 
@@ -97,6 +98,7 @@ impl RecordingStats {
     pub fn new(camera_count: usize) -> Self {
         Self {
             camera_count,
+            camera_ids: Vec::new(),
             camera_labels: vec!["?".to_string(); camera_count],
             camera_indices: vec![-1; camera_count],
             per_camera_wait_for_frame: vec![Vec::new(); camera_count],
@@ -124,19 +126,18 @@ impl RecordingStats {
         payload: &MultiFramePayload,
         post_send_downstream_ns: i64,
     ) {
-        // Snapshot camera labels on first multiframe
-        for (i, frame) in payload.frames.iter().enumerate() {
-            if i < self.camera_labels.len() && self.camera_labels[i] == "?" {
+        // Cameras keep their row from the first multiframe, also after another camera is lost.
+        if self.camera_ids.is_empty() {
+            for (i, frame) in payload.frames.iter().take(self.camera_count).enumerate() {
+                self.camera_ids.push(frame.identity.camera_id.clone());
                 self.camera_labels[i] = frame.identity.label();
                 self.camera_indices[i] = frame.identity.camera_index;
             }
         }
 
         // Per-camera per-frame metrics
-        for (i, frame) in payload.frames.iter().enumerate() {
-            if i >= self.camera_count {
-                break;
-            }
+        for frame in &payload.frames {
+            let Some(i) = self.camera_ids.iter().position(|id| *id == frame.identity.camera_id) else { continue };
             let ts = &frame.timestamps;
 
             if ts.loop_start_ns > 0 && ts.frame_available_ns >= ts.loop_start_ns {

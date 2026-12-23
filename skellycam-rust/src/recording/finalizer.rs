@@ -18,6 +18,8 @@ pub struct RecordingSummary {
     /// Folder holding this recording; empty when the recording failed to finalize.
     pub recording_dir: PathBuf,
     pub stats: Option<crate::camera_group::recording_stats::RecordingStatsSummary>,
+    /// Cameras lost mid-recording: camera ID and the first of the black frames that complete its video.
+    pub first_blank_frames: Vec<(String, i64)>,
 }
 
 /// Validate recording output.
@@ -63,6 +65,7 @@ pub fn finalize_recording(
         csv_paths: csv_paths.to_vec(),
         recording_dir: recording_dir.to_path_buf(),
         stats,
+        first_blank_frames: Vec::new(),
     })
 }
 

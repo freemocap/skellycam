@@ -30,6 +30,7 @@ use crate::camera_group::sync_utils::BreakableBarrier;
 use crate::timestamps::performance::performance_counter_nanoseconds;
 
 use super::dispatcher::{FrontendPayload, RawFrame};
+use super::losses::{CameraLosses, CONTINUES_WITHOUT_LOST_CAMERAS};
 use super::types::{CameraGroupConfig, DispatcherCommand, GathererUpdate, RecordingParams};
 use crate::recording::finalizer::RecordingSummary;
 
@@ -95,6 +96,9 @@ pub struct FrameSlots {
     pub camera_fps: Arc<AtomicU64>,
     /// Frame number of the newest frameset in `raw_frames` (-1 before the first), readable without a lock.
     pub newest_frame_number: Arc<AtomicI64>,
+    pub losses: Arc<CameraLosses>,
+    /// Whether the gatherer is running.
+    pub alive: Arc<AtomicBool>,
 }
 
 impl FrameSlots {
@@ -152,6 +156,7 @@ pub struct CameraGroup {
     // True while the gatherer is running its main loop. Set false on exit
     // (camera disconnect, barrier broken, shutdown, or camera_count==0).
     gatherer_alive: Arc<AtomicBool>,
+    losses: Arc<CameraLosses>,
 
     // Performance snapshot updated by the gatherer each cycle
     performance_snapshot: Arc<Mutex<Option<String>>>,
@@ -192,6 +197,7 @@ impl CameraGroup {
             barrier,
             paused: Arc::new(AtomicBool::new(false)),
             gatherer_alive: Arc::new(AtomicBool::new(false)),
+            losses: Arc::new(CameraLosses::default()),
         }
     }
 
@@ -364,6 +370,7 @@ impl CameraGroup {
             self.paused.clone(),
             self.gatherer_alive.clone(),
             self.performance_snapshot.clone(),
+            self.losses.clone(),
         );
 
         let dispatcher_handle = super::dispatcher::spawn_dispatcher(
@@ -416,6 +423,8 @@ impl CameraGroup {
                 self.state
             );
         }
+
+        self.release_lost_cameras();
 
         // Compute the diff
         let mut changed = Vec::new();
@@ -522,6 +531,12 @@ impl CameraGroup {
         tracing::info!("[CameraGroup {}] shutting down", self.group_id);
         self.state = CameraGroupState::ShuttingDown;
 
+        // First, so that no camera is left waiting for one that no longer answers.
+        if CONTINUES_WITHOUT_LOST_CAMERAS {
+            self.barrier.break_barrier();
+        }
+        self.release_lost_cameras();
+
         // Shut down each camera
         let camera_ids: Vec<String> = self.cameras.keys().cloned().collect();
         for id in camera_ids {
@@ -540,7 +555,7 @@ impl CameraGroup {
             let _ = sender.send(DispatcherCommand::Shutdown);
         }
 
-        // Break the barrier to release the gatherer
+        // Release the gatherer
         self.barrier.break_barrier();
 
         // Join the gatherer thread
@@ -607,6 +622,8 @@ impl CameraGroup {
             raw_frames: self.latest_raw_frames.clone(),
             camera_fps: self.camera_fps.clone(),
             newest_frame_number: self.newest_frame_number.clone(),
+            losses: self.losses.clone(),
+            alive: self.gatherer_alive.clone(),
         }
     }
 
@@ -733,6 +750,22 @@ impl CameraGroup {
 
     // ── Private helpers ───────────────────────────────────────────────────
 
+    /// Let go of cameras the gatherer went on without. The driver may take long to close an unplugged
+    /// camera, so nothing waits for their threads.
+    fn release_lost_cameras(&mut self) {
+        for camera_id in self.losses.lost() {
+            self.losses.forget(&camera_id);
+            self.configs.remove(&camera_id);
+            if let Some(camera) = self.cameras.remove(&camera_id) {
+                std::thread::spawn(move || {
+                    if let Err(error) = camera.shutdown() {
+                        tracing::warn!("lost camera '{camera_id}': {error}");
+                    }
+                });
+            }
+        }
+    }
+
     /// Send a `Configure` command to a running camera.
     ///
     /// The camera thread applies the new settings on its existing COM context.
@@ -758,6 +791,7 @@ impl CameraGroup {
     ) -> anyhow::Result<()> {
         // Update barrier count BEFORE starting the camera so the
         // new camera joins with the correct barrier total.
+        self.barrier.readmit(&camera_id);
         let new_total = self.cameras.len() + 1 + 1; // existing + new + gatherer
         self.barrier.set_total(new_total);
 
@@ -842,6 +876,8 @@ impl CameraGroup {
             .remove(camera_id)
             .ok_or_else(|| anyhow::anyhow!("Camera '{}' not found in group", camera_id))?;
 
+        // Not `set_total`: the gatherer expels a camera whose channel closes, and it must count only once.
+        self.barrier.expel(camera_id);
         camera.shutdown().map_err(|e| {
             anyhow::anyhow!("Failed to shut down camera '{}': {}", camera_id, e)
         })?;
@@ -854,14 +890,6 @@ impl CameraGroup {
         let _ = update_sender.send(GathererUpdate::RemoveCamera {
             camera_id: camera_id.to_string(),
         });
-
-        // Update barrier for the reduced camera count
-        let new_count = if self.cameras.is_empty() {
-            1 // placeholder — group will likely shut down
-        } else {
-            self.cameras.len() + 1 // remaining cameras + gatherer
-        };
-        self.barrier.set_total(new_count);
 
         tracing::info!(
             "[CameraGroup {}] removed camera '{}' — {} remaining",

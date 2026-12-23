@@ -21,8 +21,10 @@ use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::camera_group::jpeg::JpegCompressor;
+use crate::camera_group::losses::CONTINUES_WITHOUT_LOST_CAMERAS;
 use crate::camera_group::sync_utils::BreakableBarrier;
 
 use super::ffi::*;
@@ -33,6 +35,12 @@ use super::types::{
 
 const STABILIZATION_FRAMES: u32 = 30;
 const CAPTURE_JPEG_QUALITY: i32 = 90;
+/// Longest an attached camera can go without a frame before its group goes on without it, as in the Python
+/// backend. An unplugged camera is dropped sooner, by the application.
+const STALLED_CAMERA_TIMEOUT: Duration = Duration::from_secs(if CONTINUES_WITHOUT_LOST_CAMERAS { 10 } else { 6 });
+/// How long to wait for a frame before also checking whether the group has gone on without this camera.
+const LOSS_CHECK_AFTER: Duration = Duration::from_secs(1);
+const CAPTURE_RETRY_INTERVAL: Duration = Duration::from_millis(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StreamMode {
@@ -302,6 +310,7 @@ fn run_camera_thread(
         // The most recently requested config. The negotiated format lives in
         // actual_width/actual_height and the shared config.
         let mut active_config = initial_config;
+        let mut last_frame_at = Instant::now();
 
         loop {
             // ── Process pending commands ──
@@ -328,6 +337,7 @@ fn run_camera_thread(
             // camera has completed its last frame before spinning. Still
             // checks commands so Configure/Shutdown remain responsive.
             while paused.load(Ordering::SeqCst) {
+                last_frame_at = Instant::now();
                 match check_commands(command_receiver) {
                     CommandResult::Shutdown => {
                         tracing::info!("Camera {label}: shutdown while paused");
@@ -353,7 +363,9 @@ fn run_camera_thread(
             // ── End paused spin ────────────────────────────────────────
 
             // ── Spin on hasNewFrame ──
-            let wait_start = std::time::Instant::now();
+            if !CONTINUES_WITHOUT_LOST_CAMERAS {
+                last_frame_at = Instant::now();
+            }
             loop {
                 match check_commands(command_receiver) {
                     CommandResult::Shutdown => {
@@ -378,7 +390,14 @@ fn run_camera_thread(
                     break;
                 }
                 std::thread::yield_now();
-                if wait_start.elapsed().as_secs() > 5 {
+                let waited = last_frame_at.elapsed();
+                if waited > LOSS_CHECK_AFTER && barrier.is_expelled(&identity.camera_id) {
+                    tracing::warn!("Camera {label}: the group went on without it");
+                    Cap_closeStream(ctx, stream);
+                    Cap_releaseContext(ctx);
+                    return Ok(());
+                }
+                if waited > STALLED_CAMERA_TIMEOUT {
                     let msg = format!(
                         "Camera {label}: timeout waiting for frame {}",
                         frame_sm.frame_number()
@@ -502,7 +521,15 @@ fn run_camera_thread(
                 }
             }
             if !capture_ok {
-                break;
+                if !CONTINUES_WITHOUT_LOST_CAMERAS {
+                    break;
+                }
+                // A frame that could not be read is dropped; the wait above gives up when none arrive.
+                std::thread::sleep(CAPTURE_RETRY_INTERVAL);
+                if last_frame_at.elapsed() > STALLED_CAMERA_TIMEOUT {
+                    break;
+                }
+                continue;
             }
             let frame_data = FrameData::Mjpg(std::sync::Arc::clone(slot));
             // Stamp `post_jpeg_extract_ns` immediately after the driver copied the frame.
@@ -551,8 +578,8 @@ fn run_camera_thread(
             // (see note in camera/types.rs). `loop_start_ns` IS still stamped
             // because it marks the BEGINNING of the next iteration's frame
             // packet, which the gatherer can attribute correctly.
-            if !barrier.wait() {
-                tracing::info!("Camera {label}: barrier broken (shutdown)");
+            if !barrier.wait_as(&identity.camera_id) {
+                tracing::info!("Camera {label}: released from the group");
                 Cap_closeStream(ctx, stream);
                 Cap_releaseContext(ctx);
                 return Ok(());
@@ -563,6 +590,7 @@ fn run_camera_thread(
             // definition (the camera exits the barrier and immediately begins
             // the next capture cycle).
             frame_sm.timestamps.loop_start_ns = post_barrier_ns;
+            last_frame_at = Instant::now(); // waiting for the other cameras is not this camera's stall
             if let Err(e) = frame_sm.transition_to(FrameState::WaitingForFrame) {
                 tracing::error!("Camera {label}: invalid frame state transition: {e}");
             }
@@ -839,6 +867,10 @@ unsafe fn configure_exposure(
     exposure_mode: &str,
     target_exposure: i32,
 ) {
+    // skellycam/core/camera/macos_exposure.py sets it there, for both camera backends.
+    if cfg!(target_os = "macos") {
+        return;
+    }
     let mut min: i32 = 0;
     let mut max: i32 = 0;
     let mut default: i32 = 0;

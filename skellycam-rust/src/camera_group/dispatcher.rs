@@ -21,7 +21,9 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::camera::{CameraIdentity, FrameBytes, FrameLifecycleTimestamps, MultiFramePayload};
+use image::RgbImage;
+
+use crate::camera::{CameraIdentity, FrameBytes, FrameLifecycleTimestamps, FramePacket, MultiFramePayload};
 use crate::camera_group::recording_stats::RecordingStats;
 use crate::recording::finalizer::RecordingSummary;
 use crate::recording::{
@@ -29,6 +31,8 @@ use crate::recording::{
     VideoRecorderConfig, spawn_recording_thread,
 };
 
+use super::jpeg::encode_jpeg;
+use super::losses::CONTINUES_WITHOUT_LOST_CAMERAS;
 use super::types::{DispatcherCommand, SharedConfigMap};
 
 // ── Frontend payload type ─────────────────────────────────────────────────
@@ -86,6 +90,8 @@ pub fn spawn_dispatcher(
         // Recording state (only Some while recording)
         let mut recording_handle: Option<RecordingHandle> = None;
         let mut recording_stats: Option<RecordingStats> = None;
+        let mut recorded_cameras: Vec<RecordedCamera> = Vec::new();
+        let mut gatherer_running = true;
         let mut pending_recording: Option<super::types::RecordingParams> = None;
 
         // Camera FPS tracking — computed from consecutive frame_available_ns timestamps
@@ -95,7 +101,12 @@ pub fn spawn_dispatcher(
 
         loop {
             // ── Drain all pending commands ──
-            while let Ok(cmd) = control_receiver.try_recv() {
+            loop {
+                let cmd = match control_receiver.try_recv() {
+                    Ok(cmd) => cmd,
+                    Err(mpsc::TryRecvError::Disconnected) if !gatherer_running => return,
+                    Err(_) => break,
+                };
                 match cmd {
                     DispatcherCommand::StartRecording { params } => {
                         tracing::info!(
@@ -108,10 +119,17 @@ pub fn spawn_dispatcher(
                         recording_active.store(false, Ordering::SeqCst);
                         let stats_summary = recording_stats.take().map(|s| s.finalize());
                         let result = match recording_handle.take() {
-                            Some(handle) => handle.stop(stats_summary).map_err(|error| {
-                                tracing::error!("[dispatcher] {error}");
-                                error.to_string()
-                            }),
+                            Some(handle) => handle.stop(stats_summary)
+                                .map(|summary| RecordingSummary {
+                                    first_blank_frames: recorded_cameras.drain(..)
+                                        .filter_map(|camera| Some((camera.camera_id, camera.blank?.first_frame_number)))
+                                        .collect(),
+                                    ..summary
+                                })
+                                .map_err(|error| {
+                                    tracing::error!("[dispatcher] {error}");
+                                    error.to_string()
+                                }),
                             None => {
                                 tracing::warn!("[dispatcher] StopRecording but no recording handle");
                                 Ok(RecordingSummary {
@@ -120,6 +138,7 @@ pub fn spawn_dispatcher(
                                     csv_paths: Vec::new(),
                                     recording_dir: PathBuf::new(),
                                     stats: stats_summary,
+                                    first_blank_frames: Vec::new(),
                                 })
                             }
                         };
@@ -149,6 +168,12 @@ pub fn spawn_dispatcher(
                 }
             }
 
+            if !gatherer_running {
+                // Every camera is gone, but a recording can still be stopped and saved.
+                thread::sleep(Duration::from_millis(1));
+                continue;
+            }
+
             // ── Wait for the next multiframe (wakes on arrival; commands are checked every 1 ms) ──
             match multi_frame_receiver.recv_timeout(Duration::from_millis(1)) {
                 Ok(payload) => {
@@ -170,6 +195,7 @@ pub fn spawn_dispatcher(
                                 let camera_count = payload.frames.len();
                                 let dir_display = session_dir.display().to_string();
                                 recording_stats = Some(RecordingStats::new(camera_count));
+                                recorded_cameras = payload.frames.iter().map(RecordedCamera::new).collect();
                                 recording_handle = Some(spawn_recording_thread(
                                     recorder_configs,
                                     csv_paths,
@@ -246,20 +272,7 @@ pub fn spawn_dispatcher(
                         if let (Some(handle), Some(stats)) =
                             (recording_handle.as_ref(), recording_stats.as_mut())
                         {
-                            let frames: Vec<RecordingFrameData> = payload
-                                .frames
-                                .iter()
-                                .zip(jpeg_arcs.iter())
-                                .enumerate()
-                                .map(|(i, (frame, arc))| RecordingFrameData {
-                                    camera_index: i,
-                                    jpeg_bytes: Arc::clone(arc),
-                                    frame_number: frame.frame_number,
-                                    grab_timestamp_ns: frame.timestamps.frame_available_ns,
-                                    timestamps: frame.timestamps.clone(),
-                                })
-                                .collect();
-                            handle.send_frames(frames, post_encode_ns);
+                            handle.send_frames(frames_to_record(&mut recorded_cameras, &payload), post_encode_ns);
                             stats.push_multiframe(&payload, post_encode_ns);
                             if let Some(reason) = handle.failure() {
                                 // A writer failed: end the recording now; stopping it reports why.
@@ -271,14 +284,79 @@ pub fn spawn_dispatcher(
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    tracing::warn!("[dispatcher] gatherer disconnected, exiting");
-                    break;
+                    tracing::info!("[dispatcher] no more frames");
+                    if !CONTINUES_WITHOUT_LOST_CAMERAS {
+                        break;
+                    }
+                    gatherer_running = false;
                 }
             }
         }
     })
     .expect("Failed to spawn dispatcher thread")
 }
+
+// ── Recording through a camera loss ─────────────────────────────────────────
+
+/// A camera whose video is being recorded, by its writer's position. Once lost it stays lost: black frames
+/// keep its video as long as the others, which every reader of a recording requires.
+struct RecordedCamera {
+    camera_id: String,
+    width: u32,
+    height: u32,
+    blank: Option<BlankVideo>,
+}
+
+struct BlankVideo {
+    first_frame_number: i64,
+    jpeg: FrameBytes,
+}
+
+impl RecordedCamera {
+    fn new(frame: &FramePacket) -> Self {
+        Self { camera_id: frame.identity.camera_id.clone(), width: frame.width, height: frame.height, blank: None }
+    }
+}
+
+/// One frame for every recorded camera. A black frame carries the timestamps of a camera that did capture it.
+fn frames_to_record(cameras: &mut [RecordedCamera], payload: &MultiFramePayload) -> Vec<RecordingFrameData> {
+    let Some(reference) = payload.frames.first() else { return Vec::new() };
+    let mut frames = Vec::with_capacity(cameras.len());
+    for (position, camera) in cameras.iter_mut().enumerate() {
+        let captured = payload.frames.iter()
+            .find(|frame| camera.blank.is_none() && frame.identity.camera_id == camera.camera_id);
+        let (source, jpeg_bytes) = match captured {
+            Some(frame) => (frame, frame.data.shared()),
+            None => {
+                let blank = match &mut camera.blank {
+                    Some(blank) => blank,
+                    None => match encode_jpeg(&RgbImage::new(camera.width, camera.height), BLANK_JPEG_QUALITY) {
+                        Ok(jpeg) => {
+                            tracing::warn!("[dispatcher] camera '{}' was lost at frame {}; recording black frames in its place",
+                                           camera.camera_id, reference.frame_number);
+                            camera.blank.insert(BlankVideo { first_frame_number: reference.frame_number, jpeg: Arc::new(jpeg) })
+                        }
+                        Err(error) => {
+                            tracing::error!("[dispatcher] no black frame for camera '{}': {error}", camera.camera_id);
+                            continue;
+                        }
+                    },
+                };
+                (reference, Arc::clone(&blank.jpeg))
+            }
+        };
+        frames.push(RecordingFrameData {
+            camera_index: position,
+            jpeg_bytes,
+            frame_number: source.frame_number,
+            grab_timestamp_ns: source.timestamps.frame_available_ns,
+            timestamps: source.timestamps.clone(),
+        });
+    }
+    frames
+}
+
+const BLANK_JPEG_QUALITY: i32 = 90;
 
 // ── Measured frame rate ─────────────────────────────────────────────────────
 
@@ -401,7 +479,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::camera::{FrameData, FramePacket, GathererTimestamps};
+    use crate::camera::{FrameData, GathererTimestamps};
 
     fn frameset(frame_number: i64, available_ns: &[i64]) -> MultiFramePayload {
         MultiFramePayload {
@@ -423,6 +501,95 @@ mod tests {
             frame_number,
             gatherer_timestamps: GathererTimestamps::new(),
         }
+    }
+
+    #[test]
+    fn a_lost_camera_is_recorded_as_black_frames_until_the_end() {
+        let mut cameras: Vec<_> = frameset(7, &[70, 71, 72]).frames.iter().map(RecordedCamera::new).collect();
+        let numbers = |frames: &[RecordingFrameData]| -> Vec<_> {
+            frames.iter().map(|frame| (frame.camera_index, frame.frame_number, frame.grab_timestamp_ns)).collect()
+        };
+        let all = frames_to_record(&mut cameras, &frameset(7, &[70, 71, 72]));
+        assert_eq!(numbers(&all), [(0, 7, 70), (1, 7, 71), (2, 7, 72)]);
+        let mut without_first = frameset(8, &[80, 81, 82]);
+        without_first.frames.remove(0);
+        let filled = frames_to_record(&mut cameras, &without_first);
+        assert_eq!(numbers(&filled), [(0, 8, 81), (1, 8, 81), (2, 8, 82)]);
+        assert!(filled[0].jpeg_bytes.starts_with(&[0xFF, 0xD8]));
+        // Even if it returns, its video stays black: one change per recording, listed in its info file.
+        let returned = frames_to_record(&mut cameras, &frameset(9, &[90, 91, 92]));
+        assert_eq!(returned[0].jpeg_bytes, filled[0].jpeg_bytes);
+        let first_blank: Vec<_> = cameras.iter().map(|camera| camera.blank.as_ref().map(|b| b.first_frame_number)).collect();
+        assert_eq!(first_blank, [Some(8), None, None]);
+    }
+
+    /// Run with `cargo test --release --no-default-features --lib -- --ignored through_camera_losses`.
+    #[test]
+    #[ignore = "needs ffmpeg on PATH"]
+    fn a_recording_goes_on_through_camera_losses_until_it_is_stopped() {
+        use std::process::Command;
+        let folder = std::env::temp_dir().join(format!("skellycam-loss-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let picture = folder.join("camera.jpg");
+        // 4:2:2 like many webcams' JPEGs, while the black frames are 4:2:0.
+        assert!(Command::new("ffmpeg").args(["-v", "error", "-f", "lavfi", "-i", "color=white:size=64x48",
+            "-frames:v", "1", "-pix_fmt", "yuvj422p"]).arg(&picture).status().unwrap().success());
+        let jpeg: FrameBytes = Arc::new(std::fs::read(&picture).unwrap());
+        let captured = |number: i64, present: &[usize]| {
+            let time = number * 33_000_000;
+            let mut payload = frameset(number, &[time, time, time]);
+            for frame in &mut payload.frames {
+                frame.data = FrameData::Mjpg(Arc::clone(&jpeg));
+            }
+            let mut index = 0..;
+            payload.frames.retain(|_| present.contains(&index.next().unwrap()));
+            payload
+        };
+        let configs = (0..3).map(|index| {
+            let camera_id = format!("cam{index}");
+            let config = crate::camera::CameraConfig {
+                camera_id: camera_id.clone(), camera_index: index, width: 64, height: 48, exposure: -7,
+                exposure_mode: "MANUAL".into(), framerate: 30.0, rotation: -1,
+            };
+            (camera_id, Arc::new(Mutex::new(config)))
+        }).collect();
+        let (frames, frame_receiver) = mpsc::channel();
+        let (commands, command_receiver) = mpsc::channel();
+        let newest = Arc::new(AtomicI64::new(-1));
+        let dispatcher = spawn_dispatcher(frame_receiver, command_receiver, Arc::default(), Arc::clone(&newest),
+                                          Arc::default(), Arc::default(), configs);
+        let params = crate::camera_group::RecordingParams {
+            output_dir: folder.join("recording").display().to_string(), label: None,
+        };
+        commands.send(DispatcherCommand::StartRecording { params }).unwrap();
+        thread::sleep(Duration::from_millis(50));
+        for number in 0..90 {
+            let present: &[usize] = if number < 30 { &[0, 1, 2] } else if number < 60 { &[0, 2] } else { &[2] };
+            frames.send(captured(number, present)).unwrap();
+        }
+        while newest.load(Ordering::SeqCst) < 89 {
+            thread::sleep(Duration::from_millis(1));
+        }
+        drop(frames); // the last camera is lost too
+        thread::sleep(Duration::from_millis(50));
+        let (response, summary) = mpsc::channel();
+        commands.send(DispatcherCommand::StopRecording { response_tx: response }).unwrap();
+        let summary = summary.recv_timeout(Duration::from_secs(30)).unwrap().unwrap();
+        let mut blank = summary.first_blank_frames.clone();
+        blank.sort();
+        assert_eq!(blank, [("cam0".to_string(), 60), ("cam1".to_string(), 30)]);
+        for (video, first_blank) in summary.video_paths.iter().zip([60, 30, 90]) {
+            let decoded = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(video)
+                .args(["-f", "rawvideo", "-pix_fmt", "gray", "-"]).output().unwrap().stdout;
+            let is_black: Vec<bool> = decoded.chunks(64 * 48)
+                .map(|image| image.iter().map(|&pixel| pixel as u64).sum::<u64>() / (image.len() as u64) < 60)
+                .collect();
+            let expected: Vec<bool> = (0..90).map(|number| number >= first_blank).collect();
+            assert_eq!(is_black, expected, "{}", video.display());
+        }
+        drop(commands);
+        dispatcher.join().unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
