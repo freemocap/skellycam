@@ -57,6 +57,7 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
 
     monkeypatch.setattr(loop_module, "create_cv2_video_capture", forbid_hardware_reopen)
     monkeypatch.setattr(loop_module, "STALLED_CAMERA_SECONDS", 0.5)
+    monkeypatch.setattr(loop_module, "continues_without_lost_cameras", lambda: True)
     names = []
     with ExitStack() as cleanup:
         queues = [multiprocessing.Queue() for _ in range(6)]
