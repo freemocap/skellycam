@@ -10,5 +10,9 @@ class CameraStartFailed(RuntimeError):
     """Cameras could not start; the message says what was requested, what happened, why, and what to try."""
 
 
+class CameraLostError(RuntimeError):
+    """One camera stopped delivering frames; its group carries on without it."""
+
+
 class CameraConfigurationError(RuntimeError):
     """Camera workers could not supply the requested configurations."""

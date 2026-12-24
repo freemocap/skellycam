@@ -56,6 +56,8 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
         raise AssertionError("File replay attempted to reopen a physical camera")
 
     monkeypatch.setattr(loop_module, "create_cv2_video_capture", forbid_hardware_reopen)
+    monkeypatch.setattr(loop_module, "STALLED_CAMERA_SECONDS", 0.5)
+    monkeypatch.setattr(loop_module, "continues_without_lost_cameras", lambda: True)
     names = []
     with ExitStack() as cleanup:
         queues = [multiprocessing.Queue() for _ in range(6)]
@@ -138,7 +140,7 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
                     time.sleep(0.003)
                 with progress_lock:
                     received[camera_id].append(number)
-                    counts = [len(frames) for frames in received.values()]
+                    counts = [len(frames) for key, frames in received.items() if not statuses[key].lost.value]
                     assert max(counts) - min(counts) <= 1, counts
                 if camera_id == "0" and failure_requested.is_set():
                     # Seek this real capture to EOF; siblings retain unread frames.
@@ -222,11 +224,13 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
             await wait_until(lambda: min(map(len, received.values())) >= 60, errors, "resumed frames")
             if fail_camera:
                 failure_requested.set()
-                await wait_until(lambda: not any(t.is_alive() for t in threads), {}, "failure shutdown")
-                assert set(errors) == {"0"}, errors
-                assert isinstance(errors["0"], RuntimeError)
-                assert "failed to capture a frame after 30 attempts" in str(errors["0"])
-                assert all(60 <= len(frames) < TEST.frames for frames in received.values())
+                await wait_until(lambda: all(len(received[key]) == TEST.frames for key in ("1", "2")),
+                                 errors, "siblings finishing without the lost camera")
+                assert orchestrator.lost_camera_ids == ["0"]
+                assert 60 <= len(received["0"]) < TEST.frames
+                assert group.alive
+                stop_and_join()
+                assert not errors
             else:
                 await wait_until(lambda: all(len(frames) == TEST.frames for frames in received.values()),
                                  errors, "complete replay")
@@ -240,7 +244,13 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
             assert {message.camera_id for message in messages} == set(cameras)
             for message in messages:
                 camera_id = message.camera_id
-                assert [int(md.frame_number[0]) for md in message.frame_metadatas] == received[camera_id]
+                numbers = [int(md.frame_number[0]) for md in message.frame_metadatas]
+                if camera_id == "0" and fail_camera:
+                    assert message.first_blank_frame_number == len(received["0"])
+                    assert numbers == list(range(len(numbers))) and len(numbers) > len(received["0"])
+                else:
+                    assert message.first_blank_frame_number is None
+                    assert numbers == received[camera_id]
                 config = cameras[camera_id][0]
                 video_path = recording_info.video_file_path_from_camera_config(config)
                 assert Path(video_path).is_file()
@@ -254,6 +264,9 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
                         assert ok and source_ok, f"Finalized camera {camera_id} lost frame {number}"
                         difference = np.abs(actual[80:].astype(np.int16) - expected[80:].astype(np.int16))
                         assert float(difference.mean()) < 8, (camera_id, number)
+                    for _ in numbers[len(received[camera_id]):]:
+                        ok, actual = saved.read()
+                        assert ok and actual.max() < 8, "Expected black frames after the camera was lost"
                     assert not saved.read()[0]
                 finally:
                     saved.release()
@@ -265,7 +278,8 @@ async def run_concurrent_replay(monkeypatch, fail_camera, recording_directory=No
             assert owner.last_read_index.value == len(frames) - 1
             status = statuses[camera_id]
             assert status.closed.value and not status.connected.value
-            assert bool(status.error.value) == (fail_camera and camera_id == "0")
+            assert not status.error.value
+            assert bool(status.lost.value) == (fail_camera and camera_id == "0")
             assert not capture.isOpened()
             for element in (writer.ring_shm, writer.last_written_index, writer.last_read_index):
                 assert element.shm.buf is None

@@ -9,8 +9,11 @@ from fastapi import FastAPI
 from skellycam.api.websocket.performance_data import extract_performance_data_from_frames
 from skellycam.core.camera.config.camera_config import CameraConfigs, CameraConfig, validate_group_frame_rate
 from skellycam.core.camera.config.image_resolution import ImageResolution
+from skellycam.core.camera.macos_exposure import with_macos_exposure
 from skellycam.core.ipc.shared_memory.camera_group_shared_memory import CameraGroupSharedMemory
 from skellycam.core.types.frontend_payload_bytearray import create_frontend_payload
+from skellycam.core.camera_group.camera_errors import CameraStateConflict
+from skellycam.core.camera_group.lost_camera_policy import continues_without_lost_cameras
 from skellycam.core.camera_group.camera_group import CameraGroup, CameraGroupState
 from skellycam.core.ipc.pubsub.pubsub_manager import TopicTypes
 from skellycam.core.ipc.pubsub.pubsub_topics import FramerateMessage
@@ -30,11 +33,21 @@ logger = logging.getLogger(__name__)
 
 import asyncio
 import json
+import sys
 import threading
 import time
+from pathlib import Path
 from dataclasses import asdict
 from types import SimpleNamespace
 from skellycam.core.timestamps.timebase_mapping import TimebaseMapping
+
+async def _apply_exposure(configs: CameraConfigs) -> CameraConfigs:
+    """On macOS exposure is set here rather than by the native engine; returns the exposure in use."""
+    if sys.platform != "darwin":
+        return configs
+    applied = await asyncio.gather(*(asyncio.to_thread(with_macos_exposure, config) for config in configs.values()))
+    return dict(zip(configs, applied))
+
 
 def native_display_sizes(
     display_image_sizes: dict[CameraIdString, dict[str, float]] | None,
@@ -56,6 +69,7 @@ class RustCameraGroup:
         self._closed = False
         self._audio_recorder = None
         self._recording_info = None
+        self._recording_configs: CameraConfigs = {}
         self._timebase = TimebaseMapping()
         self._timebase_record = self._timebase.to_numpy_record_array()
         # Per-camera frame-record camera info, rebuilt only when the settings object changes.
@@ -66,10 +80,75 @@ class RustCameraGroup:
         self._pixel_init_lock = threading.Lock()
         self._pixel_thread: threading.Thread | None = None
         self.transport_error: str | None = None  # why the pixel builder stopped, if it did
+        self._updating = False
+        self._lost: set[CameraIdString] = set()
+        self._stalled = False
+        self._progress_frame_number = -1
+        self._progress_at = time.monotonic()
 
     @property
     def id(self) -> CameraGroupIdString:
         return self._group_id
+
+    @property
+    def alive(self) -> bool:
+        if not continues_without_lost_cameras():
+            return not self._closed
+        return (not self._closed and not self._stalled
+                and not self.lost_camera_ids.issuperset(self._configs) and self._native.is_group_alive(self.id))
+
+    @property
+    def lost_camera_ids(self) -> set[CameraIdString]:
+        """Cameras marked lost here, and those native capture gave up on by itself."""
+        return self._lost if self._closed else self._lost.union(self._native.lost_cameras(self.id))
+
+    @property
+    def camera_stalls(self) -> dict[CameraIdString, float]:
+        """Seconds the group has been held up by each camera that has not delivered its frame."""
+        stalled = self.seconds_without_frames
+        if stalled == 0:
+            return {}
+        return {camera_id: stalled for camera_id in self._native.awaited_cameras(self.id) if camera_id not in self._lost}
+
+    @property
+    def seconds_without_frames(self) -> float:
+        if not self.alive:
+            return 0.0
+        frameset = self._native.newest_frameset(self.id, self._progress_frame_number)
+        if frameset is not None:
+            self._progress_frame_number = frameset.frame_number
+        if frameset is not None or self.to_state().paused or self._updating:
+            self._progress_at = time.monotonic()
+            return 0.0
+        return time.monotonic() - self._progress_at
+
+    def mark_camera_lost(self, camera_id: CameraIdString) -> None:
+        """Stop waiting for this camera; the others continue, and a recording fills its video with black frames."""
+        self._lost.add(camera_id)
+        self._native.drop_camera(self.id, camera_id)
+
+    def mark_stalled(self) -> None:
+        """Capture stopped although it waits for no camera, so no single camera can be blamed."""
+        self._stalled = True
+
+    @property
+    def has_unretired_lost_cameras(self) -> bool:
+        return not self.lost_camera_ids.isdisjoint(self._configs)
+
+    def retire_lost_cameras(self) -> CameraConfigs:
+        """Remove lost cameras from the group's membership and return their last configurations."""
+        lost_ids = self.lost_camera_ids
+        lost = {camera_id: config for camera_id, config in self._configs.items() if camera_id in lost_ids}
+        self._configs = {camera_id: config for camera_id, config in self._configs.items() if camera_id not in lost}
+        with self._pixel_init_lock:
+            if self._shm is not None:
+                for camera_id in lost:
+                    self._shm.retire_camera(camera_id)
+        return lost
+
+    @property
+    def recording_in_progress(self) -> bool:
+        return self._recording_info is not None
 
     @property
     def camera_ids(self) -> list[CameraIdString]:
@@ -157,20 +236,29 @@ class RustCameraGroup:
 
     def _camera_info_records(self, memory: CameraGroupSharedMemory) -> dict[CameraIdString, np.record]:
         """Each camera's frame-record camera info for the current settings, at the size frames arrive in."""
-        if self._camera_info_settings is not self._configs:
-            self._camera_info = {camera_id: self._configs[camera_id].model_copy(
-                update={"resolution": memory.camera_configs[camera_id].resolution}).to_frame_camera_info()[0]
-                for camera_id in memory.camera_shms}
-            self._camera_info_settings = self._configs
+        configs = self._configs
+        if self._camera_info_settings is not configs:
+            sizes = memory.camera_configs
+            self._camera_info = {camera_id: configs[camera_id].model_copy(
+                update={"resolution": sizes[camera_id].resolution}).to_frame_camera_info()[0]
+                for camera_id in memory.camera_shms if camera_id in configs and camera_id in sizes}
+            self._camera_info_settings = configs
         return self._camera_info
 
     def _write_frameset(self, frameset, memory: CameraGroupSharedMemory) -> None:
         """Decode every camera straight into its slot, fill the metadata, then publish all cameras."""
         number = frameset.frame_number
         cameras = frameset.cameras()
-        slots = {camera_id: ring.frame_slot(number) for camera_id, ring in memory.camera_shms.items()}
-        frameset.decode_into({camera_id: slot["image"][0] for camera_id, slot in slots.items()})
         camera_info = self._camera_info_records(memory)
+        # A camera being lost leaves the framesets and this memory at slightly different moments.
+        rings = dict(memory.camera_shms)
+        if continues_without_lost_cameras():
+            rings = {camera_id: ring for camera_id, ring in rings.items()
+                     if camera_id in cameras and camera_id in camera_info}
+            if len(rings) != len(cameras):
+                return
+        slots = {camera_id: ring.frame_slot(number) for camera_id, ring in rings.items()}
+        frameset.decode_into({camera_id: slot["image"][0] for camera_id, slot in slots.items()})
         for camera_id, slot in slots.items():
             metadata = slot["frame_metadata"]
             metadata["camera_info"] = camera_info[camera_id]
@@ -181,7 +269,7 @@ class RustCameraGroup:
             timestamps[...] = 0
             timestamps["pre_frame_grab_ns"] = cameras[camera_id]["loop_start_ns"]
             timestamps["post_frame_grab_ns"] = cameras[camera_id]["frame_available_ns"]
-        for ring in memory.camera_shms.values():
+        for ring in rings.values():
             ring.commit_frame(number)
 
     async def close(self) -> None:
@@ -223,7 +311,12 @@ class RustCameraGroup:
                 "framerate": config.framerate,
                 "rotation": config.rotation.value,
             }
-        await asyncio.to_thread(self._native.apply_configs, self._group_id, configs_dict)
+        self._updating = True
+        try:
+            await asyncio.to_thread(self._native.apply_configs, self._group_id, configs_dict)
+            requested_configs = await _apply_exposure(requested_configs)
+        finally:
+            self._updating = False
         self._configs = requested_configs
         logger.info(f"Applied config updates for group {self._group_id}")
         return self._configs
@@ -251,6 +344,8 @@ class RustCameraGroup:
                 recorder, self._audio_recorder = self._audio_recorder, None
                 await asyncio.to_thread(recorder.stop)
             raise
+        lost_ids = self.lost_camera_ids
+        self._recording_configs = {key: config for key, config in self._configs.items() if key not in lost_ids}
         self._recording_info = recording_info
 
     async def stop_recording(self) -> tuple["RecordingInfo", RecordingTimestampsStats]:
@@ -267,9 +362,13 @@ class RustCameraGroup:
         if not group_data.get("video_paths") or not group_data.get("total_frames_per_camera"):
             raise RuntimeError("Rust recorder did not produce video frames")
         from skellycam.core.camera_group.rust_recording import finalize_rust_recording
+        # A camera unplugged just before the start can be known as lost only now; it has no files.
+        written = {Path(path).resolve() for path in group_data["csv_paths"]}
+        lost_ids = self.lost_camera_ids
+        configs = {key: config for key, config in self._recording_configs.items() if key not in lost_ids
+                   or Path(info.camera_timestamps_file_path_from_camera_id(key)).resolve() in written}
         stats = await finalize_rust_recording(
-            summary=group_data, recording_info=info,
-            camera_configs=self.configs, timebase=self._timebase,
+            summary=group_data, recording_info=info, camera_configs=configs, timebase=self._timebase,
         )
         return info, stats
 
@@ -294,7 +393,9 @@ class RustCameraGroup:
     def get_latest_frames(self, if_newer_than=None, frame_buffers=None):
         import cv2
         from skellycam.core.types.numpy_record_dtypes import FRAME_METADATA_DTYPE
-        native_frames = self._native.get_latest_raw_frames().get(self.id, {})
+        configs = self.configs
+        native_frames = {camera_id: frame for camera_id, frame in self._native.get_latest_raw_frames().get(self.id, {}).items()
+                         if camera_id in configs}
         if not native_frames:
             return None
         if if_newer_than is not None and all(source['frame_number'] <= if_newer_than for source in native_frames.values()):
@@ -304,7 +405,7 @@ class RustCameraGroup:
             image = cv2.imdecode(np.frombuffer(source["jpeg_bytes"], dtype=np.uint8), cv2.IMREAD_COLOR)
             if image is None:
                 raise RuntimeError(f"Cannot decode native frame for camera {camera_id}")
-            config = self.configs[camera_id]
+            config = configs[camera_id]
             # Native frames are sensor-oriented, as frame records are; the record carries the
             # rotation for consumers to apply (tracking, preview, recording).
             frame_dtype = np.dtype([
@@ -352,7 +453,7 @@ class RustCameraGroup:
         state = self._native.to_state_dict()
         groups = state.get("camera_groups", {})
         group_data = groups.get(self._group_id, {})
-        cameras_data = group_data.get("cameras", [])
+        cameras_data = [camera for camera in group_data.get("cameras", []) if camera["unique_identifier"] in self._configs]
         cameras_state = {}
         for cam in cameras_data:
             cameras_state[cam["unique_identifier"]] = CameraState(
@@ -371,7 +472,7 @@ class RustCameraGroup:
             id=self._group_id,
             configs=self._configs,
             cameras=cameras_state,
-            alive=not self._closed,
+            alive=self.alive,
             recording_in_progress=self._recording_info is not None,
             paused=bool(cameras_data) and all(camera.get("is_paused", False) for camera in cameras_data),
         )
@@ -417,6 +518,7 @@ class RustCameraGroupManager:
                 "rotation": config.rotation.value,
             }
         group_id = await asyncio.to_thread(self._native.create_or_update_group, configs_dict)
+        camera_configs = await _apply_exposure(camera_configs)
         group = RustCameraGroup(
             group_id=group_id,
             configs=camera_configs,
@@ -437,8 +539,22 @@ class RustCameraGroupManager:
         if len(matches) > 1:
             raise ValueError("Cannot update multiple camera groups at once")
         group = self.get_camera_group(next(iter(matches)))
+        selected = {key: config for key, config in camera_configs.items() if config.use_this_camera}
+        if continues_without_lost_cameras() and selected and set(selected) != set(group.configs):
+            # Readers of a group's shared memory rely on its cameras, as in the Python backend.
+            if group.recording_in_progress:
+                raise CameraStateConflict('Stop recording before changing camera membership')
+            await self.discard_camera_group(group.id)
+            return await self.create_and_start_camera_group(selected)
         await group.update_camera_settings(camera_configs)
         return group
+
+    async def discard_camera_group(self, camera_group_id: CameraGroupIdString) -> None:
+        try:
+            await self.camera_groups[camera_group_id].close()
+        finally:
+            self.camera_groups.pop(camera_group_id)
+            self._framerate_timestamps.pop(camera_group_id, None)
 
     def get_camera_group(self, camera_group_id: CameraGroupIdString) -> RustCameraGroup:
         if camera_group_id not in self.camera_groups:

@@ -1,6 +1,6 @@
 """Real video -> production camera worker/loop -> separately attached shared memory."""
 
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack
 import logging
 import multiprocessing
 from multiprocessing import shared_memory
@@ -30,7 +30,7 @@ def test_videos():
 
 @pytest.mark.real_data
 @pytest.mark.parametrize("camera_index", [0, 1, 2])
-@pytest.mark.parametrize("ending", ["requested-stop", "eof-failure"])
+@pytest.mark.parametrize("ending", ["requested-stop", "eof-loses-camera"])
 def test_video_camera_loop_publishes_frames_and_cleans_up(test_videos, camera_index, ending, monkeypatch):
     monkeypatch.setattr(logging.Logger, "trace", logging.Logger.debug, raising=False)
 
@@ -38,6 +38,8 @@ def test_video_camera_loop_publishes_frames_and_cleans_up(test_videos, camera_in
         pytest.fail("File replay unexpectedly attempted to reopen a physical camera")
 
     monkeypatch.setattr(loop_module, "create_cv2_video_capture", forbid_hardware_reopen)
+    monkeypatch.setattr(loop_module, "STALLED_CAMERA_SECONDS", 0.5)
+    monkeypatch.setattr(loop_module, "continues_without_lost_cameras", lambda: True)
     names = []
     with ExitStack() as cleanup:
         capture = cv2.VideoCapture(str(test_videos[camera_index]), cv2.CAP_FFMPEG)
@@ -128,16 +130,11 @@ def test_video_camera_loop_publishes_frames_and_cleans_up(test_videos, camera_in
         monkeypatch.setattr(worker_module, "setup_opencv_camera_loop", file_setup)
         monkeypatch.setattr(writer, "put_frame", publish_and_observe)
         monkeypatch.setattr(loop_module, "wait_1ms", observe_pause_and_resume)
-        outcome = (
-            pytest.raises(RuntimeError, match="failed to capture a frame after 30 attempts")
-            if ending == "eof-failure" else nullcontext()
+        worker_module.opencv_camera_worker_method(
+            camera_id=config.camera_id, config=config, ipc=ipc, orchestrator=orchestrator,
+            update_camera_settings_subscription=updates, shm_subscription=updates,
+            recording_info_subscription=recording,
         )
-        with outcome:
-            worker_module.opencv_camera_worker_method(
-                camera_id=config.camera_id, config=config, ipc=ipc, orchestrator=orchestrator,
-                update_camera_settings_subscription=updates, shm_subscription=updates,
-                recording_info_subscription=recording,
-            )
         assert received == list(range(TEST.frames))
         assert paused_ticks == 3
         assert not baseline.read()[0]
@@ -146,8 +143,10 @@ def test_video_camera_loop_publishes_frames_and_cleans_up(test_videos, camera_in
         with pytest.raises(IndexError, match="overwritten"):
             reader.get_data_by_index(0)
         assert status.closed.value and not status.connected.value
-        assert bool(status.error.value) == (ending == "eof-failure")
-        assert ipc.shutdown_camera_group_flag.value and not ipc.global_kill_flag.value
+        assert not status.error.value
+        assert bool(status.lost.value) == (ending == "eof-loses-camera")
+        assert bool(ipc.shutdown_camera_group_flag.value) == (ending == "requested-stop")
+        assert not ipc.global_kill_flag.value
         assert not capture.isOpened()  # Production worker released it, before fallback cleanup.
         for element in (writer.ring_shm, writer.last_written_index, writer.last_read_index):
             assert element.shm.buf is None

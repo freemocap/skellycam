@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, computed_field
 from tabulate import tabulate
 
 from skellycam.core.camera.determine_backend import determine_opencv_camera_backend, OpenCVBackend
+from skellycam.core.camera.macos_exposure import macos_manual_exposure_available
+from skellycam.core.device_detection.macos_usb_presence import usb_camera_is_attached
 from skellycam.core.device_detection.usb_connection import usb_version
 from skellycam.core.types.type_overloads import CameraIndexInt, CameraNameString, CameraBackendInt, CameraVendorIdInt, \
     CameraProductIdInt, CameraDevicePathString, CameraBackendNameString, CameraIdString
@@ -57,6 +59,11 @@ class CameraDeviceInfo(BaseModel):
         default=None,
         description="USB generation the camera is connected through ('USB 3', 'USB 2' or 'USB 1'); "
                     "None when it cannot be determined (non-USB cameras, unsupported platforms).",
+    )
+    manual_exposure: bool | None = Field(
+        default=None,
+        description="Whether the camera's exposure can be set; False means it is always automatic. "
+                    "None when unknown, which includes every camera on Windows and Linux.",
     )
 
     @computed_field
@@ -160,6 +167,8 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
             # On macOS (AVFoundation), VID/PID are often unavailable even for real USB cameras.
             if camera_info.vid is None or camera_info.pid is None:
                 continue
+        if usb_camera_is_attached(device.path) is False:
+            continue
         if any(camera.camera_id == device.camera_id for camera in cameras):
             raise ValueError(f"Detected devices have colliding camera IDs: {device.camera_id}. Device paths: {[camera.path for camera in cameras]} and {device.path}")
         cameras.append(device)
@@ -167,8 +176,20 @@ def detect_available_cameras(backend_id: CameraBackendInt|None=None, filter_virt
     for camera in cameras:
         camera.supported_modes = _capture_modes_for_path(camera.path, native_detections)
         camera.usb_version = usb_version(camera.path)
+        if platform.system() == "Darwin":
+            camera.manual_exposure = macos_manual_exposure_available(camera.path)
     logger.debug(f"Detected {len(cameras)} cameras:\n {tabulate([camera.model_dump() for camera in cameras], headers='keys')}\n)")
     return cameras
+
+def attached_camera_indexes() -> dict[CameraIdString, int]:
+    """Current index of each attached camera. Lighter than a full detection: no capture modes or USB speeds."""
+    return {
+        device.camera_id: device.index
+        for device in map(CameraDeviceInfo.from_camera_info,
+                          enumerate_cameras(apiPreference=determine_opencv_camera_backend().id))
+        if usb_camera_is_attached(device.path) is not False
+    }
+
 
 if __name__ == "__main__":
     print(f"Platform: {platform.system()}")

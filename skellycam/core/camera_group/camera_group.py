@@ -1,5 +1,6 @@
 import logging
 import asyncio
+from collections.abc import Callable
 import multiprocessing
 import time
 from queue import Empty
@@ -24,6 +25,7 @@ from skellycam.core.ipc.pubsub.pubsub_topics import (
 from skellycam.core.ipc.shared_memory.camera_group_shared_memory import CameraGroupSharedMemory
 from skellycam.core.ipc.process_management.worker_registry import WorkerRegistry
 from skellycam.core.recorders.recording_finalizer import RecordingFinalizer
+from skellycam.core.recorders.lost_camera_recording import fill_blank_frame_timestamps, set_aside_unusable_video
 from skellycam.core.recorders.audio.audio_recorder import AudioRecorder
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellycam.core.timestamps.recording_timestamp_stats import RecordingTimestampsStats
@@ -64,6 +66,10 @@ class CameraGroupState(BaseModel):
     paused: bool
 
 
+# A lost camera's worker can hang inside the driver; the other cameras' recording must not wait for it forever.
+LOST_CAMERA_SAVE_SECONDS = 30.0
+
+
 @dataclass
 class CameraGroup:
     ipc: CameraGroupIPC
@@ -74,6 +80,7 @@ class CameraGroup:
     # Camera workers write their own frames into shared memory; no separate transport can fail.
     transport_error: str | None = None
     _audio_recorder: AudioRecorder | None = None
+    _recording_configs: CameraConfigs | None = field(default=None, init=False, repr=False)
     _close_task: asyncio.Task | None = field(default=None, init=False, repr=False)
 
     @property
@@ -85,12 +92,14 @@ class CameraGroup:
         return (
             self.ipc.should_continue
             and bool(self.cameras.camera_workers)
+            and bool(self.cameras.orchestrator.active_statuses)
             and all(
                 status.connected.value and not status.closed.value
                 and not status.closing.value and not status.error.value
-                for status in self.cameras.orchestrator.camera_statuses.values()
+                for status in self.cameras.orchestrator.active_statuses.values()
             )
-            and all(worker.is_alive() for worker in self.cameras.camera_workers.values())
+            and all(worker.is_alive() for camera_id, worker in self.cameras.camera_workers.items()
+                    if camera_id in self.cameras.orchestrator.active_statuses)
         )
 
     @classmethod
@@ -182,6 +191,35 @@ class CameraGroup:
     def recording_in_progress(self) -> bool:
         return any(status.recording_in_progress.value for status in self.cameras.orchestrator.camera_statuses.values())
 
+    @property
+    def camera_stalls(self) -> dict[CameraIdString, float]:
+        """Seconds each capturing camera has been waiting for its current frame."""
+        now = time.perf_counter()
+        stalls = {}
+        for camera_id, status in self.cameras.orchestrator.active_statuses.items():
+            reading_since = status.reading_since.value
+            if reading_since > 0:
+                stalls[camera_id] = now - reading_since
+        return stalls
+
+    def mark_camera_lost(self, camera_id: CameraIdString) -> None:
+        """Stop waiting for this camera; the others continue at once, and its worker winds down on its own."""
+        self.cameras.orchestrator.camera_statuses[camera_id].lost.value = True
+
+    @property
+    def has_unretired_lost_cameras(self) -> bool:
+        return any(camera_id in self.configs for camera_id in self.cameras.orchestrator.lost_camera_ids)
+
+    def retire_lost_cameras(self) -> CameraConfigs:
+        """Remove lost cameras from the group's membership and return their last configurations."""
+        lost = {camera_id: self.configs[camera_id] for camera_id in self.cameras.orchestrator.lost_camera_ids
+                if camera_id in self.configs}
+        self.configs = {camera_id: config for camera_id, config in self.configs.items() if camera_id not in lost}
+        if self.shm is not None:
+            for camera_id in lost:
+                self.shm.retire_camera(camera_id)
+        return lost
+
     def get_latest_frames(self) -> dict[CameraIdString, np.recarray] | None:
         if self.shm is None or not self.shm.valid:
             return None
@@ -245,7 +283,8 @@ class CameraGroup:
             UpdateCamerasSettingsMessage(requested_configs=requested_configs)
         )
         updated_configs = await await_extracted_configs(
-            ipc=self.ipc, requested_configs=requested_configs
+            ipc=self.ipc, requested_configs=requested_configs,
+            lost_camera_ids=lambda: self.cameras.orchestrator.lost_camera_ids,
         )
         try:
             validate_group_frame_rate(updated_configs)
@@ -259,6 +298,8 @@ class CameraGroup:
     async def start_recording(self, recording_info: RecordingInfo) -> None:
         """Start recording for the camera group."""
         await self.cameras.pause(await_paused=True)
+        self._recording_configs = {camera_id: self.configs[camera_id]
+                                   for camera_id in self.cameras.orchestrator.active_statuses}
         logger.info("Publishing recording info message...")
         frame_count = max(
             status.frame_count.value
@@ -291,7 +332,9 @@ class CameraGroup:
     async def stop_recording(self) -> tuple[RecordingInfo, RecordingTimestampsStats]:
         """Stop recording for the camera group."""
         logger.debug("Stopping recording for all cameras in orchestrator...")
-        await self.cameras.pause(await_paused=True)
+        cameras_remain = bool(self.cameras.orchestrator.active_statuses)
+        if cameras_remain:
+            await self.cameras.pause(await_paused=True)
 
         # Stop audio before finalizing video
         if self._audio_recorder is not None:
@@ -304,9 +347,17 @@ class CameraGroup:
             for status in self.cameras.orchestrator.camera_statuses.values()
         )
         self.cameras.orchestrator.first_recording_frame_number.value = -1
-        self.cameras.orchestrator.last_recording_frame_number.value = frame_count + 3
-        await self.cameras.unpause(await_unpaused=True)
-        recording_info, timestamp_stats = await finalize_recording(ipc=self.ipc, cameras=self.cameras, camera_configs=self.configs)
+        if cameras_remain:
+            self.cameras.orchestrator.last_recording_frame_number.value = frame_count + 3
+            await self.cameras.unpause(await_unpaused=True)
+        else:
+            # Every camera was lost: the recording ends with the last frame any of them captured.
+            self.cameras.orchestrator.last_recording_frame_number.value = frame_count + 1
+        recording_configs = {camera_id: self.configs.get(camera_id, config)
+                             for camera_id, config in (self._recording_configs or self.configs).items()}
+        recording_info, timestamp_stats = await finalize_recording(
+            ipc=self.ipc, cameras=self.cameras, camera_configs=recording_configs)
+        self._recording_configs = None
         logger.info(
             f"Stopped recording for camera group ID: {self.id} "
             f"with recording name: {recording_info.recording_name}"
@@ -367,6 +418,7 @@ class CameraGroup:
             cameras={
                 camera_id: worker.to_state()
                 for camera_id, worker in self.cameras.camera_workers.items()
+                if camera_id in self.configs
             },
             alive=self.alive,
             recording_in_progress=self.recording_in_progress,
@@ -378,11 +430,14 @@ async def await_extracted_configs(
     ipc: CameraGroupIPC,
     requested_configs: CameraConfigs,
     timeout_seconds: float = 30.0,
+    lost_camera_ids: Callable[[], list[CameraIdString]] = list,
 ) -> CameraConfigs:
     updated_configs: CameraConfigs = {}
     deadline = time.monotonic() + timeout_seconds
     while True:
-        missing = [camera_id for camera_id in requested_configs if camera_id not in updated_configs]
+        lost = lost_camera_ids()
+        missing = [camera_id for camera_id in requested_configs
+                   if camera_id not in updated_configs and camera_id not in lost]
         if not ipc.should_continue:
             detail = ipc.failure_message or "Camera group stopped before configuration completed"
             raise CameraConfigurationError(f"{detail}. Missing configurations: {missing}")
@@ -419,61 +474,63 @@ async def finalize_recording(
     cameras: CameraManager,
     camera_configs: CameraConfigs,
 ) -> tuple[RecordingInfo, RecordingTimestampsStats]:
-    recording_finished_messages_by_camera: dict[CameraIdString, RecordingFinishedMessage | None] = {
-        camera_id: None
-        for camera_id in cameras.orchestrator.camera_statuses.keys()
-    }
-    recording_info: RecordingInfo | None = None
-
-    while (
-        any(
-            not isinstance(response, RecordingFinishedMessage)
-            for response in recording_finished_messages_by_camera.values()
-        )
-        and ipc.should_continue
-    ):
-        if not ipc.recording_finished_subscription.empty():
-            recording_finished_message = ipc.recording_finished_subscription.get()
-            if not isinstance(recording_finished_message, RecordingFinishedMessage):
-                raise RuntimeError(
-                    f"Received unexpected message type: {type(recording_finished_message)}"
-                )
-
-            if recording_finished_messages_by_camera[recording_finished_message.camera_id] is not None:
-                raise RuntimeError(
-                    f"Received multiple recording finished messages for camera "
-                    f"{recording_finished_message.camera_id}."
-                )
-
-            logger.debug(
-                f"Received recording finished message for camera {recording_finished_message.camera_id}."
+    messages = await await_recording_finished_messages(ipc=ipc, cameras=cameras, camera_ids=list(camera_configs))
+    if not messages:
+        raise RuntimeError("No camera saved any frames for this recording.")
+    recording_info = next(iter(messages.values())).recording_info
+    for message in messages.values():
+        if message.recording_info != recording_info:
+            raise RuntimeError(
+                f"Received multiple recording info messages with different recording names: "
+                f"{recording_info.recording_name} and {message.recording_info.recording_name}"
             )
-            recording_finished_messages_by_camera[recording_finished_message.camera_id] = (
-                recording_finished_message
-            )
-            if recording_info is None:
-                recording_info = recording_finished_message.recording_info
-            elif recording_info != recording_finished_message.recording_info:
-                raise RuntimeError(
-                    f"Received multiple recording info messages with different recording names: "
-                    f"{recording_info.recording_name} and "
-                    f"{recording_finished_message.recording_info.recording_name}"
-                )
-        await await_100ms()
-
-    if not all(
-        isinstance(response, RecordingFinishedMessage)
-        for response in recording_finished_messages_by_camera.values()
-    ):
-        raise RuntimeError("Not all cameras finished recording successfully.")
+    for camera_id, config in camera_configs.items():
+        if camera_id not in messages:
+            set_aside_unusable_video(recording_info=recording_info, config=config)
 
     recording_finalizer = RecordingFinalizer.create(
         recording_info=recording_info,
-        camera_configs=camera_configs,
-        frame_metadatas_by_camera={
-            camera_id: message.frame_metadatas
-            for camera_id, message in recording_finished_messages_by_camera.items()
+        camera_configs={camera_id: config for camera_id, config in camera_configs.items() if camera_id in messages},
+        frame_metadatas_by_camera=fill_blank_frame_timestamps(messages),
+        first_blank_frame_by_camera={
+            camera_id: message.first_blank_frame_number for camera_id, message in messages.items()
+            if message.first_blank_frame_number is not None
         },
     )
     timestamp_stats = await recording_finalizer.finalize_recording()
     return recording_info, timestamp_stats
+
+
+async def await_recording_finished_messages(
+    ipc: CameraGroupIPC,
+    cameras: CameraManager,
+    camera_ids: list[CameraIdString],
+) -> dict[CameraIdString, RecordingFinishedMessage]:
+    """Collect each camera's saved recording. Only a lost camera that ended or hangs may be missing."""
+    messages: dict[CameraIdString, RecordingFinishedMessage] = {}
+    deadline = time.monotonic() + LOST_CAMERA_SAVE_SECONDS
+    subscription = ipc.recording_finished_subscription
+    while ipc.should_continue:
+        pending = [camera_id for camera_id in camera_ids if camera_id not in messages]
+        if not pending:
+            return messages
+        lost = cameras.orchestrator.lost_camera_ids
+        # Checked before the queue: an ended worker has already flushed its message.
+        only_ended_workers = all(
+            camera_id in lost and (not cameras.camera_workers[camera_id].is_alive() or time.monotonic() > deadline)
+            for camera_id in pending)
+        try:
+            message = subscription.get(timeout=0.5) if only_ended_workers else subscription.get_nowait()
+        except Empty:
+            if only_ended_workers:
+                logger.warning(f"Lost cameras saved nothing for this recording: {pending}")
+                return messages
+            await await_100ms()
+            continue
+        if not isinstance(message, RecordingFinishedMessage):
+            raise RuntimeError(f"Received unexpected message type: {type(message)}")
+        if message.camera_id in messages:
+            raise RuntimeError(f"Received multiple recording finished messages for camera {message.camera_id}.")
+        logger.debug(f"Received recording finished message for camera {message.camera_id}.")
+        messages[message.camera_id] = message
+    raise RuntimeError("Not all cameras finished recording successfully.")

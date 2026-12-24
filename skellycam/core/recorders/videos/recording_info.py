@@ -77,7 +77,8 @@ class RecordingInfo(BaseModel):
     def timestamp_stats_json_file_path(self) -> str:
         return f"{self.timestamps_folder}/{self.recording_name}_stats.json"
 
-    def save_to_file(self, camera_configs: CameraConfigs) -> None:
+    def save_to_file(self, camera_configs: CameraConfigs,
+                     first_blank_video_frames: dict[str, int] | None = None) -> None:
         logger.debug(f"Saving recording info to [{self.recording_info_path}]")
         recording_info_dict = self.model_dump()
         for camera_id, config in camera_configs.items():
@@ -99,6 +100,12 @@ class RecordingInfo(BaseModel):
                                                  camera_configs.items()}
         for camera_id, config in recording_info_dict["camera_configs"].items():
             recording_info_dict["camera_configs"][camera_id]["rotation"] = rotation_int_to_name(recording_info_dict["camera_configs"][camera_id]["rotation"])
+
+        if first_blank_video_frames:
+            # Cameras lost mid-recording; from this 0-based video frame on, their video is black.
+            recording_info_dict["lost_cameras"] = {
+                camera_id: {"first_blank_video_frame": frame} for camera_id, frame in first_blank_video_frames.items()
+            }
 
         with open(self.recording_info_path, "w") as f:
             f.write(json.dumps(recording_info_dict, indent=4))

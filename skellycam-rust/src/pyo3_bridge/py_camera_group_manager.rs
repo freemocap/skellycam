@@ -152,10 +152,30 @@ impl PyO3CameraGroupManager {
     /// `Frameset.decode_into`. `None` when there is none yet or nothing newer.
     #[pyo3(signature = (group_id, if_newer_than = -1))]
     fn newest_frameset(&self, group_id: &str, if_newer_than: i64) -> PyResult<Option<PyFrameset>> {
-        let slots = self.slots.get(group_id)
-            .ok_or_else(|| PyValueError::new_err(format!("No camera group {group_id}")))?;
+        let slots = self.group_slots(group_id)?;
         let frames = slots.newest_frames(if_newer_than).map_err(PyRuntimeError::new_err)?;
         Ok(frames.map(|frames| PyFrameset { frames }))
+    }
+
+    /// Go on without this camera: the others keep streaming, and a recording continues with black frames.
+    fn drop_camera(&self, group_id: &str, camera_id: &str) -> PyResult<()> {
+        self.group_slots(group_id)?.losses.request_drop(camera_id);
+        Ok(())
+    }
+
+    /// Cameras whose frame the group is currently held up by.
+    fn awaited_cameras(&self, group_id: &str) -> PyResult<Vec<String>> {
+        Ok(self.group_slots(group_id)?.losses.awaited())
+    }
+
+    /// Cameras that left the group while it was running.
+    fn lost_cameras(&self, group_id: &str) -> PyResult<Vec<String>> {
+        Ok(self.group_slots(group_id)?.losses.lost())
+    }
+
+    /// Whether the group's frame loop is running; it ends when its last camera is lost.
+    fn is_group_alive(&self, group_id: &str) -> bool {
+        self.slots.get(group_id).is_some_and(|slots| slots.alive.load(std::sync::atomic::Ordering::SeqCst))
     }
 
     /// Poll for latest raw per-camera JPEG bytes across all groups.
@@ -425,6 +445,10 @@ impl PyO3CameraGroupManager {
 }
 
 impl PyO3CameraGroupManager {
+    fn group_slots(&self, group_id: &str) -> PyResult<&FrameSlots> {
+        self.slots.get(group_id).ok_or_else(|| PyValueError::new_err(format!("No camera group {group_id}")))
+    }
+
     /// `apply_configs` with an injectable device detector, for hardware-free tests.
     #[cfg(test)]
     fn apply_configs_with(
@@ -648,6 +672,8 @@ fn recording_summary_to_pydict(
             .map(|p| p.to_string_lossy().to_string())
             .collect::<Vec<_>>(),
     )?;
+    d.set_item("first_blank_frame_by_camera",
+               summary.first_blank_frames.iter().cloned().collect::<HashMap<String, i64>>())?;
     if let Some(ref stats) = summary.stats {
         let stats_json = serde_json::to_string(stats)
             .map_err(|e| PyRuntimeError::new_err(format!("stats serialization: {e}")))?;

@@ -74,7 +74,8 @@ def opencv_camera_worker_method(
     finally:
         logger.debug(f"Releasing camera {camera_id} `cv2.VideoCapture` and shutting down CameraProcess")
         self_status.signal_closing()
-        ipc.should_continue = False
+        if not self_status.lost.value:
+            ipc.should_continue = False
         if cv2_video_capture:
             cv2_video_capture.release()
         if camera_shm:

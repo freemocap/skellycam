@@ -11,10 +11,7 @@ import pytest
 from skellycam.core.camera.config.camera_config import CameraConfig
 import skellycam.core.camera.opencv.opencv_camera_loop as loop_module
 import skellycam.core.camera.opencv.opencv_camera_worker_method as worker_module
-from skellycam.core.camera.opencv.opencv_camera_loop import (
-    MAX_FAIL_COUNT,
-    run_opencv_camera_loop,
-)
+from skellycam.core.camera.opencv.opencv_camera_loop import run_opencv_camera_loop
 from skellycam.core.camera_group.camera_group_ipc import CameraGroupIPC
 from skellycam.core.camera_group.camera_orchestrator import CameraOrchestrator
 from skellycam.core.camera_group.camera_status import CameraStatus
@@ -26,8 +23,12 @@ from skellycam.core.ipc.pubsub.pubsub_manager import PubSubTopicManager
 from skellycam.tests.reference_recordings.test_capture_reads import frame_buffer
 
 
+@pytest.mark.parametrize("continues", [True, False])
 @pytest.mark.parametrize("stop_during_read", [False, True])
-def test_failed_reads_never_publish_stale_frames(stop_during_read):
+def test_failed_reads_never_publish_stale_frames(monkeypatch, stop_during_read, continues):
+    monkeypatch.setattr(loop_module, "STALLED_CAMERA_SECONDS", 0.2)
+    monkeypatch.setattr(loop_module, "continues_without_lost_cameras", lambda: continues)
+    fails = not continues and not stop_during_read
     ipc = Mock(spec=CameraGroupIPC)
     ipc.should_continue = True
     status = CameraStatus()
@@ -56,12 +57,7 @@ def test_failed_reads_never_publish_stale_frames(stop_during_read):
         raise AssertionError("Failed capture reached recording/publication")
 
     orchestrator.should_record_frame_number.side_effect = unexpected_recording_check
-    outcome = (
-        nullcontext()
-        if stop_during_read
-        else pytest.raises(RuntimeError, match="failed to capture a frame")
-    )
-    with outcome:
+    with pytest.raises(RuntimeError, match="after 30 attempts") if fails else nullcontext():
         run_opencv_camera_loop(
             camera_shm=shm,
             config=CameraConfig(camera_id="replay", camera_index=0),
@@ -76,18 +72,23 @@ def test_failed_reads_never_publish_stale_frames(stop_during_read):
 
     shm.put_frame.assert_not_called()
     orchestrator.should_record_frame_number.assert_not_called()
-    assert capture.grab.call_count == (1 if stop_during_read else MAX_FAIL_COUNT)
+    assert (capture.grab.call_count == 1) == stop_during_read
     assert frame.frame_metadata.frame_number[0] == 7
     assert not status.grabbing_frame.value
     assert not status.connected.value
     assert status.closed.value
-    assert bool(status.error.value) == (not stop_during_read)
-    assert not ipc.should_continue
+    assert bool(status.error.value) == fails
+    assert not fails or capture.grab.call_count == 30
+    assert bool(status.lost.value) == (continues and not stop_during_read)
+    if continues:
+        assert ipc.should_continue == (not stop_during_read)  # losing a camera does not end its group
 
 
-def test_camera_failure_stops_sibling_and_preserves_error(monkeypatch):
+def test_lost_camera_does_not_stop_its_sibling(monkeypatch):
     # The application registers custom log methods at startup; this test skips it.
     monkeypatch.setattr(logging.Logger, "trace", logging.Logger.debug, raising=False)
+    monkeypatch.setattr(loop_module, "continues_without_lost_cameras", lambda: True)
+    monkeypatch.setattr(loop_module, "STALLED_CAMERA_SECONDS", 0.2)
     application_stop = multiprocessing.Value("b", False)
     subscription = Mock(spec=TopicSubscriptionQueue)
     subscription.empty.return_value = True
@@ -122,6 +123,15 @@ def test_camera_failure_stops_sibling_and_preserves_error(monkeypatch):
 
     captures["failed"].grab.side_effect = fail_grab
     captures["failed"].isOpened.return_value = True
+    sibling_grabbed = threading.Event()
+
+    def sibling_grab():
+        sibling_grabbed.set()
+        ipc.should_continue = False
+        return False
+
+    captures["sibling"].grab.side_effect = sibling_grab
+    captures["sibling"].isOpened.return_value = True
     monkeypatch.setattr(loop_module, "wait_10us", synchronization_wait)
 
     def setup(**kwargs):
@@ -155,20 +165,16 @@ def test_camera_failure_stops_sibling_and_preserves_error(monkeypatch):
         for thread in threads:
             thread.join(timeout=5)
         assert all(not thread.is_alive() for thread in threads)
-        assert set(errors) == {"failed"}, errors
-        assert isinstance(errors["failed"], RuntimeError)
-        assert "failed to capture a frame" in str(errors["failed"])
-        assert ipc.shutdown_camera_group_flag.value
+        assert not errors
+        assert sibling_grabbed.is_set()  # it was waiting for the lost camera
         assert not application_stop.value
-        assert statuses["failed"].error.value
-        assert not statuses["sibling"].error.value
-        assert not orchestrator.all_ready
-        captures["sibling"].grab.assert_not_called()
+        assert orchestrator.lost_camera_ids == ["failed"]
+        assert not any(status.error.value for status in statuses.values())
         for name, status in statuses.items():
             assert status.closed.value
             assert not status.connected.value
             assert not status.grabbing_frame.value
-            captures[name].release.assert_called_once()
+            captures[name].release.assert_called()
             memories[name].close.assert_called_once()
             memories[name].put_frame.assert_not_called()
     finally:

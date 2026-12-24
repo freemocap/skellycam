@@ -40,6 +40,8 @@ class RecordingInfoMessage(TopicMessageABC):
 class RecordingFinishedMessage(TopicMessageABC):
     recording_info: RecordingInfo
     frame_metadatas: list[np.recarray]
+    # Set when the camera was lost: from this frame on, its video is blank.
+    first_blank_frame_number: int | None = None
 
     def __post_init__(self) -> None:
         if not self.frame_metadatas:

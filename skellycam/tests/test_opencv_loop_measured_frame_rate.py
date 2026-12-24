@@ -68,6 +68,7 @@ def test_measured_rate_spans_whole_frame_intervals(monkeypatch):
     """Reading a frame takes 5 ms and handling it 5 ms more: frames arrive every 10 ms, so the rate is 100 fps."""
     clock = Mock(ns=0)
     clock.perf_counter_ns = lambda: clock.ns
+    clock.perf_counter = lambda: clock.ns / 1e9
     monkeypatch.setattr(loop_module, "time", clock)
     ipc = Mock(spec=CameraGroupIPC)
     ipc.should_continue = True

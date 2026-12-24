@@ -9,12 +9,13 @@
 //! per-iteration timings.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::camera::{FramePacket, GathererTimestamps, MultiFramePayload};
+use crate::camera_group::losses::{CameraLosses, CONTINUES_WITHOUT_LOST_CAMERAS};
 use crate::camera_group::sync_utils::BreakableBarrier;
 use crate::timestamps::performance::{anchor_wall_clock_time, performance_counter_nanoseconds};
 
@@ -206,6 +207,23 @@ fn format_wall_clock(t: SystemTime) -> String {
 
 // ── Gatherer spawn ───────────────────────────────────────────────────────────
 
+/// How often a wait for a camera's frame checks whether that camera is still part of the group.
+const LOSS_CHECK_INTERVAL: Duration = Duration::from_millis(50);
+
+/// Clears the flag however the thread ends, including by a panic.
+struct ClearOnExit(Arc<AtomicBool>);
+
+impl Drop for ClearOnExit {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+fn received(mut packet: FramePacket) -> FramePacket {
+    packet.timestamps.gatherer_received_ns = performance_counter_nanoseconds();
+    packet
+}
+
 /// Spawn the gatherer thread.
 pub fn spawn_gatherer(
     frame_receivers: Vec<(String, Receiver<FramePacket>)>,
@@ -215,11 +233,13 @@ pub fn spawn_gatherer(
     paused: Arc<AtomicBool>,
     alive: Arc<AtomicBool>,
     performance_snapshot: Arc<std::sync::Mutex<Option<String>>>,
+    losses: Arc<CameraLosses>,
 ) -> JoinHandle<()> {
     alive.store(true, Ordering::SeqCst);
     thread::Builder::new()
         .name("gatherer".into())
         .spawn(move || {
+        let _alive = ClearOnExit(alive);
         let mut step: i64 = 0;
         let mut frame_receivers = frame_receivers;
         let mut skip_sync_remaining: u32 = 0;
@@ -260,6 +280,21 @@ pub fn spawn_gatherer(
 
         let mut gatherer_sm = GathererStateMachine::new();
 
+        macro_rules! forget_camera {
+            ($pos:expr) => {{
+                let pos = $pos;
+                frame_receivers.remove(pos);
+                per_camera_wait_for_frame.remove(pos);
+                per_camera_jpeg_extract.remove(pos);
+                per_camera_channel_send_wait.remove(pos);
+                per_camera_cycle_total.remove(pos);
+                camera_labels.remove(pos);
+                camera_indices.remove(pos);
+                prev_loop_starts.remove(pos);
+                camera_count = frame_receivers.len();
+            }};
+        }
+
         loop {
             // ── Drain any pending gatherer updates (add/remove cameras) ──
             while let Ok(update) = update_receiver.try_recv() {
@@ -288,19 +323,9 @@ pub fn spawn_gatherer(
                             "[gatherer] removing camera '{}' at step {}",
                             camera_id, step
                         );
-                        if let Some(pos) =
-                            frame_receivers.iter().position(|(id, _)| *id == camera_id)
-                        {
-                            frame_receivers.remove(pos);
-                            per_camera_wait_for_frame.remove(pos);
-                            per_camera_jpeg_extract.remove(pos);
-                            per_camera_channel_send_wait.remove(pos);
-                            per_camera_cycle_total.remove(pos);
-                            camera_labels.remove(pos);
-                            camera_indices.remove(pos);
-                            prev_loop_starts.remove(pos);
+                        if let Some(pos) = frame_receivers.iter().position(|(id, _)| *id == camera_id) {
+                            forget_camera!(pos);
                         }
-                        camera_count = frame_receivers.len();
                     }
                 }
             }
@@ -310,32 +335,74 @@ pub fn spawn_gatherer(
                 break;
             }
 
-            // ── CollectingFrames: recv() one frame from each camera ──
-            let mut frames: Vec<FramePacket> = Vec::with_capacity(camera_count);
-            let mut disconnected = false;
-
-            for (index, (camera_id, receiver)) in frame_receivers.iter().enumerate() {
-                match receiver.recv() {
-                    Ok(mut packet) => {
-                        packet.timestamps.gatherer_received_ns =
-                            performance_counter_nanoseconds();
-                        frames.push(packet);
-                    }
-                    Err(_) => {
-                        tracing::info!(
-                            "[gatherer] camera '{}' (index {}) disconnected at step {} — shutting down",
-                            camera_id, index, step
-                        );
-                        disconnected = true;
-                        break;
+            // ── CollectingFrames: one frame from each camera; a camera that is lost meanwhile leaves the group ──
+            let mut collected: Vec<Option<FramePacket>> = vec![None; camera_count];
+            let mut held_up = false;
+            let mut shutting_down = false;
+            loop {
+                let requested = losses.take_drop_requests();
+                let mut gone: Vec<usize> = frame_receivers.iter()
+                    .enumerate()
+                    .filter(|(_, (camera_id, _))| requested.contains(camera_id))
+                    .map(|(pos, _)| pos)
+                    .collect();
+                if gone.is_empty() {
+                    let Some(next) = collected.iter().position(Option::is_none) else { break };
+                    match frame_receivers[next].1.recv_timeout(LOSS_CHECK_INTERVAL) {
+                        Ok(packet) => {
+                            collected[next] = Some(received(packet));
+                            continue;
+                        }
+                        Err(RecvTimeoutError::Disconnected) => gone.push(next),
+                        Err(RecvTimeoutError::Timeout) => {
+                            for (slot, (_, receiver)) in collected.iter_mut().zip(&frame_receivers) {
+                                if slot.is_none() {
+                                    *slot = receiver.try_recv().ok().map(received);
+                                }
+                            }
+                            held_up = true;
+                            losses.set_awaited(collected.iter()
+                                .zip(&frame_receivers)
+                                .filter(|(slot, _)| slot.is_none())
+                                .map(|(_, (camera_id, _))| camera_id.clone())
+                                .collect());
+                        }
                     }
                 }
+                if barrier.is_broken() {
+                    shutting_down = true;
+                    break;
+                }
+                let lost = |pos: &usize| !barrier.is_expelled(&frame_receivers[*pos].0);
+                if !CONTINUES_WITHOUT_LOST_CAMERAS && gone.iter().any(lost) {
+                    tracing::info!("[gatherer] a camera disconnected at step {step}, shutting down");
+                    barrier.break_barrier();
+                    shutting_down = true;
+                    break;
+                }
+                for pos in gone.into_iter().rev() {
+                    let camera_id = frame_receivers[pos].0.clone();
+                    tracing::warn!(
+                        "[gatherer] camera '{camera_id}' was lost at step {step}; {} remain", camera_count - 1
+                    );
+                    barrier.expel(&camera_id);
+                    losses.record_lost(&camera_id);
+                    collected.remove(pos);
+                    forget_camera!(pos);
+                }
             }
-
-            if disconnected {
-                barrier.break_barrier();
+            if held_up {
+                losses.set_awaited(Vec::new());
+            }
+            if shutting_down {
+                tracing::info!("[gatherer] shutting down at step {step}");
                 break;
             }
+            if camera_count == 0 {
+                tracing::warn!("[gatherer] every camera was lost, exiting");
+                break;
+            }
+            let frames: Vec<FramePacket> = collected.into_iter().flatten().collect();
 
             // ── Validate: ALL cameras must be on the same frame number ──
             if camera_count > 1 && skip_sync_remaining == 0 {
@@ -571,19 +638,9 @@ pub fn spawn_gatherer(
                                 "[gatherer] removing camera '{}' (while paused)",
                                 camera_id
                             );
-                            if let Some(pos) =
-                                frame_receivers.iter().position(|(id, _)| *id == camera_id)
-                            {
-                                frame_receivers.remove(pos);
-                                per_camera_wait_for_frame.remove(pos);
-                                per_camera_jpeg_extract.remove(pos);
-                                per_camera_channel_send_wait.remove(pos);
-                                per_camera_cycle_total.remove(pos);
-                                camera_labels.remove(pos);
-                                camera_indices.remove(pos);
-                                prev_loop_starts.remove(pos);
+                            if let Some(pos) = frame_receivers.iter().position(|(id, _)| *id == camera_id) {
+                                forget_camera!(pos);
                             }
-                            camera_count = frame_receivers.len();
                         }
                     }
                 }
@@ -639,7 +696,6 @@ pub fn spawn_gatherer(
             &gatherer_downstream_send,
         );
 
-        alive.store(false, Ordering::SeqCst);
         tracing::info!("[gatherer] exited after {step} steps");
     })
     .expect("Failed to spawn gatherer thread")
@@ -1145,6 +1201,130 @@ fn stat_to_json(stats: Option<Stats>) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::camera::{CameraIdentity, FrameData, FrameLifecycleTimestamps};
+    use std::sync::mpsc;
+
+    /// A camera thread without hardware: `frame_limit` frames, then it stops answering (keeping its channel
+    /// open, as an unplugged camera does) or exits.
+    fn fake_camera(
+        camera_id: &str, barrier: &Arc<BreakableBarrier>, frame_limit: i64, exits: bool,
+    ) -> (String, Receiver<FramePacket>) {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        let (id, barrier) = (camera_id.to_string(), Arc::clone(barrier));
+        let identity = Arc::new(CameraIdentity {
+            camera_name: id.clone(), camera_index: 0, camera_id: id.clone(), device_path: String::new(), formats: Vec::new(),
+        });
+        thread::spawn(move || {
+            for frame_number in 0..frame_limit {
+                let packet = FramePacket {
+                    data: FrameData::Mjpg(Arc::new(Vec::new())), width: 64, height: 48, rotation: -1,
+                    timestamps: FrameLifecycleTimestamps::new(), identity: Arc::clone(&identity), frame_number,
+                };
+                if sender.send(packet).is_err() || !barrier.wait_as(&id) {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+            while !exits && !barrier.is_expelled(&id) && !barrier.is_broken() {
+                thread::sleep(Duration::from_millis(1));
+            }
+        });
+        (camera_id.to_string(), receiver)
+    }
+
+    struct Rig {
+        barrier: Arc<BreakableBarrier>,
+        losses: Arc<CameraLosses>,
+        alive: Arc<AtomicBool>,
+        payloads: Receiver<MultiFramePayload>,
+        _updates: Sender<crate::camera_group::types::GathererUpdate>,
+        gatherer: JoinHandle<()>,
+    }
+
+    fn gather(cameras: &[(&str, i64, bool)]) -> Rig {
+        let barrier = Arc::new(BreakableBarrier::new(cameras.len() + 1));
+        let receivers = cameras.iter().map(|(id, limit, exits)| fake_camera(id, &barrier, *limit, *exits)).collect();
+        let (payload_sender, payloads) = mpsc::channel();
+        let (updates, update_receiver) = mpsc::channel();
+        let (losses, alive) = (Arc::new(CameraLosses::default()), Arc::new(AtomicBool::new(false)));
+        let gatherer = spawn_gatherer(receivers, payload_sender, update_receiver, Arc::clone(&barrier),
+                                      Arc::new(AtomicBool::new(false)), Arc::clone(&alive),
+                                      Arc::new(std::sync::Mutex::new(None)), Arc::clone(&losses));
+        Rig { barrier, losses, alive, payloads, _updates: updates, gatherer }
+    }
+
+    fn next_frames(rig: &Rig) -> (i64, Vec<String>) {
+        let payload = rig.payloads.recv_timeout(Duration::from_secs(5)).expect("the group stopped");
+        assert!(payload.frames.iter().all(|frame| frame.frame_number == payload.frame_number));
+        (payload.frame_number, payload.frames.iter().map(|frame| frame.identity.camera_id.clone()).collect())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_silent_camera_is_named_and_the_others_continue_without_a_gap_once_it_is_dropped() {
+        let rig = gather(&[("a", 1000, false), ("b", 5, false), ("c", 1000, false)]);
+        for expected in 0..5 {
+            assert_eq!(next_frames(&rig), (expected, vec!["a".into(), "b".into(), "c".into()]));
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while rig.losses.awaited() != ["b"] {
+            assert!(std::time::Instant::now() < deadline, "awaited: {:?}", rig.losses.awaited());
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert!(rig.losses.lost().is_empty(), "a camera is not dropped just for being slow");
+        rig.losses.request_drop("b");
+        for expected in 5..50 {
+            assert_eq!(next_frames(&rig), (expected, vec!["a".into(), "c".into()]));
+        }
+        assert_eq!(rig.losses.lost(), ["b"]);
+        assert!(rig.losses.awaited().is_empty() && rig.alive.load(Ordering::SeqCst));
+        rig.barrier.break_barrier();
+        rig.gatherer.join().unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_camera_that_still_delivers_can_be_dropped_at_any_moment() {
+        for delay_us in (0..3000).step_by(100) {
+            let rig = gather(&[("a", 100_000, false), ("b", 100_000, false)]);
+            next_frames(&rig);
+            thread::sleep(Duration::from_micros(delay_us));
+            rig.losses.request_drop("a");
+            let mut expected = 1;
+            let mut alone = 0;
+            while alone < 5 {
+                let (number, cameras) = next_frames(&rig);
+                assert_eq!(number, expected);
+                expected += 1;
+                alone += i32::from(cameras == ["b"]);
+            }
+            rig.barrier.break_barrier();
+            rig.gatherer.join().unwrap();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_camera_thread_that_ends_leaves_and_losing_all_ends_the_group() {
+        let rig = gather(&[("a", 20, true), ("b", 5, true)]);
+        for expected in 0..20 {
+            assert_eq!(next_frames(&rig).0, expected);
+        }
+        rig.gatherer.join().unwrap();
+        assert_eq!(rig.losses.lost(), ["b", "a"]);
+        assert!(!rig.alive.load(Ordering::SeqCst));
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn losing_a_camera_ends_the_group() {
+        let rig = gather(&[("a", 1000, false), ("b", 5, true)]);
+        for expected in 0..5 {
+            assert_eq!(next_frames(&rig).0, expected);
+        }
+        rig.gatherer.join().unwrap();
+        assert!(rig.payloads.recv().is_err() && rig.barrier.is_broken() && !rig.alive.load(Ordering::SeqCst));
+    }
 
     /// Inter-frame intervals of a bursty ~190 fps stream, modelled on the
     /// 2026-11-09 single-camera 200 fps run (interval median 0.106 ms, mean

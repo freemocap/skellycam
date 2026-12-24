@@ -97,7 +97,7 @@ def assert_completed_recording(info, configs, first, last, stats, paths, client)
 
 
 @pytest.mark.real_data
-@pytest.mark.parametrize("fail_second", [False, True], ids=["two-recordings", "second-recording-fails"])
+@pytest.mark.parametrize("fail_second", [False, True], ids=["two-recordings", "second-recording-loses-a-camera"])
 async def test_recording_lifecycle(monkeypatch, client, fail_second):
     paths = acquire(TEST)
     root = Path.home() / "freemocap_data" / "testing" / "skellycam"
@@ -121,23 +121,29 @@ async def test_recording_lifecycle(monkeypatch, client, fail_second):
                                  errors, "recorded frames")
                 if session == 1 and fail_second:
                     failure_requested.set()
-                    await wait_until(lambda: all(not worker.is_alive() for worker in workers), {}, "failure saves")
-                    assert set(errors) == {"0"}, errors
-                    assert isinstance(errors["0"], RuntimeError)
-                    assert not group.alive
-                    with pytest.raises(RuntimeError, match="camera group has stopped"):
-                        await group.stop_recording()
-                    messages = [group.ipc.recording_finished_subscription.get(timeout=5) for _ in workers]
-                    assert {message.camera_id for message in messages} == set(group.configs)
-                    for message in messages:
-                        assert message.recording_info == info
-                        numbers = [int(md.frame_number[0]) for md in message.frame_metadatas]
-                        assert numbers == list(range(first, len(received[message.camera_id])))
-                        video = info.video_file_path_from_camera_config(group.configs[message.camera_id])
-                        assert_saved_frames(video, paths[int(message.camera_id)], numbers)
-                    # Video recovery must not masquerade as successful group finalization.
-                    assert not Path(info.recording_info_path).exists()
-                    assert not Path(info.timestamp_file_path).exists()
+                    await wait_until(lambda: orchestrator.lost_camera_ids == ["0"], errors, "camera loss")
+                    lost_at = len(received["0"])
+                    assert group.alive
+                    assert set(group.retire_lost_cameras()) == {"0"}
+                    await wait_until(lambda: len(received["1"]) >= lost_at + 15, errors, "recording without camera 0")
+                    returned_info, stats = await asyncio.wait_for(group.stop_recording(), timeout=30)
+                    assert returned_info == info
+                    assert set(group.configs) == {"1", "2"} and group.alive
+                    numbers = list(range(first, orchestrator.last_recording_frame_number.value))
+                    assert stats.number_of_cameras == 3 and stats.number_of_frames == len(numbers)
+                    metadata = json.loads(Path(info.recording_info_path).read_text())
+                    assert metadata["lost_cameras"] == {"0": {"first_blank_video_frame": lost_at - first}}
+                    folder = Path(info.full_recording_path)
+                    videos = VideoAssociations.from_recording_folder(recording_folder=folder).resolve_paths(
+                        video_folder=Path(info.videos_folder))
+                    for camera_id in ("1", "2"):
+                        assert_saved_frames(videos[camera_id], paths[int(camera_id)], numbers)
+                    timings = [
+                        read_recording_timing(path=recorded_camera_timing_path(recording_folder=folder, camera_id=key),
+                                              kind=TimingFileKind.CAMERA) for key in videos]
+                    assert all(list(timing) == list(range(len(numbers))) for timing in timings)
+                    assert all(np.all(np.diff(list(timing.values())) > 0) for timing in timings)
+                    assert not errors
                 else:
                     returned_info, stats = await asyncio.wait_for(group.stop_recording(), timeout=30)
                     assert returned_info == info

@@ -13,7 +13,7 @@ class FakeManager:
         self.camera_groups = {}
 
     async def create_or_update_camera_group(self, configs):
-        group = SimpleNamespace(id="created", configs=configs)
+        group = SimpleNamespace(id="created", configs=configs, alive=True)
         self.camera_groups[group.id] = group
         return group
 

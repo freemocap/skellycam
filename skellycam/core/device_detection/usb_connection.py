@@ -20,6 +20,8 @@ import struct
 import subprocess
 from pathlib import Path
 
+from skellycam.core.device_detection.macos_usb_presence import usb_location
+
 logger = logging.getLogger(__name__)
 
 USB_HUB_INTERFACE = "{f18a0e88-c30c-11d0-8815-00a0c906bed8}"  # GUID_DEVINTERFACE_USB_HUB
@@ -29,7 +31,6 @@ CM_DRP_ADDRESS = 0x1D
 OPERATING_AT_SUPERSPEED_OR_HIGHER = 0x1
 WINDOWS_DEVICE_PATH = re.compile(
     r"^\\\\\?\\(?P<instance>usb#vid_(?P<vid>[0-9a-f]{4})&pid_(?P<pid>[0-9a-f]{4})[^#]*#[^#]+)#\{", re.IGNORECASE)
-MACOS_USB_UNIQUE_ID = re.compile(r"0x(?P<location>[0-9a-f]{8})[0-9a-f]{8}", re.IGNORECASE)
 
 
 def usb_version(device_path: str | None) -> str | None:
@@ -81,10 +82,9 @@ def _linux_usb_version(device_path: str, sys_root: Path = Path("/sys")) -> str |
 
 
 def _macos_usb_version(device_path: str) -> str | None:
-    match = MACOS_USB_UNIQUE_ID.fullmatch(device_path)
-    if not match:
+    location = usb_location(device_path)
+    if location is None:
         return None  # not a USB camera (built-in, Continuity or virtual)
-    location = int(match.group("location"), 16)
     listing = subprocess.run(["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-d", "1"],
                              capture_output=True, check=True, timeout=5).stdout
     for device in plistlib.loads(listing):

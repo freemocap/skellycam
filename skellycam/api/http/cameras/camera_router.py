@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import StrictBool, BaseModel, Field
 import numpy as np
 
@@ -10,6 +11,7 @@ from skellycam.core.camera_group.camera_group_manager import get_or_create_camer
 from skellycam.core.camera_group.camera_backend_manager import CameraBackend, CameraBackendInUseError
 from skellycam.core.camera_group.camera_errors import CameraStateConflict
 from skellycam.core.device_detection.detect_cameras_devices import CameraDeviceInfo, detect_available_cameras
+from skellycam.core.device_detection.macos_runloop import drain_macos_main_run_loop
 from skellycam.core.device_detection.detect_microphone_devices import get_available_microphones
 from skellycam.core.recorders.videos.recording_info import RecordingInfo
 from skellycam.core.types.type_overloads import CameraIdString, CameraGroupIdString, CameraBackendInt
@@ -90,13 +92,18 @@ class StopRecordingResponse(BaseModel):
 
 
 @camera_router.post("/detect", summary="Detect available camera devices")
-def cameras_detect_endpoint(
+async def cameras_detect_endpoint(
         request: Request,
         filter_virtual: bool = True,
         backend_id: CameraBackendInt | None = None
 ) -> DetectedCamerasResponse:
     try:
-        cameras = detect_available_cameras(backend_id=backend_id, filter_virtual=filter_virtual)
+        drain_macos_main_run_loop()
+        cameras = await run_in_threadpool(
+            detect_available_cameras,
+            backend_id=backend_id,
+            filter_virtual=filter_virtual,
+        )
         return DetectedCamerasResponse(cameras=cameras)
     except Exception as e:
         logger.error(f"Error in {request.url}: {type(e).__name__} - {e}", exc_info=True)
@@ -122,6 +129,7 @@ async def camera_group_apply_post_endpoint(
         raw_body = await request.body()
         logger.info(f"Request to {request.url}: {raw_body.decode('utf-8')}")
 
+        drain_macos_main_run_loop()
         configs = request_body.camera_configs
         camera_group = await get_or_create_camera_group_manager(app=request.app).create_or_update_camera_group(
             camera_configs=configs, backend=request_body.backend)

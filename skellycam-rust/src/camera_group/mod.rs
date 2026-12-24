@@ -5,6 +5,7 @@ pub mod dispatcher;
 pub mod sync_utils;
 pub mod frontend_encoder;
 pub mod jpeg;
+pub mod losses;
 pub mod pixels;
 pub mod preview;
 pub mod recording_stats;
@@ -22,6 +23,7 @@ pub use camera_group::{
     GathererState, GathererStateMachine,
 };
 pub use dispatcher::FrontendPayload;
+pub use losses::CameraLosses;
 pub use frontend_encoder::{pack_payload, FrameHeader, PayloadHeader, PreviewImage};
 
 /// Block on `receiver` until `shutdown` is set or the channel disconnects.

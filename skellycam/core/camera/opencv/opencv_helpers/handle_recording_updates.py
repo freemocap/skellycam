@@ -57,12 +57,14 @@ def check_for_new_recording_info(config: CameraConfig,
     return video_recorder
 
 def finish_recording(ipc: CameraGroupIPC,
-                        video_recorder: VideoRecorder) ->  None:
+                        video_recorder: VideoRecorder,
+                        first_blank_frame_number: int | None = None) ->  None:
     logger.debug(f"Camera {video_recorder.camera_id} finishing recording: {video_recorder.recording_info.recording_name}")
     frame_metadatas = video_recorder.finish_and_close()
     ipc.pubsub.topics[TopicTypes.RECORDING_FINISHED].publish(RecordingFinishedMessage(
         recording_info=video_recorder.recording_info,
         frame_metadatas=frame_metadatas,
+        first_blank_frame_number=first_blank_frame_number,
     ))
     video_recorder = None
     return video_recorder
